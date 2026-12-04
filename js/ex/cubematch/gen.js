@@ -330,7 +330,9 @@
   // leave few arrangements, so a spin swap takes two swaps to keep the first value, and the pairs still make "how
   // like the other options" find the key about half the time at those two cells (a scoped exception, DECISIONS
   // 2026-11-19; tests/node/cubematch.test.mjs reports them; pooled over the probe every cheap answer stays within
-  // chance + 10 points, as in version 1).
+  // chance + 10 points, as in version 1). At quarter turn × swap, "the most symbols in the reference's places" sits at
+  // the bound (34.8-36.4 % by sample; RV-items-1.2 L6, DECISIONS 2026-11-22): logged with a per-cell bound in v1.3 rather
+  // than changed here, since a third version would restart every record's Cube Match trend.
   function feats(ref, v) {
     var st = 0, la = 0;
     SLOTS.forEach(function (s2) {
