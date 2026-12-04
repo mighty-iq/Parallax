@@ -1025,7 +1025,8 @@
     var out = { order: L.order, phases: [], contrast: {} };
     [[base, lc.mid, L.order[0]], [lc.mid, lc.end, L.order[1]]].forEach(function (x) {
       var probes = {};
-      if (x[0] && x[1]) Object.keys(x[1].results).forEach(function (id) { var d = diff(x[0], x[1], id); if (d) probes[id] = d; });
+      // (v1.3: a practised task shows no carry-over, so the crossover leaves it out too)
+      if (x[0] && x[1]) Object.keys(x[1].results).forEach(function (id) { var d = isPractised(rec, id) ? null : diff(x[0], x[1], id); if (d) probes[id] = d; });
       out.phases.push({ cluster: x[2], exercises: C.lab[x[2]].slice(), done: !!(x[0] && x[1]), probes: probes });
     });
     var pA = out.phases[L.order[0] === 'A' ? 0 : 1].probes, pB = out.phases[L.order[0] === 'A' ? 1 : 0].probes;

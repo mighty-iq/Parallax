@@ -193,7 +193,8 @@ def library_checks(page, tag, w, phone):
     with_level = page.locator('.px-excard .px-lvl-row').count()
     C.ok(with_level >= min(n_train, n_practised), f'{tag}: levels with ranges on the cards ({with_level} of {n_practised} practised and rated on this screen size)')
     rot = page.locator('.px-excard[data-ex="rotate"]').inner_text()
-    C.ok(re.search(r'\d+\s*\n?\s*\d+–\d+', rot) is not None and 'Handles' in rot, f'{tag}: Rotate card shows level, range and settings')
+    # v1.3: the number is captioned "Your level" and the range "likely range" (the owner, 28 Nov)
+    C.ok(re.search(r'Your level\s*\n?\s*\d+\s*\n?\s*likely range \d+–\d+', rot) is not None and 'Handles' in rot, f'{tag}: Rotate card shows your level, its likely range and settings')
     if phone:
         C.ok('rated separately by screen size' in page.locator('.px-excard[data-ex="track"]').inner_text(), f'{tag}: Track on a phone says its rating is per screen size')
     basics(page, f'{tag} library', w)

@@ -184,6 +184,19 @@ function measurement(t) {
   t.ok(!hadIt || (last.results.cubematch && last.items.cubematch.length > 0), 'a check with the practised task still gives and saves its items');
   t.ok(A.report(rec, now + DAY).practised[0].since === (hadIt ? 1 : 0), 'readings since the mark are counted');
 
+  // the Lab crossover's per-task contrast leaves a practised task out too
+  {
+    const r = newRecord(PX, T0), W = E.config.lab.weeks * 7 * DAY;
+    r.lab = { order: 'AB', start: T0, left: null };
+    [0, 1, 2].forEach((k) => r.assess.push({ date: new Date(T0 + k * W).toISOString(), form: 'A', kind: k ? 'regular' : 'B1',
+      results: { cubematch: { theta: 0.2 * k, se: 0.4, n: 5, right: 3 }, viewmatch: { theta: 0.1 * k, se: 0.4, n: 5, right: 3 } }, pv: { cubematch: 2, viewmatch: 1 } }));
+    const c0 = E.lab.changes(r);
+    A.practise(r, 'cubematch', T0 + W);
+    const c1 = E.lab.changes(r);
+    t.ok(Object.keys(c0.contrast).includes('cubematch') && !Object.keys(c1.contrast).includes('cubematch') && Object.keys(c1.contrast).includes('viewmatch'),
+      'the Lab crossover leaves a practised task out of its contrasts');
+  }
+
   // a rung with no untrained task, then every task practised
   A.practise(rec, 'otherway', now + DAY);
   const r2 = A.report(rec, now + DAY + HOUR);
