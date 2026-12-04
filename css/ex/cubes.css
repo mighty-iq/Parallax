@@ -132,8 +132,9 @@
 }
 
 /* v1.3 (item 8): on a laptop screen (about 1366 × 768) the figure takes the left half at full height and the set row, the
-   question and the answers stack in the right half, as on a phone held sideways, so the answers are on screen without a
-   scroll. The host and the stem add no boxes of their own, so their parts are cells of the trial. */
+   question, the answers and then the reading line stack in the right half, as on a phone held sideways, so the answers are on
+   screen without a scroll. The host and the stem add no boxes of their own, so their parts are cells of the trial. The set row
+   keeps the room of its open tally pad and the reading line comes after the answers, so neither the pad nor a reveal moves them. */
 @media (min-width: 1000px) and (min-height: 501px) and (max-height: 899px) {
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr;
@@ -142,11 +143,12 @@
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) > .pl-host,
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) > .pl-host > .ex-cubes-stem { display: contents; }
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-stage { grid-column: 1; grid-row: 1 / -1; }
-  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-set { grid-column: 2; grid-row: 1; width: 100%; max-width: none; margin: 0; }
+  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-set { grid-column: 2; grid-row: 1; width: 100%; max-width: none; margin: 0; min-height: calc(2.75rem + 2.75rem + var(--s1, 0.25rem)); }
+  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-set[hidden] { display: block; visibility: hidden; }
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-q { grid-column: 2; grid-row: 2; }
-  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-under { grid-column: 2; grid-row: 3; }
-  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) > .pl-grid { grid-column: 2; grid-row: 4; margin-top: var(--s2); }
-  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) > .pl-confirm { grid-column: 2; grid-row: 5; margin-top: var(--s2); }
+  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) > .pl-grid { grid-column: 2; grid-row: 3; margin-top: var(--s2); }
+  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) > .pl-confirm { grid-column: 2; grid-row: 4; margin-top: var(--s2); }
+  .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-under { grid-column: 2; grid-row: 5; margin-top: var(--s2); }
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) > .pl-limit { grid-column: 2; grid-row: 6; margin-top: var(--s2); }
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-figure-box { width: min(100%, 26rem, calc(100vh - 22rem)); }
   .pl-trial.ex-cubes:has(> .pl-grid > .px-choices) .ex-cubes-svg { max-height: min(26rem, calc(100vh - 22rem)); }
