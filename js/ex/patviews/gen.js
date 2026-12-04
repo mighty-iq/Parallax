@@ -711,6 +711,7 @@
   // The same shares as shares(), from per-drawing counts and pairwise distances computed once per call
   // (the chooser scores a few hundred sets).
   var W_SONLY = 0.5; // the band: a wrong outline that only the structure drawn beside the views rules out costs a little
+  var AREA_END = 0.2; // v1.3: how often the outline level above the band asks for a key area that is no extreme (end view missing)
   var STRICT_MAX = 0.34; // the band drops a set where a cheap rule picks the key at better than 1 in 3
   function chooseFoils(rng, keyG, pool, need, giv, strict) {
     var idx = rshuffle(rng, pool.map(function (_, i) { return i; })).slice(0, 13), best = null, bestScore = INF, bestSh = null;
@@ -907,10 +908,16 @@
       cands = pool.filter(function (o) { return o.kind === 'outline'; });
       // v1.2 (RV-items-1.2 cells, round 5): above the band the key's outline is no extreme in filled area unless two
       // wrong outlines share its area (the family's outlines tend to sit on one side of the key's)
+      // v1.3 (version 4; part 1 item 9): a lighter rule. Asked 60 % of the time on every view, it left the key in the
+      // middle by area too often ("the middle in filled area" 39.8 % with the end view missing and 43.8 % with the
+      // front, scoped in 1.2). Now it is asked AREA_END (20 %) of the time where the end view is missing, the one view
+      // where the key's outline is the largest too often without it (36.8 %), and never on the other two (largest,
+      // smallest and middle by area all within 31-34 % per view at levels 1-2). The tutorial's items keep version 3's
+      // rule (p.tut): their texts were written for them.
       if (!band) {
         var ka = counts(keyG).area;
         cands.forEach(function (o) { o.area = counts(o.g).area; });
-        if (rng.chance(0.6)) need = function (s) {
+        if (rng.chance(p.tut ? 0.6 : miss === 'end' ? AREA_END : 0)) need = function (s) {
           var lt = 0, eq = 0, gt = 0;
           s.forEach(function (o) { if (o.area < ka) lt++; else if (o.area > ka) gt++; else eq++; });
           return (lt || eq >= 2) && (gt || eq >= 2);
@@ -1837,6 +1844,7 @@
     // The starter band rejects lopsided foil sets outright (chooseFoils, strict), so it gets more tries,
     // the last 50 without that rule (a few band settings rarely find a balanced set).
     var p = cleanParams(params), item = null, tries = p.cubes === 0 ? 150 : p.cubes >= NCUBE ? 80 : 50;
+    if (params && params.task === 'tutorial') p.tut = 1; // v1.3: the tutorial's items keep version 3's rules (build)
     for (var i = 0; i < tries && !item; i++) item = attempt(i === 0 ? rng : rng.fork('retry' + i), p, i >= 100);
     if (!item) item = fallback(p);
     item.seed = rng.seed;
@@ -1951,9 +1959,11 @@
   // for the solids hand-set (to be refitted from pooled exports): +0.2 over the largest stack level for
   // plain cuts, +0.3 for each further kind. Version 2's stack levels 7–12 and 9–15 are left out; stored
   // levels move with the range (js/engine/rebase.js). Range 5.8.
+  // Version 4 (v1.3, part 1 item 9): the lighter area rule at the outline level above the band (AREA_END); levels,
+  // steps and range unchanged (no re-basing); trials index patviews@4. A DAT-style format: never in the Daily or Climb.
   var LEVEL_TAGS = { cubes: ['below', 'below', 'below', 'test', 'test', 'test', 'test'], grid: ['test', 'test'], missing: ['test', 'test', 'test'], foil: ['test', 'test', 'test'] };
   PX.ex.define({
-    id: 'patviews', version: 3, code: 'EX-15', name: 'Missing View', short: 'Missing View',
+    id: 'patviews', version: 4, code: 'EX-15', name: 'Missing View', short: 'Missing View',
     abilities: ['Vz'], cell: 'intrinsic-static', role: 'train', answer: 'choice', nOptions: 4, pat: true,
     bet: 'format', format: 'patviews:missing-third-view', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     requires: ['views'],

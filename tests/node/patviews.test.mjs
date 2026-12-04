@@ -37,7 +37,7 @@ const pk = (p) => `${p.cubes}${p.grid}${p.missing}${p.foil}`;
 
 function testDefinition(t, PX, def) {
   t.eq([def.id, def.version, def.code, def.abilities, def.cell, def.role, def.answer, def.nOptions, def.pat],
-    ['patviews', 3, 'EX-15', ['Vz'], 'intrinsic-static', 'train', 'choice', 4, true], 'definition fields (a PAT-format exercise; version 3: profile solids)');
+    ['patviews', 4, 'EX-15', ['Vz'], 'intrinsic-static', 'train', 'choice', 4, true], 'definition fields (a PAT-format exercise; version 3: profile solids; version 4: the lighter area rule above the band)');
   t.eq(def.dims.map((d) => [d.key, d.levels.length]), [['cubes', 7], ['grid', 2], ['missing', 3], ['foil', 3]], 'dims (cubes: the object, three cube-stack levels and four of solids)');
   t.eq(def.requires, ['views'], 'declares that it reads Views\' block model');
   t.eq(def.starter, { dim: 'cubes', levels: 1 }, 'the starter band is the first level of cubes');
@@ -343,15 +343,18 @@ function middleOf(scores, key) {
   const hi = Math.max(...scores), lo = Math.min(...scores), mid = scores.map((_, i) => i).filter((i) => scores[i] !== hi && scores[i] !== lo);
   return mid.length ? (mid.includes(key) ? 1 / mid.length : 0) : 1 / scores.length;
 }
-// Scoped exceptions for 1.2 (the lead's call, DECISIONS 26 Nov; wider band drawings in PLAN-v1.3): "the middle" where it
-// is over chance + 10 on this file's pool, each cell (foil level and missing view) bounded at the share measured here
-// plus 3 points; every other cell, and each pool's remaining cells together, stay at chance + 10.
+// Scoped exceptions (the lead's call, DECISIONS 26 Nov): "the middle" where it is over chance + 10 on this file's pool,
+// each cell (foil level and missing view) bounded at the share measured here plus 3 points; every other cell, and each
+// pool's remaining cells together, stay at chance + 10. v1.3 (version 4): the two cells above the band are gone (the
+// lighter area rule: the middle in filled area 34.2 % and 33.6 % where it was 39.8 % and 43.8 %), so cube stacks have
+// none. The band's seven stay: its drawings are three units wide and two high (filled areas of 4, 5 or 6 only), and
+// wider ones need more than its six cubes (docs/dev/progress/P1-B3.md, a choice for the lead).
 const MIDDLE_SCOPED = {
   band: {
     'the middle in solid units': { 'foil 0, front missing': 0.373, 'foil 0, top missing': 0.402, 'foil 1, top missing': 0.401, 'foil 2, top missing': 0.402 },
     'the middle in filled area': { 'foil 0, end missing': 0.498, 'foil 0, front missing': 0.469, 'foil 0, top missing': 0.398 },
   },
-  stacks: { 'the middle in filled area': { 'foil 0, end missing': 0.398, 'foil 0, front missing': 0.438 } },
+  stacks: {},
 };
 function scopedHere(it) {
   if (it.solid || !it.params) return [];
