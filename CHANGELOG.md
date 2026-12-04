@@ -18,10 +18,10 @@ The first part of the third update, built by the Chimera community on Discord (h
   stays check-only. Practice never joins Train, Path, the Daily, the Climb or Today's suggestions.
 - **Pattern Memory:** Confirm and the marking bar stay in one place from the 3 × 3 to the 6 × 6 grid, and the Look
   screen shows a calm bar that empties over the exposure.
-- **Openings on phones:** an Enlarge button opens the five openings 1.4 to 1.7 times larger, read-only; closing
+- **Openings on phones:** an Enlarge button opens the five openings 1.4 to 1.85 times larger, read-only; closing
   it leaves your answer as it was.
 - **Fold on sideways phones:** the draw-the-answer item hides its title row, so its squares grow from 39 to 45
-  pixels at 844 × 390.
+  pixels at 844 × 390; on smaller sideways phones they stay under 44 pixels (41 at 740 × 360).
 - **Nine exercises fit a 1366 × 768 laptop without a scroll:** Track, Rotate, Missing View, Painted Cubes, Form,
   Cube Match, Other Way Round, View Match and Mechanisms (Painted Cubes puts its figure on the left and its
   questions on the right).

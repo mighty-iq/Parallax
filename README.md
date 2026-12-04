@@ -2,7 +2,7 @@ Built by the Chimera community on Discord: **[https://discord.gg/chmr](https://d
 
 # Parallax
 
-Parallax is a free, open-source web app that trains visuospatial ability: picturing objects as they turn, fold, are cut, or are seen from somewhere else. It runs offline in any modern browser and keeps everything on your device. Every exercise names the mechanism of transfer it bets on, and a built-in measure follows your own change on tasks you never train, so each player's record helps the community find out which bets pay.
+Parallax is a free, open-source web app that trains visuospatial ability: picturing objects as they turn, fold, are cut, or are seen from somewhere else. It runs offline in any modern browser and keeps everything on your device. Every exercise names the mechanism of transfer it bets on, and a built-in measure follows your own change on tasks kept out of training, so each player's record helps the community find out which bets pay.
 
 ![Parallax: the Today screen with today's session, the weekly goal and the Daily Challenge](docs/shots/app-today.png)
 
