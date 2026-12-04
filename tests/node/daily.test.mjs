@@ -297,7 +297,7 @@ function testVoidGuard(t) {
   t.ok(r1.fin.daily && r1.fin.daily.partial === false && JSON.stringify(r1.fin.daily.skipped) === '[2]' && r1.fin.daily.outcomes[2] === null, 'the summary lists the skipped item (index 2) and draws it as not answered');
   t.ok(/ · ✓✓–✓✓✓✓✓ · 1 item skipped · https:\/\/discord\.gg\/chmr$/.test(r1.fin.daily.share), 'the share line marks it (–) and says so: ' + r1.fin.daily.share);
   t.eq(D.shareOf(day, e), r1.fin.daily.share, 'the stored result gives the same share line');
-  t.ok(/^One item was skipped: it could not be shown/.test(r1.fin.daily.skipNote || '') && D.skipNote(e) === r1.fin.daily.skipNote && D.skipNote({ skipped: [] }) === null, 'the end card\'s line: ' + r1.fin.daily.skipNote);
+  t.ok(/^One item was skipped because it could not be shown/.test(r1.fin.daily.skipNote || '') && D.skipNote(e) === r1.fin.daily.skipNote && D.skipNote({ skipped: [] }) === null, 'the end card\'s line: ' + r1.fin.daily.skipNote);
   t.ok(D.status(rec, now + 200).done, 'the scored attempt is spent');
   // voids count per item: two items voided once each by the device both come back
   const r2rec = newRecord(PX, T0), r2 = runDaily(E, r2rec, now, ['s', 1, 'e', 0]);

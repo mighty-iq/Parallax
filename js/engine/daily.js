@@ -220,7 +220,8 @@
   function skipNote(res) {
     var k = isObj(res) ? (isArray(res.skipped) ? res.skipped.length : isArray(res.skip) ? res.skip.length : 0) : 0;
     if (!k) return null;
-    return (k === 1 ? 'One item was skipped: it could not be shown' : k + ' items were skipped: they could not be shown') + ' (the display failed twice), so it has no mark and no points.';
+    return k === 1 ? 'One item was skipped because it could not be shown (the display failed on it twice): it counts neither right nor wrong.'
+      : k + ' items were skipped because they could not be shown (the display failed on each twice): they count neither right nor wrong.';
   }
   // Points of a stored result: only what was written with it (item k of a ramp is worth k when right). A
   // result without points (Parallax 1.1, or another epoch's rule) has none: it is never scored again as a ramp.
