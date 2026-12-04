@@ -167,6 +167,16 @@
     var s = shortcuts(key, turns), lim = tol + MARGIN + (extra || 0);
     return adiff(key, s.reversed) > lim && adiff(key, s.notUpdated) > lim && adiff(key, s.mirror) > lim;
   }
+  // v1.3 (part 1, item 11; RV-items-1.2 L4): "the start is straight back along the last leg" (180° − the turn on the
+  // spot: only the last turn undone, the route ignored) joins the bounded answers. On 2-leg routes with medium or large
+  // turns the start lay within 40° of it on 60-80 % of version 2's routes (the fold-back routes end past the start),
+  // and it beat chance + 10 in 14-16 of 98 cells. Now every item first asks version 2's strict attempts (the same
+  // streams and target) for a route that also puts the start more than the tolerance + 2° from it (for walks back: the
+  // angle that, with the true distance, misses the disk); only where none lands on the item's target (on 2-leg routes
+  // at the widest tolerance some targets can be reached no other way: about 17 % of those items) is the item built as
+  // in version 2. The keys keep version 2's targets, so they spread as before.
+  var LAST_PAD = 5, LAST_DRAWS = 50;
+  function lastMiss(key, rot, tol, extra) { return adiff(key, norm360(180 - rot)) > tol + MARGIN + (extra || 0); }
 
   /* ------------------------------------------------------------ items */
   var stats = { fallbacks: 0, builds: 0, onTarget: 0, full: 0 };
@@ -188,11 +198,16 @@
   // alone would not do: counted in "heading not updated", it must keep away from −(the turns between legs), which
   // on small-turn routes leaves mostly rotations the same way as the turns and piles the keys up again (best fixed
   // angle 47 % on 3 legs with small turns at 40°). The search steers the last leg towards target + R0.
-  function build(r, p, strict, target) {
+  function build(r, p, strict, target, free) {
     var rt = ROUTES[p.route], tol = tolDeg(p), gap = axisGap(tol), ret = p.variant === 'return';
-    var h0 = rnd(r.float(0, 360), 100), R0 = drawRot(r.fork('rot')), dStar = ret ? drawDist(r.fork('dist')) : 0, aroundFree;
+    var rf = r.fork('rot'), h0 = rnd(r.float(0, 360), 100), R0 = drawRot(rf), dStar = ret ? drawDist(r.fork('dist')) : 0, aroundFree;
     if (!isNum(target)) target = H.drawTarget(r, gap);
     aroundFree = adiff(target, 180) <= tol + MARGIN;
+    // v1.3: where the last-leg answer must miss, the turn on the spot the search steers for (R0, redrawn from its own
+    // fork) leaves the start at least LAST_PAD° further than that from straight back along the last leg, so the
+    // routes that land on the target can miss it (steering for a key behind the last leg left the items off target,
+    // and their keys piled up where routes end easily)
+    for (var q = 0; free === false && q < 24 && adiff(norm360(target + R0), 180) <= tol + MARGIN + SAFE + LAST_PAD; q++) R0 = drawRot(rf);
     var best = H.search(r, {
       n: rt.legs, band: TURNS[rt.turns], h0: h0, target: norm360(target + R0), gap: 0, dMax: D_MAX, dMin: dMinOf(p), good: 12, full: ret ? 15 : 14, patience: H.EQUAL_TRIES,
       score: function (g, legs, turns) {
@@ -200,7 +215,8 @@
         if (!(Math.abs(R) >= ROT[0] && Math.abs(R) <= ROT[1])) R = R0;
         g.rot = R;
         var k = norm360(g.key - R), all = turns.concat([R]);
-        var need = shortcutsMiss(k, all, tol, SAFE) && (adiff(k, 180) > tol + MARGIN || aroundFree) && adiff(k, 0) >= gap + SAFE && adiff(k, 180) >= gap + SAFE;
+        var need = shortcutsMiss(k, all, tol, SAFE) && (adiff(k, 180) > tol + MARGIN || aroundFree) && adiff(k, 0) >= gap + SAFE && adiff(k, 180) >= gap + SAFE
+          && (free !== false || lastMiss(k, R, tol, SAFE)); // v1.3: free === false: the last-leg answer must miss
         var sc = (need ? 8 : 0) + (adiff(k, target) <= TARGET_WIN ? 4 : 0);
         if (sc >= 12) {
           var eq = H.route(h0, legs.map(function () { return 1; }), all);
@@ -229,17 +245,24 @@
   }
   // "Turn around" is not excluded here: with the keys spread evenly it is one fixed angle among others, and keeping
   // keys out of 180° ± (tol + 2°) would leave 228° at 40°, where an even spread still gives a fixed angle 35 %.
-  function legOk(g, all, p, tol, gap) {
+  function legOk(g, all, p, tol, gap, free) {
     if (g.distance < dMinOf(p) || g.distance > D_MAX) return false;
     for (var i = 1; i < g.path.length - 1; i++) if (H.segDist([0, 0], g.path[i], g.path[i + 1]) < H.NEAR_START) return false;
     var k = g.key;
-    return adiff(k, 0) >= gap + SAFE && adiff(k, 180) >= gap + SAFE && shortcutsMiss(k, all, tol, SAFE);
+    return adiff(k, 0) >= gap + SAFE && adiff(k, 180) >= gap + SAFE && shortcutsMiss(k, all, tol, SAFE) && (free !== false || lastMiss(k, all[all.length - 1], tol, SAFE));
   }
   // Two targets per item, kept across the turn draws (H.drawTarget, so the keys spread evenly): the first
   // alternative lands within TARGET_WIN of the first target, the second is the candidate far enough from the
   // first that lies nearest the second target, and a fair coin picks the one shown, so the guarantee does not
   // depend on how the pair was chosen.
-  function buildLegs(r, p, draws) {
+  // v1.3: an item first takes version 2's first LAST_DRAWS turn draws (the same streams and targets) with every
+  // candidate missing the last-leg answer (free === false); when none gives a pair, version 2's search follows (there the
+  // last-leg answer may be right). The fallback passes free undefined: version 2's search alone.
+  function buildLegs(r, p, draws, free) {
+    if (free === false) { var it0 = legsSearch(r, p, LAST_DRAWS, false); if (it0) return it0; }
+    return legsSearch(r, p, draws);
+  }
+  function legsSearch(r, p, draws, free) {
     var rt = ROUTES[p.route], n = rt.legs, band = TURNS[rt.turns], tol = tolDeg(p), gap = axisGap(tol), sep = keySep(p);
     var target = H.drawTarget(r.fork('target'), gap), target2 = H.drawTarget(r.fork('target2'), gap);
     for (var t = 0; t < (draws || TURN_DRAWS); t++) {
@@ -253,7 +276,7 @@
         var legs = legSets(rr, n);
         if (!legs) continue;
         var g = H.route(h0, legs, all);
-        if (legOk(g, all, p, tol, gap)) cands.push({ legs: legs, key: g.key });
+        if (legOk(g, all, p, tol, gap, free)) cands.push({ legs: legs, key: g.key });
       }
       if (!cands.length) continue;
       // the first alternative: a candidate within TARGET_WIN of the target, or a leg set whose last leg is steered
@@ -269,7 +292,7 @@
         var tot = sum(first) + Ls;
         if (Ls < LEG2[0] || Ls > LEG2[1] || tot < PATH2[0] - 1e-9 || tot > PATH2[1] + 1e-9) continue;
         var legsA = first.concat([Ls]), gA = H.route(h0, legsA, all);
-        if (legOk(gA, all, p, tol, gap) && adiff(gA.key, target) <= TARGET_WIN) near.push({ legs: legsA, key: gA.key });
+        if (legOk(gA, all, p, tol, gap, free) && adiff(gA.key, target) <= TARGET_WIN) near.push({ legs: legsA, key: gA.key });
       }
       if (!near.length) continue;
       for (var a = 0; a < PAIR_TRIES; a++) {
@@ -407,7 +430,7 @@
     // player's tips can be aimed at it (learn.js tips with when: { dim: 'task' }; v1.2 O39)
     if (p.task) { item = taskItem(rng, p); item.params.task = p.task; item.seed = rng.seed; return item; }
     if (legCell(p)) {
-      item = buildLegs(rng, p);
+      item = buildLegs(rng, p, undefined, false); // v1.3: the last-leg answer misses where a pair allows it
       if (item && validate(item) !== true) item = null;
       if (!item) { item = fallback(rng, p); item.fallback = true; }
       item.seed = rng.seed;
@@ -415,6 +438,13 @@
     }
     // v1.2: every rated cell asks for the target first (the fitted turn on the spot can reach it on any route)
     var strict = STRICT, target = H.drawTarget(rng.fork('target'), axisGap(tolDeg(p)));
+    // v1.3: version 2's strict attempts (the same streams: a fresh copy of the item's own stream, then its retry forks)
+    // first ask for a route on the item's target that also misses the last-leg answer; where none does, the target
+    // cannot be reached that way and version 2's attempts follow unchanged (the last-leg answer may then be right)
+    for (var m = 0; m < strict && !item; m++) {
+      var im = build(m === 0 ? PX.rng(rng.seed) : rng.fork('retry' + m), p, true, target, false);
+      if (im && validate(im) === true) item = im;
+    }
     for (var i = 0; i < 50 && !item; i++) {
       var it = build(i === 0 ? rng : rng.fork('retry' + i), p, i < strict, target);
       if (it && validate(it) === true) item = it;
@@ -673,7 +703,7 @@
   function routeName(rt) { return rt.legs + ' legs, ' + TURNS[rt.turns].name + ' turns (' + TURNS[rt.turns].lo + '–' + TURNS[rt.turns].hi + '°)'; }
 
   PX.ex.define({
-    id: 'reckon', version: 2, code: 'EX-12', name: 'Reckon (experimental)', short: 'Reckon', experimental: true,
+    id: 'reckon', version: 3, code: 'EX-12', name: 'Reckon (experimental)', short: 'Reckon', experimental: true,
     abilities: ['NAV'], cell: 'extrinsic-dynamic', role: 'train', answer: 'angle', answers: { point: 'angle', return: 'position' },
     bet: 'calibrate', format: { point: 'reckon:walk-point-start', return: 'reckon:walk-back-start' }, // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     layers: { calib: true }, // v1.2 wave 2 (W2-bets' request of 22:10 UTC): the bias line and habit chart in view.js are the calibration-detail arm
@@ -700,6 +730,7 @@
       LEAD_MS: LEAD_MS, MAX_MOTION: MAX_MOTION, RESPONSE_MS: RESPONSE_MS, STOP_MS: STOP_MS, MEAN_PATH: MEAN_PATH, MEAN_D: MEAN_D, HEADING_TURN: HEADING_TURN, DIST_LEG: DIST_LEG,
       TASK_RATE: TASK_RATE, TASK_SPEED: TASK_SPEED,
       LEGS_LEVELS: LEGS_LEVELS, ROT: ROT, LEG2: LEG2, PATH2: PATH2, SEP_PAD: SEP_PAD, D_MIN: D_MIN, D_MIN_RETURN: D_MIN_RETURN, LEG_CELLS: LEG_CELLS,
+      LAST_PAD: LAST_PAD, LAST_DRAWS: LAST_DRAWS, lastMiss: lastMiss,
       legCell: legCell, halfWidth: halfWidth, keySep: keySep, dMinOf: dMinOf, buildLegs: buildLegs, legOk: legOk, drawRot: drawRot, checkAlts: checkAlts, showDetail: showDetail,
       MARGIN: MARGIN, SAFE: SAFE, HIST_N: HIST_N, stats: stats, homing: H,
       normParams: normParams, routeCost: routeCost, tolDeg: tolDeg, axisGap: axisGap, shortcuts: shortcuts, shortcutsMiss: shortcutsMiss, spreads: spreads,

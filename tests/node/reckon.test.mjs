@@ -10,7 +10,8 @@
    checked here) and at most 50 % + 3 standard errors per cell in the sample. Elsewhere turn-only answers
    (the legs taken as equal, the net-turn prior) are printed per cell as information, not bounded: they
    integrate every turn, which is partial path integration. Return items also print "true direction +
-   average distance" (it needs the direction solved). */
+   average distance" (it needs the direction solved). v1.3 (version 3; RV-items-1.2 L4): "straight back along the
+   last leg" (only the turn on the spot undone, the route ignored) is bounded at chance + 10 in every cell. */
 import { deepDiff } from './run.mjs';
 import { checkLearn, shortcutReport, boundShortcuts, checkGentle } from './homing.test.mjs';
 import { performance } from 'node:perf_hooks';
@@ -85,7 +86,7 @@ export async function run(t) {
   if (!t.ok(def, 'reckon is defined (on top of Homing\'s route model)')) return;
   const L = def.lib, H = L.homing;
   t.ok(H === X.get('homing').lib && typeof H.search === 'function', 'it reuses Homing\'s route model (lib.homing is Homing\'s lib)');
-  t.eq([def.code, def.version, def.abilities, def.cell, def.role, def.answer, def.perDisplay, def.experimental], ['EX-12', 2, ['NAV'], 'extrinsic-dynamic', 'train', 'angle', true, true], 'code, version (2: v1.2 turns on the spot, the legs dim, a fourth tolerance), abilities, cell, role, answer, perDisplay, experimental');
+  t.eq([def.code, def.version, def.abilities, def.cell, def.role, def.answer, def.perDisplay, def.experimental], ['EX-12', 3, ['NAV'], 'extrinsic-dynamic', 'train', 'angle', true, true], 'code, version (2: v1.2 turns on the spot, the legs dim, a fourth tolerance; 3: v1.3 routes that miss "straight back along the last leg"), abilities, cell, role, answer, perDisplay, experimental');
   t.ok(/experimental/i.test(def.name) && def.short === 'Reckon', 'named "Reckon (experimental)", short "Reckon"');
   t.eq([def.variants, def.answers, def.extraParams], [['point', 'return'], { point: 'angle', return: 'position' }, ['task']], 'variants point (angle) and return (position); task is an extra param');
   t.eq(def.dims.map((d) => d.key), ['route', 'flow', 'speed', 'tolerance', 'legs'], 'dims: route, flow, speed, tolerance, legs');
@@ -114,12 +115,14 @@ export async function run(t) {
   t.ok(pB > 0.82 && pB < 0.9, `easiest ≈ 84 % for a beginner (${pct(pB)}; the turn on the spot costs 0.3 logit)`);
   t.ok(X.enumerate(def).every((p) => Number.isFinite(def.estMs(p)) && def.estMs(p) > 5000), 'estMs(params) gives a time for every combination');
 
-  t.section('reckon: version 2 re-bases stored levels (js/engine/rebase.js)');
+  t.section('reckon: version 2 re-bases stored levels (js/engine/rebase.js); version 3 keeps its range');
   {
     // The final turn on the spot (+0.3), the fourth tolerance level and the legs level move the range, so levels
     // saved by 1.1 (V11: version 1) are converted once on load: the same item difficulty, a new level number.
+    // Version 3 (v1.3) changes routes only (the last-leg answer), not the levels or their steps: 1.2's levels stand.
     const Q = t.context({}).PX, E = Q.engine, d2 = Q.ex.get('reckon'), r = E.model.range(d2), v11 = E.rebase.V11.reckon;
-    t.ok(d2.version === 2 && v11[2] === 1 && !E.rebase.sameRange([v11[0], v11[1]], [r.min, r.max]), `version 2 with a new range (1.1: ${v11[0]}…${v11[1]}; now ${r.min.toFixed(2)}…${r.max.toFixed(2)}), so 1.1's stored levels are re-based`);
+    t.ok(d2.version === 3 && v11[2] === 1 && !E.rebase.sameRange([v11[0], v11[1]], [r.min, r.max]), `version 3 with version 2's range (1.1: ${v11[0]}…${v11[1]}; now ${r.min.toFixed(2)}…${r.max.toFixed(2)}), so 1.1's stored levels are re-based`);
+    t.ok(E.rebase.sameRange([r.min, r.max], [-1.55, 4.85]), 'version 3 keeps version 2\'s range (−1.55…4.85): no conversion of 1.2\'s levels');
     const conv = E.rebase.conv([v11[0], v11[1]], [r.min, r.max]);
     t.ok(conv(1) >= 1 && conv(100) <= 100 && conv(50) < 50 && conv(1) <= conv(50) && conv(50) <= conv(100), `1.1's levels 1, 50 and 100 read ${conv(1)}, ${conv(50)} and ${conv(100)} on the new scale`);
   }
@@ -232,6 +235,15 @@ export async function run(t) {
   const isL = (x) => (L.legCell(L.normParams(x.p)) ? 1 : 0);
   const scRows = shortcutReport(def, items.concat(extra), 'Reckon', { cell: isL, levels: [0, 1, 2, 3] });
   boundShortcuts(t, scRows, []);
+  // v1.3 (version 3; RV-items-1.2 L4): "the start is straight back along the last leg" (180° − the turn on the spot;
+  // walks back at the true distance) is bounded too, in every cell where the legs decide or not: the generator first
+  // asks for a route that misses it on the item's target (js/ex/reckon/gen.js, lastMiss). In version 2 it beat
+  // chance + 10 in 14 of these 98 cells (route 2 at ±40° 76 %, route 0 at ±40° 71 %).
+  {
+    const nm = (r) => (r.cell.startsWith('return') ? 'back along the leg before the last turn, true distance' : 'back along the leg before the last turn');
+    const over = scRows.filter((r) => r.I[nm(r)] > r.chance + 0.10), worst = scRows.reduce((m, r) => (r.I[nm(r)] - r.chance > m.d ? { d: r.I[nm(r)] - r.chance, s: `${r.cell} ${pct(r.I[nm(r)])} vs chance ${pct(r.chance)}` } : m), { d: -1, s: '' });
+    t.ok(scRows.length === 98 && over.length === 0, `"straight back along the last leg" within chance + 10 in all ${scRows.length} cells (worst ${worst.s})` + (over.length ? ` — over: ${over.map((r) => r.cell + ' ' + pct(r.I[nm(r)])).join(', ')}` : ''));
+  }
   // Where the legs decide (N1 §3.4 #2; PLAN milestone 8's acceptance): turn-only answers right in at most half the
   // items. By construction: each item's two alternatives share its turns and their keys lie more than 2·w + 8°
   // apart, so one answer from the turns (a direction, or a place: it lies within asin(τ) of the key it hits) can
@@ -597,12 +609,14 @@ export async function run(t) {
 
 /* v1.2 wave 2 (W2-progress): per-item shortcut scores for tests/node/shortcut-levels.test.mjs (homing.test.mjs's
    shortcutReport answers per item: the no-integration ones bounded, return items given the true home distance
-   (the most generous case) and, for turning around, the last leg; the turn-only family as information) */
+   (the most generous case) and, for turning around, the last leg; v1.3: "straight back along the last leg" bounded;
+   the turn-only family as information) */
 export function shortcutScores(PX, def, it, params) {
   const p = params || it.params || {}, chance = def.chance(p), ret = p.variant === 'return', T = sumOf(it.turns), key = ret ? it.keyDeg : it.key;
   if (!ret && p.variant !== 'point') return {};
   const hit = (a, r, info) => ({ hit: def.score(it, ret ? at(a, r === undefined ? it.distance : r) : norm360(a)).correct ? 1 : 0, chance, info: !!info });
   const out = { 'turn around': hit(180), mirror: hit(360 - key), 'turns reversed': hit(180 - T), 'heading not updated': hit(key + T) };
+  out['back along the last leg'] = hit(180 - it.turns.at(-1)); // v1.3 (version 3): bounded
   if (ret) out['turn around, last leg'] = hit(180, it.legs.at(-1));
   const eq = walk(it.startHeading, it.legs.map(() => (ret ? it.pathLength / it.legs.length : 1)), it.turns);
   out['equal legs'] = hit(eq.key, ret ? eq.distance : undefined, true);
