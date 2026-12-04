@@ -355,7 +355,9 @@
     var K = PX.ui.kit, p = K.panel({ title: 'Weekly Climb', className: 'px-slot gm-slot gm-slot--climb', aside: h('span.px-num', '#' + st.number) });
     p.el.setAttribute('data-gm', 'climb');
     var all = E().climb.letters().length, used = all - st.left;
-    var status = st.partial ? 'Attempt ' + st.partial + ' is waiting where you stopped (rung ' + (st.attempts[st.partial].h + 1) + ')' :
+    // the rung it goes on at: the stored r (v1.3: after a skipped rung it is not height + 1; as js/ui/climb.js)
+    var wait = st.partial ? st.attempts[st.partial] : null, at = wait && isNum(wait.r) ? wait.r : wait ? wait.h + 1 : null;
+    var status = st.partial ? 'Attempt ' + st.partial + ' is waiting where you stopped (rung ' + at + ')' :
       st.left === all ? plural(all, 'attempt', 'attempts') + ' this week' : st.left ? plural(st.left, 'attempt', 'attempts') + ' left this week' : 'All ' + all + ' attempts climbed this week';
     p.body.appendChild(h('p.px-status', { 'data-climb-left': String(st.left) }, status, st.best !== null ? h('span.px-num', ' · best ' + st.best + ' of ' + st.rungs) : null));
     if (st.best !== null) p.body.appendChild(scale({ max: st.rungs, value: st.best, best: st.pb ? st.pb.h : null }));

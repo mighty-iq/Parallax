@@ -8,9 +8,11 @@
    part-way goes on where it stopped (as the Daily does). Items never change a rating. After the three
    attempts, more runs are practice and change nothing. A missed week costs nothing: nothing is counted
    across weeks but the personal best height.
-   A voided item comes back unchanged; voided config.game.climb.voids times (2) in one run (v1.3, part 1 item 6:
-   a dead-end guard), its rung is skipped: the run goes on at the next rung, and the skipped rung is neither
-   cleared nor notched (height counts cleared rungs, so a skip never adds height and a run with one is no Summit).
+   A voided item comes back unchanged; voided config.game.climb.voids times (2) in one run by the device (a stutter or
+   a fallback item, E.daily.technical; v1.3, part 1 item 6: a dead-end guard), its rung is skipped: the run goes on at
+   the next rung, and the skipped rung is neither cleared nor notched (height counts cleared rungs, so a skip never
+   adds height and a run with one is no Summit). A skip from the pause sheet or a pause during the stimulus never
+   counts (review RV-part1-1.3 M1): the item comes back, so no rung can be skipped on purpose.
 
    Record (rec.game.climb): { w: { '<Monday YYYY-MM-DD>': { A: { r (the rung to climb next), h, m, n: [rungs of
    the misses], s: [rungs skipped] (v1.3, only when there are some), p: 1 while part-way, t } , … } },
@@ -144,20 +146,27 @@
     if (!isObj(c.pb) || !isNum(c.pb.h) || K.height > c.pb.h) c.pb = { h: K.height, week: K.week, t: t };
   }
 
-  // A stuttered or skipped item comes back unchanged: the rung and the misses decide the item. v1.3 (part 1, item 6):
-  // the same item voided config.game.climb.voids times in this run is skipped, and so is its rung: the run goes on at
-  // the next rung with no height and no notch for it (a dead-end guard behind 1.2's nearestAt fix; no other item takes
-  // its place, so every device climbs the same items).
-  function voidStep(plan, rec, step) {
-    var K = plan.climb;
-    if (!K || !step.climb || step.climb.rung !== K.rung || step.climb.misses !== K.misses || over(plan)) return;
+  // A stuttered or skipped item comes back unchanged: the rung and the misses decide the item (as in 1.2).
+  function voidStep() { /* nothing moves */ }
+
+  // v1.3 (part 1, item 6; review RV-part1-1.3 M1), the answer hook (E.modes.hook, after the mode's void and before the
+  // run's end is judged): the same item voided config.game.climb.voids times in this run by the device (E.daily.technical:
+  // a stutter, a fallback item, an item that could not be drawn) is skipped, and so is its rung: the run goes on at the
+  // next rung with no height and no notch for it (a dead-end guard behind 1.2's nearestAt fix; no other item takes its
+  // place, so every device climbs the same items). A skip from the pause sheet, a pause during the stimulus or a turned
+  // screen never counts, so a player cannot step round a hard rung.
+  function voidHook(plan, rec, step, result, out, now) {
+    var K = plan && plan.mode === 'climb' ? plan.climb : null;
+    if (!K || !step || !step.climb || !out || (out.outcome !== 2 && out.outcome !== 3)) return;
+    if (step.climb.rung !== K.rung || step.climb.misses !== K.misses || over(plan) || !(E.daily && E.daily.technical && E.daily.technical(result))) return;
     var k = K.rung + ':' + K.misses, cap = isNum(C().voids) && C().voids >= 1 ? C().voids : 2;
     K.voids[k] = (K.voids[k] || 0) + 1;
     if (K.voids[k] < cap) return;
     K.skipped.push(K.rung);
     K.rung += 1;
-    if (K.scored && (K.answered || K.skipped.length)) store(plan, rec, plan.lastAt);
+    if (K.scored) store(plan, rec, isNum(now) ? now : plan.lastAt);
   }
+  if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('answer', voidHook, { id: 'climb.voids', order: 5 });
 
   // Each answer is written through (a run left by a reload or a closed tab goes on where it stopped);
   // finish() writes the final entry. Height counts cleared rungs (v1.3: a skipped rung adds none).

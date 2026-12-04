@@ -208,7 +208,9 @@
     var v2 = tr.result && isNum(tr.result.value2) ? tr.result.value2 : tr.meta && isNum(tr.meta.value2) ? tr.meta.value2 : undefined;
     var result = { correct: !!(tr.result && tr.result.correct), rt: tr.rtMs, value: tr.result ? tr.result.value : undefined, value2: v2, timeout: !!tr.timeout,
       input: tr.input || null, display: tr.display || undefined, amode: tr.amode || null, orient: tr.orient || null };
-    if (tr.outcome === 'stutter') { result.outcome = 'stutter'; result.voided = true; }
+    // v1.3 (review RV-part1-1.3 M1): the void's reason goes with it, so the engine counts toward a skipped rung only the
+    // device's voids (a stutter, an item that could not be drawn), never a pause the player made (E.daily.technical)
+    if (tr.outcome === 'stutter') { result.outcome = 'stutter'; result.voided = true; result.voidReason = tr.voidReason || null; }
     else if (tr.outcome === 'skipped') result.outcome = 'skipped';
     if (item.fallback === true) result.fallback = true;
     var K = X.plan.climb, h0 = K.height, m0 = K.misses, out;
@@ -302,8 +304,11 @@
       pa.body.appendChild(h('ul.pl-ach', ach.map(function (a) { return h('li', K.icon('award', 'pl-ach-mark'), h('div', h('b', a.name), h('span', a.desc))); })));
       X.wrap.appendChild(pa.el);
     }
-    // a device that cannot show every exercise climbed some rungs on others: the line says so
-    var text = 'Parallax Climb #' + c.number + ' · height ' + c.height + ' of ' + c.rungs + (c.swapped ? ' · ' + plural(c.swapped, 'rung', 'rungs') + ' on another exercise' : '') + ' · ' + GU().LINK;
+    // a device that cannot show every exercise climbed some rungs on others, and (v1.3, review RV-part1-1.3 L10) a rung
+    // skipped because the device could not show its item twice: the line says so, since heights are compared
+    var skipN = Array.isArray(c.skipped) ? c.skipped.filter(isNum).length : 0;
+    var text = 'Parallax Climb #' + c.number + ' · height ' + c.height + ' of ' + c.rungs + (c.swapped ? ' · ' + plural(c.swapped, 'rung', 'rungs') + ' on another exercise' : '') +
+      (skipN ? ' · ' + (skipN === 1 ? 'rung ' + c.skipped.filter(isNum)[0] + ' skipped' : plural(skipN, 'rung', 'rungs') + ' skipped') : '') + ' · ' + GU().LINK;
     // only a scored run is shared or invited: a practice run is no result to compare (as the Daily shares
     // only its scored attempt)
     if (!c.partial && !c.practice) {

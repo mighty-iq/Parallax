@@ -634,7 +634,11 @@
     el.end = ui.button(opts.endLabel || 'End session', { kind: 'ghost', onClick: function () { if (P.fbPause) endFromFeedback(); else skipItem(true); } });
     el.end.setAttribute('data-end', '');
     el.pauseText = h('p.pl-pause-text');
-    el.pauseNote = h('p.pl-pause-note.px-meta', 'A skipped item counts nowhere and is replaced.'); // the Spatial Check rewords it
+    // what a skip does in this mode (review RV-part1-1.3 L2): in the Daily and the Climb the same item comes back, since
+    // their items are the same for everyone (v1.3: only an item the display fails on twice is skipped); elsewhere a new
+    // item replaces it. The Spatial Check and Section practice reword it.
+    el.pauseNote = h('p.pl-pause-note.px-meta', opts.mode === 'daily' ? 'A skipped item counts nowhere and comes back: the Daily is the same for everyone.'
+      : opts.mode === 'climb' ? 'A skipped item counts nowhere and comes back: the rungs are the same for everyone.' : 'A skipped item counts nowhere and is replaced.');
     el.pauseExtra = h('div.pl-pause-extra'); // playtest mode's note button (W1-rules' request, CONTRACT-v1.2 G)
     // round 9 (fresh-player batch: End session landed in a different place at each pause): the buttons come first,
     // in one order (Resume, End session, then Skip this item when there is an item), and css/play.css pins the sheet

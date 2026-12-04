@@ -7,8 +7,9 @@
    everyone. One scored attempt a day; replays are practice. The scored attempt is spent only
    when all its items are answered: an attempt left part-way (End now, a reload, a closed tab)
    is kept as { partial: true } and goes on where it stopped the next time it is opened that day.
-   A voided item comes back at once; voided twice in one session (config.daily2.voids, v1.3), it is
-   skipped for that session and stays not answered, and nothing takes its place (a dead-end guard).
+   A voided item comes back at once; voided twice in one session by the device (a stutter or a fallback item:
+   config.daily2.voids, v1.3), it is skipped for that session and stays not answered, and nothing takes its place
+   (a dead-end guard). A skip from the pause sheet or a pause during the stimulus never counts: the item comes back.
    Items never change a rating. Seeds are shared seeds (≥ 2^31), never equal to training seeds.
 
    Daily v2 (v1.2, PLAN milestone 5; note G1 §2.5), by epoch (config.daily2.epochs), so every copy deals
@@ -68,9 +69,10 @@
     ],
     max: 36,     // 1 + 2 + … + 8
     archiveDays: 28,
-    // v1.3 (part 1, item 6): an item voided this many times in one session (a stutter, a fallback item, a pause
-    // during its stimulus, a skip) is skipped for the rest of the session instead of dealt again: a dead-end guard
-    // behind 1.2's nearestAt fix. Nothing takes its place, so the Daily's items stay the same for everyone.
+    // v1.3 (part 1, item 6; review RV-part1-1.3 M1): an item voided this many times in one session by the device (a
+    // stutter, a fallback item: technical(), below) is skipped for the rest of the session instead of dealt again: a
+    // dead-end guard behind 1.2's nearestAt fix. Nothing takes its place, so the Daily's items stay the same for
+    // everyone. A void the player chose (a skip from the pause sheet, a pause during the stimulus) never counts.
     voids: 2,
   });
 
@@ -187,25 +189,38 @@
     return out;
   }
 
+  // marks: 1 right ✓, 0 wrong ✗, 's' skipped after the device voided it twice – (v1.3), anything else not answered ·
   function marksText(marks) {
-    return (isArray(marks) ? marks : []).map(function (m) { return m === 1 ? '✓' : m === 0 ? '✗' : '·'; }).join('');
+    return (isArray(marks) ? marks : []).map(function (m) { return m === 1 ? '✓' : m === 0 ? '✗' : m === 's' ? '–' : '·'; }).join('');
   }
   // o.dealt: the items this device could show, when fewer than the Daily's (the line says so: a fair
-  // comparison needs the same items)
+  // comparison needs the same items); o.skipped (v1.3): how many items the device voided twice and skipped
   function share(n, right, of, o) {
     var short = isObj(o) && isNum(o.dealt) && o.dealt < C.daily.items ? ' · ' + o.dealt + ' of ' + C.daily.items + ' items on this device' : '';
+    if (isObj(o) && isNum(o.skipped) && o.skipped > 0) short += ' · ' + o.skipped + (o.skipped === 1 ? ' item' : ' items') + ' skipped';
     if (isObj(o) && isNum(o.points)) {
       return 'Parallax Daily #' + n + (o.archive ? ' (archive)' : '') + ' · ' + o.points + ' of ' + (isNum(o.max) ? o.max : C.daily2.max) + ' points' +
         (isArray(o.marks) && o.marks.length ? ' · ' + marksText(o.marks) : '') + short + ' · ' + C.daily.link;
     }
     return 'Parallax Daily #' + n + (isObj(o) && o.archive ? ' (archive)' : '') + ' · ' + right + '/' + of + short + ' · ' + C.daily.link;
   }
+  // The marks of a result whose skipped items (indices, v1.3) carry 's'.
+  function marksWith(outcomes, skip) {
+    return outcomes.map(function (o, i) { return o !== 0 && o !== 1 && isArray(skip) && skip.indexOf(i) >= 0 ? 's' : o; });
+  }
   function shareOf(key, res) {
     if (!isObj(res)) return null;
-    var marks = isArray(res.outcomes) ? res.outcomes : null;
-    var dealt = isNum(res.n) && res.n < C.daily.items ? res.n : undefined;
-    return onRamp(key, res) ? share(number(key), res.right, res.n, { points: res.points, max: C.daily2.max, marks: marks, archive: res.archive === 1, dealt: dealt })
-      : share(number(key), res.right, res.n, res.archive === 1 || dealt ? { archive: res.archive === 1, dealt: dealt } : undefined);
+    var skip = isArray(res.skip) ? res.skip.filter(function (i) { return isNum(i); }) : [];
+    var marks = isArray(res.outcomes) ? marksWith(res.outcomes, skip) : null;
+    var dealt = isNum(res.n) && res.n < C.daily.items ? res.n : undefined, sk = skip.length || undefined;
+    return onRamp(key, res) ? share(number(key), res.right, res.n, { points: res.points, max: C.daily2.max, marks: marks, archive: res.archive === 1, dealt: dealt, skipped: sk })
+      : share(number(key), res.right, res.n, res.archive === 1 || dealt || sk ? { archive: res.archive === 1, dealt: dealt, skipped: sk } : undefined);
+  }
+  // One line for the end card when items were skipped (v1.3; res: res.daily or a stored result), else null.
+  function skipNote(res) {
+    var k = isObj(res) ? (isArray(res.skipped) ? res.skipped.length : isArray(res.skip) ? res.skip.length : 0) : 0;
+    if (!k) return null;
+    return (k === 1 ? 'One item was skipped: it could not be shown' : k + ' items were skipped: they could not be shown') + ' (the display failed twice), so it has no mark and no points.';
   }
   // Points of a stored result: only what was written with it (item k of a ramp is worth k when right). A
   // result without points (Parallax 1.1, or another epoch's rule) has none: it is never scored again as a ramp.
@@ -324,22 +339,40 @@
     });
   }
 
-  // A stuttered or skipped item comes back (the same item: it is the same for everyone), at once. v1.3 (part 1,
-  // item 6): voided config.daily2.voids times in this session, it is skipped instead (a dead-end guard behind 1.2's
-  // nearestAt fix: an item that can never be shown would otherwise come back for ever). Nothing takes its place, so
-  // the Daily keeps the same items for everyone; it stays not answered (null: no points, never counted wrong), and
-  // the attempt ends when every other item is answered. The skip lasts for this session only: an attempt left
-  // part-way deals it again when it goes on (another device may show it).
-  function voidStep(plan, rec, step) {
-    var D = plan.daily;
-    if (!D || !step.daily) return;
+  // A stuttered or skipped item comes back (the same item: it is the same for everyone), at once, as in 1.2.
+  function voidStep(plan, rec, step) { if (plan.daily && step.daily) plan.daily.redo.push(step.daily.index); }
+
+  // v1.3 (part 1, item 6; review RV-part1-1.3 M1): which voids count toward a skip. Only those the player did not
+  // choose: a fallback item (an item the generator could not build), and a void whose stated reason is the device's
+  // own (a stutter, frames lost or late, a 3D view interrupted, an item that could not be drawn, a view's own void).
+  // A skip from the pause sheet (outcome 'skipped', as is End now and an item this device cannot show), a pause during
+  // the stimulus ('paused') and a screen turned while the item played ('turned') never count, nor does a void with no
+  // stated reason: the item comes back as in 1.2, so no player can skip a Daily item or a Climb rung on purpose.
+  // (result: what the player handed to E.modes.answer; voidReason is the player's P.voidReason.)
+  var CHOSEN = { paused: 1, turned: 1 };
+  function technical(result) {
+    if (!isObj(result)) return false;
+    if (result.fallback === true || (isObj(result.item) && result.item.fallback === true)) return true;
+    if (result.outcome === 'skipped' || result.skipped === true) return false;
+    var why = result.voidReason;
+    return typeof why === 'string' && why !== '' && !hasOwn.call(CHOSEN, why);
+  }
+  // The answer hook (E.modes.hook, after the mode's void and before the session's end is judged): a technical void of
+  // a Daily item counts; at config.daily2.voids it skips the item for this session. Nothing takes its place: the item
+  // stays not answered (null: no points, never counted wrong) and the attempt ends when every other item is answered.
+  // The skip lasts for this session only: an attempt left part-way deals the item again when it goes on (another
+  // device may show it).
+  function voidHook(plan, rec, step, result, out, now) {
+    var D = plan && plan.mode === 'daily' ? plan.daily : null;
+    if (!D || !step || !step.daily || !out || (out.outcome !== 2 && out.outcome !== 3) || !technical(result)) return;
     var i = step.daily.index, cap = isNum(C.daily2.voids) && C.daily2.voids >= 1 ? C.daily2.voids : 2;
     D.voids[i] = (D.voids[i] || 0) + 1;
-    if (D.voids[i] < cap) { D.redo.push(i); return; }
+    if (D.voids[i] < cap || answered(D, i)) return;
     D.skipped[i] = 1;
     // the skip can end the attempt: written through now (the player saves after the answer), as an answer is
-    if (D.scored && D.n && complete(D)) keep(rec, D, isNum(plan.lastAt) ? plan.lastAt : 0);
+    if (D.scored && D.n && complete(D)) keep(rec, D, isNum(now) ? now : isNum(plan.lastAt) ? plan.lastAt : 0);
   }
+  if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('answer', voidHook, { id: 'daily.voids', order: 5 });
 
   // The scored attempt is written through with each answer, as the Climb's runs are (review RV-code-1.2 M2): a tab
   // that a phone discards in the background fires no pagehide, so finish() never runs, and the attempt would be lost
@@ -366,32 +399,36 @@
   function outcomesOf(D) { return D.items.map(function (it, i) { return answered(D, i) ? D.outcomes[i] : null; }); }
   // The stored result of the scored attempt as it stands; seeds: each dealt item's own seed beside its outcome
   // (O14), so the attempt goes on by seed on any device.
+  // v1.3: the items skipped in this session after the device voided them twice (indices into the dealt items)
+  function skippedOf(D) { return D.items.map(function (it, i) { return i; }).filter(function (i) { return !!(D.skipped && D.skipped[i]) && !answered(D, i); }); }
   function keep(rec, D, now) {
     if (!isObj(rec.daily)) rec.daily = {};
     var entry = { n: D.items.length, answered: D.n, right: D.right, t: now, number: D.number, outcomes: outcomesOf(D), seeds: D.items.map(function (it) { return it.seed; }), ep: D.ep };
     if (D.ramp) entry.points = D.points;
     if (D.archive) entry.archive = 1;
     if (!complete(D)) entry.partial = true;
+    else if (skippedOf(D).length) entry.skip = skippedOf(D); // a whole attempt keeps which items were skipped (its share line marks them)
     rec.daily[D.day] = entry;
   }
 
   function finish(plan, rec, now, res) {
     var D = plan.daily;
     if (!D || !D.n) return;
-    var whole = over(plan), outs = outcomesOf(D);
+    var whole = over(plan), outs = outcomesOf(D), skip = skippedOf(D);
     if (D.scored) keep(rec, D, now);
     var shareText = null;
     if (whole) {
-      var dealt = D.items.length < C.daily.items ? D.items.length : undefined;
-      shareText = D.ramp ? share(D.number, D.right, D.items.length, { points: D.points, max: C.daily2.max, marks: outs, archive: D.archive, dealt: dealt })
-        : share(D.number, D.right, D.items.length, D.archive || dealt ? { archive: D.archive, dealt: dealt } : undefined);
+      var dealt = D.items.length < C.daily.items ? D.items.length : undefined, sk = skip.length || undefined;
+      shareText = D.ramp ? share(D.number, D.right, D.items.length, { points: D.points, max: C.daily2.max, marks: marksWith(outs, skip), archive: D.archive, dealt: dealt, skipped: sk })
+        : share(D.number, D.right, D.items.length, D.archive || dealt || sk ? { archive: D.archive, dealt: dealt, skipped: sk } : undefined);
     }
     res.daily = {
       day: D.day, number: D.number, right: D.right, n: D.items.length, answered: D.n, scored: D.scored, partial: !whole,
       outcomes: outs, share: shareText, ramp: D.ramp, archive: D.archive,
       points: D.ramp ? D.points : null, max: D.ramp ? C.daily2.max : null, worth: D.items.map(function (it) { return it.points; }),
-      // v1.3: the items skipped in this session after their voids (indices into the dealt items; they stay null)
-      skipped: D.items.map(function (it, i) { return i; }).filter(function (i) { return !!(D.skipped && D.skipped[i]) && !answered(D, i); }),
+      // v1.3: the items skipped in this session after the device voided them twice (indices into the dealt items; they
+      // stay null) and the end card's line about them (skipNote)
+      skipped: skip, skipNote: skipNote({ skipped: skip }),
     };
   }
 
@@ -403,5 +440,6 @@
     day: day, number: number, epoch: epoch, items: items, daySeeds: daySeeds, share: share, shareOf: shareOf, pointsOf: pointsOf, onRamp: onRamp, marksText: marksText,
     status: status, history: history, archive: archive, seedsOk: seedsOk, upgrade: upgrade, answeredBySeed: answeredBySeed,
     start: start, next: next, void: voidStep, answer: answer, over: over, finish: finish, pool: pool, poolFor: poolFor, nearestAt: nearestAt,
+    technical: technical, skipNote: skipNote, // v1.3: the voids that count toward a skip (the Climb reads it too); the end card's line
   };
 })(window.PX);

@@ -255,11 +255,16 @@ function testWriteThroughStore(t) {
 
 /* ============================================================ an item voided twice is skipped (v1.3) */
 
-// v1.3, part 1 item 6: a dead-end guard behind 1.2's nearestAt fix. A voided item (a stutter, a fallback item, a skip)
-// comes back at once; voided config.daily2.voids (2) times in one session it is skipped for that session: nothing takes
-// its place, it stays not answered (null: no points, never wrong) and the attempt ends when every other item is
-// answered. Results: E.modes.answer outcomes as the player reports them.
-const VOIDS = { s: { outcome: 'stutter' }, f: { fallback: true, correct: true }, k: { outcome: 'skipped' } };
+// v1.3, part 1 item 6, and review RV-part1-1.3 M1: a dead-end guard behind 1.2's nearestAt fix. A voided item comes back
+// at once; voided twice in one session by the device (a stutter, a fallback item: E.daily.technical) it is skipped for
+// that session: nothing takes its place, it stays not answered (null: no points, never wrong) and the attempt ends when
+// every other item is answered. A void the player chose (the pause sheet's Skip, a pause during the stimulus, a turned
+// screen) or one with no stated reason never counts: the item comes back as in 1.2, however often.
+// Results as the player hands them to E.modes.answer (voidReason: its P.voidReason).
+const VOIDS = {
+  s: { outcome: 'stutter', voided: true, voidReason: 'stutter' }, f: { fallback: true, correct: true }, e: { outcome: 'stutter', voided: true, voidReason: 'error' },
+  k: { outcome: 'skipped' }, p: { outcome: 'stutter', voided: true, voidReason: 'paused' }, t: { outcome: 'stutter', voided: true, voidReason: 'turned' }, n: { outcome: 'stutter', voided: true },
+};
 function runDaily(E, rec, now, script, opts = {}) {
   const plan = E.modes.start(rec, 'daily', { now, ...opts }), dealt = [];
   let i = 0;
@@ -275,27 +280,38 @@ function runDaily(E, rec, now, script, opts = {}) {
   return { plan, dealt, fin };
 }
 function testVoidGuard(t) {
-  t.section('daily: an item voided twice is skipped (v1.3 dead-end guard)');
+  t.section('daily: an item the device voids twice is skipped; a void the player chose never is (v1.3 dead-end guard)');
   const PX = mk(t), E = PX.engine, D = E.daily, day = '2026-11-28', now = at(day, 10), its = D.items(day), seeds = its.map((x) => x.seed);
-  t.eq(E.config.daily2.voids, 2, 'the cap is two voids per item and session (config.daily2.voids)');
+  t.eq(E.config.daily2.voids, 2, 'the cap is two device voids per item and session (config.daily2.voids)');
+  t.ok(['s', 'f', 'e'].every((k) => D.technical(VOIDS[k])) && ['k', 'p', 't', 'n'].every((k) => !D.technical(VOIDS[k])) && !D.technical(null),
+    'counted: a stutter, a fallback item, an item that could not be drawn; not counted: the pause sheet\'s Skip, a pause, a turned screen, a void with no reason');
   // item 3 (index 2): a stutter, then a fallback item; every other item right
   const rec = newRecord(PX, T0), r1 = runDaily(E, rec, now, [1, 1, 's', 'f']);
   const order = r1.dealt.map((x) => x.seed);
   t.eq(order.slice(0, 4), [seeds[0], seeds[1], seeds[2], seeds[2]], 'a voided item comes back at once, the same item');
-  t.eq(order.slice(4), seeds.slice(3), 'voided twice, it is not dealt again: the run goes on with the next items, and nothing takes its place');
+  t.eq(order.slice(4), seeds.slice(3), 'voided twice by the device, it is not dealt again: the run goes on with the next items, and nothing takes its place');
   const e = rec.daily[day];
-  t.ok(e && !e.partial && e.outcomes[2] === null && e.answered === 7 && e.right === 7 && e.n === 8, 'the attempt ends when every other item is answered; the skipped item stays not answered (null)');
+  t.ok(e && !e.partial && e.outcomes[2] === null && e.answered === 7 && e.right === 7 && e.n === 8 && JSON.stringify(e.skip) === '[2]', 'the attempt ends when every other item is answered; the skipped item stays not answered (null) and the result keeps which (skip: [2])');
   t.eq(e.points, 36 - 3, 'its points are not counted (item 3 is worth 3)');
   t.ok(D.seedsOk(day, e) && JSON.stringify(e.seeds) === JSON.stringify(seeds), 'the stored result still names all eight items by their seeds');
   t.ok(r1.fin.daily && r1.fin.daily.partial === false && JSON.stringify(r1.fin.daily.skipped) === '[2]' && r1.fin.daily.outcomes[2] === null, 'the summary lists the skipped item (index 2) and draws it as not answered');
-  t.ok(/· ✓✓·✓✓✓✓✓ ·/.test(r1.fin.daily.share), 'the share line marks it with a dot: ' + r1.fin.daily.share);
+  t.ok(/ · ✓✓–✓✓✓✓✓ · 1 item skipped · https:\/\/discord\.gg\/chmr$/.test(r1.fin.daily.share), 'the share line marks it (–) and says so: ' + r1.fin.daily.share);
+  t.eq(D.shareOf(day, e), r1.fin.daily.share, 'the stored result gives the same share line');
+  t.ok(/^One item was skipped: it could not be shown/.test(r1.fin.daily.skipNote || '') && D.skipNote(e) === r1.fin.daily.skipNote && D.skipNote({ skipped: [] }) === null, 'the end card\'s line: ' + r1.fin.daily.skipNote);
   t.ok(D.status(rec, now + 200).done, 'the scored attempt is spent');
-  // voids count per item: two items voided once each both come back; a skip by the player counts as a void
-  const r2rec = newRecord(PX, T0), r2 = runDaily(E, r2rec, now, ['s', 1, 'k', 0]);
-  t.eq(r2.dealt.map((x) => x.seed).slice(0, 4), [seeds[0], seeds[0], seeds[1], seeds[1]], 'each item has its own count (one void each: both come back)');
-  t.ok(!r2rec.daily[day].partial && r2rec.daily[day].answered === 8, 'and both are answered in the end');
-  const r3rec = newRecord(PX, T0), r3 = runDaily(E, r3rec, now, [1, 'k', 'k']);
-  t.ok(r3rec.daily[day].outcomes[1] === null && r3rec.daily[day].answered === 7 && r3.dealt.filter((x) => x.seed === seeds[1]).length === 2, 'two skips of one item by the player skip it too');
+  // voids count per item: two items voided once each by the device both come back
+  const r2rec = newRecord(PX, T0), r2 = runDaily(E, r2rec, now, ['s', 1, 'e', 0]);
+  t.eq(r2.dealt.map((x) => x.seed).slice(0, 4), [seeds[0], seeds[0], seeds[1], seeds[1]], 'each item has its own count (one device void each: both come back)');
+  t.ok(!r2rec.daily[day].partial && r2rec.daily[day].answered === 8 && r2rec.daily[day].skip === undefined, 'and both are answered in the end');
+  // the player cannot skip an item on purpose: the pause sheet's Skip, a pause during the stimulus, a turned screen or a
+  // void with no stated reason bring it back as in 1.2, however often
+  for (const [k, what] of [['k', 'the pause sheet\'s Skip'], ['p', 'a pause during the stimulus'], ['t', 'a turned screen'], ['n', 'a void with no stated reason']]) {
+    const rk = newRecord(PX, T0), rr = runDaily(E, rk, now, [1, k, k, k, 1]);
+    t.ok(rr.dealt.filter((x) => x.seed === seeds[1]).length === 4 && rk.daily[day].outcomes[1] === 1 && rk.daily[day].answered === 8 && rk.daily[day].skip === undefined && !rr.fin.daily.skipped.length,
+      what + ' three times: the item comes back each time and is answered (never skipped)');
+  }
+  const rm = newRecord(PX, T0), rmx = runDaily(E, rm, now, ['s', 'k', 'p', 1]);
+  t.ok(rmx.dealt.filter((x) => x.seed === seeds[0]).length === 4 && rm.daily[day].outcomes[0] === 1, 'one device void and two the player chose count as one: the item comes back and is answered');
   // the same items for everyone: a player whose item is skipped sees no other item than a player without voids
   const r4rec = newRecord(PX, T0), r4 = runDaily(E, r4rec, now, []);
   t.eq([...new Set(r1.dealt.map((x) => x.seed))].sort(), r4.dealt.map((x) => x.seed).sort(), 'every item dealt is one of the date\'s eight, as for a player without voids');
@@ -303,10 +319,10 @@ function testVoidGuard(t) {
   const r5rec = newRecord(PX, T0);
   runDaily(E, r5rec, now, [1, 's', 's', 1, 'end']);
   const e5 = r5rec.daily[day];
-  t.ok(e5 && e5.partial && e5.answered === 2 && e5.outcomes[1] === null, 'left part-way after the skip: kept part-way, the skipped item not answered');
+  t.ok(e5 && e5.partial && e5.answered === 2 && e5.outcomes[1] === null && e5.skip === undefined, 'left part-way after the skip: kept part-way, the skipped item not answered (a part-way result keeps no skip)');
   const r5b = runDaily(E, r5rec, now + 3600e3, [1]);
   t.ok(r5b.plan.daily.resumed && r5b.dealt[0].seed === seeds[1] && !r5rec.daily[day].partial && r5rec.daily[day].answered === 8, 'opened again, it deals the skipped item first and finishes all eight');
-  // every item voided twice: the session ends, nothing is stored, and today's attempt stays open
+  // every item voided twice by the device: the session ends, nothing is stored, and today's attempt stays open
   const r6rec = newRecord(PX, T0), r6 = runDaily(E, r6rec, now, Array(16).fill('s'));
   t.ok(r6.dealt.length === 16 && !r6rec.daily[day] && !r6.fin.daily && !D.status(r6rec, now + 200).done, 'a device that voids every item twice ends the session after 16 items; nothing is stored and the attempt stays open');
   // the skip that ends the attempt writes it through (before finish(): a discarded tab keeps it)
@@ -314,9 +330,9 @@ function testVoidGuard(t) {
   for (let i = 0; i < 9; i++) {
     const s = E.modes.next(p7, r7rec, now + i);
     if (s.done) break;
-    E.modes.answer(p7, r7rec, s, s.daily.index === 7 ? { outcome: 'stutter' } : { correct: true, rt: 1000 }, now + i);
+    E.modes.answer(p7, r7rec, s, s.daily.index === 7 ? VOIDS.s : { correct: true, rt: 1000 }, now + i);
   }
-  t.ok(r7rec.daily[day] && !r7rec.daily[day].partial && r7rec.daily[day].answered === 7 && E.daily.over(p7), 'when the skip of the last item ends the attempt, the stored result is whole before finish()');
+  t.ok(r7rec.daily[day] && !r7rec.daily[day].partial && r7rec.daily[day].answered === 7 && JSON.stringify(r7rec.daily[day].skip) === '[7]' && E.daily.over(p7), 'when the skip of the last item ends the attempt, the stored result is whole before finish()');
   // a practice round keeps the guard and stores nothing
   const before = JSON.stringify(rec.daily[day]), r8 = runDaily(E, rec, now + 7200e3, ['s', 's']);
   t.ok(!r8.plan.daily.scored && r8.dealt.length === 9 && r8.dealt[2].seed === seeds[1] && JSON.stringify(rec.daily[day]) === before, 'a practice round skips the same way and stores nothing');

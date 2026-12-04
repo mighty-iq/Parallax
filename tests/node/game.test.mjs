@@ -354,13 +354,16 @@ function testClimb(t) {
   t.ok(rs.fin.climb.newPb, '… and a personal best');
 }
 
-// v1.3, part 1 item 6: a dead-end guard behind 1.2's nearestAt fix. A voided item comes back unchanged; voided
-// config.game.climb.voids (2) times in one run, its rung is skipped: the run goes on at the next rung, the skipped one
-// neither cleared (no height) nor notched (no miss); no other item takes its place.
+// v1.3, part 1 item 6, and review RV-part1-1.3 M1: a dead-end guard behind 1.2's nearestAt fix. A voided item comes back
+// unchanged; voided config.game.climb.voids (2) times in one run by the device (a stutter, a fallback item:
+// E.daily.technical), its rung is skipped: the run goes on at the next rung, the skipped one neither cleared (no
+// height) nor notched (no miss); no other item takes its place. A void the player chose (the pause sheet's Skip, a pause
+// during the stimulus, a turned screen) never counts: the item comes back as in 1.2, so no rung is skipped on purpose.
 function climbScript(PX, rec, now, script, opts = {}) {
   const E = PX.engine, plan = E.modes.start(rec, 'climb', { now, ...opts }), steps = [];
-  const R = { s: { outcome: 'stutter' }, f: { fallback: true, correct: true }, k: { outcome: 'skipped' } };
-  for (let g = 0, i = 0; g < 60 && i < script.length; g++) {
+  const R = { s: { outcome: 'stutter', voided: true, voidReason: 'stutter' }, f: { fallback: true, correct: true },
+    k: { outcome: 'skipped' }, p: { outcome: 'stutter', voided: true, voidReason: 'paused' }, t: { outcome: 'stutter', voided: true, voidReason: 'turned' } };
+  for (let g = 0, i = 0; g < 80 && i < script.length; g++) {
     const s = E.modes.next(plan, rec, now + g);
     if (s.done) break;
     steps.push(s);
@@ -370,13 +373,13 @@ function climbScript(PX, rec, now, script, opts = {}) {
   return { plan, steps, fin: E.modes.finish(plan, rec, now + 100, { activeMs: 60000 }) };
 }
 function testClimbVoids(t) {
-  t.section('the Climb skips a rung whose item is voided twice (v1.3 dead-end guard)');
+  t.section('the Climb skips a rung whose item the device voids twice; never one the player skips (v1.3 dead-end guard)');
   const PX = mk(t), E = PX.engine, K = E.climb, wk = K.week(T0), G = E.record.repair('game');
-  t.eq(E.config.game.climb.voids, 2, 'the cap is two voids per item and run (config.game.climb.voids)');
-  // right, right, then rung 3's item voided twice (a stutter, then a fallback item), right on rung 4; left there
+  t.eq(E.config.game.climb.voids, 2, 'the cap is two device voids per item and run (config.game.climb.voids)');
+  // right, right, then rung 3's item voided twice by the device (a stutter, then a fallback item), right on rung 4; left there
   const rec = newRecord(PX, T0), r1 = climbScript(PX, rec, T0, [1, 1, 's', 'f', 1]);
   const seeds = r1.steps.map((s) => s.seed), it3 = K.item(wk, 'A', 3, 0), it4 = K.item(wk, 'A', 4, 0);
-  t.ok(seeds[2] === it3.seed && seeds[3] === it3.seed && seeds[4] === it4.seed && r1.steps[4].climb.rung === 4, 'the voided item comes back unchanged once; voided twice, the run goes on at rung 4 with rung 4\'s own item');
+  t.ok(seeds[2] === it3.seed && seeds[3] === it3.seed && seeds[4] === it4.seed && r1.steps[4].climb.rung === 4, 'the voided item comes back unchanged once; voided twice by the device, the run goes on at rung 4 with rung 4\'s own item');
   const c1 = r1.fin.climb;
   t.eq([c1.height, c1.misses, c1.notches, c1.skipped, c1.nextRung, c1.partial], [3, 0, [], [3], 5, true], 'height counts the rungs cleared (3); the skipped rung adds no height and no notch; the run goes on at rung 5');
   const e1 = rec.game.climb.w[wk].A;
@@ -386,12 +389,21 @@ function testClimbVoids(t) {
   const r2 = climbScript(PX, rec, T0 + 3600e3, [1, 0, 0]);
   t.ok(r2.plan.climb.resumed && r2.steps[0].climb.rung === 5 && r2.steps[0].seed === K.item(wk, 'A', 5, 0).seed, 'opened again, the run goes on at rung 5');
   t.eq([r2.fin.climb.height, r2.fin.climb.skipped, r2.fin.climb.complete, r2.fin.climb.notches], [4, [3], true, [6, 6]], 'and ends at height 4 after two misses at rung 6, the skip kept');
-  // a miss, then the next item of the same rung voided twice: the rung is skipped with its miss kept
+  // a miss, then the next item of the same rung voided twice by the device: the rung is skipped with its miss kept
   const rec2 = newRecord(PX, T0), r3 = climbScript(PX, rec2, T0, [0, 's', 's', 1]);
   t.ok(r3.steps[1].seed === K.item(wk, 'A', 1, 1).seed && r3.steps[3].climb.rung === 2 && r3.steps[3].climb.misses === 1, 'after a miss the rung\'s next item voided twice: the run goes on at rung 2 with its one miss');
   t.eq([r3.fin.climb.height, r3.fin.climb.notches, r3.fin.climb.skipped], [1, [1], [1]], 'the notch stays where it was; rung 1 is skipped');
-  // skips by the player count as voids, and the last rung skipped ends the run: height 19, no Summit
-  const rec3 = newRecord(PX, T0), r4 = climbScript(PX, rec3, T0, Array(19).fill(1).concat(['k', 'k']));
+  // the review's case (RV-part1-1.3 M1): a player who would miss rungs 2 and 4 skips each twice from the pause sheet
+  // (or pauses twice during the stimulus): the item comes back every time, so the misses still end the run at height 3
+  for (const [k, what] of [['k', 'the pause sheet\'s Skip'], ['p', 'a pause during the stimulus'], ['t', 'a turned screen']]) {
+    const rk = newRecord(PX, T0), rr = climbScript(PX, rk, T0, [1, k, k, 0, 1, k, k, 0]);
+    const c = rr.fin.climb, same = rr.steps.slice(1, 4).every((s) => s.seed === K.item(wk, 'A', 2, 0).seed) && rr.steps.slice(5, 8).every((s) => s.seed === K.item(wk, 'A', 3, 1).seed);
+    t.ok(same && c.complete && c.height === 2 && c.misses === 2 && c.skipped.length === 0 && JSON.stringify(c.notches) === '[2,3]', what + ' twice on a rung: the same item comes back each time, nothing is skipped, and two misses end the run (height ' + c.height + ')');
+  }
+  const rmx = climbScript(PX, newRecord(PX, T0), T0, ['s', 'k', 'p', 1]);
+  t.ok(rmx.steps.slice(0, 4).every((s) => s.seed === K.item(wk, 'A', 1, 0).seed) && rmx.fin.climb.height === 1 && rmx.fin.climb.skipped.length === 0, 'one device void and two the player chose count as one: the item comes back and is answered');
+  // the last rung voided twice by the device ends the run: height 19, no Summit
+  const rec3 = newRecord(PX, T0), r4 = climbScript(PX, rec3, T0, Array(19).fill(1).concat(['s', 's']));
   t.ok(r4.fin.climb.complete && r4.fin.climb.height === 19 && !r4.fin.climb.summit && r4.fin.climb.nextRung === 21 && !rec3.game.climb.w[wk].A.p, 'rung 20 skipped ends the run at height 19: no Summit (the Summit needs every rung cleared)');
   t.ok(!r4.fin.achievements.some((a) => a.id === 'summit'), 'and no Summit achievement');
   // the same items as a run without voids: nothing replaces a skipped item
