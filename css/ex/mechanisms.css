@@ -90,3 +90,7 @@ html[data-hx-state="paused"] .ex-mechanisms .pr-timer-fill,
   .ex-mechanisms .px-choices[style*="--px-cols:2"]:has(> .px-choice:nth-child(5)) { --px-cols: 5 !important; }
   .ex-mechanisms .mx-svg { max-height: calc(100vh - 29rem); }
 }
+
+/* v1.3: a label that cannot stand beside its part (a crowded mechanism) is joined to its wheel's rim by a thin line */
+.ex-mechanisms .mx-leader { stroke: var(--ink-2, #454B52); stroke-width: 0.3; fill: none; }
+.ex-mechanisms .mx-leader-dot { fill: var(--ink-2, #454B52); }

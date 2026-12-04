@@ -176,12 +176,13 @@
     return [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0 + 3, y1 - y0 + 3];
   }
   // Labels keep about 13 px on screen whatever the drawing's scale (st.fs drawing units; phones: no text under 13 px).
-  function label(x, y, text, cls) {
+  function label(x, y, text, cls, leader) {
     var fs = st.fs, g = S.el('g', { class: 'mx-label ' + (cls || '') });
     var w = text.length * fs * 0.64 + fs * 0.9, hh = fs * 1.55;
     var vb = st.vb;
     x = U.clamp(x, vb[0] + w / 2 + 1, vb[0] + vb[2] - w / 2 - 1);
     y = U.clamp(y, vb[1] + hh / 2 + 1, vb[1] + vb[3] - hh / 2 - 1);
+    if (leader) { g.appendChild(S.el('line', { class: 'mx-leader', x1: leader[0], y1: leader[1], x2: leader[2], y2: leader[3] })); g.appendChild(S.el('circle', { class: 'mx-leader-dot', cx: leader[2], cy: leader[3], r: 0.9 })); }
     g.appendChild(S.el('rect', { x: x - w / 2, y: y - hh / 2, width: w, height: hh, rx: 1 }));
     g.appendChild(S.text(x, y + fs * 0.05, text, { 'font-size': U.round(fs, 2) }));
     return g;
@@ -189,7 +190,7 @@
   // Where a label goes: above the wheel, or below it near the top edge.
   // Where a label goes: of eight spots around the wheel, the one that covers the least of other
   // wheels and never a mesh contact point, a belt run or the rope (they decide the answer).
-  function labelSpot(item, ax, r, text, avoid) {
+  function labelSpot(item, ax, r, text, avoid, discs) {
     var m = st.model, fs = st.fs, w = text.length * fs * 0.64 + fs * 0.9, hh = fs * 1.55, vb = st.vb;
     var contacts = (m.res.meshes || []).map(function (mm) {
       var A = m.wheels[mm[0]], B = m.wheels[mm[1]], ca = m.axles[A.axle], cb = m.axles[B.axle], d = Math.hypot(cb.x - ca.x, cb.y - ca.y);
@@ -203,23 +204,55 @@
     if (item.rope) { var dw = m.wheels[item.rope.wheel], ta = m.axles[dw.axle]; segs.push([item.rope.weight[0], ta.y, item.rope.weight[0], item.rope.weight[1]]); }
     function rectDist(x, y, px, py) { var dx = Math.max(Math.abs(px - x) - w / 2, 0), dy = Math.max(Math.abs(py - y) - hh / 2, 0); return Math.hypot(dx, dy); }
     function segHits(x, y, sg) {
-      for (var t = 0; t <= 1.0001; t += 0.1) if (rectDist(x, y, sg[0] + (sg[2] - sg[0]) * t, sg[1] + (sg[3] - sg[1]) * t) < 0.6) return true;
+      var n = Math.max(10, Math.ceil(Math.hypot(sg[2] - sg[0], sg[3] - sg[1]) / 0.8));
+      for (var j = 0; j <= n; j++) { var t = j / n; if (rectDist(x, y, sg[0] + (sg[2] - sg[0]) * t, sg[1] + (sg[3] - sg[1]) * t) < 0.6) return true; }
       return false;
     }
-    var best = null, bestCost = Infinity, off = r + TOOTH + fs * 0.4;
-    [[0, -1], [0, 1], [1, 0], [-1, 0], [0.75, -0.75], [-0.75, -0.75], [0.75, 0.75], [-0.75, 0.75]].forEach(function (dv, k) {
-      var x = ax.x + dv[0] * (off + w / 2), y = ax.y + dv[1] * (off + hh / 2), cost = k * 0.01;
-      if (x - w / 2 < vb[0] || x + w / 2 > vb[0] + vb[2] || y - hh / 2 < vb[1] || y + hh / 2 > vb[1] + vb[3]) cost += 40;
-      item.wheels.forEach(function (ww) {
-        var c = m.axles[ww.axle], dd = rectDist(x, y, c.x, c.y);
-        if (dd < ww.r + TOOTH + 0.5) cost += (ww.r + TOOTH + 0.5 - dd);
+    // v1.3 (review, fresh-player run): a label stands against the part it names and never over another part. Sixteen
+    // directions at five distances from its own wheel; a spot over another wheel, the marked ring, a mesh point, a belt run,
+    // the rope, the arrow or another label costs 1000 or more; among clear spots the nearest to its own wheel wins, and a
+    // spot nearer to another wheel than to its own costs extra.
+    var best = null, bestCost = Infinity, off0 = r + TOOTH + fs * 0.3, own = function (c) { return Math.abs(c.x - ax.x) < 0.01 && Math.abs(c.y - ax.y) < 0.01; };
+    var ay0 = ax.y;
+    for (var pass = 0; pass < 2 && bestCost >= 1000; pass++) {
+    var nd = pass ? 48 : 16, dirs = [], sk = pass ? 0.4 : 1;
+    for (var di = 0; di < nd; di++) dirs.push([Math.cos(-Math.PI / 2 + di * 2 * Math.PI / nd), Math.sin(-Math.PI / 2 + di * 2 * Math.PI / nd)]);
+    for (var step = -3; step < (pass ? 24 : 9); step += sk) {
+      dirs.forEach(function (dv, k) {
+        var off = off0 + step * fs * 0.9, x = ax.x + dv[0] * (off + w / 2 * Math.abs(dv[0])), y = ax.y + dv[1] * (off + hh / 2 * Math.abs(dv[1]));
+        var cost = Math.abs(step) * 3 + k * 0.01, own0 = rectDist(x, y, ax.x, ax.y) - (r + TOOTH), near = Infinity;
+        if (x - w / 2 < vb[0] + 1 || x + w / 2 > vb[0] + vb[2] - 1 || y - hh / 2 < vb[1] + 1 || y + hh / 2 > vb[1] + vb[3] - 1) cost += 5000;
+        // over its own wheel is allowed (it is still its own part), but never over the axle pin and the spokes' hub
+        if (rectDist(x, y, ax.x, ax.y) < 2.2) cost += 1000;
+        else if (own0 < 0.2) cost += 25 + (0.2 - own0) * 2;
+        cost += Math.max(0, own0);
+        item.wheels.forEach(function (ww) {
+          var c = m.axles[ww.axle];
+          if (own(c)) return;
+          var dd = rectDist(x, y, c.x, c.y) - (ww.r + TOOTH);
+          if (dd < 0.5) cost += 1000 + (0.5 - dd) * 50;
+          near = Math.min(near, dd);
+        });
+        (discs || []).forEach(function (d) { var dd = rectDist(x, y, d[0], d[1]) - d[2]; if (dd < 0.5) cost += 1000 + (0.5 - dd) * 50; near = Math.min(near, dd); });
+        // far from its wheel, or nearer another: a thin leader joins it to its own wheel's rim, and the cost is its crossings
+        var leader = null;
+        if (near < own0 + 0.5 || own0 > fs * 1.3) {
+          var qx = Math.max(x - w / 2, Math.min(ax.x, x + w / 2)), qy = Math.max(y - hh / 2, Math.min(ay0, y + hh / 2)), ld = Math.hypot(qx - ax.x, qy - ax.y) || 1, Rr = r + TOOTH - 0.4;
+          leader = [qx, qy, ax.x + (qx - ax.x) / ld * Rr, ay0 + (qy - ay0) / ld * Rr];
+          cost += 12 + ld * 0.15;
+          for (var tt = 0.05; tt < 0.95; tt += 0.1) {
+            var lx = leader[0] + (leader[2] - leader[0]) * tt, ly = leader[1] + (leader[3] - leader[1]) * tt;
+            item.wheels.forEach(function (ww) { var c = m.axles[ww.axle]; if (!own(c) && Math.hypot(lx - c.x, ly - c.y) < ww.r + TOOTH) cost += 25; });
+          }
+        }
+        contacts.forEach(function (c) { if (rectDist(x, y, c[0], c[1]) < 1.5) cost += 1000; });
+        segs.forEach(function (sg) { if (segHits(x, y, sg)) cost += 1000; });
+        (avoid || []).forEach(function (o) { if (Math.abs(o[0] - x) < (o[2] + w) / 2 + fs * 0.5 && Math.abs(o[1] - y) < (o[3] + hh) / 2 + fs * 0.5) cost += 1000; });
+        if (cost < bestCost) { bestCost = cost; best = [x, y, w, hh, leader]; }
       });
-      contacts.forEach(function (c) { if (rectDist(x, y, c[0], c[1]) < 1.5) cost += 100; });
-      segs.forEach(function (sg) { if (segHits(x, y, sg)) cost += 30; });
-      // other labels and the driver's arrow, with a gap of half a letter
-      (avoid || []).forEach(function (o) { if (Math.abs(o[0] - x) < (o[2] + w) / 2 + fs * 0.5 && Math.abs(o[1] - y) < (o[3] + hh) / 2 + fs * 0.5) cost += 60; });
-      if (cost < bestCost) { bestCost = cost; best = [x, y, w, hh]; }
-    });
+    }
+    }
+    st.labelCost = st.labelCost || {}; st.labelCost[text] = bestCost;
     return best;
   }
 
@@ -243,26 +276,26 @@
 
   // The mechanism's bounding box with room for labels, at least 96 × 64 units (small mechanisms are
   // drawn larger, filling more of the stage), inside the canvas.
-  function viewBoxOf(item, m) {
+  function viewBoxOf(item, m, extra) {
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     item.wheels.forEach(function (w) {
       var a = m.axles[w.axle], r = w.r + TOOTH;
       x0 = Math.min(x0, a.x - r); x1 = Math.max(x1, a.x + r); y0 = Math.min(y0, a.y - r); y1 = Math.max(y1, a.y + r);
     });
     if (item.rope) { var wt = item.rope.weight; x0 = Math.min(x0, wt[0] - wt[2] / 2 - 26); x1 = Math.max(x1, wt[0] + wt[2] / 2 + 26); y1 = Math.max(y1, wt[1] + wt[3]); }
-    var pad = 9;
+    var pad = 9 + (extra || 0);
     x0 -= pad; y0 -= pad + 4; x1 += pad; y1 += pad;
     var w = Math.max(96, x1 - x0), hh = Math.max(64, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     w = Math.min(item.W, Math.max(w, hh * 1.25)); hh = Math.min(item.H, hh);
     var vx = U.clamp(cx - w / 2, 0, item.W - w), vy = U.clamp(cy - hh / 2, 0, item.H - hh);
     return [vx, vy, w, hh];
   }
-  function drawItem(item) {
+  function drawItem(item, extra) {
     var m = st.model, svg = st.svg;
     PX.ui.clear(svg);
     // Show the part of the canvas the mechanism uses (geometry unchanged), then size labels to
     // about 13 CSS px from the laid-out stage (ready phase).
-    st.vb = viewBoxOf(item, m);
+    st.vb = viewBoxOf(item, m, extra);
     svg.setAttribute('viewBox', st.vb.map(function (v) { return U.round(v, 2); }).join(' '));
     var box = svg.getBoundingClientRect(), px = box.width && box.height ? Math.min(box.width / st.vb[2], box.height / st.vb[3]) : 3;
     st.fs = U.clamp(13 / px, 2, 11); // up to 11 units: a small drawing (phone held sideways, about 1.2 px per unit) keeps 13 px labels
@@ -335,14 +368,17 @@
     // The weight's label first (beside the weight), then DRIVER and MARKED/DRUM keep clear of it
     // and of each other: no two labels ever overlap.
     var lw = item.rope ? weightSpot(item) : null, keep = lw ? [aBox, lw] : [aBox];
-    var ls = labelSpot(item, dax, dr, 'DRIVER', keep), lt = labelSpot(item, tax2, tr, tname, keep.concat([ls]));
-    st.labels = { driver: label(ls[0], ls[1], 'DRIVER', 'mx-label--driver'), marked: label(lt[0], lt[1], tname, 'mx-label--marked') };
+    st.labelCost = {};
+    var ls = labelSpot(item, dax, dr, 'DRIVER', keep, [[tax2.x, tax2.y, tr + TOOTH + 1.6]]), lt = labelSpot(item, tax2, tr, tname, keep.concat([ls]), [[dax.x, dax.y, dr + TOOTH]]);
+    st.labels = { driver: label(ls[0], ls[1], 'DRIVER', 'mx-label--driver', ls[4]), marked: label(lt[0], lt[1], tname, 'mx-label--marked', lt[4]) };
     marks.appendChild(st.labels.driver);
     marks.appendChild(st.labels.marked);
     if (lw) {
       st.labels.weight = label(lw[0], lw[1], 'WEIGHT', 'mx-label--weight');
       marks.appendChild(st.labels.weight);
     }
+    // no clear spot for a label at this margin (a crowded mechanism): draw again with more room round it
+    if ((extra || 0) < 60 && Object.keys(st.labelCost || {}).some(function (k) { return st.labelCost[k] >= 1000; })) return drawItem(item, (extra || 0) + 10);
     [back, frontL, top, marks].forEach(function (g) { svg.appendChild(g); });
     st.hl = S.el('g', { class: 'mx-highlights' });
     svg.appendChild(st.hl);
@@ -618,5 +654,17 @@
     // for tests: the steps show me would play, and the tooth phases
     steps: function (item, slow) { return st && st.item === item ? solutionSteps(item, !!slow) : []; },
     model: function () { return st ? st.model : null; },
+    // for tests (v1.3): where the labels stand, the other parts' discs, belt runs and the rope, in drawing units, with each label's placement cost (1000 or more: no clear spot)
+    labelGeometry: function () {
+      if (!st || !st.item) return null;
+      var item = st.item, m = st.model, out = { labels: {}, cost: st.labelCost || {}, wheels: [], segs: [], ring: null, driver: item.driver.axle, target: item.target, fs: st.fs, vb: st.vb };
+      out.leaders = {};
+      Object.keys(st.labels).forEach(function (k) { var ln = st.labels[k].querySelector('line.mx-leader'); if (ln) out.leaders[k] = [+ln.getAttribute('x1'), +ln.getAttribute('y1'), +ln.getAttribute('x2'), +ln.getAttribute('y2')]; });
+      Object.keys(st.labels).forEach(function (k) { var r = st.labels[k].querySelector('rect'); out.labels[k] = [+r.getAttribute('x'), +r.getAttribute('y'), +r.getAttribute('width'), +r.getAttribute('height')]; });
+      item.wheels.forEach(function (w) { var a = m.axles[w.axle]; out.wheels.push({ axle: w.axle, x: a.x, y: a.y, R: w.r + TOOTH }); });
+      item.belts.forEach(function (b) { var A = m.wheels[b.a], B = m.wheels[b.b], pa = m.axles[A.axle], pb = m.axles[B.axle]; lib.beltRuns(pa.x, pa.y, A.r, pb.x, pb.y, B.r, b.crossed).forEach(function (rr) { out.segs.push(rr); }); });
+      if (item.rope) { var dw = m.wheels[item.rope.wheel], ta = m.axles[dw.axle]; out.segs.push([item.rope.weight[0], ta.y, item.rope.weight[0], item.rope.weight[1]]); out.weight = item.rope.weight; }
+      return out;
+    },
   });
 })(window.PX);

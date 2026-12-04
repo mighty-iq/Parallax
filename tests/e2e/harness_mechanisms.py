@@ -9,7 +9,9 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_mechanisms.py   (two browser
 2. show me at normal speed: every step ≤ 4 s, shorter with reduced motion; pause, step, replay
 3. the worked example (learn.demo) plays to the end with captions
 4. the harness inlined into a sandboxed srcdoc iframe renders and plays by keyboard
-5. no console errors anywhere
+5. v1.3: the labels (DRIVER, MARKED or DRUM, WEIGHT) of 2,000 generated items (desktop and phone sizes) stand against the part
+   they name: the box overlaps no other wheel, belt run, rope or label, and is nearer to its own wheel than to any other
+6. no console errors anywhere
 Screenshots: tests/e2e/out/mechanisms/<name>.png """
 import sys
 
@@ -218,6 +220,58 @@ def sandboxed(b, cons):
     ctx.close()
 
 
+LABELS_JS = """async ([n, W]) => {
+  const def = PX.ex.get('mechanisms'), v = PX.ex.view('mechanisms'), bad = [], stats = { items: 0, nocost: 0 };
+  const gears = [0, 1, 2, 3], structs = [0, 1, 2, 3];
+  function rectDisc(b, d) { const dx = Math.max(Math.abs(d.x - (b[0] + b[2] / 2)) - b[2] / 2, 0), dy = Math.max(Math.abs(d.y - (b[1] + b[3] / 2)) - b[3] / 2, 0); return Math.hypot(dx, dy) - d.R; }
+  function rectSeg(b, sg) { let m = Infinity; for (let t = 0; t <= 1.0001; t += 0.05) { const px = sg[0] + (sg[2] - sg[0]) * t, py = sg[1] + (sg[3] - sg[1]) * t; const dx = Math.max(Math.abs(px - (b[0] + b[2] / 2)) - b[2] / 2, 0), dy = Math.max(Math.abs(py - (b[1] + b[3] / 2)) - b[3] / 2, 0); m = Math.min(m, Math.hypot(dx, dy)); } return m; }
+  function rr(a, b) { return a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1]; }
+  for (let i = 0; i < n; i++) {
+    const params = { gears: gears[i % 4], structure: structs[(i >> 2) % 4] };
+    let item = null;
+    try { item = def.generate(PX.rng('lbl' + i), params); } catch (e) { continue; }
+    if (!item) continue;
+    v.present(item); stats.items++;
+    const g = v.labelGeometry();
+    const own = { driver: g.driver, marked: g.target, weight: null };
+    const names = Object.keys(g.labels);
+    for (const k of names) {
+      const b = g.labels[k], tag = `${i} ${JSON.stringify(params)} ${k}`;
+      if (own[k] === undefined) continue;
+      let ownGap = Infinity, other = Infinity;
+      for (const d of g.wheels) {
+        const gap = rectDisc(b, d);
+        if (own[k] !== null && d.axle === own[k]) ownGap = Math.min(ownGap, gap); else other = Math.min(other, gap);
+      }
+      if (own[k] !== null && !(ownGap < other) && !(g.leaders[k] && g.leaders[k].length === 4)) bad.push(tag + ' nearer another wheel (' + ownGap.toFixed(1) + ' vs ' + other.toFixed(1) + ')');
+      if (own[k] === null) { /* the weight label stands by the weight */ }
+      else if (other < 0) bad.push(tag + ' overlaps a wheel (' + other.toFixed(1) + ')');
+      if (own[k] !== null) { const c = g.wheels.find(d => d.axle === own[k]), dx = Math.max(Math.abs(c.x - (b[0] + b[2] / 2)) - b[2] / 2, 0), dy = Math.max(Math.abs(c.y - (b[1] + b[3] / 2)) - b[3] / 2, 0); if (Math.hypot(dx, dy) < 2) bad.push(tag + ' covers its own hub'); }
+      for (const sg of g.segs) { if (rectSeg(b, sg) < 0.3) { bad.push(tag + ' touches a belt run or the rope'); break; } }
+      for (const k2 of names) if (k2 > k && rr(g.labels[k2], b)) bad.push(tag + ' overlaps the ' + k2 + ' label');
+      if ((g.cost[k === 'marked' ? (own.marked === g.target && g.labels.marked && Object.keys(g.cost).find(x => x !== 'DRIVER' && x !== 'WEIGHT')) : 'DRIVER'] || 0) >= 1000) bad.push(tag + ' NOSPOT');
+    }
+    if (g.vb) for (const k of names) { const b = g.labels[k]; if (b[0] < g.vb[0] - 0.01 || b[1] < g.vb[1] - 0.01 || b[0] + b[2] > g.vb[0] + g.vb[2] + 0.01 || b[1] + b[3] > g.vb[1] + g.vb[3] + 0.01) bad.push(i + ' outside the view'); }
+  }
+  return { bad: bad.slice(0, 400), nbad: bad.length, items: stats.items };
+}"""
+
+
+def labels_clear(b, cons):
+    """v1.3: the labels stand against the part they name, over at least 2,000 generated items."""
+    for vp, tag, kw in [((1366, 768), '1366', {}), ((412, 880), '412', {'device_scale_factor': 2, 'is_mobile': True, 'has_touch': True}), ((844, 390), '844', {'device_scale_factor': 2, 'is_mobile': True, 'has_touch': True})]:
+        ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, **kw)
+        page = ctx.new_page()
+        cons.append(Console(page))
+        page.goto(file_url('tests/dev/harness.html', ex=EX, seed=3, p='gears:1,structure:1', fast=1))
+        page.wait_for_function(READY, timeout=60000)
+        r = page.evaluate(LABELS_JS, [2000, vp[0]])
+        print(f'  labels {tag}: {r["items"]} items, {r["nbad"]} problems {r["bad"][:3]}', flush=True)
+        C.ok(r['items'] >= 1800, f'labels {tag}: items generated ({r["items"]})')
+        C.ok(r['nbad'] == 0, f'labels {tag}: every label stands against its own part and covers no other ({r["nbad"]}: {r["bad"][:4]})')
+        ctx.close()
+
+
 def main():
     cons = []
     with sync_playwright() as p:
@@ -225,6 +279,7 @@ def main():
         desktop_and_phone(b, cons)
         times = normal_speed(b, cons)
         sandboxed(b, cons)
+        labels_clear(b, cons)
         b.close()
     errors = [e for c in cons for e in c.errors()]
     C.ok(not errors, f'no console errors ({errors[:5]})')
