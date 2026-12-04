@@ -552,7 +552,7 @@ def part_zoom(b):
 PM_JS = r"""() => {
   const r = e => e ? e.getBoundingClientRect() : null, q = s => document.querySelector(s);
   const c = r(q('.pm-actions .px-btn')), look = q('.pm-look'), lf = q('.pm-look-fill'), grid = r(q('.pm-svg'));
-  return { confirm: c && c.height ? { top: Math.round(c.top), bottom: Math.round(c.bottom), h: Math.round(c.height) } : null, lookShown: !!look && !look.hidden && r(look).height > 0,
+  return { confirm: c && c.height ? { top: Math.round(c.top), bottom: Math.round(c.bottom), h: Math.round(c.height) } : null, lookShown: !!look && look.classList.contains('is-running') && getComputedStyle(look).opacity === '1',
     lookScale: lf ? new DOMMatrixReadOnly(getComputedStyle(lf).transform).a : null, grid: grid ? Math.round(grid.height) : 0, H: innerHeight, W: innerWidth, sw: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) };
 }"""
 
@@ -596,6 +596,16 @@ def part_pm(b):
         C.ok(None not in tops and max(tops) - min(tops) <= 1, f'pm {w}x{h}: Confirm stays in one place across grid sizes ({tops})')
         C.ok(all(l[0] and l[1] is not None and l[2] is not None and l[2] < l[1] < 1.0 for l in looks) and not any(l[3] for l in looks),
              f'pm {w}x{h}: the Look screen shows a bar that empties, gone when marking starts ({looks})')
+    # the Spatial Check keeps the plain Look screen: no bar while the pattern shows
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page = ctx.new_page()
+    page.add_init_script("document.addEventListener('DOMContentLoaded', () => document.body.setAttribute('data-mode', 'check'))")
+    page.goto(file_url('tests/dev/harness.html', ex='patterns', p='size:2,regularity:1'))
+    page.wait_for_function("() => window.__harness && __harness.state === 'ready'", timeout=15000)
+    page.wait_for_timeout(500)
+    a = page.evaluate(PM_JS)
+    C.ok(not a['lookShown'], f'pm check mode: no Look bar while the pattern shows ({a["lookShown"]})')
+    ctx.close()
     REPORT['pm'] = out
     return out
 

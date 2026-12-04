@@ -88,14 +88,16 @@
     void st.timerFill.offsetWidth;
     st.timer.classList.add('is-running');
   }
+  // The Look bar (v1.3): practice and tutorials only; the Spatial Check keeps 1.2's plain Look screen (no bar). It is set
+  // up in the same tick as the pattern's paint, before its first frame, by classes and a style value alone (no layout read),
+  // and animates with transform only.
+  function inCheck() { return !!(st && st.root && st.root.closest && st.root.closest('[data-mode="check"]')); }
   function lookStart(item) {
-    st.look.hidden = false;
+    if (inCheck()) return;
     st.lookFill.style.animationDuration = item.exposureMs + 'ms';
-    st.look.classList.remove('is-running');
-    void st.lookFill.offsetWidth;
     st.look.classList.add('is-running');
   }
-  function lookHide() { if (st) { st.look.hidden = true; st.look.classList.remove('is-running'); } }
+  function lookHide() { if (st) st.look.classList.remove('is-running'); }
   function timerStop() { if (st) st.timer.classList.add('is-stopped'); }
   function timerHide() { if (st) { st.timer.hidden = true; st.timer.classList.remove('is-running', 'is-stopped'); } }
 
@@ -118,7 +120,7 @@
     var timer = h('div.pr-timer', { 'aria-hidden': 'true', hidden: true }, h('div.pr-timer-fill'));
     // v1.3: while the pattern shows, a calm bar empties over its time (one slow linear sweep, grey, no flash); it shares
     // the marking bar's slot, so nothing moves when the pattern goes
-    var look = h('div.pm-look', { 'aria-hidden': 'true', hidden: true }, h('div.pm-look-fill'));
+    var look = h('div.pm-look', { 'aria-hidden': 'true' }, h('div.pm-look-fill')); // always laid out (invisible until it runs): nothing reflows at the pattern's onset
     var slot = h('div.pm-slot', look, timer);
     var counter = h('span.pm-count', { 'aria-live': 'polite' });
     var confirm = PX.ui.button('Confirm', { kind: 'primary', key: 'Enter', onClick: function () { submit('pointer'); } });
@@ -225,10 +227,11 @@
     st.caption.textContent = '';
     st.desc.textContent = describe(item);
     buildGrid(item);
+    lookHide();
+    lookStart(item);
     paint(item, 'pattern', null);
     showCursor(item, false);
     timerHide();
-    lookHide();
     st.bar.hidden = true;
     st.phase.textContent = cap('exposeLook');
     var token = st.token = {};
@@ -237,7 +240,6 @@
     return timing.nextPaint().then(function (t0) {
       return new Promise(function (resolve) {
         if (!st || st.token !== token) { resolve(t0); return; }
-        lookStart(item);
         var last = t0, maxGap = 0, half = 8;
         st.pending = function () { resolve(t0); };
         st.loopStop = timing.loop(function (dt, now) {

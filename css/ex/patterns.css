@@ -71,9 +71,9 @@ html[data-hx-state="paused"] .ex-patterns .pr-timer-fill,
    (the marking bar's look: one slow linear sweep, neutral grey, no flash) in the slot the marking bar uses. */
 .ex-patterns .pm-holder { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 27rem; aspect-ratio: 1 / 1; margin: 0 auto; }
 .ex-patterns .pm-holder .pm-wrap { flex: 0 1 auto; }
-.ex-patterns .pm-slot { min-height: calc(4px + 0.5rem); }
-.ex-patterns .pm-look { height: 4px; margin-top: 0.5rem; overflow: hidden; background: var(--surface-3, #DDE1DE); border-radius: 2px; }
-.ex-patterns .pm-look[hidden] { display: none; }
+.ex-patterns .pm-slot { position: relative; min-height: calc(4px + 0.5rem); }
+.ex-patterns .pm-look { height: 4px; margin-top: 0.5rem; overflow: hidden; background: var(--surface-3, #DDE1DE); border-radius: 2px; opacity: 0; position: absolute; left: 0; right: 0; top: 0; }
+.ex-patterns .pm-look.is-running { opacity: 1; }
 .ex-patterns .pm-look-fill { width: 100%; height: 100%; transform-origin: left center; transform: scaleX(1); background: var(--ink-3, #5D646C); }
 .ex-patterns .pm-look.is-running .pm-look-fill { animation-name: pm-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
 html[data-hx-state="paused"] .ex-patterns .pm-look-fill,
