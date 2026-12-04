@@ -34,7 +34,7 @@ from common import ROOT, OUT, launch, Checks
 
 READY = 'document.documentElement.getAttribute("data-px-ready") === "1"'
 SIZES = {'360x640': (360, 640), '390x844': (390, 844), '412x915': (412, 915), '844x390': (844, 390)}
-EXTRA = {'375x548': (375, 548), '1366x768': (1366, 768)}  # an iPhone SE in Safari with its toolbars shown, and a desktop (on request: --sizes 375x548,1366x768)
+EXTRA = {'375x548': (375, 548), '640x360': (640, 360), '1366x768': (1366, 768)}  # an iPhone SE in Safari with its toolbars shown, and a desktop (on request: --sizes 375x548,640x360,1366x768)
 DESKTOP = {'1366x768'}  # a desktop: the item and its controls on the screen; the page itself may scroll (header, footer), and the phone rules (13 px, chrome) do not apply
 STRICT = '360x640'
 PROBES = ['wordlinks', 'cubematch', 'viewmatch', 'mechanisms', 'patterns', 'level', 'otherway', 'motiongraphs']  # the Spatial Check's probes ('balance' is the Lab's)
