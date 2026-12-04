@@ -1,7 +1,8 @@
 /* Practice on Spatial Check tasks (v1.3 part 1, item 2; DECISIONS 1 Dec; docs/dev/v1.3/PART1.md, B1):
    config measure.practise (seven tasks; not Word Links, not Balance); the mark rec.practised (set once, never removed:
-   an engine field with a repair, a two-tab merge that keeps every mark with its earlier time, kept by backups and
-   imports, pooled as is with no local day key); mode 'probe' (no session without the mark; rated items with the
+   an engine field with a repair that keeps practisable tasks' marks only, a two-tab merge that keeps every mark with
+   its earlier time, kept by backups and imports, pooled as is with no local day key; a mark on any other task counts
+   for nothing); mode 'probe' (no session without the mark; rated items with the
    task's own rating, inside the cells the Check uses; no hook acts on it); the measurement (the trend input leaves a
    practised task out, so the meter, the combined result and the rungs read untrained tasks only; the report gives it
    apart and names rungs with no untrained task; its check items aim at its practice rating); the learn data (a short
@@ -61,15 +62,19 @@ function field(t) {
   t.ok(!!f, 'an engine-owned field, practised');
   t.eq(f.def(), {}, 'its default is empty');
   t.eq(f.fix('junk'), undefined, 'junk is refused (the default comes back)');
-  t.eq(f.fix({ cubematch: { at: T0, v: 2 }, later: { at: T0 + 1 }, bad: { at: 'x' }, 'Not An Id': { at: T0 }, otherway: 5 }),
-    { cubematch: { at: T0, v: 2 }, later: { at: T0 + 1 } }, 'the repair keeps every well-formed mark (a later version\'s probe too) and drops the rest');
+  t.eq(f.fix({ cubematch: { at: T0, v: 2 }, viewmatch: { at: 'x' }, 'Not An Id': { at: T0 }, otherway: 5 }),
+    { cubematch: { at: T0, v: 2 } }, 'the repair keeps every well-formed mark and drops the rest');
+  t.eq(f.fix({ level: { at: T0 }, wordlinks: { at: T0 }, balance: { at: T0 }, rotate: { at: T0 }, later: { at: T0 + 1 } }), { level: { at: T0 } },
+    'and only a practisable task\'s: never Word Links, Balance, a training exercise or an id this version does not know (review L5)');
   t.eq(f.fix({ cubematch: { at: T0, v: 'x' } }), { cubematch: { at: T0 } }, 'a version that is not a number is dropped, the mark kept');
   A.wire();
   t.ok(E.merge.registered().includes('practised'), 'two tabs merge it with its own rule');
-  const merged = E.merge({ ...newRecord(PX, T0), updated: T0 + 5, practised: { cubematch: { at: T0 + 10, v: 2 }, level: { at: T0 + 30, v: 1 } } },
+  const merged = E.merge({ ...newRecord(PX, T0), updated: T0 + 5, practised: { cubematch: { at: T0 + 10, v: 2 }, level: { at: T0 + 30, v: 1 }, wordlinks: { at: T0 } } },
     { ...newRecord(PX, T0), updated: T0 + 9, practised: { cubematch: { at: T0 + 5, v: 2 }, otherway: { at: T0 + 20, v: 2 } } });
   t.eq(merged.practised, { cubematch: { at: T0 + 5, v: 2 }, level: { at: T0 + 30, v: 1 }, otherway: { at: T0 + 20, v: 2 } },
-    'every mark either tab holds, each with the earlier time');
+    'every mark either tab holds, each with the earlier time (a Word Links mark is not one)');
+  const rw = { ...newRecord(PX, T0), practised: { wordlinks: { at: 1 }, balance: { at: 1 }, rotate: { at: 1 } } };
+  t.ok(!A.isPractised(rw, 'wordlinks') && !A.isPractised(rw, 'balance') && !A.isPractised(rw, 'rotate'), 'a mark on a task that may not be practised counts for nothing');
 
   t.section('practice on check tasks: backups and the pooled export');
   const X = t.env({ now: T0 }), S = X.PX.core.store;
@@ -90,6 +95,14 @@ function field(t) {
   Y.PX.engine.fields().forEach((g) => S2.field(g.key, g.def, g.fix));
   const imp = S2.importJSON(backup);
   t.ok(imp.ok && Y.PX.engine.assess.isPractised(S2.state, 'cubematch'), 'an import of the backup keeps the mark');
+  // an edited backup that marks Word Links (the control): the import keeps the real mark and drops that one
+  const edited = JSON.parse(backup);
+  edited.practised.wordlinks = { at: T0 + HOUR, v: 1 };
+  const Z = t.env({ now: T0 + DAY }), S3 = Z.PX.core.store;
+  Z.PX.engine.fields().forEach((g) => S3.field(g.key, g.def, g.fix));
+  const imp2 = S3.importJSON(JSON.stringify(edited));
+  t.ok(imp2.ok && Z.PX.engine.assess.isPractised(S3.state, 'cubematch') && !Z.PX.engine.assess.isPractised(S3.state, 'wordlinks'), 'an edited backup cannot mark Word Links');
+  t.eq(Object.keys(S3.state.practised), ['cubematch'], 'the import drops that mark');
 }
 
 /* ---------- mode probe ---------- */
@@ -161,6 +174,12 @@ function measurement(t) {
   t.ok(before.composite.probes.includes('cubematch') && before.practised.length === 0 && before.emptyRungs.length === 0, 'Cube Match in the combined result before any practice');
   const keys0 = A.trendInput(rec).occasions.flatMap((o) => o.blocks.map((b) => b.probe));
   t.ok(keys0.some((k) => k.startsWith('cubematch@')), 'and in the trend input');
+  // a mark on Word Links (written straight into the record, as an edited backup would before its repair) changes nothing
+  rec.practised.wordlinks = { at: now };
+  const keysW = A.trendInput(rec).occasions.flatMap((o) => o.blocks.map((b) => b.probe));
+  t.ok(keys0.some((k) => k.startsWith('wordlinks@')) && keysW.join() === keys0.join(), 'a Word Links mark keeps the control in the trend input (review L5)');
+  t.ok(A.fit(rec) === fit0 && A.report(rec, now).practised.length === 0, 'the same fit, and nothing reported apart');
+  delete rec.practised.wordlinks;
 
   A.practise(rec, 'cubematch', now);
   t.ok(A.fit(rec) !== fit0, 'the mark refits (the cache key holds the marks)');

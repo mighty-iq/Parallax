@@ -479,17 +479,18 @@
   }
 
   // v1.3 (the owner, 28 Nov): how a Path stage relates to the level, under the Path row of the exercise page. A stage is a
-  // tenth of the exercise's range, practised on its own; it passes at about N in 10 right, N from Path's gate for this
-  // exercise (E.path.gateT: g + (1 − g)·0.80 at its usual guessing rate), so a stage can run ahead of the level.
-  function gateWords(def) {
-    var g = null;
-    try { g = E().path.gateT(def); } catch (e) { g = null; }
+  // tenth of the exercise's range, practised on its own; it passes at about N in 10 right, N from the gate Path applies
+  // to this player (E.path.gateOf, review L7: once the stage has answers, the moving average of each answered item's own
+  // g + (1 − g)·0.80; before that gateT, at the exercise's usual guessing rate), so a stage can run ahead of the level.
+  function gateWords(def, rec) {
+    var g = null, ps = rec && rec.path && typeof rec.path === 'object' ? rec.path[def.id] : null;
+    try { g = E().path.gateOf(def, ps && typeof ps === 'object' ? ps : null); } catch (e) { g = null; }
     if (!isNum(g)) return null;
     var n = g * 10, r = Math.round(n);
     return Math.abs(n - r) < 0.05 ? String(r) : String(U.round(n, 1));
   }
-  function pathNote(def) {
-    var n = gateWords(def);
+  function pathNote(def, rec) {
+    var n = gateWords(def, rec);
     if (!n) return null;
     return h('p.px-meta.px-path-note', { 'data-path-note': '' }, 'A Path stage is a tenth of ' + def.short + '’s range. It passes at about ' + n +
       ' in 10 right while you practise that stage alone, so your stage can run ahead of your level.');
@@ -543,12 +544,14 @@
     var rec = PX.core.store.state, now = Date.now(), list = defs();
     var main = list.filter(function (d) { return d.pat !== true; }), pat = list.filter(function (d) { return d.pat === true; });
     var started = list.filter(function (d) { return level(rec, d, now).n > 0; }).length;
+    var checkTasks = probes(); // v1.3: the Spatial Check tasks a player may practise
+    var practisedN = checkTasks.filter(function (d) { return isPractised(rec, d.id); }).length; // named in the line when any
     host.appendChild(h('div.px-screen-head',
-      h('p.px-screen-meta', list.length + ' training exercises · ' + (started ? started + ' started' : 'none started yet')),
+      h('p.px-screen-meta', list.length + ' training exercises · ' + (started ? started + ' started' : 'none started yet') +
+        (practisedN ? ' · ' + practisedN + (practisedN === 1 ? ' check task' : ' check tasks') + ' practised' : '')),
       h('h1', 'Library'),
       h('p.px-lead', 'Every exercise with your level, the bet it makes, how to play it and the ways to practise it. The tasks your Spatial Check measures come last: check-only unless you choose to practise one.')));
     // round 9: Jump to and the way down to the DAT-style formats come first, on the first screen of a small phone too
-    var checkTasks = probes(); // v1.3: the Spatial Check tasks a player may practise
     host.appendChild(jumpTo(main, pat, host, checkTasks));
     var box = PX.ui.share && PX.ui.share.challenge ? PX.ui.share.challenge.box({ className: 'px-panel px-lib-challenge' }) : null;
     if (box) host.appendChild(box);
@@ -701,7 +704,7 @@
     var close = ui.modal({
       title: 'Practise ' + name + '?', className: 'px-probe-warn',
       body: [
-        h('p', 'The Spatial Check measures carry-over on tasks you never train.'),
+        h('p', 'The Spatial Check measures carry-over on tasks you have not practised.'),
         h('p', 'Once you practise ' + name + ', your Check stops counting it, because any gain on it could just be practice. Your other check tasks keep counting.'),
         h('p', h('b', 'This cannot be undone.')),
       ],
@@ -898,7 +901,7 @@
       factsList([
         ['Path', 'stage ' + pi.stage + ' of 10' + (pi.passed ? ', ' + pi.passed + (pi.passed === 1 ? ' stage passed' : ' stages passed') : '')],
       ]),
-      pathNote(def),
+      pathNote(def, rec),
       factsList([
         ['Answers', lv.n ? lv.n + ', last ' + ago(lv.last, now) : 'none yet'],
         best ? ['Best whole block', levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right), ' + U.fmtDate(best.at, 'long')] : null,

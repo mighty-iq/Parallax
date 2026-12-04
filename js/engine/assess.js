@@ -174,7 +174,9 @@
     return !!def && def.role === 'probe' && isArray(list) && list.indexOf(id) >= 0;
   }
   function practisedMap(rec) { return rec && isObj(rec.practised) ? rec.practised : {}; }
-  function isPractised(rec, id) { var x = practisedMap(rec)[id]; return isObj(x) && isNum(x.at); }
+  // A mark counts only for a task that may be practised (review L5 of 1.3 part 1): a mark on any other id, from an
+  // edited backup or a later version, never takes Word Links (the control) or another task out of the trend.
+  function isPractised(rec, id) { var x = practisedMap(rec)[id]; return isObj(x) && isNum(x.at) && practisable(id); }
   // Marks a check task practised (idempotent: the first mark stays) → the mark, or null for a task that cannot be.
   function practise(rec, id, now) {
     if (!isObj(rec) || !practisable(id) || !isNum(now)) return null;
@@ -211,6 +213,7 @@
     return C.measure.formRandom ? E.select.rng(rec, 'measure:form0').pick(FORMS) : 'A';
   }
 
+  // 1.1's B3 path (composite, needB3) never runs in Design A, so it reads every task, practised or not (review L9).
   function composite(results) {
     var xs = C.assess.composite.filter(function (id) { return results[id] && isNum(results[id].theta) && isNum(results[id].se); });
     if (!xs.length) return null;
@@ -1052,16 +1055,19 @@
   });
   E.pooled('spatial', function (v) { return v; }); // expectation ratings with epoch ms (v1.2)
   E.pooled('lab', function (v) { return v; });
-  // v1.3: the practised check tasks (above). A mark is never removed: the repair keeps every well-formed one, of any
-  // probe id (a later version's too); backups keep the field, and the pooled export carries it as it is (probe ids,
-  // epoch ms and versions, no local day), so community analyses can leave practised tasks out.
+  // v1.3: the practised check tasks (above). A mark is never removed: the repair keeps every well-formed mark of a
+  // practisable task (config measure.practise) and drops the rest, Word Links and Balance included (review L5), so an
+  // edited backup cannot take the control out of the trend. A later version that makes another task practisable must
+  // bump the record format, so that this version runs its record from memory and never drops that mark (store.js).
+  // Backups keep the field, and the pooled export carries it as it is (probe ids, epoch ms and versions, no local
+  // day), so community analyses can leave practised tasks out.
   function fixPractised(v) {
     return E.fix.map(v, function (x) {
       if (!isObj(x) || E.fix.time(x.at) === undefined) return undefined;
       var o = { at: x.at }, ver = E.fix.int(x.v, 1, 1e6);
       if (ver !== undefined) o.v = ver;
       return o;
-    }, E.fix.idKey);
+    }, function (k) { return E.fix.idKey(k) && practisable(k); });
   }
   E.field('practised', function () { return {}; }, fixPractised);
   E.pooled('practised', function (v) { return v; });

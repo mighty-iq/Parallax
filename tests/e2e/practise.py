@@ -2,9 +2,11 @@
 docs/dev/v1.3/PART1.md, B1), and the level bar's caption with the Path line (item 1).
 
 - The Library: a section "Spatial Check tasks" lists the tasks of config measure.practise in its order, each card
-  check-only with no level; Jump to has their group; Word Links and Balance have no card.
+  check-only with no level; Jump to has their group; Word Links and Balance have no card. Its header line counts the
+  practised check tasks once there are any.
 - A training exercise's card and page: the level bar says "Your level" and "likely range"; on the page one line under
-  the Path row gives N in 10 from Path's gate (PX.engine.path.gateT).
+  the Path row gives N in 10 from the gate Path applies to this player (PX.engine.path.gateOf: gateT before the stage
+  has answers, the player's own moving gate after).
 - A check task's page (Cube Match): check-only; Practise shows the warning before anything starts (what the Check
   measures, that the Check stops counting it, that the other tasks keep counting, that it cannot be undone);
   "Keep it check-only" and Escape store nothing (no mark, no rating, no rows, the page stays); "Practise anyway"
@@ -108,6 +110,8 @@ def library(page, C):
     C.ok('Spatial Check tasks:7' in groups, f'{tag}: Jump to has their group ({groups})')
     C.ok(page.locator('.px-excard[data-ex="cubematch"], .px-probecard[data-ex="wordlinks"], .px-probecard[data-ex="balance"]').count() == 0,
          f'{tag}: check tasks are not training cards; Word Links and Balance have none')
+    meta = page.locator('.px-screen-head .px-screen-meta').first.inner_text()
+    C.ok(meta.startswith('20 training exercises') and 'check task' not in meta, f'{tag}: the header line names no check task before any is practised ({meta!r})')
     shot(page, 'library_tasks.png', full=True)
 
 
@@ -125,14 +129,29 @@ def level_caption(page, C):
     num = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     lv = page.evaluate('PX.ui.exinfo.level(PX.core.store.state, PX.ex.get("rotate"), Date.now())')
     C.ok('Your level' in num and f"likely range {lv['lo']}–{lv['hi']}" in num and str(lv['level']) in num, f'{tag}: the page too ({num!r})')
-    g = page.evaluate('PX.engine.path.gateT(PX.ex.get("rotate")) * 10')
+    gate_js = 'PX.engine.path.gateOf(PX.ex.get("rotate"), (PX.core.store.state.path || {}).rotate) * 10'
+    g = page.evaluate(gate_js)
+    t = page.evaluate('PX.engine.path.gateT(PX.ex.get("rotate")) * 10')
     n = str(round(g)) if abs(g - round(g)) < 0.05 else f'{g:.1f}'
     note = page.locator('[data-path-note]').inner_text() if page.locator('[data-path-note]').count() else ''
     order = page.evaluate('''(() => { const s = document.querySelector('[data-section="level"]'); return [...s.querySelectorAll('dt, [data-path-note]')].map((e) => e.dataset.pathNote !== undefined ? 'note' : e.textContent); })()''')
-    C.ok(f'about {n} in 10 right' in note and 'a tenth of' in note and 'run ahead of your level' in note, f'{tag}: the Path line, N from the gate ({note!r})')
+    C.ok(abs(g - t) < 1e-9 and f'about {n} in 10 right' in note and 'a tenth of' in note and 'run ahead of your level' in note,
+         f'{tag}: the Path line, N from the gate (no Path answers yet: the usual gate, {n}) ({note!r})')
     C.ok(order[:3] == ['Path', 'note', 'Answers'], f'{tag}: under the Path row ({order})')
     shot(page, 'rotate_level.png')
-    page.evaluate('(() => { delete PX.core.store.state.ex.rotate; PX.core.store.save(); })()')
+    # with answers at a stage, Path applies the player's own gate (gema: each answered item's own guessing rate; Rotate's
+    # lies between 8.7, six-option items only, and 9, same-or-mirror only)
+    page.evaluate('''(() => { const r = PX.core.store.state, t = Date.now(), D = 86400000; r.path = r.path || {};
+      const pass = (k) => ({ at: t - k * D, iv: 0, next: t + 3 * D, held: true, maxHeld: 0, last: null });
+      r.path.rotate = { stage: 3, ema: 0.72, items: 12, lastAt: t, gema: 0.89, passed: { 1: pass(2), 2: pass(1) }, watched: {} };
+      PX.core.store.save(); })()''')
+    to_route(page, 'exercise/rotate')
+    page.wait_for_selector('[data-path-note]', timeout=8000)
+    g2 = page.evaluate(gate_js)
+    n2 = str(round(g2)) if abs(g2 - round(g2)) < 0.05 else f'{g2:.1f}'
+    note2 = page.locator('[data-path-note]').inner_text()
+    C.ok(abs(g2 - 8.9) < 1e-9 and n2 == '8.9' and f'about {n2} in 10 right' in note2 and n2 != n, f'{tag}: with Path answers, the gate Path applies to this player ({n2}) ({note2!r})')
+    page.evaluate('(() => { const r = PX.core.store.state; delete r.ex.rotate; delete r.path.rotate; PX.core.store.save(); })()')
 
 
 def warn_and_practise(page, C):
@@ -143,8 +162,8 @@ def warn_and_practise(page, C):
     text = warning(page, 'cubematch')
     page.wait_for_timeout(400)  # the dialog's fade-in, for the screenshot
     shot(page, 'warning.png')
-    need = ['measures carry-over on tasks you never train', 'stops counting it', 'could just be practice', 'other check tasks keep counting', 'cannot be undone']
-    C.ok(all(x in text for x in need), f'{tag}: the warning names the cost ({[x for x in need if x not in text]} missing)')
+    need = ['measures carry-over on tasks you have not practised', 'stops counting it', 'could just be practice', 'other check tasks keep counting', 'cannot be undone']
+    C.ok(all(x in text for x in need) and 'never train' not in text, f'{tag}: the warning names the cost ({[x for x in need if x not in text]} missing)')
     C.ok(page.locator('[data-probe-warning] .px-probe-go').inner_text().strip() == 'Practise anyway' and
          page.locator('[data-probe-warning] .px-probe-keep').inner_text().strip() == 'Keep it check-only', f'{tag}: its two buttons')
     C.ok(page.evaluate('document.activeElement && document.activeElement.classList.contains("px-probe-keep")'), f'{tag}: keeping it check-only has the focus')
@@ -248,6 +267,11 @@ def guards(page, C):
         page.keyboard.press('Escape')
         page.wait_for_timeout(150)
     C.ok(page.evaluate('Object.keys(PX.core.store.state.practised)') == ['cubematch', 'otherway'], f'{tag}: nothing else marked')
+    # the Library's header line counts the practised check tasks (fresh-player run: it said only "none started yet")
+    to_route(page, 'library')
+    page.wait_for_selector('.px-lib-group[data-group="probe"]', timeout=8000)
+    meta = page.locator('.px-screen-head .px-screen-meta').first.inner_text()
+    C.ok(meta.startswith('20 training exercises') and meta.endswith(' · 2 check tasks practised'), f'library: the header line counts the practised check tasks ({meta!r})')
 
 
 def following_check(page, C):
