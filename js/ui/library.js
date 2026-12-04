@@ -727,8 +727,8 @@
     out.push(isPractised(rec, def.id) ? { text: 'practised', kind: 'signal' } : { text: 'check-only', kind: null });
     return out;
   }
-  function probeLevel(def, rec, lv) {
-    if (isPractised(rec, def.id)) return levelBlock(def, lv);
+  function probeLevel(def, rec, lv, big) {
+    if (isPractised(rec, def.id)) return levelBlock(def, lv, big);
     return h('div.px-lvl.is-empty', h('p.px-lvl-empty', 'No level: check-only so far. Practice gives it a level of its own.'));
   }
 
@@ -785,7 +785,7 @@
     if (can) {
       var top = h('div.px-ex-top');
       top.appendChild(section('Your level', [
-        probeLevel(def, rec, lv),
+        probeLevel(def, rec, lv, true),
         factsList([['Answers', lv.n ? lv.n + ', last ' + ago(lv.last, now) : 'none yet']]),
       ], { 'data-section': 'level' }));
       var go = ui.button(marked ? 'Practise ' + name : 'Practise', { kind: 'primary', onClick: function () { practiseProbe(def); } });
