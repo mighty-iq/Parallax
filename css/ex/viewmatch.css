@@ -62,3 +62,8 @@ html[data-hx-state="paused"] .ex-viewmatch .pr-timer-fill,
   .pl-trial.ex-viewmatch { --vm-cell: min(calc((var(--pl-col) - var(--s2)) / 2), calc((var(--pl-avail) - var(--s2)) / 2)); }
   .pl-trial.ex-viewmatch .ex-viewmatch-stage { aspect-ratio: auto; height: calc(var(--pl-avail) - 1.25rem); max-height: none; }
 }
+
+/* v1.3 (item 8): on a laptop screen (about 1366 × 768) the overview is a little lower, so the four pictures are on screen without a scroll */
+@media (min-width: 1000px) and (min-height: 501px) and (max-height: 899px) {
+  .ex-viewmatch .ex-viewmatch-stage { max-height: min(36vh, 24rem); }
+}

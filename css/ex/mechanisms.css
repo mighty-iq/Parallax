@@ -82,3 +82,11 @@ html[data-hx-state="paused"] .ex-mechanisms .pr-timer-fill,
   .pl-trial.ex-mechanisms .px-choices > :nth-child(5):last-child { grid-column: 1 / -1; }
   .pl-trial.ex-mechanisms .mx-svg { max-height: calc(var(--pl-avail) - 7.5rem); } /* question (up to two lines), the stage's label strip and the timer */
 }
+
+/* v1.3 (item 8): on a laptop screen (about 1366 × 768) the four answers sit in one row under a mechanism that gives up
+   some height, so the answers are on screen without a scroll */
+@media (min-width: 1000px) and (min-height: 501px) and (max-height: 899px) {
+  .ex-mechanisms .px-choices[style*="--px-cols:2"] { --px-cols: 4 !important; }
+  .ex-mechanisms .px-choices[style*="--px-cols:2"]:has(> .px-choice:nth-child(5)) { --px-cols: 5 !important; }
+  .ex-mechanisms .mx-svg { max-height: calc(100vh - 29rem); }
+}

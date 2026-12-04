@@ -15,6 +15,9 @@
   dat       O54: Form's See solution letters the solid's faces without discs (the marks stay in view), 12.5 px
             or more, covering 12 % of a solid's box or less (three discs covered about 35 % at 360 x 640); O56: Painted Cubes' hidden cubes in See solution:
             9 dashed edges each (no far corner), every number 12 px or more; 360 x 640, 390 x 844, 1366 x 768
+  zoom      v1.3 item 4: Openings on phones has an Enlarge button (44 px or more) on the solid's plate; its sheet shows the five
+            openings larger than the options, answers nothing (a letter key is held), Esc closes it with the item as it was;
+            desktop shows no button
 Run:  tests/e2e/pwslot.sh python3 tests/e2e/phones.py [dial ...]   (no names: every part)
 Report: tests/e2e/out/phones.json; screenshots: tests/e2e/out/phones/.
 """
@@ -467,6 +470,60 @@ def part_taps(b):
 
 
 
+ZOOM_JS = r"""() => {
+  const q = s => document.querySelector(s), r = e => e ? e.getBoundingClientRect() : null;
+  const btn = q('.pl-trial .op-zoom-btn'), br = r(btn), sh = q('.pl-trial .op-zoom'), opt = q('.pl-trial .px-choice .op-opt-svg');
+  const zs = [...document.querySelectorAll('.pl-trial .op-zoom-svg')].map(e => Math.round(r(e).width));
+  const sr = r(sh), lowest = Math.max(0, ...[...document.querySelectorAll('.pl-trial .op-zoom-cell')].map(e => r(e).bottom));
+  return { btn: !!btn && br.width > 0, btnW: br ? Math.round(br.width) : 0, btnH: br ? Math.round(br.height) : 0, open: !!sh, zooms: zs, opt: opt ? Math.round(r(opt).width) : 0,
+    sheetH: sr ? Math.round(sr.height) : 0, lowest: Math.round(lowest), H: innerHeight, W: innerWidth, right: Math.round(Math.max(0, ...[...document.querySelectorAll('.pl-trial .op-zoom-cell')].map(e => r(e).right))),
+    chosen: document.querySelectorAll('.pl-trial .px-choice.is-selected, .pl-trial .px-choice[data-answered], .pl-trial .px-choice[aria-checked="true"]').length };
+}"""
+
+
+def part_zoom(b):
+    """v1.3 item 4: Openings' enlarged-openings sheet on phones."""
+    rows = []
+    for (w, h) in ((360, 640), (390, 844), (844, 390), (1366, 768)):
+        touch = w < 1000
+        ctx, page, errs = open_app(b, w, h, touch=touch)
+        if not C.ok(free_item(page, 'openings', {'features': 3, 'edges': 0, 'keyview': 0, 'pose': 0, 'foils': 0, 'turn': 1}), f'zoom {w}x{h}: an item'):
+            ctx.close()
+            continue
+        page.wait_for_timeout(400)
+        m0 = page.evaluate(ZOOM_JS)
+        if not touch:
+            C.ok(not m0['btn'], f'zoom {w}x{h}: desktop shows no Enlarge button')
+            ctx.close()
+            continue
+        C.ok(m0['btn'] and m0['btnW'] >= 44 and m0['btnH'] >= 44, f'zoom {w}x{h}: the Enlarge button is 44 px or more ({m0["btnW"]}x{m0["btnH"]})')
+        page.locator('.pl-trial .op-zoom-btn').click()
+        page.wait_for_timeout(250)
+        m1 = page.evaluate(ZOOM_JS)
+        rows.append(dict(size=f'{w}x{h}', before=m0, open=m1))
+        print(f'  zoom {w}x{h}: option {m0["opt"]} px -> enlarged {m1["zooms"]}', flush=True)
+        page.screenshot(path=str(DIR / f'zoom_{w}x{h}.png'))
+        C.ok(m1['open'] and len(m1['zooms']) == 5, f'zoom {w}x{h}: the sheet shows five openings ({m1["zooms"]})')
+        C.ok(bool(m1['zooms']) and min(m1['zooms']) >= m0['opt'] * 1.3, f'zoom {w}x{h}: each enlarged opening is 1.3 times the option or more ({min(m1["zooms"] or [0])} vs {m0["opt"]})')
+        C.ok(m1['lowest'] <= h and m1['right'] <= w, f'zoom {w}x{h}: all five fit the screen without a scroll (bottom {m1["lowest"]}/{h}, right {m1["right"]}/{w})')
+        page.keyboard.press('a')
+        page.wait_for_timeout(200)
+        C.ok(state(page) == 'respond' and page.evaluate(ZOOM_JS)['open'], f'zoom {w}x{h}: a letter key answers nothing while the sheet is open')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(200)
+        m2 = page.evaluate(ZOOM_JS)
+        C.ok(not m2['open'] and state(page) == 'respond' and m2['chosen'] == m0['chosen'], f'zoom {w}x{h}: Esc closes the sheet; the item is as it was')
+        page.locator('.pl-trial .op-zoom-btn').click()
+        page.wait_for_timeout(200)
+        page.locator('.pl-trial .op-zoom-close').click()
+        page.wait_for_timeout(200)
+        C.ok(not page.evaluate(ZOOM_JS)['open'] and state(page) == 'respond', f'zoom {w}x{h}: Close shuts the sheet')
+        C.ok(not errs, f'zoom {w}x{h}: no page errors ({errs[:2]})')
+        ctx.close()
+    REPORT['zoom'] = rows
+    return rows
+
+
 def main():
     with sync_playwright() as p:
         b = launch(p)
@@ -482,6 +539,8 @@ def main():
             part_progress(b)
         if want('taps'):
             part_taps(b)
+        if want('zoom'):
+            part_zoom(b)
         b.close()
     return C.summary(REPORT)
 

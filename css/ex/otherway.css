@@ -135,3 +135,8 @@ html[data-hx-state="paused"] .ex-otherway .pr-timer-fill,
 [data-paused] .ex-otherway .pr-timer-fill,
 .ex-otherway[data-paused] .pr-timer-fill { animation-play-state: paused; }
 @keyframes ow-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* v1.3 (item 8): on a laptop screen (about 1366 × 768) the four options sit in one row, so they are on screen without a scroll */
+@media (min-width: 1000px) and (min-height: 501px) and (max-height: 899px) {
+  .ex-otherway .px-choices[style*="--px-cols:2"] { --px-cols: 4 !important; }
+}

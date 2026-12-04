@@ -208,11 +208,16 @@
     var label = h('span.ex-label.op-label', 'Solid');
     var caption = h('p.ex-caption', { 'aria-live': 'polite' }), verdict = h('div.ex-verdict.op-verdict', { hidden: true, role: 'status' }), desc = h('p.px-sr');
     stage.appendChild(d3); stage.appendChild(ink); stage.appendChild(label);
+    // v1.3 (item 4): on a phone the openings are drawn small; this button opens them larger, to look at (nothing in it answers)
+    var zoomBtn = h('button.px-btn.px-btn--ghost.op-zoom-btn', { type: 'button', 'aria-label': 'Enlarge the openings, to look at them closely', title: 'Enlarge the openings' },
+      h('span', { 'aria-hidden': 'true' }, '\u2922'));
+    zoomBtn.addEventListener('click', function (e) { e.stopPropagation(); openZoom(); });
+    stage.appendChild(zoomBtn);
     root.appendChild(stage);
     root.appendChild(h('div.op-under', caption, verdict));
     root.appendChild(desc);
     ctx.host.appendChild(root);
-    st = { ctx: ctx, root: root, stage: stage, d3: d3, ink: ink, label: label, caption: caption, verdict: verdict, desc: desc, v3: null, item: null, optItem: null, opts: [], offs: [], cur: null, solid: null, k: 0, kCap: 0, M: 1 };
+    st = { ctx: ctx, root: root, stage: stage, zoomBtn: zoomBtn, zoom: null, d3: d3, ink: ink, label: label, caption: caption, verdict: verdict, desc: desc, v3: null, item: null, optItem: null, opts: [], offs: [], cur: null, solid: null, k: 0, kCap: 0, M: 1 };
     if (!S3.available()) { stage.appendChild(h('p.ex-unavailable', { role: 'alert' }, 'This exercise needs 3D graphics, which are not available here: ' + S3.reason() + '.')); return; }
     st.v3 = S3.attach(d3);
     st.v3.redraw = function () { fitScale(); render(); if (st.assisted && st.item) traceOnPicture(st.item); };
@@ -243,6 +248,7 @@
   }
   function present(item, ctx) {
     if (!st) mount(ctx);
+    closeZoom(true);
     newItem(item);
     st.item = item;
     st.root.classList.remove('is-revealed');
@@ -269,6 +275,45 @@
     PX.ui.clear(st.ink);
     SV.attrs(st.ink, { viewBox: [0, 0, Math.max(1, st.stage.clientWidth), Math.max(1, st.stage.clientHeight)] });
     st.ink.appendChild(SV.el('path', { d: SV.pathData(pts, true), class: 'op-trace op-assist' }));
+  }
+
+  /* ---------- the enlarged openings (v1.3, item 4) ----------
+     A read-only sheet over the item: the five openings at the size the screen allows, each with its letter. It answers
+     nothing and changes nothing: the keys are held while it is open (Esc or Close shuts it), the answer state and the
+     item are as they were, and a new item closes it. */
+  function zoomKeys(e) {
+    if (!st || !st.zoom) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeZoom(); return; }
+    if (e.key === 'Tab') return;
+    e.stopPropagation(); // Enter and Space still press the focused button (the browser's own action)
+  }
+  function openZoom() {
+    if (!st || !st.item || st.zoom || !st.opts.length) return;
+    var sheet = h('div.op-zoom', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Enlarged openings' });
+    var grid = h('div.op-zoom-grid');
+    st.opts.forEach(function (o, i) {
+      if (!o) return;
+      var svg = o.svg.cloneNode(true);
+      svg.setAttribute('class', 'op-zoom-svg');
+      svg.removeAttribute('style');
+      grid.appendChild(h('div.op-zoom-cell', h('span.op-zoom-key', nm(i)), svg));
+    });
+    var close = PX.ui.button ? PX.ui.button('Close', { kind: 'primary', onClick: function () { closeZoom(); } }) : h('button.px-btn.px-btn--primary', { type: 'button' }, 'Close');
+    close.classList.add('op-zoom-close');
+    sheet.appendChild(h('div.op-zoom-bar', h('span.op-zoom-title', 'Openings, larger (this answers nothing)'), close));
+    sheet.appendChild(grid);
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) closeZoom(); });
+    st.root.appendChild(sheet);
+    st.zoom = sheet;
+    doc.addEventListener('keydown', zoomKeys, true);
+    try { close.focus({ preventScroll: true }); } catch (e) { /* not fatal */ }
+  }
+  function closeZoom(quiet) {
+    if (!st || !st.zoom) return;
+    doc.removeEventListener('keydown', zoomKeys, true);
+    if (st.zoom.parentNode) st.zoom.parentNode.removeChild(st.zoom);
+    st.zoom = null;
+    if (!quiet && st.zoomBtn) { try { st.zoomBtn.focus({ preventScroll: true }); } catch (e) { /* not fatal */ } }
   }
 
   function reveal(item, response, result, ctx) {
@@ -495,6 +540,7 @@
   }
   function unmount() {
     if (!st) return;
+    closeZoom(true);
     clearFly();
     st.offs.forEach(function (off) { off(); });
     if (st.v3) {
