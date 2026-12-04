@@ -21,6 +21,8 @@
   pm        v1.3 item 3: Pattern Memory's Confirm button and bar stay at one place from the smallest grid to the largest (every
             size, 360 x 640, 390 x 844, 844 x 390, 1366 x 768); the Look screen shows a calm countdown bar that empties
             over the exposure and is gone when the grid is empty; Confirm stays on the screen
+  fold      v1.3 item 5: Fold's draw-the-answer item on phones held sideways has squares of 44 px or more, the sheet and the
+            buttons on the screen with no scroll, Pause at the corner, nothing under it; upright phones and desktop keep theirs
 Run:  tests/e2e/pwslot.sh python3 tests/e2e/phones.py [dial ...]   (no names: every part)
 Report: tests/e2e/out/phones.json; screenshots: tests/e2e/out/phones/.
 """
@@ -578,6 +580,53 @@ def part_pm(b):
     return out
 
 
+FOLD_JS = r"""() => {
+  const r = e => e ? e.getBoundingClientRect() : null, q = s => document.querySelector(s);
+  const b = r(q('.bets-fold-board svg')), fp = r(q('.pl-float-pause')), hud = q('.pl-hud'), acts = [...document.querySelectorAll('.bets-draw-actions .px-btn, .bets-draw-task, .bets-draw-count')].map(e => r(e));
+  const fpOn = !!fp && fp.width > 0 && getComputedStyle(q('.pl-float-pause')).display !== 'none';
+  const hits = acts.filter(a => fpOn && a.width > 0 && a.left < fp.right && a.right > fp.left && a.top < fp.bottom && a.bottom > fp.top).length;
+  const de = document.documentElement;
+  return { cell: b ? b.width / 8.12 : 0, boardBottom: b ? Math.round(b.bottom) : 0, boardTop: b ? Math.round(b.top) : 0, hud: !!hud && r(hud).height > 0, fpOn, fpW: fp ? Math.round(fp.width) : 0, fpH: fp ? Math.round(fp.height) : 0,
+    covered: hits, lowest: Math.round(Math.max(0, ...acts.filter(a => a.width > 0).map(a => a.bottom))), H: innerHeight, scrolls: Math.max(de.scrollHeight, document.body.scrollHeight) > innerHeight + 1,
+    btns: [...document.querySelectorAll('.bets-draw-actions .px-btn')].map(e => Math.round(Math.min(r(e).width, r(e).height))) };
+}"""
+
+
+def part_fold(b):
+    """v1.3 item 5: Fold's draw-the-answer item on phones."""
+    rows = {}
+    for (w, h) in ((844, 390), (915, 412), (740, 360), (667, 375), (360, 640), (390, 844), (1366, 768)):
+        touch = w < 1000
+        ctx, page, errs = open_app(b, w, h, touch=touch)
+        ok = free_item(page, 'fold', {'folds': 1, 'type': 0, 'punches': 0, 'idle': 0, 'variant': 'mark'})
+        if not C.ok(ok, f'fold draw {w}x{h}: an item'):
+            ctx.close()
+            continue
+        page.wait_for_timeout(400)
+        m = page.evaluate(FOLD_JS)
+        rows[f'{w}x{h}'] = m
+        print(f'  fold draw {w}x{h}: {m}', flush=True)
+        page.screenshot(path=str(DIR / f'folddraw_{w}x{h}.png'))
+        sideways = touch and w > h
+        sideways_ = sideways
+        # sideways, the sheet can be no taller than the screen less 20 px of margins: 44 px squares need 377 px (844 x 390 and taller); shorter or narrower phones keep what the screen allows (35 px or more)
+        floor = 43.9 if not sideways_ or h >= 385 else 35.0
+        C.ok(m['cell'] >= floor, f'fold draw {w}x{h}: squares of {floor:.1f} px or more ({m["cell"]:.1f})')
+        if touch:
+            C.ok(not m['scrolls'] and m['lowest'] <= h + 1, f'fold draw {w}x{h}: the item fits without a scroll ({m["lowest"]}/{h})')
+            C.ok(all(x >= 44 for x in m['btns']), f'fold draw {w}x{h}: buttons of 44 px ({m["btns"]})')
+        if sideways:
+            C.ok(not m['hud'] and m['fpOn'] and m['fpW'] >= 44 and m['fpH'] >= 44, f'fold draw {w}x{h}: the title row is out and Pause is at the corner ({m["hud"]}, {m["fpOn"]}, {m["fpW"]}x{m["fpH"]})')
+            C.ok(m['covered'] == 0, f'fold draw {w}x{h}: Pause covers nothing ({m["covered"]})')
+            page.locator('.pl-float-pause').click()
+            page.wait_for_timeout(250)
+            C.ok(state(page) == 'paused', f'fold draw {w}x{h}: the corner Pause pauses ({state(page)})')
+        C.ok(not errs, f'fold draw {w}x{h}: no page errors ({errs[:2]})')
+        ctx.close()
+    REPORT['fold'] = rows
+    return rows
+
+
 def main():
     with sync_playwright() as p:
         b = launch(p)
@@ -597,6 +646,8 @@ def main():
             part_zoom(b)
         if want('pm'):
             part_pm(b)
+        if want('fold'):
+            part_fold(b)
         b.close()
     return C.summary(REPORT)
 

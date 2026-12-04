@@ -100,3 +100,26 @@
   .pl-trial.ex-fold .ex-fold-strip[data-n="3"] { max-width: calc(3 * min(10rem, calc(var(--pl-avail) - 3rem)) + 2 * var(--s3)); }
   .pl-trial.ex-fold .ex-fold-opt .ex-fold-svg { max-width: min(8rem, calc((var(--pl-avail) - 5rem) / 2)); }
 }
+
+/* v1.3 (item 5; DECISIONS 26 Nov): Fold's draw-the-answer item on a phone held sideways. The title row steps aside, so the sheet
+   takes the 56 px it held (--pl-avail grows by the row, its gap and the one gap above) and its squares reach 44 px; Pause stays
+   at the top corner as the copy the player already keeps for phones, and the column beside the sheet starts under it. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  :root .pl-player:has(> .pl-trial.ex-fold[data-item-layout="custom"]) {
+    --pl-avail: calc(var(--pl-vh) - 0.25rem - 2 * var(--s2) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  /* the first-time line moves to the free space under the item's panels (it gave the sheet 36 px) */
+  .pl-trial.ex-fold[data-item-layout="custom"] > .pl-newkind {
+    position: absolute; left: 0; bottom: 0; margin: 0; z-index: 2;
+    width: calc(var(--pl-w) - min(23rem, var(--pl-avail), var(--pl-w) * 0.66 - 7rem - var(--s3)) - 7rem - var(--s3) - var(--s4));
+  }
+  .pl-player:has(> .pl-trial.ex-fold[data-item-layout="custom"]) > .pl-hud { display: none; }
+  body.px-item .pl-player:has(> .pl-trial.ex-fold[data-item-layout="custom"]):is([data-state="respond"], [data-state="reveal"], [data-state="present"]) > .pl-float-pause {
+    display: inline-flex; position: fixed; z-index: 33;
+    top: calc(var(--s2) + env(safe-area-inset-top, 0px)); right: max(var(--gutter), env(safe-area-inset-right, 0px));
+    background: var(--surface); box-shadow: var(--lift);
+  }
+  .pl-trial.ex-fold[data-item-layout="custom"] .bets-draw > :is(.bets-fold-board) { width: min(23rem, var(--pl-avail), calc(var(--pl-w) * 0.66 - 7rem - var(--s3))); }
+  .pl-trial.ex-fold[data-item-layout="custom"] .bets-draw > :is(.bets-draw-task, .bets-draw-verdict) { margin-top: 3.25rem; }
+  .pl-trial.ex-fold[data-item-layout="custom"] .bets-draw.is-revealed > .bets-draw-verdict { margin-top: 3.25rem; }
+}
