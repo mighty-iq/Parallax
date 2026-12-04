@@ -1,8 +1,11 @@
 /* PR-3 Mechanisms: instruction data (pure, data only; PHASE-B.md "Probes", PLAN.md §4 and §8).
-   A probe is never trained: no practice items, tips or strategy cards. The one-screen instruction
+   No tips or strategy cards. The one-screen instruction
    names the parts and plays one worked example (view.demo) at the easiest level with a fixed seed
    that the Spatial Check never scores. Captions are read by view.demo and view.showMe ({…} filled
-   in by the view from the item's own model). Wording is about the task, never the person. */
+   in by the view from the item's own model). Wording is about the task, never the person.
+   v1.3 (DECISIONS 1 Dec): check-only by default; a player may practise it from its Library page after a warning
+   (js/ui/library.js; mode 'probe'), and then `practice` gives the short Try of Watch, Try, Go: items at the easiest
+   level, from the worked example's settings, never logged. The Check itself is unchanged: no feedback there. */
 (function (PX) {
   'use strict';
 
@@ -27,7 +30,8 @@
     // The worked example (version 2): 3 axles, chain level, an open belt on the route; the marked part turns
     // counter-clockwise and 4 times for every 3 turns of the driver.
     demo: [{ params: { gears: 0, structure: 0 }, seed: 3, kind: 'ccw-faster' }],
-    practice: [],
+    // v1.3: the short Try when a player practises this task (Library, after a warning): at the worked example's settings
+    practice: [{ gears: 0, structure: 0 }, { gears: 0, structure: 0 }],
     tips: [],
     captions: {
       driver: 'This is the driver. It turns {dir}, as its arrow shows.',

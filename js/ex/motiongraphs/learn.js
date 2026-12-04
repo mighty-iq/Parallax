@@ -1,8 +1,11 @@
 /* PR-7 Motion Graphs: instruction data (pure, data only; PLAN milestone 6; note T1 §5.2).
-   A probe is never trained: no practice items, no tips and no feedback. Before the first item the Check shows
+   In the Check: no tips and no feedback. Before the first item the Check shows
    `instruction`; before each kind's first item on first contact, that kind's worked example (`demo` with
    params.variant, played by view.demo with `explain`), from fixed seeds the Check never scores. No physics is needed:
-   the examples say what a graph over time is. Wording: about the task, never the person. */
+   the examples say what a graph over time is. Wording: about the task, never the person.
+   v1.3 (DECISIONS 1 Dec): check-only by default; a player may practise it from its Library page after a warning
+   (js/ui/library.js; mode 'probe'), and then `practice` gives the short Try of Watch, Try, Go: items at the easiest
+   level, from the worked example's settings, never logged. The Check itself is unchanged: no feedback there. */
 (function (PX) {
   'use strict';
 
@@ -32,6 +35,9 @@
       { params: { variant: 'strobe', level: 0 }, seed: 23, kind: 'strobe' },
       { params: { variant: 'frame', level: 0 }, seed: 24, kind: 'frame' },
     ],
+    // v1.3: the short Try when a player practises this task (Library, after a warning): at the easiest level, of the kind
+    // whose worked example was just shown (js/ui/play.js wtg gives a practice entry without a variant the demo's variant)
+    practice: [{ level: 0 }, { level: 0 }],
     explain: {
       pos: ['Read the dots in order: each one is a second later. Where they are far apart the cart was fast; close together, slow; on top of each other, standing still.', 'The position graph climbs while the cart moves right, falls while it moves left and stays flat while it stands; it is steep where the cart is fast.'],
       vel: ['The gaps between the dots show the speed: a wide gap is a fast second, a small gap a slow one.', 'The velocity graph is high while the cart moves right fast, on the dashed line while it stands still and below it while it moves left.'],

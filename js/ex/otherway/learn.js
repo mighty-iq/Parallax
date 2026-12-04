@@ -1,8 +1,11 @@
 /* PR-6 Other Way Round: instruction data (pure, data only; PLAN milestone 6; note T1 §5.1).
-   A probe is never trained: no practice items, no tips, no strategy cards and no feedback. Before the first item the
+   In the Check: no tips, no strategy cards and no feedback. Before the first item the
    Check shows `instruction`; before each strand's first item on first contact, that strand's worked example
    (`demo` with params.variant, played by view.demo with `explain`), from fixed seeds the Check never scores.
-   Wording: about the task, never the person. */
+   Wording: about the task, never the person.
+   v1.3 (DECISIONS 1 Dec): check-only by default; a player may practise it from its Library page after a warning
+   (js/ui/library.js; mode 'probe'), and then `practice` gives the short Try of Watch, Try, Go: items at the easiest
+   level, from the worked example's settings, never logged. The Check itself is unchanged: no feedback there. */
 (function (PX) {
   'use strict';
 
@@ -37,6 +40,9 @@
       { params: { variant: 'viewfrom', level: 0 }, seed: 15, kind: 'viewfrom' },
       { params: { variant: 'whereami', level: 0 }, seed: 16, kind: 'whereami' },
     ],
+    // v1.3: the short Try when a player practises this task (Library, after a warning): at the easiest level, of the kind
+    // whose worked example was just shown (js/ui/play.js wtg gives a practice entry without a variant the demo's variant)
+    practice: [{ level: 0 }, { level: 0 }],
     explain: {
       turn: ['The line is the axis; the curved arrow shows which way the figure turns about it, and how far.', 'Picture the turn, then look for the arm that moves the most: only one picture has every arm where the turn puts it.'],
       foldback: ['Each plan folds along its dashed creases in order (one tick marks the first, two ticks the second), the arrows showing which part goes over, and punches once where the big dot is.', 'Unfold the plan in your head: every fold that the punch goes through mirrors the hole across its crease. One plan gives exactly these holes.'],

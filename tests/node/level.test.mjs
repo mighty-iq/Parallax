@@ -193,7 +193,7 @@ function pct(x) { return Math.round(100 * x) + ' %'; }
 /* ---------------------------------------------------------------- learn data */
 
 // The one-screen instruction, the worked examples (fixed seeds of the stated kind, easiest level)
-// and every caption the view uses; probe wording (no practice, no praise, no IQ claims).
+// and every caption the view uses; probe wording (a short Try at the examples' settings, no praise, no IQ claims).
 function testLearn(t, PX, def, kindOk, freeDims = []) {
   t.section('learn');
   const Ld = PX.ex.learn(def.id);
@@ -211,5 +211,10 @@ function testLearn(t, PX, def, kindOk, freeDims = []) {
   const missing = CAPTIONS.filter((k) => !(Ld.captions && typeof Ld.captions[k] === 'string' && Ld.captions[k].length));
   t.eq(missing, [], 'every caption the view uses exists');
   t.ok(!/\bIQ\b|smarter|mastered|genius|brain age|well done|great job/i.test(JSON.stringify(Ld)), 'wording: no IQ, "smarter", "mastered" or praise');
-  t.ok(!Ld.practice || Ld.practice.length === 0, 'no practice items (a probe is never trained)');
+  // v1.3 (DECISIONS 1 Dec): check-only by default; practised from the Library after a warning, its Try is short and at
+  // the worked example's settings (no tips or strategy cards; the Check itself gives no feedback)
+  const tries = Ld.practice || [], ex = (Ld.demo || []).map((d) => JSON.stringify(PX.ex.validParams(def, d.params) === true ? d.params : null));
+  t.ok(tries.length >= 1 && tries.length <= 3 && tries.every((p) => PX.ex.validParams(def, p) === true && ex.includes(JSON.stringify(p))),
+    `a short Try (${tries.length} items) at the worked examples' settings`);
+  t.ok(!(Ld.tips && Ld.tips.length) && !(Ld.strategies && Ld.strategies.length), 'no tips or strategy cards');
 }
