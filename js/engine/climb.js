@@ -8,9 +8,13 @@
    part-way goes on where it stopped (as the Daily does). Items never change a rating. After the three
    attempts, more runs are practice and change nothing. A missed week costs nothing: nothing is counted
    across weeks but the personal best height.
+   A voided item comes back unchanged; voided config.game.climb.voids times (2) in one run (v1.3, part 1 item 6:
+   a dead-end guard), its rung is skipped: the run goes on at the next rung, and the skipped rung is neither
+   cleared nor notched (height counts cleared rungs, so a skip never adds height and a run with one is no Summit).
 
-   Record (rec.game.climb): { w: { '<Monday YYYY-MM-DD>': { A: { r, h, m, n: [rungs of the misses], p: 1 while
-   part-way, t } , … } }, pb: { h, week, t } } (the last config.game.climb.keepWeeks weeks are kept).
+   Record (rec.game.climb): { w: { '<Monday YYYY-MM-DD>': { A: { r (the rung to climb next), h, m, n: [rungs of
+   the misses], s: [rungs skipped] (v1.3, only when there are some), p: 1 while part-way, t } , … } },
+   pb: { h, week, t } } (the last config.game.climb.keepWeeks weeks are kept). Without skips r = h + 1.
 
      week(now) → Monday 'YYYY-MM-DD'     number(week) → N (#1 is the week of config.game.climb.epoch)
      item(week, attempt, rung, misses) → { exId, params, seed, rung, b }   (the same for everyone)
@@ -92,11 +96,15 @@
     plan.climb = {
       week: st.week, number: st.number, attempt: att, scored: scored, R: C().rungs, spare: C().spare,
       rung: 1, height: 0, misses: 0, notches: [], resumed: false, answered: 0, weekBest: st.best, pb: st.pb ? st.pb.h : null,
+      voids: {}, skipped: [], // v1.3: voids per item ('rung:misses') in this run; the rungs skipped after their voids
     };
     if (scored && prev && prev.p === 1) { // a run left part-way goes on where it stopped
       var K = plan.climb;
       K.height = Math.max(0, Math.min(K.R, Math.round(prev.h)));
-      K.rung = K.height + 1;
+      K.skipped = isArray(prev.s) ? prev.s.filter(function (x) { return isNum(x) && x >= 1 && x <= K.R; }).slice(0, K.R) : [];
+      // the rung it stopped at: r (v1.3: after a skipped rung r > h + 1), else h + 1 (1.2 wrote r = h + 1)
+      var r0 = isNum(prev.r) ? Math.round(prev.r) : 0;
+      K.rung = r0 > K.height && r0 <= K.R ? r0 : K.height + 1;
       K.misses = Math.max(0, Math.min(K.spare, Math.round(prev.m)));
       K.notches = isArray(prev.n) ? prev.n.filter(isNum).slice(0, K.spare + 1) : [];
       K.resumed = true;
@@ -107,7 +115,8 @@
     plan.budgetMs = Infinity;
   }
 
-  function over(plan) { var K = plan.climb; return !K || K.height >= K.R || K.misses > K.spare; }
+  // Past the top rung (every rung cleared, or the last ones skipped) or past the spare. Without skips rung = height + 1.
+  function over(plan) { var K = plan.climb; return !K || K.rung > K.R || K.height >= K.R || K.misses > K.spare; }
 
   function next(plan, rec, now) {
     var K = plan.climb;
@@ -123,32 +132,49 @@
     });
   }
 
-  // A stuttered or skipped item comes back unchanged: the rung and the misses decide the item.
-  function voidStep() { /* nothing moves */ }
+  // The scored run's entry as it stands, and the personal best height (as finish() kept it in 1.2): p: 1 while the run
+  // can go on. A run that is over is final as soon as it ends (v1.3), so a tab discarded after the last answer, before
+  // finish(), keeps an ended run and never resumes it with its spare restored.
+  function store(plan, rec, now) {
+    var K = plan.climb, c = slot(rec), w = c.w[K.week] || (c.w[K.week] = {}), t = Math.round(isNum(now) ? now : 0);
+    var entry = { r: K.rung, h: K.height, m: K.misses, n: K.notches.slice(), t: t };
+    if (K.skipped.length) entry.s = K.skipped.slice();
+    if (!over(plan)) entry.p = 1;
+    w[K.attempt] = entry;
+    if (!isObj(c.pb) || !isNum(c.pb.h) || K.height > c.pb.h) c.pb = { h: K.height, week: K.week, t: t };
+  }
+
+  // A stuttered or skipped item comes back unchanged: the rung and the misses decide the item. v1.3 (part 1, item 6):
+  // the same item voided config.game.climb.voids times in this run is skipped, and so is its rung: the run goes on at
+  // the next rung with no height and no notch for it (a dead-end guard behind 1.2's nearestAt fix; no other item takes
+  // its place, so every device climbs the same items).
+  function voidStep(plan, rec, step) {
+    var K = plan.climb;
+    if (!K || !step.climb || step.climb.rung !== K.rung || step.climb.misses !== K.misses || over(plan)) return;
+    var k = K.rung + ':' + K.misses, cap = isNum(C().voids) && C().voids >= 1 ? C().voids : 2;
+    K.voids[k] = (K.voids[k] || 0) + 1;
+    if (K.voids[k] < cap) return;
+    K.skipped.push(K.rung);
+    K.rung += 1;
+    if (K.scored && (K.answered || K.skipped.length)) store(plan, rec, plan.lastAt);
+  }
 
   // Each answer is written through (a run left by a reload or a closed tab goes on where it stopped);
-  // finish() writes the final entry.
+  // finish() writes the final entry. Height counts cleared rungs (v1.3: a skipped rung adds none).
   function answer(plan, rec, step, ok, now) {
     var K = plan.climb;
     if (!K || !step.climb || step.climb.rung !== K.rung || step.climb.misses !== K.misses) return;
     K.answered += 1;
-    if (ok) { K.height = K.rung; K.rung += 1; } else { K.misses += 1; K.notches.push(K.rung); }
-    if (K.scored) {
-      var c = slot(rec), w = c.w[K.week] || (c.w[K.week] = {});
-      w[K.attempt] = { r: K.rung, h: K.height, m: K.misses, n: K.notches.slice(), p: 1, t: Math.round(isNum(now) ? now : 0) };
-    }
+    if (ok) { K.height += 1; K.rung += 1; } else { K.misses += 1; K.notches.push(K.rung); }
+    if (K.scored) store(plan, rec, now);
   }
 
   function finish(plan, rec, now, res) {
     var K = plan.climb;
-    if (!K || !K.answered) return;
+    if (!K || (!K.answered && !K.skipped.length)) return;
     var complete = over(plan), c = slot(rec), wk = K.week, before = K.weekBest, pb0 = K.pb;
     if (K.scored) {
-      var w = c.w[wk] || (c.w[wk] = {});
-      var entry = { r: K.rung, h: K.height, m: K.misses, n: K.notches.slice(), t: Math.round(now) };
-      if (!complete) entry.p = 1;
-      w[K.attempt] = entry;
-      if (!isObj(c.pb) || !isNum(c.pb.h) || K.height > c.pb.h) c.pb = { h: K.height, week: wk, t: Math.round(now) };
+      store(plan, rec, now);
       var keep = Object.keys(c.w).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort();
       while (keep.length > C().keepWeeks) delete c.w[keep.shift()];
     }
@@ -157,6 +183,7 @@
       week: wk, number: K.number, attempt: K.attempt, scored: K.scored, practice: !K.scored, height: K.height, misses: K.misses,
       notches: K.notches.slice(), rungs: K.R, spare: K.spare, complete: complete, partial: !complete, resumed: K.resumed,
       swapped: K.swapped ? Object.keys(K.swapped).length : 0, // rungs this device climbed on another exercise
+      skipped: K.skipped.slice(), nextRung: K.rung, // v1.3: rungs skipped after their voids; the rung the run goes on at
       weekBest: st.best, weekBefore: before, pb: st.pb ? st.pb.h : null, pbBefore: pb0, left: st.left,
       newWeekBest: K.scored && complete && K.height > 0 && (before === null || K.height > before),
       newPb: K.scored && complete && K.height > 0 && (pb0 === null || K.height > pb0),

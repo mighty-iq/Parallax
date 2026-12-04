@@ -45,7 +45,8 @@
     firstsCap: 2000,     // firsts kept (the oldest go first; the cells keep their handled mark)
     // modes whose answers fill the Atlas (never the Spatial Check, Threshold or Section practice)
     atlasModes: ['train', 'path', 'speed', 'free', 'daily', 'climb'],
-    climb: { rungs: 20, spare: 1, attempts: ['A', 'B', 'C'], epoch: '2026-11-16', keepWeeks: 26 },
+    // voids (v1.3, part 1 item 6): an item voided this many times in one run is skipped with its rung (js/engine/climb.js)
+    climb: { rungs: 20, spare: 1, attempts: ['A', 'B', 'C'], epoch: '2026-11-16', keepWeeks: 26, voids: 2 },
     notes: { offer: 3, keep: 2 },
   });
   function cfg() { return E.config.game; }
@@ -432,6 +433,9 @@
     var h = int(x.h), m = int(x.m), r = int(x.r, 1);
     if (h === null || m === null) return null;
     var y = { r: r === null ? h + 1 : r, h: h, m: m, n: isArray(x.n) ? x.n.filter(function (v) { return int(v, 1) !== null; }).slice(0, 4) : [], t: int(x.t) || 0 };
+    // v1.3: the rungs skipped after their voids (js/engine/climb.js), kept only when some are
+    var s = isArray(x.s) ? x.s.filter(function (v) { return int(v, 1) !== null; }).slice(0, 40) : [];
+    if (s.length) y.s = s;
     if (x.p === 1) y.p = 1;
     return y;
   }

@@ -7,6 +7,8 @@
    everyone. One scored attempt a day; replays are practice. The scored attempt is spent only
    when all its items are answered: an attempt left part-way (End now, a reload, a closed tab)
    is kept as { partial: true } and goes on where it stopped the next time it is opened that day.
+   A voided item comes back at once; voided twice in one session (config.daily2.voids, v1.3), it is
+   skipped for that session and stays not answered, and nothing takes its place (a dead-end guard).
    Items never change a rating. Seeds are shared seeds (≥ 2^31), never equal to training seeds.
 
    Daily v2 (v1.2, PLAN milestone 5; note G1 §2.5), by epoch (config.daily2.epochs), so every copy deals
@@ -66,6 +68,10 @@
     ],
     max: 36,     // 1 + 2 + … + 8
     archiveDays: 28,
+    // v1.3 (part 1, item 6): an item voided this many times in one session (a stutter, a fallback item, a pause
+    // during its stimulus, a skip) is skipped for the rest of the session instead of dealt again: a dead-end guard
+    // behind 1.2's nearestAt fix. Nothing takes its place, so the Daily's items stay the same for everyone.
+    voids: 2,
   });
 
   function isNum(x) { return typeof x === 'number' && isFin(x); }
@@ -281,6 +287,7 @@
     plan.daily = {
       day: key, number: number(key), items: list, at: 0, redo: [], right: 0, n: 0, outcomes: [], scored: !isObj(prev) || part, resumed: false,
       ramp: !!ep.ramp, archive: key !== today, points: 0, ep: ep.n,
+      voids: [], skipped: [], // v1.3: voids per item in this session; skipped[i] = 1 once item i is voided config.daily2.voids times
     };
     if (part) { // the scored attempt goes on: answered items keep their outcomes and are not shown again
       var D = plan.daily;
@@ -297,12 +304,14 @@
   }
 
   function answered(D, i) { return D.outcomes[i] === 0 || D.outcomes[i] === 1; }
+  // answered, or skipped in this session after its voids (v1.3): never dealt again in this session
+  function settled(D, i) { return answered(D, i) || !!(D.skipped && D.skipped[i]); }
 
   function next(plan, rec, now) {
     var D = plan.daily, i = -1;
-    while (D.redo.length && i < 0) { var r = D.redo.shift(); if (!answered(D, r)) i = r; }
+    while (D.redo.length && i < 0) { var r = D.redo.shift(); if (!settled(D, r)) i = r; }
     if (i < 0) {
-      while (D.at < D.items.length && answered(D, D.at)) D.at++;
+      while (D.at < D.items.length && settled(D, D.at)) D.at++;
       if (D.at < D.items.length) i = D.at++;
     }
     if (i < 0) return null;
@@ -315,8 +324,22 @@
     });
   }
 
-  // A stuttered or skipped item comes back (the same item: it is the same for everyone).
-  function voidStep(plan, rec, step) { if (step.daily) plan.daily.redo.push(step.daily.index); }
+  // A stuttered or skipped item comes back (the same item: it is the same for everyone), at once. v1.3 (part 1,
+  // item 6): voided config.daily2.voids times in this session, it is skipped instead (a dead-end guard behind 1.2's
+  // nearestAt fix: an item that can never be shown would otherwise come back for ever). Nothing takes its place, so
+  // the Daily keeps the same items for everyone; it stays not answered (null: no points, never counted wrong), and
+  // the attempt ends when every other item is answered. The skip lasts for this session only: an attempt left
+  // part-way deals it again when it goes on (another device may show it).
+  function voidStep(plan, rec, step) {
+    var D = plan.daily;
+    if (!D || !step.daily) return;
+    var i = step.daily.index, cap = isNum(C.daily2.voids) && C.daily2.voids >= 1 ? C.daily2.voids : 2;
+    D.voids[i] = (D.voids[i] || 0) + 1;
+    if (D.voids[i] < cap) { D.redo.push(i); return; }
+    D.skipped[i] = 1;
+    // the skip can end the attempt: written through now (the player saves after the answer), as an answer is
+    if (D.scored && D.n && complete(D)) keep(rec, D, isNum(plan.lastAt) ? plan.lastAt : 0);
+  }
 
   // The scored attempt is written through with each answer, as the Climb's runs are (review RV-code-1.2 M2): a tab
   // that a phone discards in the background fires no pagehide, so finish() never runs, and the attempt would be lost
@@ -331,9 +354,10 @@
     if (D.scored) keep(rec, D, isNum(now) ? now : 0);
   }
 
-  // Every item answered (voided and skipped items come back, so this is the natural end).
+  // Every item answered (voided and skipped items come back, so this is the natural end), or skipped after its
+  // voids in this session (v1.3).
   function complete(D) {
-    for (var i = 0; i < D.items.length; i++) if (!answered(D, i)) return false;
+    for (var i = 0; i < D.items.length; i++) if (!settled(D, i)) return false;
     return true;
   }
   function over(plan) { return complete(plan.daily); }
@@ -366,6 +390,8 @@
       day: D.day, number: D.number, right: D.right, n: D.items.length, answered: D.n, scored: D.scored, partial: !whole,
       outcomes: outs, share: shareText, ramp: D.ramp, archive: D.archive,
       points: D.ramp ? D.points : null, max: D.ramp ? C.daily2.max : null, worth: D.items.map(function (it) { return it.points; }),
+      // v1.3: the items skipped in this session after their voids (indices into the dealt items; they stay null)
+      skipped: D.items.map(function (it, i) { return i; }).filter(function (i) { return !!(D.skipped && D.skipped[i]) && !answered(D, i); }),
     };
   }
 

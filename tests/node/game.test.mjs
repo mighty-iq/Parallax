@@ -354,6 +354,64 @@ function testClimb(t) {
   t.ok(rs.fin.climb.newPb, '… and a personal best');
 }
 
+// v1.3, part 1 item 6: a dead-end guard behind 1.2's nearestAt fix. A voided item comes back unchanged; voided
+// config.game.climb.voids (2) times in one run, its rung is skipped: the run goes on at the next rung, the skipped one
+// neither cleared (no height) nor notched (no miss); no other item takes its place.
+function climbScript(PX, rec, now, script, opts = {}) {
+  const E = PX.engine, plan = E.modes.start(rec, 'climb', { now, ...opts }), steps = [];
+  const R = { s: { outcome: 'stutter' }, f: { fallback: true, correct: true }, k: { outcome: 'skipped' } };
+  for (let g = 0, i = 0; g < 60 && i < script.length; g++) {
+    const s = E.modes.next(plan, rec, now + g);
+    if (s.done) break;
+    steps.push(s);
+    const a = script[i++];
+    E.modes.answer(plan, rec, s, R[a] || { correct: a === 1, rt: 2000 }, now + g);
+  }
+  return { plan, steps, fin: E.modes.finish(plan, rec, now + 100, { activeMs: 60000 }) };
+}
+function testClimbVoids(t) {
+  t.section('the Climb skips a rung whose item is voided twice (v1.3 dead-end guard)');
+  const PX = mk(t), E = PX.engine, K = E.climb, wk = K.week(T0), G = E.record.repair('game');
+  t.eq(E.config.game.climb.voids, 2, 'the cap is two voids per item and run (config.game.climb.voids)');
+  // right, right, then rung 3's item voided twice (a stutter, then a fallback item), right on rung 4; left there
+  const rec = newRecord(PX, T0), r1 = climbScript(PX, rec, T0, [1, 1, 's', 'f', 1]);
+  const seeds = r1.steps.map((s) => s.seed), it3 = K.item(wk, 'A', 3, 0), it4 = K.item(wk, 'A', 4, 0);
+  t.ok(seeds[2] === it3.seed && seeds[3] === it3.seed && seeds[4] === it4.seed && r1.steps[4].climb.rung === 4, 'the voided item comes back unchanged once; voided twice, the run goes on at rung 4 with rung 4\'s own item');
+  const c1 = r1.fin.climb;
+  t.eq([c1.height, c1.misses, c1.notches, c1.skipped, c1.nextRung, c1.partial], [3, 0, [], [3], 5, true], 'height counts the rungs cleared (3); the skipped rung adds no height and no notch; the run goes on at rung 5');
+  const e1 = rec.game.climb.w[wk].A;
+  t.eq([e1.r, e1.h, e1.m, e1.s, e1.p], [5, 3, 0, [3], 1], 'the stored run keeps the rung it goes on at (r), the skipped rungs (s) and its place (p)');
+  t.eq(JSON.stringify(G(JSON.parse(JSON.stringify(rec.game))).climb.w[wk].A), JSON.stringify(e1), 'the game container\'s repair keeps the skipped rungs');
+  // resumed: it goes on at rung 5 (not at height + 1)
+  const r2 = climbScript(PX, rec, T0 + 3600e3, [1, 0, 0]);
+  t.ok(r2.plan.climb.resumed && r2.steps[0].climb.rung === 5 && r2.steps[0].seed === K.item(wk, 'A', 5, 0).seed, 'opened again, the run goes on at rung 5');
+  t.eq([r2.fin.climb.height, r2.fin.climb.skipped, r2.fin.climb.complete, r2.fin.climb.notches], [4, [3], true, [6, 6]], 'and ends at height 4 after two misses at rung 6, the skip kept');
+  // a miss, then the next item of the same rung voided twice: the rung is skipped with its miss kept
+  const rec2 = newRecord(PX, T0), r3 = climbScript(PX, rec2, T0, [0, 's', 's', 1]);
+  t.ok(r3.steps[1].seed === K.item(wk, 'A', 1, 1).seed && r3.steps[3].climb.rung === 2 && r3.steps[3].climb.misses === 1, 'after a miss the rung\'s next item voided twice: the run goes on at rung 2 with its one miss');
+  t.eq([r3.fin.climb.height, r3.fin.climb.notches, r3.fin.climb.skipped], [1, [1], [1]], 'the notch stays where it was; rung 1 is skipped');
+  // skips by the player count as voids, and the last rung skipped ends the run: height 19, no Summit
+  const rec3 = newRecord(PX, T0), r4 = climbScript(PX, rec3, T0, Array(19).fill(1).concat(['k', 'k']));
+  t.ok(r4.fin.climb.complete && r4.fin.climb.height === 19 && !r4.fin.climb.summit && r4.fin.climb.nextRung === 21 && !rec3.game.climb.w[wk].A.p, 'rung 20 skipped ends the run at height 19: no Summit (the Summit needs every rung cleared)');
+  t.ok(!r4.fin.achievements.some((a) => a.id === 'summit'), 'and no Summit achievement');
+  // the same items as a run without voids: nothing replaces a skipped item
+  const rec4 = newRecord(PX, T0), r5 = climbScript(PX, rec4, T0, Array(20).fill(1));
+  const plain = r5.steps.map((s) => s.seed), voided = r4.steps.map((s) => s.seed);
+  t.ok(voided.slice(0, 19).every((s, i) => s === plain[i]) && voided[19] === plain[19] && voided[20] === plain[19], 'every item dealt is the rung\'s own, as for a run without voids');
+  t.ok(r5.fin.climb.summit && r5.fin.climb.skipped.length === 0 && r5.fin.climb.nextRung === 21, 'a run without voids still reaches the Summit');
+  // a discarded tab after the run's last answer (no finish()): the run is stored as ended, not resumable with its spare
+  const rec5 = newRecord(PX, T0), p5 = E.modes.start(rec5, 'climb', { now: T0 });
+  for (let g = 0; g < 4; g++) { const s = E.modes.next(p5, rec5, T0 + g); if (s.done) break; E.modes.answer(p5, rec5, s, { correct: g === 0, rt: 1000 }, T0 + g); }
+  const e5 = rec5.game.climb.w[wk].A;
+  t.ok(K.over(p5) && e5.p === undefined && e5.h === 1 && e5.m === 2 && rec5.game.climb.pb.h === 1, 'the answer that ends a run stores it as ended, with the personal best, before finish()');
+  t.ok(K.state(rec5, T0 + 60e3).next === 'B', 'so the next run is attempt B, not attempt A again with its spare back');
+  // a practice run keeps the guard and stores nothing
+  const recP = newRecord(PX, T0);
+  ['A', 'B', 'C'].forEach((a, i) => climbScript(PX, recP, T0 + i * 60e3, [0, 0]));
+  const before = JSON.stringify(recP.game.climb), rp = climbScript(PX, recP, T0 + 600e3, ['s', 's', 1]);
+  t.ok(rp.fin.climb.practice && rp.fin.climb.skipped.length === 1 && rp.fin.climb.height === 1 && rp.steps[2].climb.rung === 2 && JSON.stringify(recP.game.climb) === before, 'a practice run skips the same way and stores nothing');
+}
+
 function testDevices(t) {
   t.section('a device that cannot show every exercise');
   const PX = mk(t), E = PX.engine, K = E.climb, D = E.daily, wk = K.week(T0);
@@ -605,6 +663,7 @@ export async function run(t) {
   testDaily(t);
   testDailyRelease(t);
   testClimb(t);
+  testClimbVoids(t);
   testDevices(t);
   testNotes(t);
   testContainer(t);
