@@ -4,10 +4,13 @@
    Saves: tests/node/fixtures/daily-saves.mjs holds results written by Parallax 1.1 and by 1.2's test builds
    (a whole Daily, one left after three answers, one left after two on a device that could not show the second
    item's exercise; epoch 1 and the ramp), loaded through the store as a saved record, a backup's import and
-   another tab's record; and a save taken in the middle of a Daily in this version, reloaded. */
+   another tab's record; and a save taken in the middle of a Daily in this version, reloaded.
+   v1.3 (part 1, item 6): an item voided twice in a session is skipped, not dealt again; and the Daily's items and the
+   Climb's rungs are 1.2.0's (tests/node/fixtures/seeded-1.2.mjs), since no exercise of their pool changed. */
 import { deepDiff } from './run.mjs';
 import { newRecord } from './fixtures/learner.mjs';
 import { v11Daily, v12Daily, ANSWERED } from './fixtures/daily-saves.mjs';
+import { DAILY_12, CLIMB_12 } from './fixtures/seeded-1.2.mjs';
 
 const T0 = Date.UTC(2026, 10, 19, 10, 0, 0);
 const RAMP = '2026-11-19'; // the ramp's first day in these tests (it ships null and is set at release)
@@ -319,6 +322,27 @@ function testVoidGuard(t) {
   t.ok(!r8.plan.daily.scored && r8.dealt.length === 9 && r8.dealt[2].seed === seeds[1] && JSON.stringify(rec.daily[day]) === before, 'a practice round skips the same way and stores nothing');
 }
 
+/* ============================================================ the same items as 1.2.0 (v1.3) */
+
+// A player on 1.2.0 and one on this version must never disagree about a Daily silently: the items come from the live
+// generators of the epoch's frozen pool, so an exercise of that pool whose items change for a given seed would deal
+// other items under the same Daily number. This version changes Reckon (version 3: perDisplay) and Missing View
+// (version 4: a DAT-style format), which no epoch's pool holds; the digests of 1.2.0's Daily items and Climb rungs
+// (tests/node/fixtures/seeded-1.2.mjs) must still match. When this fails on purpose (an exercise of the pool changed),
+// append a Daily epoch from the release day (js/engine/daily.js, ENGINE.md §24) and record the digests again.
+function testSameAs12(t) {
+  t.section('daily: the Daily and the Climb deal 1.2.0\'s items (no exercise of their pool changed)');
+  const PX = t.context().PX, E = PX.engine, H = PX.rng.hash;
+  const dig = (items) => H('px-seeded-digest', JSON.stringify(items.map((x) => [x.exId, x.params, x.seed, PX.ex.get(x.exId).generate(PX.rng(x.seed), x.params)])));
+  const pools = E.config.daily2.epochs.map((ep) => ep.pool);
+  t.ok(pools.every((pool) => pool.every((id) => { const d = PX.ex.get(id); return d && d.role === 'train' && !d.perDisplay && d.pat !== true; })), 'every epoch\'s pool holds training exercises only: no screen-dependent exercise, DAT-style format or Spatial Check task');
+  t.ok(['reckon', 'patviews', 'cubematch'].every((id) => pools.every((pool) => pool.indexOf(id) < 0)), 'the exercises whose items this version changes (Reckon 3, Missing View 4) and Cube Match are in no pool');
+  const dOff = DAILY_12.filter(([day, h]) => dig(E.daily.items(day)) !== h).map(([day]) => day);
+  t.eq(dOff, [], `the Daily's items on ${DAILY_12.length} dates from ${DAILY_12[0][0]} are 1.2.0's`);
+  const cOff = CLIMB_12.filter(([wk, a, h]) => { const its = []; for (let r = 1; r <= 20; r++) for (const m of [0, 1]) its.push(E.climb.item(wk, a, r, m)); return dig(its) !== h; }).map(([wk, a]) => wk + ' ' + a);
+  t.eq(cOff, [], `the Climb's rungs in ${CLIMB_12.length} week-and-attempt runs from ${CLIMB_12[0][0]} are 1.2.0's (no miss and one miss)`);
+}
+
 /* ============================================================ the hook leaves other records alone */
 
 function testOthers(t) {
@@ -340,5 +364,6 @@ export async function run(t) {
   testWriteThrough(t);
   testWriteThroughStore(t);
   testVoidGuard(t);
+  testSameAs12(t);
   testOthers(t);
 }
