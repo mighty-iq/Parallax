@@ -1,10 +1,11 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-11-27 12:35 UTC. **v1.2 is RELEASED** (27 Nov 2026, 12:21 UTC): `main` = `build`, GitHub Pages serves 1.2.0.
+Updated 2026-12-04 12:00 UTC. **v1.2 is RELEASED** (27 Nov 2026); **v1.3 part 1 is being built** on `build` (the owner asked on 4 Dec for at least a fifth of 1.3 now). `main` stays at the 1.2 release plus docs until the next release.
 
 ## Phase
 - **v1.2: released.** The owner gave the go on 27 Nov without tapping through the release checklist (DECISIONS 27 Nov). `build` and `main` were pushed together after the release rewrite (below); the Pages deployment of the release commit succeeded at 12:21 UTC.
-- **Next: v1.3**, which waits for the owner's go. Its backlog is docs/dev/PLAN-v1.3.md (deferrals and known misses from 1.2); the approved 1.2 plan stays in docs/dev/PLAN.md; research in docs/research/v1.2/; the release table is docs/dev/VERIFY-v1.2.md.
+- **v1.3 part 1 (building since 4 Dec 11:55 UTC):** scope, owners and acceptance in docs/dev/v1.3/PART1.md (DECISIONS 4 Dec); requests between owners in docs/dev/v1.3/requests.md. Builders B1 (Library, check tasks practisable, level caption), B2 (fit and layout), B3 (Daily and Climb guard, Missing View, Cube Match, Reckon generators) write docs/dev/progress/P1-B1.md, P1-B2.md, P1-B3.md. After them the lead moves the session guard into the player, runs the suites, a fresh-player run, an independent review, the texts (guide, README, CHANGELOG, CLAUDE.md rule 10), and a private test build 1.3.0-test.1; releasing this part is the owner's call.
+- **Rest of v1.3:** docs/dev/PLAN-v1.3.md; items that need research wait for a planned round.
   - Owner's answers in 1.2: every board recommendation; priorities progress > proof > transfer > fun > start > phone > community > PAT; Central Point Quick by default; Climb sounds, new-best sound, Summit; first session = one tutorial, then Baseline 1, then training; the history rewrite at the merge.
 
 Owner decisions:
@@ -22,9 +23,9 @@ Owner decisions:
 - **Verified:** node 7,858/0 on both release candidates; RC1's full browser suite (46 files) and RC2's reruns of the 17 files its fixes touched (3,333/0); long runs on RC2 in every mode (phone 24/0, desktop and srcdoc 33/0); on the release commit the Daily-related node files, single.py 17/0 and game.py 158/0; fresh-player runs of every exercise but Track; independent reviews of code, items, claims, accessibility and the guide. Known misses: VERIFY-v1.2.md "For the owner".
 
 ## Next three steps
-1. When the owner says go: plan v1.3 from docs/dev/PLAN-v1.3.md and the community's first reports on 1.2 (the release checklist page still takes his answers).
-2. His taps: tags v1.1.0 and v1.2.0 under Releases (the proxy refuses tags); the Discord post; a GitHub Support request to purge the old commits of the 17 Nov, 18 Nov and 27 Nov rewrites (the IDs are in the project status note).
-3. Keep `main` = `build` for docs-only commits after the release; app changes wait for v1.3 on `build`.
+1. Builders B1–B3 finish (docs/dev/v1.3/PART1.md); the lead reads their progress files, appends their DECISIONS lines, pushes `build`, and does item 7 (the session guard in the player).
+2. Full node suite and the touched browser files, then the full browser suite; a fresh-player run of a practised check task and Pattern Memory; an independent review of the part's diff; the texts.
+3. Test build 1.3.0-test.1 on the private test page (playtest mode on); ask the owner whether to release this part. His taps still open: tags, the Discord post for 1.2, the GitHub Support purge (IDs in the project status note).
 
 Open owner items: papers he may send (ACCESS.md); the Support purges; the tags. Not run: the O45 search (Reckon's wording about training effects stays as in 1.1).
 
