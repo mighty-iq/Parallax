@@ -1895,49 +1895,11 @@
     return stemSig(generateFresh(PX.rng(s), params));
   }
   function fewStems(params) { return !!params && params.cubes < NCUBE; } // the cube stacks
-  // The guard's choice for a step: seen = { stem: order } of the stems the session has shown (a larger order is
-  // later); next() → a new seed from the engine, or null when the seed must stay. Returns { seed, sig, fresh,
-  // tries }: the step's own seed when its stem is new; else the first of up to opts.tries new seeds (within
-  // opts.ms) whose stem is new; when the setting has none left, the one whose stem was shown longest ago.
-  function freshSeed(d, seed, params, seen, next, opts) {
-    var o = opts || {}, tries = o.tries > 0 ? o.tries : 64, ms = o.ms > 0 ? o.ms : INF, clock = o.clock || Date.now, t0 = clock();
-    var sig = d.lib.sigOf(seed, params), has = Object.prototype.hasOwnProperty;
-    if (!has.call(seen, sig)) return { seed: seed, sig: sig, fresh: true, tries: 0 };
-    var best = { seed: seed, sig: sig, at: seen[sig] }, k = 0;
-    while (k < tries && clock() - t0 < ms) {
-      var s = next();
-      if (typeof s !== 'number') break;
-      k++;
-      var g = d.lib.sigOf(s, params);
-      if (!has.call(seen, g)) return { seed: s, sig: g, fresh: true, tries: k };
-      if (seen[g] < best.at) best = { seed: s, sig: g, at: seen[g] };
-    }
-    return { seed: best.seed, sig: best.sig, fresh: false, tries: k };
-  }
-  // The guard at the player's item:before (registered by js/ex/patviews/view.js; ctx: CONTRACT-v1.2 R's mode,
-  // plan, rec, step, def). shown: a WeakMap plan → { n, ex: { exId: { stem: order } } }. An item whose stem the
-  // session has shown takes a new seed from the engine (E.dims.seedFor where seeds name cells, else
-  // E.select.seed), so the log keeps a seed that rebuilds the item shown. A Path recheck, a fixed item (as
-  // play.js's FIXED_KINDS) and a comparison round's apply item keep their seed; their stems still count.
-  // Returns the guard's choice (freshSeed), or null where it does not apply. opts: freshSeed's (the tests lift
-  // the time limit, so their runs do not depend on the machine's speed).
-  var GUARD_KEEP = { recheck: 1, probe: 1, daily: 1, threshold: 1, set: 1 }, GUARD_OPTS = { tries: 64, ms: 200 };
-  function sessionGuard(ctx, shown, opts) {
-    var d = ctx && ctx.def, step = ctx && ctx.step, L = d && d.lib, E = PX.engine;
-    if (!shown || !L || typeof L.sigOf !== 'function' || !step || !ctx.plan || typeof step.seed !== 'number') return null;
-    var S = shown.get(ctx.plan);
-    if (!S) shown.set(ctx.plan, S = { n: 0, ex: {} });
-    var seen = S.ex[d.id] || (S.ex[d.id] = {});
-    var keep = !!step.recheck || GUARD_KEEP[step.kind] === 1 || step.layer === 'compare-apply' || !E || !E.select;
-    var next = keep ? function () { return null; } : function () {
-      var s = E.dims && E.dims.seedFor ? E.dims.seedFor(ctx.rec, d, step.params) : null;
-      return typeof s === 'number' ? s : E.select.seed(ctx.rec);
-    };
-    var r = freshSeed(d, step.seed, step.params, seen, next, opts || GUARD_OPTS);
-    if (r.seed !== step.seed) step.seed = r.seed;
-    seen[r.sig] = ++S.n;
-    return r;
-  }
+  // The guard itself (freshSeed, sessionGuard, GUARD_OPTS) lives in js/engine/select.js since v1.3 (part 1 item 7),
+  // run by the player for every exercise whose lib has sigOf; lib keeps these names for its callers and tests.
+  function freshSeed() { return PX.engine.select.freshSeed.apply(null, arguments); }
+  function sessionGuard() { return PX.engine.select.sessionGuard.apply(null, arguments); }
+  var GUARD_OPTS = { tries: 64, ms: 200 };
 
   /* ------------------------------------------------------------ definition */
   // Logits; P(right) = g + (1 − g − 0.03)·σ(θ − b), g = .25. base −2.2: 4–5 cubes on a 3 × 3 grid,

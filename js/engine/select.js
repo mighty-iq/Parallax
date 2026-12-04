@@ -395,10 +395,57 @@
     return PX.rng(PX.rng.hash('px-engine', g.salt, g.seedN, label || ''));
   }
 
+  /* ---------- no stem twice in a session (v1.3 part 1 item 7; moved from js/ex/patviews/gen.js, v1.2) ----------
+     A fresh-player run (19 Nov) met the same starter item twice in one session. Every exercise whose lib has
+     sigOf(seed, params) (it reads an item's stem) gets this guard at the player's item:before (js/ui/play.js),
+     whatever exercises are loaded: Missing View, Openings, Form, Hole Punch, Painted Cubes and any later one.
+     freshSeed(d, seed, params, seen, next, opts): seen = { stem: order } of the stems the session has shown (a
+     larger order is later); next() → a new seed from the engine, or null when the seed must stay. Returns
+     { seed, sig, fresh, tries }: the step's own seed when its stem is new; else the first of up to opts.tries new
+     seeds (within opts.ms) whose stem is new; when the setting has none left, the one shown longest ago.
+     sessionGuard(ctx, shown, opts): ctx is the hook's (mode, plan, rec, step, def); shown a WeakMap plan →
+     { n, ex: { exId: { stem: order } } }. An item whose stem the session has shown takes a new seed from the
+     engine (E.dims.seedFor where seeds name cells, else E.select.seed), so the log keeps a seed that rebuilds the
+     item shown. A Path recheck, a fixed item (as play.js's FIXED_KINDS) and a comparison round's apply item keep
+     their seed; their stems still count. Returns freshSeed's choice, or null where the guard does not apply. */
+  var GUARD_KEEP = { recheck: 1, probe: 1, daily: 1, threshold: 1, set: 1 }, GUARD_OPTS = { tries: 64, ms: 200 };
+  function freshSeed(d, seed, params, seen, next, opts) {
+    var o = opts || {}, tries = o.tries > 0 ? o.tries : 64, ms = o.ms > 0 ? o.ms : Infinity, clock = o.clock || Date.now, t0 = clock();
+    var sig = d.lib.sigOf(seed, params);
+    if (!hasOwn.call(seen, sig)) return { seed: seed, sig: sig, fresh: true, tries: 0 };
+    var best = { seed: seed, sig: sig, at: seen[sig] }, k = 0;
+    while (k < tries && clock() - t0 < ms) {
+      var s = next();
+      if (typeof s !== 'number') break;
+      k++;
+      var g = d.lib.sigOf(s, params);
+      if (!hasOwn.call(seen, g)) return { seed: s, sig: g, fresh: true, tries: k };
+      if (seen[g] < best.at) best = { seed: s, sig: g, at: seen[g] };
+    }
+    return { seed: best.seed, sig: best.sig, fresh: false, tries: k };
+  }
+  function sessionGuard(ctx, shown, opts) {
+    var d = ctx && ctx.def, step = ctx && ctx.step, L = d && d.lib, En = PX.engine;
+    if (!shown || !L || typeof L.sigOf !== 'function' || !step || !ctx.plan || typeof step.seed !== 'number') return null;
+    var S = shown.get(ctx.plan);
+    if (!S) shown.set(ctx.plan, S = { n: 0, ex: {} });
+    var seen = S.ex[d.id] || (S.ex[d.id] = {});
+    var keep = !!step.recheck || GUARD_KEEP[step.kind] === 1 || step.layer === 'compare-apply' || !En || !En.select;
+    var next = keep ? function () { return null; } : function () {
+      var s2 = En.dims && En.dims.seedFor ? En.dims.seedFor(ctx.rec, d, step.params) : null;
+      return typeof s2 === 'number' ? s2 : En.select.seed(ctx.rec);
+    };
+    var r = freshSeed(d, step.seed, step.params, seen, next, opts || GUARD_OPTS);
+    if (r.seed !== step.seed) step.seed = r.seed;
+    seen[r.sig] = ++S.n;
+    return r;
+  }
+
   E.select = {
     pick: pick, params: params, fixed: fixed, note: note, memo: memo, recent: recentOf, residual: residual,
     weak: weak, seed: seed, pageSalt: pageSalt, syncSeeds: syncSeeds, sharedSeed: sharedSeed, mix31: mix31,
     unmix31: unmix31, rng: rngFor, eng: engState, dimTag: dimTag, freshness: freshness,
+    freshSeed: freshSeed, sessionGuard: sessionGuard, GUARD_OPTS: GUARD_OPTS,
   };
 
   E.pooled('eng', false); // seed counters and the page salt: device state, not data (v1.2)

@@ -1048,7 +1048,7 @@
      (1) An item of the tutorial (params.task 'tutorial': the Watch and the Try items in learn.js) never comes back
      as a rated item: a rated item whose stem is one of theirs (TUTORIAL: hashes of their stems; the node test
      recomputes them from learn.js) is drawn again from the seed's stream. (2) A session shows no stem twice: the
-     player's guard (js/ex/patviews/gen.js sessionGuard, at item:before) runs for every exercise whose lib has
+     player's guard (js/engine/select.js sessionGuard, at item:before) runs for every exercise whose lib has
      sigOf(seed, params); the item generated last is remembered, so the player's own item is not made twice.
      fewStems (Section forms; Views has none) says every setting can repeat. */
   var TUTORIAL = [1125122828, 2014630070, 365195019, 3457927770, 2022759975, 1435079534, 3375974499];

@@ -802,7 +802,7 @@
      worked example in learn.js) never comes back as a rated item: a rated figure that is one of theirs (TUTORIAL:
      hashes of their figures; the node test recomputes them from learn.js) is searched again from the seed's stream,
      with the seed's number of questions (setSeed). (2) The player's session guard (js/ex/patviews/gen.js
-     sessionGuard, at item:before) shows no figure twice where sigOf names the figure: on the starter band, whose
+     sessionGuard in js/engine/select.js, at item:before) shows no figure twice where sigOf names the figure: on the starter band, whose
      figures carry one question. A figure set's first question cannot take a new seed there, since the engine has
      opened the set on its seed (js/engine/modes.js setOpen), so above the band sigOf names the seed itself and the
      guard leaves those steps alone (docs/dev/v1.2/requests.md: carry the set along, then name the figure). */

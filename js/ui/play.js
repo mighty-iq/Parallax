@@ -3899,6 +3899,20 @@
     return FAST;
   }
 
+  /* ---------- no stem twice in a session (v1.3 part 1 item 7; moved from js/ex/patviews/view.js) ----------
+     The engine's guard (js/engine/select.js sessionGuard) at item:before, order 40 (after the comparison rounds),
+     for every exercise whose lib has sigOf, whichever exercises are loaded. One WeakMap per page: plan → the
+     stems each exercise has shown in that session. */
+  (function () {
+    var shown = typeof WeakMap === 'function' ? new WeakMap() : null;
+    if (!shown || !PX.ui.hooks || typeof PX.ui.hooks.on !== 'function') return;
+    PX.ui.hooks.on('item:before', function (ctx) {
+      var S = PX.engine && PX.engine.select;
+      if (S && typeof S.sessionGuard === 'function') S.sessionGuard(ctx, shown);
+      return null;
+    }, { id: 'ex.session-fresh', order: 40 });
+  })();
+
   PX.ui.play = {
     watch: watch, howTo: howTo, player: createPlayer, wtg: wtg, canRun: canRun, settingsText: settingsText,
     homePlan: homePlan, homeLevels: homeLevels, fast: setFast, showCard: showCard, closeCards: closeCards, setChrome: setChrome,
