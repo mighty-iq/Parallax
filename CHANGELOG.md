@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.3.0 · unreleased
+
+The first part of the third update, built by the Chimera community on Discord (https://discord.gg/chmr).
+
+- **Your level, in words:** the level bar on every exercise page and card says "Your level" and names its range
+  as the likely range. One line under the Path row says how a Path stage relates to it: a stage is a tenth of the
+  exercise's range and passes at about 8 in 10 right (8.5 with four options, 9 for yes or no, 8.7 for Rotate)
+  while you practise that stage alone, so your stage can run ahead of your level.
+- **Spatial Check tasks you can practise, after a warning:** Other Way Round, Cube Match, View Match, Pattern
+  Memory, Mechanisms, Motion Graphs and Level have a Library section ("Spatial Check tasks") and pages with How to
+  play and a Practise button. The first tap says what practising costs: the Check stops counting that task,
+  because a gain on it could be practice, and this cannot be undone. Keep it check-only, or practise anyway. A
+  practised task gives feedback and See solution like any exercise, with a short Try built from its worked
+  example, its own rating and level. The Check then reports it apart and leaves it out of the carry-over result,
+  the rungs and the meter; the other tasks keep counting, and a rung with no untrained task says so. Word Links
+  stays check-only. Practice never joins Train, Path, the Daily, the Climb or Today's suggestions.
+- **Pattern Memory:** Confirm and the marking bar stay in one place from the 3 × 3 to the 6 × 6 grid, and the Look
+  screen shows a calm bar that empties over the exposure.
+- **Openings on phones:** an Enlarge button opens the five openings 1.4 to 1.7 times larger, read-only; closing
+  it leaves your answer as it was.
+- **Fold on sideways phones:** the draw-the-answer item hides its title row, so its squares grow from 39 to 45
+  pixels at 844 × 390.
+- **Nine exercises fit a 1366 × 768 laptop without a scroll:** Track, Rotate, Missing View, Painted Cubes, Form,
+  Cube Match, Other Way Round, View Match and Mechanisms (Painted Cubes puts its figure on the left and its
+  questions on the right).
+- **Daily and Climb:** an item voided twice in a session (a stutter, a fallback item, a pause during its
+  stimulus, a skip) is skipped instead of dealt again. The Daily stays the same for everyone on one version; the
+  Climb skips the rung, which adds no height and rules out a Summit for that run, and its end card names it.
+- **Items:** Missing View version 4 asks its area rule less often above the starter band, which removes two
+  scoped cells of the item review; Reckon version 3 keeps "the start is straight back along the last leg" within
+  chance + 10 in all 98 cells (it was over in 14). Each version is its own series in your trial log. Cube Match
+  keeps version 2, with five solver-and-cell pairs scoped and tested.
+- **Record format 5:** a practised check task is stored as a permanent mark, kept in backups and carried in the
+  pooled export without a local day. A 1.2 tab that meets a format 5 record runs from memory instead of dropping
+  the marks.
+
 ## 1.2.0 · 2026-11-27
 
 The second update, built by the Chimera community on Discord (https://discord.gg/chmr). Parallax becomes a
