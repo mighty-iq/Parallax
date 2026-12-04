@@ -438,7 +438,7 @@ function shapeProblems(rec, defaults) {
   need(isObj(rec), 'record is an object');
   if (!isObj(rec)) return bad;
   need(deepDiff(Object.keys(rec).sort(), Object.keys(defaults).sort()) === null, 'exactly the known top-level keys');
-  need(rec.v === 4, 'v === 4');
+  need(rec.v === 5, 'v === 5');
   need(isInt(rec.rev) && rec.rev >= 0, 'rev');
   need(isNum(rec.created) && isNum(rec.updated), 'created, updated');
   const s = rec.settings;
@@ -563,7 +563,7 @@ function testStore(t) {
     env.clock.tick(600);
     const saved = JSON.parse(env.storage.get(KEY));
     t.eq([saved.practiceMs, saved.rev], [12, 1], 'the debounced save writes and increments rev');
-    t.ok(env.storage.get(KEY).startsWith('{"v":4,"rev":1,'), 'the saved JSON starts with v and rev');
+    t.ok(env.storage.get(KEY).startsWith('{"v":5,"rev":1,'), 'the saved JSON starts with v and rev');
     t.ok(env.events.some((e) => e.evt === 'store:saved'), 'store:saved is emitted');
 
     // Repeated requests keep pushing the debounce out, but never past 5 s.
@@ -685,7 +685,7 @@ function testStore(t) {
     const xpBefore = SB.state.practiceMs, revBefore = SB.state.rev;
     const rejects = [
       ['', /empty/], ['not json', /not valid JSON/], ['[1,2]', /not a Parallax progress file/],
-      ['{"practiceMs":5}', /not a Parallax progress file/], ['{"v":5,"practiceMs":5}', /newer version/],
+      ['{"practiceMs":5}', /not a Parallax progress file/], ['{"v":6,"practiceMs":5}', /newer version/],
     ];
     for (const [text, pattern] of rejects) {
       const r = SB.importJSON(text);
@@ -756,7 +756,7 @@ function testStore(t) {
     };
     const log = [];
     const g = S.guard(v1, log);
-    t.eq(g.v, 4, 'a v1 record is upgraded to the current format (4)');
+    t.eq(g.v, 5, 'a v1 record is upgraded to the current format (5)');
     t.ok(!log.includes('v'), 'the upgrade is silent (not a repair)');
     t.eq([g.trials[0], g.trials[1], g.sessions[0], g.practiceMs, g.settings.theme], [v1.trials[0], v1.trials[1], v1.sessions[0], 600000, 'dark'], 'its rows, sessions and settings load unchanged');
     const row12 = [Math.floor(T0 / 1000), 0, 0, 3, 13, 1, 900, null, 650, 3, 2, 4];
@@ -781,7 +781,7 @@ function testStore(t) {
     // export → import round trip with the new fields
     S.importJSON(JSON.stringify(Object.assign({}, v1, { trials: [row12, row13], sessions: [ses] })));
     const back = JSON.parse(S.exportJSON());
-    t.eq([back.v, back.trials[0], back.trials[1], back.sessions[0]], [4, row12, row13, ses], 'export and import round-trip the new fields (columns 11-13, session fields)');
+    t.eq([back.v, back.trials[0], back.trials[1], back.sessions[0]], [5, row12, row13, ses], 'export and import round-trip the new fields (columns 11-13, session fields)');
   }
 
   t.section('store: two tabs with v1.1 data (the engine merge)');
@@ -928,13 +928,13 @@ function testStore(t) {
     t.eq(SA.state.practiceMs, 45, 'tab A receives the merged record');
 
     // A tab running a newer version: never overwrite it.
-    const st = new SharedStorage({ [KEY]: JSON.stringify({ v: 5, rev: 3, practiceMs: 5 }) });
+    const st = new SharedStorage({ [KEY]: JSON.stringify({ v: 6, rev: 3, practiceMs: 5 }) });
     const C = t.env({ storage: st });
     t.ok(C.PX.core.store.volatile && C.PX.core.store.volatileReason === 'newer-version', 'a record from a newer version puts the store in memory mode');
     C.PX.core.store.state.practiceMs = 1;
     C.PX.core.store.save();
     C.clock.tick(2000);
-    t.eq(JSON.parse(st.get(KEY)).v, 5, "the newer-version record is never overwritten");
+    t.eq(JSON.parse(st.get(KEY)).v, 6, "the newer-version record is never overwritten");
   }
 
   t.section('store: memory fallback');

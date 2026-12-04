@@ -54,8 +54,8 @@ function upgrades(t) {
     const { PX } = env(t), S = PX.core.store, E = PX.engine;
     const raw = mk(T0), log = [];
     const g = S.guard(copy(raw), log);
-    t.eq(g.v, 4, 'it is written in format 4');
-    t.eq(S.VERSION, 4, 'the store writes format 4');
+    t.eq(g.v, PX.core.store.VERSION, 'it is written in the current format');
+    t.eq(S.VERSION, 5, 'the store writes format 5 (1.3: rec.practised)');
     t.eq([g.events, g.plateau, g.bets, g.game], [E.record.defaults('events') || { v: 1, rows: [], folded: {} }, E.record.defaults('plateau'), E.record.defaults('bets'), E.record.defaults('game')], 'the new containers take their defaults');
     t.eq(g.measure, { v: 1, form0: 'A' }, "measure.form0 is 'A': the record holds checks, and its first was form A");
     t.eq(g.assess.map((a) => a.pv), [{ cubematch: 1, wordlinks: 1 }, { cubematch: 1, wordlinks: 1 }], 'each earlier check gets the probe versions of format 3');
@@ -76,7 +76,8 @@ function filled(t) {
   const raw = complete(PX, v4Filled(T0)), log = [];
   const g = S.guard(copy(raw), log);
   t.eq(log, [], 'no repair on a valid record: ' + log.join(', '));
-  for (const k of Object.keys(raw)) t.eq(deepDiff(g[k], raw[k]), null, k + ' survives the guard');
+  for (const k of Object.keys(raw)) if (k !== 'v') t.eq(deepDiff(g[k], raw[k]), null, k + ' survives the guard');
+  t.eq(g.v, 5, 'a format-4 record is written back in format 5 (1.3)');
   e.storage.set(null, S.KEY, JSON.stringify(raw));
   S.load();
   const backup = S.exportJSON();
@@ -121,7 +122,7 @@ function pooled(t) {
   e.storage.set(null, S.KEY, JSON.stringify(raw));
   S.load();
   const p = S.pooled();
-  t.eq([p.format, p.formatVersion, p.record], ['parallax-pooled', 2, 4], 'formatVersion 2, record format 4');
+  t.eq([p.format, p.formatVersion, p.record], ['parallax-pooled', 2, 5], 'formatVersion 2, record format 5');
   t.eq(p.trialColumns, ['tSec', 'exIndex', 'modeIndex', 'paramsCode', 'seed', 'outcome', 'rtMs', 'value', 'pPredMilli', 'stage', 'display', 'input', 'value2', 'kind', 'layer', 'amode', 'orient', 'dl', 'bOff'], 'the header names the trial columns');
   t.eq([p.codes.kind, p.codes.layer, p.codes.amode, p.codes.orient, p.codes.dl], [S.KINDS, S.LAYERS, S.AMODES, S.ORIENTS, S.DEADLINES], 'and their codes');
   t.ok(['events', 'plateau', 'bets', 'measure'].every((k) => k in p), 'events, plateau, bets and measure are exported');

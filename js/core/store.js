@@ -58,7 +58,9 @@
   // sessions' kind and ext; js/engine/record.js's upgrade hook stamps measure.form0 and the probe
   // versions of earlier checks. Older records load and are written back in the current format;
   // an older Parallax tab that meets a newer record runs from memory instead of overwriting it.
-  var VERSION = 4;
+  // 5 (Parallax 1.3): rec.practised (js/engine/assess.js), the check tasks a player chose to practise; the
+  // marks are permanent, so a 1.2 tab (format 4) that meets the record runs from memory instead of dropping them.
+  var VERSION = 5;
   var TRIAL_CAP = 20000;
   var DEBOUNCE_MS = 1000;
   var MAX_WAIT_MS = 5000;
