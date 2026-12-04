@@ -1,18 +1,27 @@
 /* PR-1 Cube Match, version 2 (v1.2, W2-measure; PLAN milestone 6's probe upgrades): which of four drawings is the
    reference cube turned? Definition and version change (version 1's range in def.past), glyph library, rotations,
    validator (not vacuous), 10 000 seeds (valid, no fallback, keys spread, deterministic, fast), the two solvers
-   agreeing, shortcut solvers (CLAUDE.md rule 5: pooled within chance + 10 points; per cell too, except the scoped
-   cells spin × swap and flip × swap, reported: DECISIONS 2026-11-19, and quarter turn × swap, where "the most symbols
-   in the reference's places" finds the key 36.4 % of 6,000 times: DECISIONS 2026-11-22, RV-items L6), and the learn
-   data. */
+   agreeing, shortcut solvers (CLAUDE.md rule 5: pooled within chance + 10 points; per cell too, except five scoped
+   solver-and-cell pairs, each held at its measured share + 3 points: "how like the other options" at spin × swap and
+   flip × swap, DECISIONS 2026-11-19, and "the most symbols in the reference's places" at quarter turn × swap, 34.8-36.4 %
+   on 6,000-9,000 items, DECISIONS 2026-11-22, RV-items L6; since v1.3 every other solver in those cells is held at
+   chance + 10 too), and the learn data. */
 import { MANIFEST } from './run.mjs';
 
 const FILE = 'js/ex/cubematch/gen.js';
 const LEARN = 'js/ex/cubematch/learn.js';
 const SEEDS_TOTAL = 10008;
 const LIMIT = 0.35;
-// Cells kept out of the per-cell bound (structural; reported): rotation level, change level
-const SCOPED = new Set(['0/0', '2/0', '1/0']);
+// Scoped pairs (structural; DECISIONS 2026-11-19, 2026-11-22): cell (rotation level/change level) → solver → its share
+// measured on 9,000 items of the cell (v1.3, B3), held at that share + 3 points; every other solver in these cells, and
+// every solver in every other cell, within chance + 10. Spin and flip with swapped symbols: three cycling faces or two
+// traded faces leave few arrangements; quarter turn × swap: "stayed" sits at the bound (34.8-36.4 % by sample), logged
+// rather than changed, since a new probe version restarts every record's Cube Match trend (v1.3 part 1, item 10).
+const SCOPED = {
+  '0/0': { 'like the others (min)': 0.50, 'like the others by symbol (max)': 0.50 },
+  '2/0': { 'like the others (max)': 0.472, 'like the others by symbol (max)': 0.417 },
+  '1/0': { 'stayed (max)': 0.364 },
+};
 // Captions js/ex/cubematch/view.js reads.
 const CAPTIONS = ['first', 'options', 'turn', 'match', 'answer', 'verdict'];
 // The core and the registry only (all a generator needs), so engine files being edited never break these checks.
@@ -179,15 +188,18 @@ function testSeeds(t, PX, X, def, L) {
   for (const [name, x] of Object.entries(acc)) {
     const pooled = x.got / x.n;
     t.ok(pooled <= LIMIT, `"${name}" pooled ${pct(pooled)} ≤ ${pct(LIMIT)}`);
-    const over = Object.entries(x.cells).filter(([cell, [g, m]]) => g / m > LIMIT);
-    const outside = over.filter(([cell]) => !SCOPED.has(cell));
-    t.ok(outside.length === 0, `"${name}" within ${pct(LIMIT)} in every cell but the scoped ones ${JSON.stringify(outside.map(([cell, [g, m]]) => `${cell} ${pct(g / m)}`))}`);
-    over.filter(([cell]) => SCOPED.has(cell)).forEach(([cell, [g, m]]) => scoped.push(`${name} ${cell} ${pct(g / m)}`));
+    const capOf = (cell) => (SCOPED[cell] && SCOPED[cell][name] !== undefined ? SCOPED[cell][name] : null);
+    const outside = Object.entries(x.cells).filter(([cell, [g, m]]) => capOf(cell) === null && g / m > LIMIT);
+    t.ok(outside.length === 0, `"${name}" within ${pct(LIMIT)} in every cell but its scoped ones ${JSON.stringify(outside.map(([cell, [g, m]]) => `${cell} ${pct(g / m)}`))}`);
+    Object.entries(x.cells).filter(([cell]) => capOf(cell) !== null).forEach(([cell, [g, m]]) => {
+      scoped.push(`${name} ${cell} ${pct(g / m)}`);
+      t.ok(g / m <= capOf(cell) + 0.03 + 1e-9, `scoped: "${name}" at ${cell} ${(100 * g / m).toFixed(1)} % ≤ its measured ${(100 * capOf(cell)).toFixed(1)} % + 3`);
+    });
     lines.push(`${name} ${pct(pooled)}`);
   }
+  t.eq(scoped.length, 5, 'five scoped pairs, each measured (the cells and solvers named in SCOPED)');
   console.log(`       PR-1 cubematch v2: ${n} items; shortcuts pooled: ${lines.join('; ')}`);
-  console.log(`       PR-1 scoped cells over ${pct(LIMIT)} (rotation/change): ${scoped.join('; ') || 'none'}`);
-  t.ok(scoped.every((x) => parseInt(x.match(/(\d+) %$/)[1], 10) <= 60), 'the scoped cells stay at 60 % or less');
+  console.log(`       PR-1 scoped pairs (rotation/change): ${scoped.join('; ')}`);
   console.log(`       PR-1 spread: ${spreadLine(X, def)}`);
 }
 
