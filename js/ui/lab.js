@@ -331,10 +331,10 @@
         mode('Threshold', 'threshold', 'Measures one setting with a staircase (above). Results are kept apart from levels.'),
         mode('Free play', 'free', 'You choose the exercise, settings and timer. Logged, never rated.'),
         h('div', h('dt', 'Daily Challenge'), h('dd', 'The same 8 items for everyone on a date, one scored attempt: a community game, not training.')),
-        h('div', h('dt', 'Spatial Check'), h('dd', 'Measurement on tasks you never train (below).')))
+        h('div', h('dt', 'Spatial Check'), h('dd', 'Measurement on tasks kept out of training (below).')))
     ]));
     p.body.appendChild(part('check', 'The Spatial Check and how to read it', [
-      para('Measurement uses short adaptive tasks you never train, without feedback, at three distances from the training: near (Other Way Round runs the trained skills backwards), mid (other spatial tasks) and far (motion and mechanisms), with Word Links as a task training should not change. Each gives an estimate with a range, plus the median time of right answers.'),
+      para('Measurement uses short adaptive tasks kept out of training, without feedback, at three distances from the training: near (Other Way Round runs the trained skills backwards), mid (other spatial tasks) and far (motion and mechanisms), with Word Links as a task training should not change. Each gives an estimate with a range, plus the median time of right answers. A task you choose to practise (from the Library, after a warning) is reported apart and leaves the carry-over result.'),
       para('Two starting points come first. Taking a task again raises results on its own, so Parallax follows one trend over all your measurements (the starting points, short checks at the start of some sessions, and the 4-weekly checks) and counts a rise only beyond what familiarity predicts.'),
       para('Between milestones a meter shows the chance of a rise beyond familiarity. At the milestones (days 14 and 28 after the first measurement, then every 28 days) it says likely gain, likely no change or unclear yet. Unclear yet is the usual verdict for one person at this point and not the same as no progress.'),
     ]));

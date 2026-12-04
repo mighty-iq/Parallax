@@ -230,7 +230,7 @@
     var p = K.panel({ title: due.when === 'w4' ? 'Four weeks on: your expectation' : 'Your expectation', className: 'pl-panel px-bets-expect' });
     p.el.setAttribute('data-bets', 'expect');
     p.body.appendChild(h('p', 'The bet of ' + exNames(due.bet) + ': ', h('i', x.line)));
-    p.body.appendChild(h('p', 'How much do you expect this practice to help you on tasks you never practise here? There is no right answer: pooled data use it to tell real effects from expectations.'));
+    p.body.appendChild(h('p', 'How much do you expect this practice to help you on tasks you do not practise here? There is no right answer: pooled data use it to tell real effects from expectations.'));
     var row = h('div.px-bets-scale', { role: 'group', 'aria-label': 'Your expectation, from 1 (not at all) to 5 (a lot)' });
     var done = h('p.px-meta', { role: 'status', 'aria-live': 'polite' });
     function finish(text) { Array.prototype.forEach.call(row.querySelectorAll('button'), function (bt) { bt.disabled = true; }); done.textContent = text; }

@@ -61,7 +61,7 @@
     var box = h('div.px-about',
       h('div.px-screen-head',
         h('h1', 'About Parallax'),
-        h('p.px-lead', 'Parallax is a free, open-source trainer for visuospatial ability: picturing objects as they turn, fold, are cut, or are seen from somewhere else. Every exercise names the mechanism of transfer it bets on, and the Spatial Check follows your own change on tasks you never train. Test the bets with us. It works offline in your browser.'),
+        h('p.px-lead', 'Parallax is a free, open-source trainer for visuospatial ability: picturing objects as they turn, fold, are cut, or are seen from somewhere else. Every exercise names the mechanism of transfer it bets on, and the Spatial Check follows your own change on tasks kept out of training. Test the bets with us. It works offline in your browser.'),
         PX.ui.figures.plate({ className: 'px-about-plate', label: 'Drawing of one block figure seen from two viewpoints, turned 90 degrees about its vertical axis' })),
 
       section('Built by the Chimera community', [
@@ -74,7 +74,7 @@
       section('What practice does, and how Parallax measures it', [
         h('p', 'Spatial practice works on spatial tests: across 206 training studies it raised scores by about half a standard deviation, and spatial tests nobody had practised gained about as much, for at least several weeks (Uttal and colleagues, 2013). How far the gains reach beyond spatial tests is the open question: in school mathematics they were small and shown mainly in children and teenagers (Hawes and colleagues, 2022). Parallax is built to help answer it.'),
         h('ul',
-          h('li', 'The Spatial Check measures you on tasks you never train: one near, three mid and two far, with a word task as a control. Two baselines set your starting point, short blocks at the start of some sessions keep the measure moving, and one model reads them all together.'),
+          h('li', 'The Spatial Check measures you on tasks kept out of training: one near, three mid and two far, with a word task as a control. You may practise one from the Library after a warning; from then on it is reported apart. Two baselines set your starting point, short blocks at the start of some sessions keep the measure moving, and one model reads them all together.'),
           h('li', 'Retaking any task raises scores on its own (Scharfen and colleagues, 2018), so the model allows for familiarity and for ordinary day-to-day ups and downs. A meter shows how likely it is that your probe scores have risen beyond what familiarity predicts; at milestones it puts that into words. “Unclear yet” is not the same as no progress.'),
           h('li', 'Levels are estimates with a likely range that narrows as you practise. Everything compares you with yourself: Parallax shows no IQ, percentile, index or “brain age”, and promises no outcome.')),
       ], { 'data-section': 'claims' }),

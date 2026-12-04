@@ -192,7 +192,8 @@
       });
       foldedAns += Math.max(0, (x.right || 0) + (x.wrong || 0) - pr);
     });
-    E.log.scan(rec, function (r, id, mode) { if ((r[5] === 0 || r[5] === 1) && mode !== 'check' && !probe[id]) answers++; });
+    // v1.3: practice on a check task (mode 'probe', after its warning) counts as answers; check rows never do
+    E.log.scan(rec, function (r, id, mode) { if ((r[5] === 0 || r[5] === 1) && mode !== 'check' && (!probe[id] || mode === 'probe')) answers++; });
     var pdays = {}, pms = 0, allMs = 0;
     (isArray(rec.sessions) ? rec.sessions : []).forEach(function (x) {
       if (!isObj(x) || !isNum(x.start)) return;

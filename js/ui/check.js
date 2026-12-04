@@ -65,7 +65,7 @@
         actions: [{ label: 'Back', value: 'later' }, { label: 'Start', value: 'start', primary: true }],
       });
       var lines = [
-        mix.length + ' short tasks that Parallax never trains, ' + items + ' items in all: about ' + minutes(m) + '.',
+        mix.length + ' short tasks kept out of training, ' + items + ' items in all: about ' + minutes(m) + '.',
         'There is no feedback. The items adapt to your answers, so expect roughly 6 to 8 in 10 right on most tasks, and a third to a half of the patterns exact in Pattern Memory, which counts every square: the difficulty you reach carries the information, not the count.',
         'Answer as well as you can, and guess when you are unsure. Each task has a time limit per item, shown as a slow bar.',
         baseline ? 'This is ' + name(kind).toLowerCase() + ': your starting point. Two of them make it steadier, and everything later is compared with them.' :
@@ -143,7 +143,8 @@
     var p = K.panel({ title: name(c.kind), className: 'pl-panel', aside: c.form ? 'form ' + c.form : null });
     p.body.appendChild(h('ul.pl-list.pl-check-list', Object.keys(c.results).map(function (id) {
       var def = PX.ex.get(id), r = c.results[id];
-      return h('li', { 'data-probe': id }, h('b', def ? def.short || def.name : id), ': ' + r.n + ' items' + (isNum(r.rtMed) ? ', median time of right answers ' + Play.fmtRt(r.rtMed) : '') + '.');
+      var pr = E().assess.isPractised && E().assess.isPractised(rec(), id); // v1.3: a practised task is reported apart
+      return h('li', { 'data-probe': id }, h('b', def ? def.short || def.name : id), ': ' + r.n + ' items' + (isNum(r.rtMed) ? ', median time of right answers ' + Play.fmtRt(r.rtMed) : '') + (pr ? ' (practised: reported apart, outside the carry-over result)' : '') + '.');
     })));
     p.body.appendChild(h('p', 'The items adapted to your answers, so roughly 6 to 8 in 10 right is expected on most tasks, and a third to a half of the patterns exact in Pattern Memory, which counts every square. Parallax records the difficulty you reached on each task’s own scale, with its uncertainty, and follows it over time; these are not scores against other people and not an IQ.'));
     out.appendChild(p.el);
