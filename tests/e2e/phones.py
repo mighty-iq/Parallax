@@ -18,13 +18,16 @@
   zoom      v1.3 item 4: Openings on phones has an Enlarge button (44 px or more) on the solid's plate; its sheet shows the five
             openings larger than the options, answers nothing (a letter key is held), Esc closes it with the item as it was;
             desktop shows no button
+  pm        v1.3 item 3: Pattern Memory's Confirm button and bar stay at one place from the smallest grid to the largest (every
+            size, 360 x 640, 390 x 844, 844 x 390, 1366 x 768); the Look screen shows a calm countdown bar that empties
+            over the exposure and is gone when the grid is empty; Confirm stays on the screen
 Run:  tests/e2e/pwslot.sh python3 tests/e2e/phones.py [dial ...]   (no names: every part)
 Report: tests/e2e/out/phones.json; screenshots: tests/e2e/out/phones/.
 """
 import json, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
-from common import ROOT, OUT, launch, Checks
+from common import ROOT, OUT, launch, Checks, file_url
 
 APP = (ROOT / 'index.html').resolve().as_uri()
 READY = 'document.documentElement.getAttribute("data-px-ready") === "1"'
@@ -524,6 +527,57 @@ def part_zoom(b):
     return rows
 
 
+PM_JS = r"""() => {
+  const r = e => e ? e.getBoundingClientRect() : null, q = s => document.querySelector(s);
+  const c = r(q('.pm-actions .px-btn')), look = q('.pm-look'), lf = q('.pm-look-fill'), grid = r(q('.pm-svg'));
+  return { confirm: c && c.height ? { top: Math.round(c.top), bottom: Math.round(c.bottom), h: Math.round(c.height) } : null, lookShown: !!look && !look.hidden && r(look).height > 0,
+    lookScale: lf ? new DOMMatrixReadOnly(getComputedStyle(lf).transform).a : null, grid: grid ? Math.round(grid.height) : 0, H: innerHeight, W: innerWidth, sw: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) };
+}"""
+
+
+def part_pm(b):
+    """v1.3 item 3: Pattern Memory's Confirm stays put across grid sizes; the Look screen has a countdown."""
+    out = {}
+    for (w, h) in ((360, 640), (390, 844), (844, 390), (1366, 768)):
+        touch = w < 1000
+        tops, looks = [], []
+        for size in range(7):
+            kw = dict(viewport={'width': w, 'height': h}, device_scale_factor=2)
+            if touch:
+                kw.update(is_mobile=True, has_touch=True)
+            ctx = b.new_context(**kw)
+            page = ctx.new_page()
+            errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)[:200]))
+            page.goto(file_url('tests/dev/harness.html', ex='patterns', p=f'size:{size},regularity:1'))
+            try:
+                page.wait_for_function("() => window.__harness && __harness.state === 'ready'", timeout=15000)
+            except Exception:
+                pass
+            page.wait_for_timeout(500)
+            a = page.evaluate(PM_JS)
+            page.wait_for_timeout(1000)
+            a2 = page.evaluate(PM_JS)
+            page.wait_for_function("() => window.__harness && __harness.state === 'respond'", timeout=15000)
+            page.wait_for_timeout(300)
+            m = page.evaluate(PM_JS)
+            if size in (0, 6) and (w, h) != (844, 390):
+                page.screenshot(path=str(DIR / f'pm_{w}x{h}_s{size}.png'))
+            looks.append((a['lookShown'], a['lookScale'], a2['lookScale'], m['lookShown']))
+            tops.append(m['confirm']['top'] if m['confirm'] else None)
+            C.ok(m['confirm'] is not None and (h < w or m['confirm']['bottom'] <= h + 1), f'pm {w}x{h} size {size}: Confirm is on the screen ({m["confirm"]}, H {h})')
+            C.ok(m['sw'] <= w, f'pm {w}x{h} size {size}: no sideways scroll ({m["sw"]} > {w})')
+            C.ok(not errs, f'pm {w}x{h} size {size}: no page errors ({errs[:1]})')
+            ctx.close()
+        out[f'{w}x{h}'] = {'tops': tops, 'looks': looks}
+        print(f'  pm {w}x{h}: Confirm tops {tops}; look {looks[0]}', flush=True)
+        C.ok(None not in tops and max(tops) - min(tops) <= 1, f'pm {w}x{h}: Confirm stays in one place across grid sizes ({tops})')
+        C.ok(all(l[0] and l[1] is not None and l[2] is not None and l[2] < l[1] < 1.0 for l in looks) and not any(l[3] for l in looks),
+             f'pm {w}x{h}: the Look screen shows a bar that empties, gone when marking starts ({looks})')
+    REPORT['pm'] = out
+    return out
+
+
 def main():
     with sync_playwright() as p:
         b = launch(p)
@@ -541,6 +595,8 @@ def main():
             part_taps(b)
         if want('zoom'):
             part_zoom(b)
+        if want('pm'):
+            part_pm(b)
         b.close()
     return C.summary(REPORT)
 

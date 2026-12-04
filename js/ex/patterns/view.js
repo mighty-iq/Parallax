@@ -88,6 +88,14 @@
     void st.timerFill.offsetWidth;
     st.timer.classList.add('is-running');
   }
+  function lookStart(item) {
+    st.look.hidden = false;
+    st.lookFill.style.animationDuration = item.exposureMs + 'ms';
+    st.look.classList.remove('is-running');
+    void st.lookFill.offsetWidth;
+    st.look.classList.add('is-running');
+  }
+  function lookHide() { if (st) { st.look.hidden = true; st.look.classList.remove('is-running'); } }
   function timerStop() { if (st) st.timer.classList.add('is-stopped'); }
   function timerHide() { if (st) { st.timer.hidden = true; st.timer.classList.remove('is-running', 'is-stopped'); } }
 
@@ -104,17 +112,22 @@
     var phase = h('p.pm-phase', { 'aria-live': 'polite' });
     var svg = S.svg(10, 10, { class: 'pm-svg', 'aria-hidden': 'true', focusable: 'false' });
     var wrap = h('div.pm-wrap', { tabindex: '0', role: 'group', 'aria-label': 'Pattern grid', 'data-px-keys': '' }, svg);
+    var holder = h('div.pm-holder', wrap); // v1.3: one square slot for every grid size, so Confirm stays where it is
     var verdict = h('div.ex-verdict.pm-verdict', { hidden: true, role: 'status' });
-    var stage = h('div.ex-stage.pm-stage', h('span.ex-label', 'Pattern'), wrap, verdict);
+    var stage = h('div.ex-stage.pm-stage', h('span.ex-label', 'Pattern'), holder, verdict);
     var timer = h('div.pr-timer', { 'aria-hidden': 'true', hidden: true }, h('div.pr-timer-fill'));
+    // v1.3: while the pattern shows, a calm bar empties over its time (one slow linear sweep, grey, no flash); it shares
+    // the marking bar's slot, so nothing moves when the pattern goes
+    var look = h('div.pm-look', { 'aria-hidden': 'true', hidden: true }, h('div.pm-look-fill'));
+    var slot = h('div.pm-slot', look, timer);
     var counter = h('span.pm-count', { 'aria-live': 'polite' });
     var confirm = PX.ui.button('Confirm', { kind: 'primary', key: 'Enter', onClick: function () { submit('pointer'); } });
     confirm.setAttribute('data-px-keys', '');
     var bar = h('div.pm-actions', counter, confirm);
     var caption = h('p.ex-caption', { 'aria-live': 'polite' }), desc = h('p.px-sr');
-    var root = h('div.ex-patterns-stem', phase, stage, timer, bar, caption, desc);
+    var root = h('div.ex-patterns-stem', phase, stage, slot, bar, caption, desc);
     ctx.host.appendChild(root);
-    st = { ctx: ctx, root: root, phase: phase, svg: svg, wrap: wrap, verdict: verdict, stage: stage, timer: timer, timerFill: timer.firstChild,
+    st = { ctx: ctx, root: root, phase: phase, svg: svg, wrap: wrap, look: look, lookFill: look.firstChild, verdict: verdict, stage: stage, timer: timer, timerFill: timer.firstChild,
       counter: counter, confirm: confirm, bar: bar, caption: caption, desc: desc, item: null, cells: [], marks: {}, cursor: 0,
       accepting: false, respond: null, popKeys: null, exposure: null, mode: null, stroke: null, strokeAt: 0 };
     // Pointers: a press on a square toggles it and starts a stroke; moving on paints (or, from a marked square, clears)
@@ -215,6 +228,7 @@
     paint(item, 'pattern', null);
     showCursor(item, false);
     timerHide();
+    lookHide();
     st.bar.hidden = true;
     st.phase.textContent = cap('exposeLook');
     var token = st.token = {};
@@ -223,6 +237,7 @@
     return timing.nextPaint().then(function (t0) {
       return new Promise(function (resolve) {
         if (!st || st.token !== token) { resolve(t0); return; }
+        lookStart(item);
         var last = t0, maxGap = 0, half = 8;
         st.pending = function () { resolve(t0); };
         st.loopStop = timing.loop(function (dt, now) {
@@ -233,6 +248,7 @@
           var swap = now - t0; // the empty grid shows from the next frame on
           st.loopStop = null;
           paint(item, 'empty', null);
+          lookHide();
           st.phase.textContent = cap('exposeMark');
           st.bar.hidden = false;
           updateCount();

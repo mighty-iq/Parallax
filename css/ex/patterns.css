@@ -65,3 +65,20 @@ html[data-hx-state="paused"] .ex-patterns .pr-timer-fill,
   .pl-trial.ex-patterns .pm-wrap { width: auto; }
   .pl-trial.ex-patterns .pm-svg { width: auto; height: calc(var(--pl-avail) - 2.2rem - 2px) !important; max-width: calc(var(--pl-w) * 0.6); } /* !important: PX.core.svg sets height:auto inline */
 }
+
+/* v1.3 (item 3): every grid size sits in one square slot (as wide as the largest grid, 6 × 72 px, or the page allows), so
+   Confirm and the bar stay in one place from size to size; and while the pattern shows, a calm bar empties over its time
+   (the marking bar's look: one slow linear sweep, neutral grey, no flash) in the slot the marking bar uses. */
+.ex-patterns .pm-holder { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 27rem; aspect-ratio: 1 / 1; margin: 0 auto; }
+.ex-patterns .pm-holder .pm-wrap { flex: 0 1 auto; }
+.ex-patterns .pm-slot { min-height: calc(4px + 0.5rem); }
+.ex-patterns .pm-look { height: 4px; margin-top: 0.5rem; overflow: hidden; background: var(--surface-3, #DDE1DE); border-radius: 2px; }
+.ex-patterns .pm-look[hidden] { display: none; }
+.ex-patterns .pm-look-fill { width: 100%; height: 100%; transform-origin: left center; transform: scaleX(1); background: var(--ink-3, #5D646C); }
+.ex-patterns .pm-look.is-running .pm-look-fill { animation-name: pm-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
+html[data-hx-state="paused"] .ex-patterns .pm-look-fill,
+[data-paused] .ex-patterns .pm-look-fill,
+.ex-patterns[data-paused] .pm-look-fill { animation-play-state: paused; }
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .pl-trial.ex-patterns .pm-holder { width: auto; max-width: none; aspect-ratio: auto; }
+}
