@@ -16,21 +16,29 @@ The first part of the third update, built by the Chimera community on Discord (h
   example, its own rating and level. The Check then reports it apart and leaves it out of the carry-over result,
   the rungs and the meter; the other tasks keep counting, and a rung with no untrained task says so. Word Links
   stays check-only. Practice never joins Train, Path, the Daily, the Climb or Today's suggestions.
-- **Pattern Memory:** Confirm and the marking bar stay in one place from the 3 × 3 to the 6 × 6 grid, and the Look
-  screen shows a calm bar that empties over the exposure.
-- **Openings on phones:** an Enlarge button opens the five openings 1.4 to 1.85 times larger, read-only; closing
-  it leaves your answer as it was.
+- **Pattern Memory:** Confirm and the marking bar stay in one place from the 3 × 3 to the 6 × 6 grid, and in practice
+  the Look screen shows a calm bar that empties over the exposure (the Spatial Check keeps 1.2's Look screen).
+- **Mechanisms:** its labels (driver, marked part, drum, weight) always stand against their own part, never over
+  another one, with a thin leader where a layout is crowded. No item changed.
+- **Openings on phones:** an Enlarge button shows the solid and the five openings larger (the openings 1.4 to
+  1.65 times), read-only, while the item behind it cannot be answered; closing it leaves your answer and the page
+  where they were.
 - **Fold on sideways phones:** the draw-the-answer item hides its title row, so its squares grow from 39 to 45
   pixels at 844 × 390; on smaller sideways phones they stay under 44 pixels (41 at 740 × 360).
 - **Nine exercises fit a 1366 × 768 laptop without a scroll:** Track, Rotate, Missing View, Painted Cubes, Form,
   Cube Match, Other Way Round, View Match and Mechanisms (Painted Cubes puts its figure on the left and its
   questions on the right).
-- **Daily and Climb:** an item voided twice in a session (a stutter, a fallback item, a pause during its
-  stimulus, a skip) is skipped instead of dealt again. The Daily stays the same for everyone on one version; the
-  Climb skips the rung, which adds no height and rules out a Summit for that run, and its end card names it.
+- **Daily and Climb:** an item the device fails to show twice in a session (a stutter or another display
+  failure, or a fallback item) is skipped instead of dealt again; a skip or pause you choose brings the item back,
+  as in 1.2. The Daily stays the same for everyone on one version, and its end card and share line mark a skipped
+  item; the Climb skips the rung, which adds no height and rules out a Summit for that run, and its end card and
+  share line name it.
 - **Items:** Missing View version 4 asks its area rule less often above the starter band, which removes two
   scoped cells of the item review; Reckon version 3 keeps "the start is straight back along the last leg" within
-  chance + 10 in all 98 cells (it was over in 14). Each version is its own series in your trial log. Cube Match
+  chance + 10 in all 98 cells (18 % at worst, against 76 % on two-leg routes at ±40° before). The cost is reported,
+  not bounded, as turn-only answers have been since 1.1: on two-leg routes at ±40° "the legs taken as equal" now
+  finds the start about half the time (48 to 51 %, against 35 to 37 %; chance 22 %) and "180° minus half the
+  turns" up to 78 % (74 % before). Each version is its own series in your trial log. Cube Match
   keeps version 2, with five solver-and-cell pairs scoped and tested.
 - **Record format 5:** a practised check task is stored as a permanent mark, kept in backups and carried in the
   pooled export without a local day. A 1.2 tab that meets a format 5 record runs from memory instead of dropping
