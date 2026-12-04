@@ -120,6 +120,8 @@ function mode(t) {
   t.eq(out.fin.session.mode, 'probe', 'the session is stored under mode probe');
   t.ok(E.log.names(rec).mode.includes('probe'), 'its rows log mode probe');
   t.ok(E.streak.counts(out.fin.session), 'it counts toward the weekly goal like any practice');
+  t.near(A._.hAt(rec, T0, T0 + DAY), 1 - Math.exp(-(out.fin.session.practiceMs / 60000) / E.config.measure.curveMinutes), 1e-9,
+    'its minutes count as training for the measurement\'s training curve (exposure for the other tasks)');
   const lv = E.est.level(def, E.est.get(rec, def));
   t.ok(lv.level >= 1 && lv.level <= 100 && lv.lo <= lv.level && lv.level <= lv.hi, `its own level 1-100 with a range (${lv.level}, ${lv.lo}-${lv.hi})`);
   // no hook acts on it: the dims fit, plateaus, bets and the game layer read Train and Path

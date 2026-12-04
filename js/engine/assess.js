@@ -50,7 +50,9 @@
   var DAY = E.DAY;
   var HOUR = 3600000;
   var FORMS = ['A', 'B', 'C'];
-  var TRAINING = { train: true, path: true, speed: true, threshold: true, free: true };
+  // (v1.3: practice on a check task, mode probe, is training too: for the other tasks it is exposure like any other, so
+  // its minutes enter the training curve h, and a baseline after it is marked late)
+  var TRAINING = { train: true, path: true, speed: true, threshold: true, free: true, probe: true };
   var FULL = { B1: true, B2: true, B3: true, regular: true, delayed: true };
   var SESSION_KIND = { B1: 'baseline', B2: 'baseline', B3: 'baseline', regular: 'check', delayed: 'check', block: 'block', week: 'week', balance: 'lab' };
 

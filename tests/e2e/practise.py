@@ -141,6 +141,7 @@ def warn_and_practise(page, C):
     to_route(page, 'exercise/cubematch')
     page.wait_for_selector('[data-note="check-only"]', timeout=8000)
     text = warning(page, 'cubematch')
+    page.wait_for_timeout(400)  # the dialog's fade-in, for the screenshot
     shot(page, 'warning.png')
     need = ['measures carry-over on tasks you never train', 'stops counting it', 'could just be practice', 'other check tasks keep counting', 'cannot be undone']
     C.ok(all(x in text for x in need), f'{tag}: the warning names the cost ({[x for x in need if x not in text]} missing)')
@@ -297,6 +298,7 @@ def phone(b, C):
     warning(page, 'patterns')
     small = page.evaluate(TARGETS_JS)
     C.ok(not small, f'{tag} warning: targets of 44 px or more {small[:4]}')
+    page.wait_for_timeout(400)
     shot(page, 'phone_warning.png')
     page.keyboard.press('Escape')
     errs = [e for e in con.errors() if 'favicon' not in e]
