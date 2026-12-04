@@ -2683,7 +2683,7 @@
         var rr = S.rounds[def.id] || (S.rounds[def.id] = [0, 0]);
         rr[0] += 1; rr[1] += tr.result.round;
       }
-      if (tr.outcome === 'stutter') { result.outcome = 'stutter'; result.voided = true; }
+      if (tr.outcome === 'stutter') { result.outcome = 'stutter'; result.voided = true; result.voidReason = tr.voidReason || null; } // v1.3: the engine tells a device's void from a pause
       else if (tr.outcome === 'skipped') result.outcome = 'skipped';
       if (item.fallback === true) result.fallback = true;
       if (tr.input) S.inputs[tr.input] = (S.inputs[tr.input] || 0) + 1;
@@ -3472,6 +3472,7 @@
         w ? h('span.pl-mark-w.px-num', { 'data-worth': String(w) }, ' · ' + w + (w === 1 ? ' point' : ' points')) : null,
         h('span.px-sr', o === 1 ? ': right' : o === 0 ? ': wrong' : ': not answered'));
     })));
+    if (d.skipNote) p.body.appendChild(h('p.px-meta.pl-daily-skip', d.skipNote)); // v1.3: an item the display could not show twice
     if (d.partial && d.scored && !today) { // its day is over: it can no longer be finished
       p.body.appendChild(h('p', 'This attempt was left open on ' + d.day + ', so it has no score. A new challenge opens every day.'));
       p.body.appendChild(h('div.pl-summary-actions', ui.button('Back to Today', { kind: 'primary', go: 'home' })));
