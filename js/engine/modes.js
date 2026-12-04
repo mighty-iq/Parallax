@@ -2,10 +2,10 @@
    The engine never reads the clock or storage: every call takes `now` (ms), and functions that
    change the record say so. The UI saves the record (store.save()) after answer() and finish().
 
-     plan = modes.start(rec, mode, opts)   mode: train | path | speed | threshold | free | daily | check
+     plan = modes.start(rec, mode, opts)   mode: train | path | speed | threshold | free | daily | check | probe
        opts: now (required), minutes, display ('small' | 'large'), style, policy ('high' | 'low'),
              can(def) → bool (exercises this device can run), pin (Train focus), exId (Path,
-             Speed, Free), params / deadlineMs / trials (Free), protocol (Threshold), optional (Check),
+             Speed, Free, probe: a check task marked practised, v1.3), params / deadlineMs / trials (Free), protocol (Threshold), optional (Check),
              variant (Speed and the deadline protocol keep to one variant: this one, else the first)
        plan.unavailable: a sentence when the mode cannot run now (then plan.done is true)
      The clock (v1.1): next, answer and finish take an optional last argument t = { activeMs } (the
@@ -28,8 +28,8 @@
              The trial row is appended to rec.trials here.
      res = modes.finish(plan, rec, now)    pushes the session, updates schedules, bests, streak,
              achievements → { session, summary, stageUps, bests, achievements, streak, ... }
-   Ratings: Train and Path update the untimed rating, Speed its own timed rating; Threshold,
-   Free play, Daily and the Spatial Check never change a rating.
+   Ratings: Train and Path update the untimed rating, Speed its own timed rating, practice on a check task
+   (probe, v1.3) that task's own rating; Threshold, Free play, Daily and the Spatial Check never change a rating.
    Hooks (v1.2 wave 2): modes.hook(point, fn, { id, order }) at start, kind, pick, answer and finish
    (the hook-points block below; docs/dev/CONTRACT-v1.2.md Q); modes.hooks(point) lists them. */
 (function (PX) {
@@ -43,7 +43,8 @@
   var C = E.config;
   var M = E.model;
   var MODES = {};
-  var RATED = { train: true, path: true, speed: true };
+  // (probe, v1.3: practice on a check task the player marked practised; its own untimed rating, like Path's)
+  var RATED = { train: true, path: true, speed: true, probe: true };
   // Modes whose items carry an exercise's Quick deadline (def.pace) when no other deadline is set (v1.2).
   // Not the Daily (W3-game's request, note G1 §2.1): its points are challenge points under the same
   // conditions for everyone, so its items stay untimed; the Climb is untimed too.
@@ -686,6 +687,48 @@
       return step;
     },
     answer: function () { /* logged only: Free play never updates a rating (PLAN §5) */ },
+  };
+
+  /* ---------- practice on a check task (v1.3; DECISIONS 1 Dec) ----------
+     A Spatial Check task the player chose to practise from its page in the Library, after the warning that marks it
+     practised for good (E.assess.practise; config measure.practise). Rated items at the edge of the task's own rating,
+     with feedback, as a training exercise alone: the warm-ups, the deck of target, easier and stretch items (an early
+     stretch moves one setting), weak spots, the closing item; the settings a Check leaves out (def.checkCell) stay
+     out here too. Nothing else acts on it: no hook changes its items (dims, plateaus, bets and the game layer read
+     Train and Path), and the task never joins Train, Path, the Daily, the Climb or Today (their lists are training
+     exercises). A task without the mark gives no session: the warning always comes first. */
+  MODES.probe = {
+    start: function (plan, rec, opts, now) {
+      var def = opts.exId ? defOf(opts.exId) : null, A = E.assess;
+      if (!def || def.role !== 'probe' || !A || !A.practisable(def.id) || (plan.can && !plan.can(def))) { plan.unavailable = 'Choose a check task to practise.'; return; }
+      if (!A.isPractised(rec, def.id)) { plan.unavailable = 'Practice on a check task starts from its page in the Library, which first says what it changes in your Spatial Check.'; return; }
+      plan.exs = [def.id];
+      plan.avgMs = E.schedule.trialMs(rec, def, E.schedule.trialTimes(rec), E.schedule.typical(rec, def, { display: plan.display }, now, plan.k));
+      plan.total = Math.max(C.session.minTrials, Math.round(plan.budgetMs / plan.avgMs));
+    },
+    next: function (plan, rec, now) {
+      var end = atEnd(plan, now, plan.avgMs);
+      if (end === 'over') return null;
+      var def = defOf(plan.exs[0]), st = E.est.get(rec, def, { display: plan.display }, now);
+      var kind = end === 'last' ? 'last' : kindFor(plan);
+      var cell = typeof def.checkCell === 'function' ? function (c) { return def.checkCell(c.params) === true; } : null;
+      var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
+      var o = { kind: kind, k: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), filter: cell, weak: weakList, rng: plan.rng }, r = null;
+      if (kind === 'stretch' && early(st)) { r = earlyStretch(def, st, o, o.recent); kind = o.kind = r ? 'stretch1' : 'target'; }
+      if (!r) r = E.select.pick(def, st, o);
+      if (!r && o.filter) { o.filter = null; r = E.select.pick(def, st, o); }
+      if (!r) return null;
+      var step = makeStep(plan, rec, def, r, kind, { banner: plan.pos === 0, newRun: plan.pos === 0 });
+      if (end === 'last') plan.lastServed = true;
+      return step;
+    },
+    answer: function (plan, rec, step, ok, result, now, out) {
+      var def = defOf(step.exId);
+      out.rating = E.est.rate(rec, def, step.params, ok, now, { display: plan.display, b: step.b, g: step.g });
+      out.rated = true;
+      var c = M.byKey(def, step.key);
+      if (c) E.select.residual(rec, def, c, ok, step.pPred);
+    },
   };
 
   /* ---------- Path: 10 gated stages per exercise ---------- */

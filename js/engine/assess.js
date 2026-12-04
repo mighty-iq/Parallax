@@ -1,7 +1,10 @@
 /* PX.engine.assess: measurement on untrained probes (v1.2, PLAN milestone 6: Design A; docs/dev/v1.2/measure-sim.md;
    ENGINE.md §21) and the Lab crossover. Pure: no clock, storage or DOM; `now` comes in.
 
-   Probes are exercises with role 'probe'. They are never trained, give no feedback and never change a rating.
+   Probes are exercises with role 'probe'. In the Check they give no feedback and never change a rating. From v1.3 a
+   player may practise one from the Library after a warning (config measure.practise; mode 'probe' in js/engine/modes.js):
+   the task is then marked practised for good (rec.practised), and the Check reports it apart and leaves it out of the
+   trend model, the meter, the combined result and the rungs (practisable, isPractised, practise, apart, emptyRungs).
    Every measurement occasion is an entry of rec.assess:
      { date, form, kind, results: { <probe>: { right, n, theta, se, rtMed } }, items: { <probe>: [[b, g, ok, rtMs], …] },
        pv: { <probe>: version }, late?: true, … }
@@ -92,6 +95,11 @@
     // Lab checks outside the ladder (note T1 §5.2): Balance, the check of Central Point's calibrate bet; its entries
     // go to rec.measure.balance (at most `keep`), never to rec.assess, so the schedule and the meter never see them
     lab: { balance: { items: 12, keep: 24 } },
+    // v1.3 (DECISIONS 1 Dec): the check tasks a player may practise from the Library, after a warning. Practising one
+    // marks it for good (rec.practised): the Check still gives its items and reports it apart, and the trend model,
+    // the meter, the combined result and the rungs leave it out. Word Links (the control, the yardstick for
+    // familiarity) and Balance (a Lab check) are not on the list.
+    practise: ['otherway', 'cubematch', 'viewmatch', 'patterns', 'mechanisms', 'motiongraphs', 'level'],
   });
 
   /* ---------- the grid posterior of one probe ---------- */
@@ -153,6 +161,42 @@
   function checks(rec) { return occasions(rec).filter(function (a) { return a.kind !== 'block' && a.kind !== 'week'; }); }
   function isBlock(a) { return a && (a.kind === 'block' || a.kind === 'week'); }
   function timeOf(a) { return Date.parse(a.date); }
+
+  /* ---------- practised check tasks (v1.3; DECISIONS 1 Dec) ----------
+     rec.practised: { <probe id>: { at (ms), v (the probe's version then) } }, written once when the player confirms the
+     warning on the task's page (js/ui/library.js) and never removed. A practised task can no longer show carry-over:
+     the trend input leaves it out (so the meter, the combined result, the rungs and the verdicts read the untrained
+     tasks only), and report() gives it apart. The Check keeps giving its items. */
+  function practisable(id) {
+    var def = PX.ex.get(id), list = C.measure.practise;
+    return !!def && def.role === 'probe' && isArray(list) && list.indexOf(id) >= 0;
+  }
+  function practisedMap(rec) { return rec && isObj(rec.practised) ? rec.practised : {}; }
+  function isPractised(rec, id) { var x = practisedMap(rec)[id]; return isObj(x) && isNum(x.at); }
+  // Marks a check task practised (idempotent: the first mark stays) → the mark, or null for a task that cannot be.
+  function practise(rec, id, now) {
+    if (!isObj(rec) || !practisable(id) || !isNum(now)) return null;
+    if (isPractised(rec, id)) return rec.practised[id];
+    if (!isObj(rec.practised)) rec.practised = {};
+    rec.practised[id] = { at: now, v: PX.ex.get(id).version || 1 };
+    return rec.practised[id];
+  }
+  // The spatial probes of each rung that still read carry-over (defined, not practised): { near: [ids], mid, far }
+  function untrainedRungs(rec) {
+    var out = {};
+    ['near', 'mid', 'far'].forEach(function (r) {
+      out[r] = (C.measure.rungs[r] || []).filter(function (id) { var d = PX.ex.get(id); return !!d && d.role === 'probe' && !isPractised(rec, id); });
+    });
+    return out;
+  }
+  // The rungs with a probe defined but none left untrained (their tasks all practised), in ladder order.
+  function emptyRungs(rec) {
+    var left = untrainedRungs(rec);
+    return ['near', 'mid', 'far'].filter(function (r) {
+      return !left[r].length && (C.measure.rungs[r] || []).some(function (id) { var d = PX.ex.get(id); return !!d && d.role === 'probe'; });
+    });
+  }
+  function allPractised(rec) { var left = untrainedRungs(rec); return !left.near.length && !left.mid.length && !left.far.length && emptyRungs(rec).length > 0; }
 
   // Forms rotate A, B, C by full-check index (1.1). Design A starts each record on its own form (O16).
   function form(index, rec) {
@@ -340,6 +384,7 @@
       Object.keys(a.results).forEach(function (id) {
         var def = PX.ex.get(id);
         if (!def || def.role !== 'probe') return;
+        if (isPractised(rec, id)) return; // v1.3: a practised task is reported apart, never in the carry-over fit
         var v = isNum(pv[id]) ? pv[id] : 1, key = keyOf(id, v), its = isObj(a.items) ? a.items[id] : null;
         if (isArray(its) && its.length) {
           var items = its.filter(function (x) { return isArray(x) && isNum(x[0]) && isNum(x[1]); }).map(function (x) {
@@ -363,7 +408,8 @@
   function cacheKey(rec) {
     var occ = occasions(rec), s = isArray(rec.sessions) ? rec.sessions : [], last = occ.length ? occ[occ.length - 1] : null;
     var cfg = E.trend ? JSON.stringify([E.trend.config.fam, E.trend.config.tail, E.trend.config.state, E.trend.config.sd, C.measure.curveMinutes]) : '';
-    return [isNum(rec.created) ? rec.created : 0, occ.length, last ? last.date : '', s.length, s.length ? s[s.length - 1].end : 0, cfg].join('|');
+    var apart = Object.keys(practisedMap(rec)).filter(function (id) { return isPractised(rec, id); }).sort().join(','); // v1.3: a new mark refits
+    return [isNum(rec.created) ? rec.created : 0, occ.length, last ? last.date : '', s.length, s.length ? s[s.length - 1].end : 0, cfg, apart].join('|');
   }
   function fit(rec) {
     if (!E.trend) return null;
@@ -378,7 +424,10 @@
   // Where to aim a probe's items: the trend model's prediction for this version, inside the probe's range.
   function centerOf(rec, def, f, now) {
     var c = priorCenter(def);
-    if (f && f.ok && E.trend) {
+    // v1.3: a practised task is out of the fit; its items aim at its practice rating once it has one
+    var st = isPractised(rec, def.id) && isObj(rec.ex) ? rec.ex[def.id] : null;
+    if (isObj(st) && isNum(st.mu) && isNum(st.n) && st.n > 0) c = st.mu;
+    else if (f && f.ok && E.trend) {
       var input = CACHE.input, t0 = input && isNum(input.t0) ? input.t0 : now;
       var p = E.trend.predict(f, keyOf(def.id, def.version), hAt(rec, t0, now), now);
       if (p && isNum(p.mean)) c = p.mean;
@@ -790,6 +839,8 @@
   // Before the meter starts: what comes next, in plain words (fresh-player run of 19 Nov: "after your two starting
   // points" did not say when the second comes or how long it takes).
   function meterWait(rec, now, occ) {
+    // v1.3: every task the meter reads has been practised
+    if (allPractised(rec)) return 'You have practised every task the meter reads, so it has nothing left that could show carry-over. The Check still reports each task apart.';
     if (!occ.length) return 'The meter starts with your starting points.';
     var full = checks(rec);
     if (full.length < 2 && !full.some(function (a) { return a.kind === 'B2'; })) {
@@ -808,6 +859,34 @@
   }
 
   /* ---------- the report (Design A: the meter, and the trend model's words at milestones) ---------- */
+
+  // v1.3: each practised task apart, from its stored readings (each occasion's posterior under the standard prior, of
+  // the task's current version): the first and the latest, and their difference with its 90 % range (the meter's).
+  // Practice and familiarity both move it, so no words and never in the meter. → [{ id, at, v, readings, since (the
+  // readings after the mark), first, latest: { date, theta, se } | null, change: { mean, lo, hi } | null }]
+  var Z90 = 1.6448536;
+  function apartReport(rec) {
+    var occ = occasions(rec), out = [];
+    Object.keys(practisedMap(rec)).forEach(function (id) {
+      var def = PX.ex.get(id);
+      if (!isPractised(rec, id) || !def) return;
+      var mark = rec.practised[id], v = def.version || 1;
+      var rows = occ.filter(function (a) {
+        var r = a.results[id], pv = isObj(a.pv) && isNum(a.pv[id]) ? a.pv[id] : 1;
+        return isObj(r) && isNum(r.theta) && isNum(r.se) && pv === v;
+      });
+      var o = { id: id, at: mark.at, v: isNum(mark.v) ? mark.v : null, readings: rows.length,
+        since: rows.filter(function (a) { return timeOf(a) >= mark.at; }).length, first: null, latest: null, change: null };
+      var read = function (a) { return { date: a.date, theta: a.results[id].theta, se: a.results[id].se }; };
+      if (rows.length) { o.first = read(rows[0]); o.latest = read(rows[rows.length - 1]); }
+      if (rows.length > 1) {
+        var d = o.latest.theta - o.first.theta, se = Math.sqrt(o.latest.se * o.latest.se + o.first.se * o.first.se);
+        o.change = { mean: U.round(d, 3), lo: U.round(d - Z90 * se, 3), hi: U.round(d + Z90 * se, 3) };
+      }
+      out.push(o);
+    });
+    return out.sort(function (a, b) { return a.at - b.at; });
+  }
 
   // Level change on trained exercises since the end of the baseline (near transfer, for context).
   function near(rec, since, now) {
@@ -833,13 +912,15 @@
   function report(rec, now) {
     var list = checks(rec), occ = occasions(rec), nb = baselineCount(list);
     var out = { status: 'none', checks: list.length, baselines: nb, occasions: occ.length, latest: null, meter: null, verdict: null, verdicts: [],
-      composite: null, rungs: null, probes: {}, control: null, near: null, lines: [] };
+      composite: null, rungs: null, probes: {}, control: null, near: null, lines: [],
+      // v1.3: practised tasks, reported apart, and the rungs left with no untrained task
+      practised: apartReport(rec), emptyRungs: emptyRungs(rec) };
     if (!list.length) { out.lines.push('No Spatial Check yet.'); return out; }
     var last = occ[occ.length - 1];
     out.latest = { date: last.date, form: last.form, kind: last.kind };
     if (nb < 2) { out.status = 'baseline'; out.lines.push('One more starting point, then the meter starts with your training.'); return out; }
     var m = meter(rec, now);
-    if (m.p === null) { out.status = 'baseline-done'; out.lines.push('Starting point measured. The meter starts once you train, and moves with every block.'); return out; }
+    if (m.p === null) { out.status = 'baseline-done'; out.lines.push(allPractised(rec) ? m.line : 'Starting point measured. The meter starts once you train, and moves with every block.'); return out; }
     var v = latestVerdict(rec), f = fit(rec);
     out.status = 'trend';
     out.meter = m;
@@ -968,6 +1049,28 @@
   });
   E.pooled('spatial', function (v) { return v; }); // expectation ratings with epoch ms (v1.2)
   E.pooled('lab', function (v) { return v; });
+  // v1.3: the practised check tasks (above). A mark is never removed: the repair keeps every well-formed one, of any
+  // probe id (a later version's too); backups keep the field, and the pooled export carries it as it is (probe ids,
+  // epoch ms and versions, no local day), so community analyses can leave practised tasks out.
+  function fixPractised(v) {
+    return E.fix.map(v, function (x) {
+      if (!isObj(x) || E.fix.time(x.at) === undefined) return undefined;
+      var o = { at: x.at }, ver = E.fix.int(x.v, 1, 1e6);
+      if (ver !== undefined) o.v = ver;
+      return o;
+    }, E.fix.idKey);
+  }
+  E.field('practised', function () { return {}; }, fixPractised);
+  E.pooled('practised', function (v) { return v; });
+  // Two tabs: every mark either side holds, each with the earlier time (a mark is permanent).
+  function mergePractised(theirs, mine) {
+    var a = fixPractised(theirs), b = fixPractised(mine), out = {};
+    if (a === undefined && b === undefined) return undefined;
+    [a || {}, b || {}].forEach(function (m) {
+      Object.keys(m).forEach(function (id) { if (!out[id] || m[id].at < out[id].at) out[id] = U.deepCopy(m[id]); });
+    });
+    return out;
+  }
 
   /* ---------- the measure container, events and the session kind (wired late: those modules load after this file) */
 
@@ -1121,6 +1224,7 @@
     if (!wired.merge && E.merge && typeof E.merge.register === 'function') {
       wired.merge = true;
       try { E.merge.register('measure', mergeMeasure); } catch (e) { /* registered already */ }
+      try { E.merge.register('practised', mergePractised); } catch (e) { /* registered already */ }
     }
     if (!wired.record && E.record && typeof E.record.check === 'function') {
       wired.record = true;
@@ -1149,7 +1253,11 @@
     nextMeasure: nextMeasure, meter: meter, later: later, trendInput: trendInput, fit: fit, settle: settle, wire: wire,
     mix: mixOf, FULL: FULL, curves: curves, balanceReport: balanceReport, balanceSummary: balanceSummary,
     freshItem: freshItem, stemOf: stemOf,
+    // v1.3: practised check tasks
+    practisable: practisable, isPractised: isPractised, practise: practise, practised: practisedMap, untrainedRungs: untrainedRungs,
+    emptyRungs: emptyRungs, allPractised: allPractised, apart: apartReport,
     _: { kindAt: kindAt, REPEAT_TRIES: REPEAT_TRIES, PAST_ROWS: PAST_ROWS, fitCurve: fitCurve, GRID: GRID, newPost: newPost, updatePost: updatePost, summary: summary, priorCenter: priorCenter, drawForm0: drawForm0, cellsOf: cellsOf, rowCells: rowCells,
-      checkMeasure: checkMeasure, mergeMeasure: mergeMeasure, hAt: hAt, fromPosterior: fromPosterior, blockMix: blockMix, fullMix: fullMix },
+      checkMeasure: checkMeasure, mergeMeasure: mergeMeasure, hAt: hAt, fromPosterior: fromPosterior, blockMix: blockMix, fullMix: fullMix,
+      fixPractised: fixPractised, mergePractised: mergePractised, centerOf: centerOf },
   };
 })(window.PX);
