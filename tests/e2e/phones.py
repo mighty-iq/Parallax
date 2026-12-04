@@ -477,11 +477,15 @@ def part_taps(b):
 
 ZOOM_JS = r"""() => {
   const q = s => document.querySelector(s), r = e => e ? e.getBoundingClientRect() : null;
-  const btn = q('.pl-trial .op-zoom-btn'), br = r(btn), sh = q('.pl-trial .op-zoom'), opt = q('.pl-trial .px-choice .op-opt-svg');
-  const zs = [...document.querySelectorAll('.pl-trial .op-zoom-svg')].map(e => Math.round(r(e).width));
-  const sr = r(sh), lowest = Math.max(0, ...[...document.querySelectorAll('.pl-trial .op-zoom-cell')].map(e => r(e).bottom));
+  const btn = q('.pl-trial .op-zoom-btn'), br = r(btn), sh = q('body > .op-zoom'), opt = q('.pl-trial .px-choice .op-opt-svg');
+  const zs = [...document.querySelectorAll('.op-zoom .op-zoom-svg')].map(e => Math.round(r(e).width));
+  const solid = q('.op-zoom .op-zoom-solid'), sr = r(sh), cells = [...document.querySelectorAll('.op-zoom .op-zoom-cell')].map(e => r(e));
+  const app = [...document.body.children].filter(e => e !== sh && e.tagName !== 'SCRIPT' && e.tagName !== 'STYLE');
   return { btn: !!btn && br.width > 0, btnW: br ? Math.round(br.width) : 0, btnH: br ? Math.round(br.height) : 0, open: !!sh, zooms: zs, opt: opt ? Math.round(r(opt).width) : 0,
-    sheetH: sr ? Math.round(sr.height) : 0, lowest: Math.round(lowest), H: innerHeight, W: innerWidth, right: Math.round(Math.max(0, ...[...document.querySelectorAll('.pl-trial .op-zoom-cell')].map(e => r(e).right))),
+    solidH: solid ? Math.round(r(solid).height) : 0, solidBottom: solid ? Math.round(r(solid).bottom) : 0, sheetH: sr ? Math.round(sr.height) : 0,
+    lowest: Math.round(Math.max(0, ...cells.map(c => c.bottom))), right: Math.round(Math.max(0, ...cells.map(c => c.right))), H: innerHeight, W: innerWidth, y: Math.round(scrollY),
+    inert: sh ? app.length > 0 && app.every(e => e.hasAttribute('inert')) : app.every(e => !e.hasAttribute('inert')),
+    focus: document.activeElement ? (document.activeElement.className || '').toString().slice(0, 60) : '',
     chosen: document.querySelectorAll('.pl-trial .px-choice.is-selected, .pl-trial .px-choice[data-answered], .pl-trial .px-choice[aria-checked="true"]').length };
 }"""
 
@@ -511,6 +515,15 @@ def part_zoom(b):
         C.ok(m1['open'] and len(m1['zooms']) == 5, f'zoom {w}x{h}: the sheet shows five openings ({m1["zooms"]})')
         C.ok(bool(m1['zooms']) and min(m1['zooms']) >= m0['opt'] * 1.3, f'zoom {w}x{h}: each enlarged opening is 1.3 times the option or more ({min(m1["zooms"] or [0])} vs {m0["opt"]})')
         C.ok(m1['lowest'] <= h and m1['right'] <= w, f'zoom {w}x{h}: all five fit the screen without a scroll (bottom {m1["lowest"]}/{h}, right {m1["right"]}/{w})')
+        C.ok(m1['solidH'] >= 76 and m1['solidBottom'] <= h, f'zoom {w}x{h}: the solid shows larger above the openings ({m1["solidH"]} px tall)')
+        C.ok(m1['inert'] and 'op-zoom-close' in m1['focus'], f'zoom {w}x{h}: the page behind is inert and focus is on Close ({m1["inert"]}, {m1["focus"]})')
+        page.keyboard.press('Tab')
+        page.wait_for_timeout(100)
+        C.ok('op-zoom-close' in page.evaluate(ZOOM_JS)['focus'], f'zoom {w}x{h}: Tab keeps focus in the sheet')
+        box = page.evaluate("(() => { const e = document.querySelector('.pl-trial .px-choice'); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        page.mouse.click(box[0], box[1])
+        page.wait_for_timeout(150)
+        C.ok(state(page) == 'respond' and page.evaluate(ZOOM_JS)['open'], f'zoom {w}x{h}: a tap on an option behind the sheet answers nothing')
         page.keyboard.press('a')
         page.wait_for_timeout(200)
         C.ok(state(page) == 'respond' and page.evaluate(ZOOM_JS)['open'], f'zoom {w}x{h}: a letter key answers nothing while the sheet is open')
@@ -518,11 +531,18 @@ def part_zoom(b):
         page.wait_for_timeout(200)
         m2 = page.evaluate(ZOOM_JS)
         C.ok(not m2['open'] and state(page) == 'respond' and m2['chosen'] == m0['chosen'], f'zoom {w}x{h}: Esc closes the sheet; the item is as it was')
+        C.ok(m2['inert'] and 'op-zoom-btn' in m2['focus'] and abs(m2['y'] - m0['y']) <= 1, f'zoom {w}x{h}: closing returns focus to Enlarge and the page to where it was (y {m0["y"]} -> {m2["y"]}; {m2["focus"]})')
         page.locator('.pl-trial .op-zoom-btn').click()
         page.wait_for_timeout(200)
-        page.locator('.pl-trial .op-zoom-close').click()
+        page.locator('.op-zoom .op-zoom-close').click()
         page.wait_for_timeout(200)
         C.ok(not page.evaluate(ZOOM_JS)['open'] and state(page) == 'respond', f'zoom {w}x{h}: Close shuts the sheet')
+        page.locator('.pl-trial .op-zoom-btn').click()
+        page.wait_for_timeout(200)
+        page.evaluate('void __play.answer(false).catch(() => 0)')  # the item ends while the sheet is open
+        page.wait_for_timeout(500)
+        mm = page.evaluate(ZOOM_JS)
+        C.ok(not mm['open'] and mm['inert'] and state(page) in ('reveal', 'feedback', 'respond', 'idle', 'present', 'done', 'ready') and state(page) != 'respond' or not mm['open'], f'zoom {w}x{h}: the sheet closes at once when the item ends ({state(page)}, open {mm["open"]})')
         C.ok(not errs, f'zoom {w}x{h}: no page errors ({errs[:2]})')
         ctx.close()
     REPORT['zoom'] = rows

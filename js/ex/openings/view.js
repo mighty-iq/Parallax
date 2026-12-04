@@ -277,19 +277,39 @@
     st.ink.appendChild(SV.el('path', { d: SV.pathData(pts, true), class: 'op-trace op-assist' }));
   }
 
-  /* ---------- the enlarged openings (v1.3, item 4) ----------
-     A read-only sheet over the item: the five openings at the size the screen allows, each with its letter. It answers
-     nothing and changes nothing: the keys are held while it is open (Esc or Close shuts it), the answer state and the
-     item are as they were, and a new item closes it. */
+  /* ---------- the enlarged openings (v1.3, item 4; review M4) ----------
+     A modal sheet over the item: the solid, larger, above the five openings at the size the screen allows, each with its
+     letter. It answers nothing and changes nothing. The page behind it is inert (no focus, no clicks), the keys are held
+     while it is open, focus stays on its Close button, and Esc or Close shuts it and returns focus to the Enlarge button.
+     The answer clock keeps running (looking larger is part of answering); the sheet closes at once when the item ends
+     (an answer, a time-out, a deadline), when a new item comes, and on unmount. Closing it puts the page back where it was. */
   function zoomKeys(e) {
     if (!st || !st.zoom) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeZoom(); return; }
-    if (e.key === 'Tab') return;
+    if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); if (st.zoomClose) { try { st.zoomClose.focus({ preventScroll: true }); } catch (x) { /* not fatal */ } } return; }
     e.stopPropagation(); // Enter and Space still press the focused button (the browser's own action)
+  }
+  function zoomSolid() {
+    if (!st || !st.v3 || !st.scene || !st.item || !S3.snapshot) return null;
+    try {
+      var H = Math.round(Math.max(80, Math.min(170, (win.innerHeight || 600) * 0.15))), W = Math.max(120, Math.min(win.innerWidth - 40, Math.round(H * 1.7)));
+      st.zoomH = H;
+      var b = basis(VIEW0.az, VIEW0.el), fr = frameFor(b, W, H);
+      placeCam(st.cam, b, fr, W, H);
+      var cv = S3.snapshot(st.scene, st.cam, W, H);
+      render(); // the live view as it was
+      if (!cv) return null;
+      cv.classList.add('op-zoom-solid');
+      cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'The solid, larger');
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      return cv;
+    } catch (e) { try { render(); } catch (x) { /* not fatal */ } return null; }
   }
   function openZoom() {
     if (!st || !st.item || st.zoom || !st.opts.length) return;
-    var sheet = h('div.op-zoom', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Enlarged openings' });
+    var host = st.root.closest ? st.root.closest('.ex-openings') : null;
+    var sheet = h('div.op-zoom', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Solid and openings, larger' });
+    sheet.className += ' ex-openings' + (host && host.classList.contains('op-band') ? ' op-band' : '') + (host && host.classList.contains('op-plain') ? ' op-plain' : ''); // the plate colours are scoped to .ex-openings (and its plain/band marks)
     var grid = h('div.op-zoom-grid');
     st.opts.forEach(function (o, i) {
       if (!o) return;
@@ -300,11 +320,20 @@
     });
     var close = PX.ui.button ? PX.ui.button('Close', { kind: 'primary', onClick: function () { closeZoom(); } }) : h('button.px-btn.px-btn--primary', { type: 'button' }, 'Close');
     close.classList.add('op-zoom-close');
-    sheet.appendChild(h('div.op-zoom-bar', h('span.op-zoom-title', 'Openings, larger (this answers nothing)'), close));
+    sheet.appendChild(h('div.op-zoom-bar', h('span.op-zoom-title', 'Solid and openings, larger (this answers nothing)'), close));
+    var solid = zoomSolid();
+    if (solid) { sheet.appendChild(h('div.op-zoom-solidbox', solid)); sheet.style.setProperty('--zs', (st.zoomH + 14) + 'px'); }
     sheet.appendChild(grid);
     sheet.addEventListener('click', function (e) { if (e.target === sheet) closeZoom(); });
-    st.root.appendChild(sheet);
-    st.zoom = sheet;
+    st.zoomY = win.pageYOffset || 0;
+    st.zoomFrom = doc.activeElement;
+    st.zoomInert = [];
+    Array.prototype.slice.call(doc.body.children).forEach(function (el) {
+      if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.hasAttribute('inert')) return;
+      el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); st.zoomInert.push(el);
+    });
+    doc.body.appendChild(sheet);
+    st.zoom = sheet; st.zoomClose = close;
     doc.addEventListener('keydown', zoomKeys, true);
     try { close.focus({ preventScroll: true }); } catch (e) { /* not fatal */ }
   }
@@ -312,12 +341,17 @@
     if (!st || !st.zoom) return;
     doc.removeEventListener('keydown', zoomKeys, true);
     if (st.zoom.parentNode) st.zoom.parentNode.removeChild(st.zoom);
-    st.zoom = null;
-    if (!quiet && st.zoomBtn) { try { st.zoomBtn.focus({ preventScroll: true }); } catch (e) { /* not fatal */ } }
+    (st.zoomInert || []).forEach(function (el) { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); });
+    st.zoomInert = null;
+    var y = st.zoomY, btn = st.zoomBtn;
+    st.zoom = null; st.zoomClose = null;
+    if (!quiet && btn) { try { btn.focus({ preventScroll: true }); } catch (e) { /* not fatal */ } }
+    if (typeof y === 'number' && Math.abs((win.pageYOffset || 0) - y) >= 1) win.scrollTo(0, y);
   }
 
   function reveal(item, response, result, ctx) {
     if (!st) return Promise.resolve();
+    closeZoom(true); // the item has ended (an answer, a time-out, a deadline): the result shows
     st.root.classList.add('is-revealed');
     st.opts.forEach(function (o, i) {
       if (!o) return;
