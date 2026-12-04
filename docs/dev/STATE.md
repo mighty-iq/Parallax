@@ -1,10 +1,12 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-04 12:00 UTC. **v1.2 is RELEASED** (27 Nov 2026); **v1.3 part 1 is being built** on `build` (the owner asked on 4 Dec for at least a fifth of 1.3 now). `main` stays at the 1.2 release plus docs until the next release.
+Updated 2026-12-04 14:33 UTC. **v1.2 is RELEASED** (27 Nov 2026); **v1.3 part 1 is built** on `build` and on the private test page as 1.3.0-test.2; releasing it is the owner's call. `main` stays at the 1.2 release plus docs until then.
 
 ## Phase
 - **v1.2: released.** The owner gave the go on 27 Nov without tapping through the release checklist (DECISIONS 27 Nov). `build` and `main` were pushed together after the release rewrite (below); the Pages deployment of the release commit succeeded at 12:21 UTC.
-- **v1.3 part 1 (building since 4 Dec 11:55 UTC):** scope, owners and acceptance in docs/dev/v1.3/PART1.md (DECISIONS 4 Dec); requests between owners in docs/dev/v1.3/requests.md. Builders B1 (Library, check tasks practisable, level caption), B2 (fit and layout), B3 (Daily and Climb guard, Missing View, Cube Match, Reckon generators) write docs/dev/progress/P1-B1.md, P1-B2.md, P1-B3.md. After them the lead moves the session guard into the player, runs the suites, a fresh-player run, an independent review, the texts (guide, README, CHANGELOG, CLAUDE.md rule 10), and a private test build 1.3.0-test.1; releasing this part is the owner's call.
+- **v1.3 part 1 (built 4 Dec):** scope and acceptance in docs/dev/v1.3/PART1.md (DECISIONS 4 Dec). Built by B1 (Library: check tasks practisable after a warning, the level caption), B2 (fit and layout), B3 (the Daily and Climb skip of device-voided items, Missing View 4, Reckon 3, Cube Match logged) and the lead (the stem guard in the player, record format 5, texts); notes in docs/dev/progress/P1-*.md. An independent review (docs/dev/reviews/RV-part1-1.3.md: 0 high, 5 medium, 12 low) and a fresh-player run led to one fix round (all mediums fixed or logged; lows fixed or logged). Test build 1.3.0-test.2 (24b0881) is on the private test page with playtest mode on.
+  - Verified: node 8,017 checks on the part's first tree (2 failures: a timing check under load, passing alone, and a format number fixed since); the touched node files again after the fix round; browser files screens, fit, flows, play, bets, check, game, phones, plateau, practise, sw and twotabs on test build 1 (all passing); single 17/0 and preview 10/0 on test build 2; the guide 57 pages without overflow.
+  - To release this part (as 1.3.0): BUILD 'release' in js/ui/playtest.js, PX.version and the px-version meta '1.3.0', the CHANGELOG and guide cover dates, the full browser suite and long runs on the candidate, VERIFY, the privacy history pass, then `main` with the owner's yes.
 - **Rest of v1.3:** docs/dev/PLAN-v1.3.md; items that need research wait for a planned round.
   - Owner's answers in 1.2: every board recommendation; priorities progress > proof > transfer > fun > start > phone > community > PAT; Central Point Quick by default; Climb sounds, new-best sound, Summit; first session = one tutorial, then Baseline 1, then training; the history rewrite at the merge.
 
@@ -23,9 +25,9 @@ Owner decisions:
 - **Verified:** node 7,858/0 on both release candidates; RC1's full browser suite (46 files) and RC2's reruns of the 17 files its fixes touched (3,333/0); long runs on RC2 in every mode (phone 24/0, desktop and srcdoc 33/0); on the release commit the Daily-related node files, single.py 17/0 and game.py 158/0; fresh-player runs of every exercise but Track; independent reviews of code, items, claims, accessibility and the guide. Known misses: VERIFY-v1.2.md "For the owner".
 
 ## Next three steps
-1. Builders B1–B3 finish (docs/dev/v1.3/PART1.md); the lead reads their progress files, appends their DECISIONS lines, pushes `build`, and does item 7 (the session guard in the player).
-2. Full node suite and the touched browser files, then the full browser suite; a fresh-player run of a practised check task and Pattern Memory; an independent review of the part's diff; the texts.
-3. Test build 1.3.0-test.1 on the private test page (playtest mode on); ask the owner whether to release this part. His taps still open: tags, the Discord post for 1.2, the GitHub Support purge (IDs in the project status note).
+1. The owner's call: release part 1 as 1.3.0 now (release round above), or keep building the rest of v1.3 first (docs/dev/PLAN-v1.3.md).
+2. Read the test page's playtest reports (db collection playtest/<device>) and fix what he finds.
+3. His taps still open: tags, the Discord post for 1.2, the GitHub Support purge (IDs in the project status note).
 
 Open owner items: papers he may send (ACCESS.md); the Support purges; the tags. Not run: the O45 search (Reckon's wording about training effects stays as in 1.1).
 
