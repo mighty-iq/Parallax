@@ -195,6 +195,18 @@ def warn_and_practise(page, C):
     C.ok(page.evaluate('PX.ui.modalOpen()') == 0 and page.evaluate('PX.core.router.current().params.mode') == 'probe', f'{tag}: once practised, Practise starts at once')
     page.evaluate('__play.end && __play.end()')
     page.wait_for_timeout(300)
+    # its tutorial again, from the page: it ends on practising the task, never on Train
+    to_route(page, 'exercise/cubematch')
+    page.wait_for_selector('[data-ex-action="watch"]', timeout=8000)
+    page.locator('[data-ex-action="watch"]').click()
+    ok = drive(page, '!!document.querySelector(".pl-go-steps, [data-card=\\"session\\"]")', limit=300, right=1)
+    go_btn = page.locator('[data-card="session"]')
+    C.ok(ok and go_btn.count() == 1 and 'practise Cube Match' in go_btn.inner_text(), f'{tag}: Watch, Try, Go again ends on practising it ({go_btn.inner_text() if go_btn.count() else None})')
+    go_btn.click()
+    page.wait_for_timeout(300)
+    C.ok(page.evaluate('PX.core.router.current().params.mode') == 'probe', f'{tag}: and Go practises it')
+    page.evaluate('__play.end && __play.end()')
+    page.wait_for_timeout(300)
 
 
 def otherway(page, C):
@@ -224,6 +236,16 @@ def guards(page, C):
     C.ok('Not available' in page.locator('main').inner_text(), f'{tag}: Word Links is never practised')
     to_route(page, 'exercise/wordlinks')
     C.ok(page.locator('[data-ex-action="practise"]').count() == 0 and 'stays check-only' in page.locator('main').inner_text(), f'{tag}: its page has no Practise')
+    # How to play: a task's tutorial is practice, so its sheet offers Watch, Try, Go only once the task is practised
+    for ex, offered in (('viewmatch', False), ('cubematch', True), ('wordlinks', False)):
+        to_route(page, f'exercise/{ex}')
+        page.locator('[data-ex-action="howto"]').first.click()
+        page.wait_for_selector('.pl-howto', timeout=5000)
+        has = page.locator('.pl-howto .px-modal-actions button', has_text='Watch, Try, Go').count() == 1
+        line = page.locator('.pl-howto [data-howto-check]').inner_text() if page.locator('.pl-howto [data-howto-check]').count() else ''
+        C.ok(has == offered and line, f'{tag}: {ex}\'s How to play offers Watch, Try, Go: {has} ({line!r})')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(150)
     C.ok(page.evaluate('Object.keys(PX.core.store.state.practised)') == ['cubematch', 'otherway'], f'{tag}: nothing else marked')
 
 

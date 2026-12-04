@@ -3735,8 +3735,12 @@
         return h('li', h('b', X && X.kindName ? X.kindName(def, v) : v), h('span', learn.kinds[v]));
       })));
     }
-    if (probe) body.push(h('p.px-meta', { 'data-howto-check': '' }, practised ? 'You practise this task, so your Spatial Check reports it apart, outside the carry-over result.' :
-      'A Spatial Check task: check-only unless you choose to practise it on its page, which first says what that changes.'));
+    if (probe) {
+      var canP = !!(E().assess && E().assess.practisable(def.id));
+      body.push(h('p.px-meta', { 'data-howto-check': '' }, practised ? 'You practise this task, so your Spatial Check reports it apart, outside the carry-over result.' :
+        canP ? 'A Spatial Check task: check-only unless you choose to practise it on its page, which first says what that changes.' :
+          (def.name || def.short) + ' stays check-only' + (def.id === (E().config.measure && E().config.measure.control) ? ': it measures familiarity with testing.' : '.')));
+    }
     // "Also in tests": the formats this exercise shares with published tests (B7, js/ui/overlap.js).
     var ov = null;
     try { ov = PX.ui.overlap && PX.ui.overlap.noteFor ? PX.ui.overlap.noteFor(exId) : null; } catch (e) { ov = null; }

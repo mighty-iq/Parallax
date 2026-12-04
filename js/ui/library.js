@@ -668,10 +668,11 @@
     return m && hasOwn.call(m, v) ? m[v] : variantName(def, v);
   }
   // Its place on the Check's ladder (config measure.rungs; Level is optional and reported alone)
-  var RUNG_SHORT = { near: 'near rung', mid: 'mid rung', far: 'far rung', alone: 'optional, reported alone' };
+  var RUNG_SHORT = { near: 'near rung', mid: 'mid rung', far: 'far rung', alone: 'optional, reported alone', control: 'the control' };
   var RUNG_LONG = {
     near: 'Near rung: the trained skills, run backwards.', mid: 'Mid rung: other spatial tasks.', far: 'Far rung: motion and mechanisms, furthest from the training.',
     alone: 'Optional: a full check gives it when asked, and reports it on its own, never in the combined result.',
+    control: 'The control: a word task that spatial training should leave alone, so it tells familiarity with testing apart from a real change.',
   };
   function A() { return E().assess; }
   function practisable(id) { try { return !!(A() && A().practisable(id)); } catch (e) { return false; } }
@@ -684,6 +685,7 @@
     var M = E().config.measure || {}, R = M.rungs || {}, out = null;
     Object.keys(R).forEach(function (r) { if ((R[r] || []).indexOf(id) >= 0) out = r; });
     if (!out && (M.alone || []).indexOf(id) >= 0) out = 'alone';
+    if (!out && id === M.control) out = 'control';
     return out;
   }
   function markedAt(rec, id) { var m = rec && rec.practised && rec.practised[id]; return m && isNum(m.at) ? m.at : null; }
@@ -811,7 +813,7 @@
     host.appendChild(section('How to play', howKids, { 'data-section': 'howto' }));
     if (r) {
       host.appendChild(section('In the Spatial Check', [
-        h('p', (RUNG_LONG[r] || r) + (r === 'alone' ? '' : ' The meter and the combined result read every task on the ladder that you have not practised.')),
+        h('p', (RUNG_LONG[r] || r) + (r === 'alone' || r === 'control' ? '' : ' The meter and the combined result read every task on the ladder that you have not practised.')),
         can ? h('p.px-meta', 'Practising a task takes it out of the carry-over result for good; the Check still gives its items and reports it apart.') : null,
       ], { 'data-section': 'check' }));
     }
@@ -967,7 +969,7 @@
   PX.ui.screens = PX.ui.screens || {};
   PX.ui.screens.library = { title: 'Library', render: renderLibrary };
   PX.ui.screens.exercise = {
-    title: function (route) { var d = route && PX.ex.get(route.arg); return d ? d.short || d.name : 'Exercise'; },
+    title: function (route) { var d = route && PX.ex.get(route.arg); return d ? (d.role === 'probe' ? d.name : d.short) : 'Exercise'; },
     render: renderExercise,
   };
 })(window.PX);
