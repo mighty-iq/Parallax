@@ -144,7 +144,13 @@ def new_user_checks(page, tag, w):
     C.ok('attention practice' in page.locator('.px-excard[data-ex="track"]').inner_text(), f'{tag}: Track labelled attention practice')
     C.ok('experimental' in page.locator('.px-excard[data-ex="homing"]').inner_text(), f'{tag}: Homing labelled experimental')
     probes = page.evaluate("PX.ex.list('probe').map(d => d.id)")
-    C.ok(all(page.locator(f'.px-excard[data-ex="{p}"]').count() == 0 for p in probes), f'{tag}: probes are not in the Library')
+    C.ok(all(page.locator(f'.px-excard[data-ex="{p}"]').count() == 0 for p in probes), f'{tag}: no probe among the training exercises\' cards')
+    # v1.3 (DECISIONS 1 Dec): the check tasks a player may practise have cards of their own, check-only and with no level yet
+    can = page.evaluate("PX.engine.config.measure.practise.slice()")
+    shown = page.evaluate("[...document.querySelectorAll('.px-lib-group[data-group=probe] .px-probecard')].map(a => a.dataset.ex)")
+    C.ok(shown == can and all(page.locator(f'.px-probecard[data-ex="{p}"][data-probe="check-only"] .px-lvl.is-empty').count() == 1 for p in can),
+         f'{tag}: the Spatial Check tasks section lists {shown}, each check-only with no level')
+    C.ok(page.locator('.px-probecard[data-ex="wordlinks"], .px-probecard[data-ex="balance"]').count() == 0, f'{tag}: Word Links and Balance have no card')
     basics(page, f'{tag} library', w)
     go(page, 'progress')
     nums = page.evaluate("[...document.querySelectorAll('.px-level-num b, .px-fp-num, .px-curve')].map(e => e.textContent).filter(t => /\\d/.test(t))")
@@ -254,8 +260,16 @@ def exercise_checks(page, tag, w):
     order = page.evaluate("[...document.querySelectorAll('main [data-section]')].map(e => e.dataset.section)")
     C.ok('dead-reckoning' not in note and len(note) < 140, f'{tag}: Homing\'s first note is one plain line ({len(note)} characters)')
     C.ok('experimental' in order and 'howto' in order and order.index('howto') < order.index('experimental'), f'{tag}: the details follow How to play {order}')
+    # v1.3: a check task has a page with How to play and Practise; Word Links has one without Practise; a Lab check none
     go(page, 'exercise/cubematch')
-    C.ok('never trained' in page.locator('main').inner_text(), f'{tag}: a probe has no exercise page')
+    secs = page.evaluate("[...document.querySelectorAll('main [data-section]')].map(e => e.dataset.section)")
+    C.ok(all(x in secs for x in ('level', 'practise', 'howto', 'settings')) and page.locator('[data-note="check-only"]').count() == 1,
+         f'{tag}: a check task\'s page {secs}')
+    basics(page, f'{tag} check task', w)
+    go(page, 'exercise/wordlinks')
+    C.ok(page.locator('[data-ex-action="practise"]').count() == 0 and 'stays check-only' in page.locator('main').inner_text(), f'{tag}: Word Links has a page and no Practise')
+    go(page, 'exercise/balance')
+    C.ok('Lab check' in page.locator('main').inner_text(), f'{tag}: a Lab check has no page')
 
 
 def run_tutorial_entry(b):

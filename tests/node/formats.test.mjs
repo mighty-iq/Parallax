@@ -97,4 +97,38 @@ export async function run(t) {
   if (PX.engine.daily && typeof PX.engine.daily.pool === 'function') t.ok(PX.engine.daily.pool().every((d) => d.role !== 'probe'), 'no probe in the Daily Challenge pool');
   const sec = PX.engine.section;
   if (sec && Array.isArray(sec.SECTIONS)) t.ok(sec.SECTIONS.every((s) => (s.exs || []).every((id) => !RESERVED[id])), 'no probe in Section practice');
+
+  // v1.3 (DECISIONS 1 Dec): a player may practise a check task from its Library page after a warning (mode 'probe',
+  // config measure.practise). That is the one way a probe's items meet a player with feedback: the task is marked
+  // practised for good and leaves the carry-over result (tests/node/practise.test.mjs); no automatic choice ever
+  // deals it, Word Links and Balance are never practised, and training material still uses no reserved format (above).
+  t.section('a check task is practised only on purpose');
+  const E = PX.engine, A = E.assess, now = Date.UTC(2026, 11, 4, 12);
+  const can = E.config.measure.practise;
+  t.ok(Array.isArray(can) && can.every((id) => RESERVED[id] && PX.ex.get(id) && PX.ex.get(id).role === 'probe'), `only probes may be practised (${can})`);
+  t.ok(!can.includes('wordlinks') && !can.includes('balance') && !A.practisable('wordlinks') && !A.practisable('balance'), 'never Word Links (the control) or Balance (a Lab check)');
+  const rec = { v: 4, created: now, updated: now, settings: { sessionMin: 20, weeklyGoal: 3 }, ex: {}, mot: { core: [] }, sessions: [], trials: [], practiceMs: 0, achievements: {}, streak: {},
+    daily: {}, assess: [], tour: { done: false, seen: {} }, ui: { lastRoute: null }, idx: { ex: [], mode: [] }, trialDays: {} };
+  E.fields().forEach((f) => { rec[f.key] = f.def(); });
+  can.forEach((id) => A.practise(rec, id, now)); // every one practised: still never dealt by anything automatic
+  const probeIds = new Set(PX.ex.list('probe').map((d) => d.id));
+  const tplan = E.modes.start(rec, 'train', { now: now + 1000, pin: 'cubematch', minutes: 30 });
+  t.ok(!tplan.exs.some((id) => probeIds.has(id)), `Train never deals a probe, even pinned (${tplan.exs})`);
+  for (const m of ['path', 'speed', 'free']) {
+    const pl = E.modes.start(rec, m, { now: now + 1000, exId: 'cubematch' });
+    t.ok(pl.done && !(pl.exs || []).some((id) => probeIds.has(id)), `${m} refuses a probe`);
+  }
+  const auto = E.modes.start(rec, 'path', { now: now + 1000 });
+  t.ok(!(auto.exs || []).some((id) => probeIds.has(id)), 'Path\'s automatic choice never takes one');
+  const sg = E.modes.suggest(rec, now + 1000), av = E.modes.available(rec, now + 1000, {});
+  t.ok(!(sg && probeIds.has(sg.exId)) && !av.free.some((id) => probeIds.has(id)), 'Today never suggests or lists one');
+  if (E.climb && typeof E.climb.order === 'function' && typeof E.climb.week === 'function') {
+    const wk = E.climb.week(now);
+    t.ok([1, 2, 3].every((a) => E.climb.order(wk, a).every((d) => d.role !== 'probe')), 'no probe on the weekly Climb');
+  }
+  const daily = E.modes.start(rec, 'daily', { now: now + 1000 });
+  t.ok(!(daily.exs || []).some((id) => probeIds.has(id)), 'nor in the Daily');
+  const pr = E.modes.start(rec, 'probe', { now: now + 1000, exId: 'cubematch' });
+  t.ok(!pr.unavailable && pr.exs.length === 1 && pr.exs[0] === 'cubematch', 'mode probe serves the one marked task, and only it');
+  t.ok(E.modes.start(rec, 'probe', { now: now + 1000, exId: 'wordlinks' }).done, 'Word Links never');
 }

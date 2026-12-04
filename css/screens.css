@@ -19,6 +19,11 @@
 .px-lvl-num { flex: none; min-width: 3.5rem; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .px-lvl-num b { font-size: var(--fs-xl); font-weight: 500; color: var(--ink); line-height: 1.1; }
 .px-lvl-num span { display: block; font-size: var(--fs-xs); color: var(--ink-3); }
+/* v1.3: the level's caption: the number is your level, the band under the bracket its likely range (the range may wrap
+   under "likely range" on a narrow card, so the bar keeps its width) */
+.px-lvl-num .px-lvl-k { letter-spacing: 0.02em; }
+.px-lvl-num .px-lvl-range { white-space: normal; max-width: 6.5rem; margin-left: auto; }
+.px-path-note { margin-top: var(--s2); max-width: var(--measure); }
 .px-lvl--big .px-lvl-num b { font-size: var(--fs-3xl); letter-spacing: -0.02em; }
 .px-lvl--big .px-bar { height: 0.75rem; }
 .px-lvl-set { margin-top: var(--s2); font-size: var(--fs-sm); color: var(--ink-2); }
@@ -57,15 +62,18 @@
 .px-challenge-msg.is-error { color: var(--wrong); }
 
 .px-excards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr)); gap: var(--s4); }
-.px-excard { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s5); }
-.px-excard { scroll-margin-top: calc(var(--s5) + 56px); }
+.px-excard, .px-probecard { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) var(--s5); }
+.px-excard, .px-probecard { scroll-margin-top: calc(var(--s5) + 56px); }
 .px-lib-jump { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-bottom: var(--s5); }
 .px-lib-jump > label { flex: none; font-weight: 600; }
 .px-lib-jump > .px-select { flex: 1 1 14rem; min-width: 0; min-height: 44px; }
 /* round 9 (W2-core): the way down to the DAT-style group, beside the select (under it on a phone); the group's head
    says they are opt-in and holds their switch, in a box of its own */
 .px-lib-jump > [data-lib="to-pat"] { flex: 0 0 auto; min-height: 44px; }
-.px-lib-group[data-group="pat"] { scroll-margin-top: calc(var(--s5) + 56px); }
+.px-lib-group[data-group="pat"], .px-lib-group[data-group="probe"] { scroll-margin-top: calc(var(--s5) + 56px); }
+/* v1.3: the Spatial Check tasks (cards and pages; the warning before a first practice) */
+.px-probe-warn .px-modal-body p + p { margin-top: var(--s3); }
+.px-probe-warn .px-modal-actions .px-btn { min-height: 44px; }
 .px-lib-group-head > h2:focus { outline: none; }
 .px-lib-group-head > h2:focus-visible { outline: 2px solid var(--signal); outline-offset: 4px; }
 .px-lib-optin { margin-top: var(--s2); font-weight: 600; max-width: var(--measure); }
@@ -84,11 +92,11 @@
 }
 .px-excard-name:hover { text-decoration-color: var(--signal); }
 .px-excard-blurb { font-size: var(--fs-sm); color: var(--ink-2); margin-top: calc(-1 * var(--s2)); }
-.px-excard .px-lvl { margin-top: var(--s1); }
-.px-excard .px-facts { margin-top: 0; }
+.px-excard .px-lvl, .px-probecard .px-lvl { margin-top: var(--s1); }
+.px-excard .px-facts, .px-probecard .px-facts { margin-top: 0; }
 .px-excard-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: auto; padding-top: var(--s3); }
 .px-excard-actions .px-btn--ghost { padding-left: 0.625rem; padding-right: 0.625rem; }
-.px-excard[data-state="soon"] { border-style: dashed; border-color: var(--rule-strong); }
+.px-excard[data-state="soon"], .px-probecard[data-state="soon"] { border-style: dashed; border-color: var(--rule-strong); }
 .px-excard[data-state="soon"] .px-excard-name { color: var(--ink-2); }
 .px-lib-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s5); color: var(--ink-2); }
 

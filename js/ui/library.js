@@ -11,6 +11,11 @@
    v1.1 (B7): the DAT-style formats (def.pat) form their own group with the PAT focus switch, the
    Section practice entry (route 'section'), the where-used card with its limitation line and the
    ADA line (R3 §6, §8.0); an exercise page shows its "Also in tests" note (PX.ui.overlap, R4 §6.3).
+   v1.3 (part 1, B1): the level bar is captioned (your level, its likely range) and the exercise page says how Path
+   stages relate to it; the Spatial Check tasks (config measure.practise) have their own section, "Spatial Check
+   tasks", with cards and pages (How to play, Practise). The first Practise tap on a task shows a warning before
+   anything starts (practiseProbe): confirmed, it marks the task practised for good (PX.engine.assess.practise) and
+   opens its practice (mode probe); declined, nothing is stored. Word Links stays check-only (DECISIONS 1 Dec).
 
    PX.ui.exinfo: helpers shared by the Library, Progress, Log and Lab (and share.js):
      defs()                       training definitions in code order
@@ -25,7 +30,9 @@
      start(def, route)            router.go('play', route) unless unavailable (then explain)
      tags(def)                    [{ text, kind }]: attention practice, experimental
      modeName(mode)               'Train', 'Spatial Check', …
-     pct(x), secs(ms), when(t)    formatting */
+     pct(x), secs(ms), when(t)    formatting
+     probes(), kindName(def, v), practiseProbe(def)   v1.3: the check tasks a player may practise, the names of a
+                                  check task's kinds, the warning and the practice */
 (function (PX) {
   'use strict';
 
@@ -59,7 +66,8 @@
     reckon: 'Reckon is experimental: dead reckoning with no landmarks or fixes of any kind, and every route ends with one more turn on the spot. On the easier routes the turns alone tell you much of the way home; at the legs level the same turns can end in places far apart, so every leg\'s length counts, and tighter tolerances and walks back make distances count more. Angle and distance errors are logged separately. Hard at first? Practise Homing, where landmarks help, then come back.',
   };
   var CARD_NOTE = { reckon: 'Hard at first? Practise Homing, where landmarks help, then come back.' };
-  var MODES = { train: 'Train', path: 'Path', speed: 'Speed', threshold: 'Threshold', free: 'Free play', daily: 'Daily Challenge', check: 'Spatial Check', section: 'Section practice' };
+  var MODES = { train: 'Train', path: 'Path', speed: 'Speed', threshold: 'Threshold', free: 'Free play', daily: 'Daily Challenge', check: 'Spatial Check', section: 'Section practice',
+    probe: 'Check-task practice' }; // v1.3: practice on a Spatial Check task (mode probe)
   // Which situations each mode suits (gap M3; docs/research/v1.2/P1-plateaus-progress.md §5): the
   // practise sheet, the exercise page and the Lab say it in these words.
   var MODE_WHEN = {
@@ -170,6 +178,21 @@
     'track.time': function (v) { return v + ' s of tracking'; },
     'knots.rope': function (v) { var m = /^(\d+)( slide-over)?$/.exec(String(v)); return m ? m[1] + ' crossings' + (m[2] ? ' with a slide-over move' : '') : String(v); },
     'knots.spacing': function (v) { return v === 'open' ? 'strands far apart' : v === 'close' ? 'strands close together' : v === 'tight' ? 'strands tightly packed' : v + ' spacing'; },
+    // v1.3: the Spatial Check tasks a player may practise (their levels say what they handle)
+    'otherway.level': function (v) { return v === 0 ? 'the simplest items of each kind' : v === 1 ? 'middle items of each kind' : 'the hardest items of each kind'; },
+    'motiongraphs.level': function (v) { return v === 0 ? 'the simplest items of each kind' : v === 1 ? 'middle items of each kind' : 'the hardest items of each kind'; },
+    'cubematch.rotation': function (v) { var m = /^(.+), (\d) (?:faces )?shared$/.exec(String(v)); return m ? (/^[aeiou]/.test(m[1]) ? 'an ' : 'a ') + m[1] + ' (' + m[2] + (m[2] === '1' ? ' face' : ' faces') + ' shared)' : String(v); },
+    'cubematch.change': function (v) { return v === 'swapped symbols' ? 'wrong drawings with two symbols swapped' : 'wrong drawings with one symbol turned'; },
+    'cubematch.glyphs': function (v) { return v === 'shapes' ? 'shape symbols' : v === 'letters' ? 'letter symbols' : 'symbols that look alike'; },
+    'viewmatch.angle': function (v) { return 'the flag ' + v + ' round from your side'; },
+    'viewmatch.foils': function (v) { return 'the nearest other view ' + v; },
+    'patterns.size': function (v) { var m = /^(\S+) · (\d+)$/.exec(String(v)); return m ? 'a ' + m[1] + ' grid with ' + m[2] + ' filled squares' : String(v); },
+    'patterns.regularity': function (v) { return v === 'shapes' ? 'squares in shapes' : v === 'clusters' ? 'squares in clusters' : 'scattered squares'; },
+    'mechanisms.gears': function (v) { return v + ' axles on the route'; },
+    'mechanisms.structure': function (v) { return v === 'chain' ? 'gears in a chain' : v === 'branches' ? 'branching gears' : v === 'belts' ? 'gears and belts' : 'loops of gears that may jam'; },
+    'level.tilt': function (v) { return 'tilted ' + v; },
+    'level.task': function (v) { return v === 'water line' ? 'the water surface' : 'the hanging string'; },
+    'level.gap': function (v) { return 'the closest wrong line ' + v; },
   };
   var FOLD_TYPE = { half: 'straight folds only', corner: 'a corner folded in among straight folds', diagonal: 'diagonal folds only', mixed: 'diagonal and straight folds' };
   var FORM_MARKS = {
@@ -443,14 +466,33 @@
     var bar = ui.bar(lv.level, 100, { band: [lv.lo, lv.hi], label: def.short + ' level', kind: 'signal' });
     bar.setAttribute('aria-valuetext', levelText(lv.level) + ', likely between ' + lv.lo + ' and ' + lv.hi);
     var sb = lv.starter;
+    // v1.3 (the owner, 28 Nov: which number is the real level was unclear): the number says it is your level, and the
+    // band under the bar's bracket is named the likely range (the estimator's 95 % range)
     return h('div', { class: ['px-lvl', big ? 'px-lvl--big' : null] },
       h('div.px-lvl-row',
         h('div.px-lvl-bar', bar),
-        h('div.px-lvl-num', { 'aria-hidden': 'true' }, h('b', String(lv.level)), h('span', lv.lo + '–' + lv.hi))),
+        h('div.px-lvl-num', { 'aria-hidden': 'true' }, h('span.px-lvl-k', 'Your level'), h('b', String(lv.level)), h('span.px-lvl-range', 'likely range ' + lv.lo + '–' + lv.hi))),
       lv.level <= 1 && def.starter ? h('p.px-lvl-starter', { 'data-starter': '' }, 'Starter items' +
         (sb && isNum(sb.needOf5) ? ': level 2 comes at about ' + sb.needOf5 + ' of 5 right over a block.' : '.')) : null,
       lv.settings ? h('p.px-lvl-set', 'Handles ', lv.settings.charAt(0).toLowerCase() + lv.settings.slice(1), '.') : null,
       def.perDisplay ? h('p.px-meta', 'Rated separately on small and larger screens; this is your level on ' + (display() === 'small' ? 'small' : 'larger') + ' screens.') : null);
+  }
+
+  // v1.3 (the owner, 28 Nov): how a Path stage relates to the level, under the Path row of the exercise page. A stage is a
+  // tenth of the exercise's range, practised on its own; it passes at about N in 10 right, N from Path's gate for this
+  // exercise (E.path.gateT: g + (1 − g)·0.80 at its usual guessing rate), so a stage can run ahead of the level.
+  function gateWords(def) {
+    var g = null;
+    try { g = E().path.gateT(def); } catch (e) { g = null; }
+    if (!isNum(g)) return null;
+    var n = g * 10, r = Math.round(n);
+    return Math.abs(n - r) < 0.05 ? String(r) : String(U.round(n, 1));
+  }
+  function pathNote(def) {
+    var n = gateWords(def);
+    if (!n) return null;
+    return h('p.px-meta.px-path-note', { 'data-path-note': '' }, 'A Path stage is a tenth of ' + def.short + '’s range. It passes at about ' + n +
+      ' in 10 right while you practise that stage alone, so your stage can run ahead of your level.');
   }
 
   function pathInfo(rec, def) {
@@ -504,15 +546,17 @@
     host.appendChild(h('div.px-screen-head',
       h('p.px-screen-meta', list.length + ' training exercises · ' + (started ? started + ' started' : 'none started yet')),
       h('h1', 'Library'),
-      h('p.px-lead', 'Every exercise with your level, the bet it makes, how to play it and the ways to practise it. The tasks that measure your change are never trained, so they are not here.')));
+      h('p.px-lead', 'Every exercise with your level, the bet it makes, how to play it and the ways to practise it. The tasks your Spatial Check measures come last: check-only unless you choose to practise one.')));
     // round 9: Jump to and the way down to the DAT-style formats come first, on the first screen of a small phone too
-    host.appendChild(jumpTo(main, pat, host));
+    var checkTasks = probes(); // v1.3: the Spatial Check tasks a player may practise
+    host.appendChild(jumpTo(main, pat, host, checkTasks));
     var box = PX.ui.share && PX.ui.share.challenge ? PX.ui.share.challenge.box({ className: 'px-panel px-lib-challenge' }) : null;
     if (box) host.appendChild(box);
     var grid = h('div.px-excards', { 'data-group': 'main' });
     main.forEach(function (def) { grid.appendChild(card(def, rec, now)); });
     host.appendChild(grid);
     if (pat.length) host.appendChild(patGroup(pat, rec, now));
+    if (checkTasks.length) host.appendChild(probeGroup(checkTasks, rec, now));
     if (!started) {
       host.appendChild(h('p.px-lib-foot', 'New here? Today’s session picks three exercises for you. ',
         ui.button('Go to Today', { kind: 'ghost', small: true, go: 'home' })));
@@ -522,10 +566,11 @@
   // "Jump to": one select that scrolls to an exercise's card (the cards are tall on phones, and a
   // fresh-player test needed several scrolls to find one). A button-free control: no hash links,
   // which would navigate a sandboxed preview away; focus moves to the card's name.
-  function jumpTo(main, pat, host) {
+  function jumpTo(main, pat, host, checkTasks) {
     var opt = function (d) { return h('option', { value: d.id }, entry(d.id).code + ' · ' + entry(d.id).name); };
     var kids = [h('option', { value: '' }, 'Choose an exercise…')].concat(main.map(opt));
     if (pat.length) kids.push(h('optgroup', { label: 'DAT-style formats' }, pat.map(opt)));
+    if (checkTasks && checkTasks.length) kids.push(h('optgroup', { label: 'Spatial Check tasks' }, checkTasks.map(function (d) { return h('option', { value: d.id }, d.code + ' · ' + d.name); }))); // v1.3
     var sel = h('select.px-select', { id: 'px-lib-jump', 'data-lib': 'jump' }, kids);
     function goTo(el, focusEl) {
       if (!el) return;
@@ -533,7 +578,7 @@
       if (focusEl) { try { focusEl.focus({ preventScroll: true }); } catch (e2) { focusEl.focus(); } }
     }
     sel.addEventListener('change', function () {
-      var id = sel.value, el = id ? host.querySelector('.px-excard[data-ex="' + id + '"]') : null;
+      var id = sel.value, el = id ? host.querySelector('.px-excard[data-ex="' + id + '"], .px-probecard[data-ex="' + id + '"]') : null;
       sel.value = '';
       if (el) goTo(el, el.querySelector('.px-excard-name'));
     });
@@ -601,6 +646,186 @@
       panel, grid);
   }
 
+  /* ---------- the Spatial Check tasks (v1.3 part 1, B1; DECISIONS 1 Dec; PLAN-v1.3) ----------
+     The probes a player may practise (config measure.practise, in its ladder order) get cards here and pages of their
+     own. Check-only by default: the first Practise tap shows a warning that names the cost before anything starts;
+     confirmed, PX.engine.assess.practise marks the task practised for good and its practice opens (mode probe);
+     declined, nothing is stored. Word Links, the word task that measures familiarity with testing, stays check-only. */
+
+  // What each check task is, in a few words (the spec line under its code)
+  var PROBE_KIND = {
+    otherway: 'Trained skills, the other way round', cubematch: 'Turning cubes with symbols', viewmatch: 'Perspective taking',
+    patterns: 'Visual memory', mechanisms: 'Gears, belts and pulleys', motiongraphs: 'Motion, strobe pictures and graphs',
+    level: 'Water levels and plumb lines', wordlinks: 'Word analogies',
+  };
+  // The kinds of a check task of several kinds (def.cycle 'variant'), as How to play and the page name them
+  var KIND_NAMES = {
+    otherway: { turn: 'Turn a figure', foldback: 'Unfold a sheet', cutback: 'Find a cut', netback: 'Fold a net', viewfrom: 'Name a side', whereami: 'Find your place on a map' },
+    motiongraphs: { pos: 'Position graphs', vel: 'Speed graphs', strobe: 'Pictures from a graph', frame: 'Seen from a moving bus' },
+  };
+  function kindName(def, v) {
+    var m = def && KIND_NAMES[def.id];
+    return m && hasOwn.call(m, v) ? m[v] : variantName(def, v);
+  }
+  // Its place on the Check's ladder (config measure.rungs; Level is optional and reported alone)
+  var RUNG_SHORT = { near: 'near rung', mid: 'mid rung', far: 'far rung', alone: 'optional, reported alone' };
+  var RUNG_LONG = {
+    near: 'Near rung: the trained skills, run backwards.', mid: 'Mid rung: other spatial tasks.', far: 'Far rung: motion and mechanisms, furthest from the training.',
+    alone: 'Optional: a full check gives it when asked, and reports it on its own, never in the combined result.',
+  };
+  function A() { return E().assess; }
+  function practisable(id) { try { return !!(A() && A().practisable(id)); } catch (e) { return false; } }
+  function isPractised(rec, id) { try { return !!(A() && A().isPractised(rec, id)); } catch (e) { return false; } }
+  function probes() {
+    var list = E().config.measure && Array.isArray(E().config.measure.practise) ? E().config.measure.practise : [];
+    return list.map(function (id) { return PX.ex.get(id); }).filter(function (d) { return !!d && d.role === 'probe' && practisable(d.id); });
+  }
+  function rungOf(id) {
+    var M = E().config.measure || {}, R = M.rungs || {}, out = null;
+    Object.keys(R).forEach(function (r) { if ((R[r] || []).indexOf(id) >= 0) out = r; });
+    if (!out && (M.alone || []).indexOf(id) >= 0) out = 'alone';
+    return out;
+  }
+  function markedAt(rec, id) { var m = rec && rec.practised && rec.practised[id]; return m && isNum(m.at) ? m.at : null; }
+
+  // The warning before a check task's first practice, then the practice. → the modal's close, or null when the
+  // practice starts at once (the task is practised already) or cannot run here.
+  function practiseProbe(def) {
+    if (!def || def.role !== 'probe' || !practisable(def.id)) return null;
+    var why = unavailable(def);
+    if (why) { explain(def, why); return null; }
+    if (isPractised(PX.core.store.state, def.id)) { start(def, { mode: 'probe', exId: def.id }); return null; }
+    var name = def.name;
+    var close = ui.modal({
+      title: 'Practise ' + name + '?', className: 'px-probe-warn',
+      body: [
+        h('p', 'The Spatial Check measures carry-over on tasks you never train.'),
+        h('p', 'Once you practise ' + name + ', your Check stops counting it, because any gain on it could just be practice. Your other check tasks keep counting.'),
+        h('p', h('b', 'This cannot be undone.')),
+      ],
+      actions: [
+        { label: 'Keep it check-only', kind: 'secondary', value: 'keep', autofocus: true, className: 'px-probe-keep' },
+        { label: 'Practise anyway', kind: 'danger', value: 'practise', className: 'px-probe-go' },
+      ],
+      onClose: function (v) {
+        if (v !== 'practise') return; // kept check-only (or closed): nothing is stored
+        var S = PX.core.store;
+        try { A().practise(S.state, def.id, Date.now()); } catch (e) { if (window.console) console.error('PX.ui.library: marking the task failed', e); return; }
+        try { S.save(); S.flush(); } catch (e) { /* the debounced save writes it */ }
+        PX.bus.emit('practised', { exId: def.id });
+        start(def, { mode: 'probe', exId: def.id });
+      },
+    });
+    if (close && close.el) close.el.setAttribute('data-probe-warning', def.id);
+    return close;
+  }
+
+  function probeTags(def, rec, why) {
+    var out = [];
+    if (why === 'coming soon') out.push({ text: 'coming soon', kind: null });
+    else if (why) out.push({ text: 'not available here', kind: 'warn' });
+    out.push(isPractised(rec, def.id) ? { text: 'practised', kind: 'signal' } : { text: 'check-only', kind: null });
+    return out;
+  }
+  function probeLevel(def, rec, lv) {
+    if (isPractised(rec, def.id)) return levelBlock(def, lv);
+    return h('div.px-lvl.is-empty', h('p.px-lvl-empty', 'No level: check-only so far. Practice gives it a level of its own.'));
+  }
+
+  function probeCard(def, rec, now) {
+    var e = entry(def.id), lv = level(rec, def, now), why = unavailable(def), L = PX.ex.learn(def.id), r = rungOf(def.id);
+    var name = h('button.px-excard-name', { type: 'button', 'data-go': 'exercise/' + def.id }, def.name);
+    var practise = ui.button('Practise', { kind: 'secondary', small: true, onClick: function () { practiseProbe(def); } });
+    practise.setAttribute('data-card', 'practise');
+    var how = ui.button('How to play', { kind: 'ghost', small: true, onClick: function () { howTo(def); } });
+    how.setAttribute('data-card', 'howto');
+    var more = ui.button('Details', { kind: 'ghost', small: true, go: 'exercise/' + def.id });
+    // (its own class: the Library's .px-excard cards are its training exercises, which the tests count)
+    return h('article', { class: ['px-panel', 'px-probecard'], 'data-ex': def.id, 'data-probe': isPractised(rec, def.id) ? 'practised' : 'check-only', 'data-state': why === 'coming soon' ? 'soon' : why ? 'off' : 'ready' },
+      h('div.px-excard-head', PX.ui.kit.spec([e.code, PROBE_KIND[def.id] || e.kind, e.abilities.join(' ')]), h('span.px-excard-tags', tagEls(def, probeTags(def, rec, why), true))),
+      h('h2.px-excard-title', name),
+      L && L.goal ? h('p.px-excard-blurb', L.goal) : null,
+      probeLevel(def, rec, lv),
+      factsList([
+        r ? ['In the Check', RUNG_SHORT[r] || r] : null,
+        lv.n ? ['Answers', String(lv.n) + ', last ' + ago(lv.last, now)] : null,
+      ]),
+      h('div.px-excard-actions', practise, how, more));
+  }
+
+  function probeGroup(list, rec, now) {
+    var grid = h('div.px-excards', { 'data-group': 'probe' });
+    list.forEach(function (def) { grid.appendChild(probeCard(def, rec, now)); });
+    var wl = PX.ex.get(E().config.measure ? E().config.measure.control : 'wordlinks');
+    return h('section.px-lib-group', { 'data-group': 'probe', 'aria-labelledby': 'px-lib-probe-h' },
+      h('div.px-lib-group-head',
+        h('h2', { id: 'px-lib-probe-h', tabindex: '-1' }, 'Spatial Check tasks'),
+        h('p.px-lib-optin', { 'data-lib': 'check-only' }, 'Check-only by default: the Spatial Check measures carry-over on tasks you have not practised, so practising one takes it out of that result for good.'),
+        h('p.px-lead', 'The short tasks of your Spatial Check. Each has a page with How to play, and you can practise any of them; the first Practise tap says what that changes before anything starts.' +
+          (wl ? ' ' + wl.name + ', the word task, stays check-only: it measures familiarity with testing.' : ''))),
+      grid);
+  }
+
+  // A check task's page (route exercise/<id>): what it is, its level once practised, Practise (the warning first), How to
+  // play and what changes as it gets harder. Word Links, the control, has a page with no Practise.
+  function renderProbe(host, def) {
+    var rec = PX.core.store.state, now = Date.now(), e = entry(def.id), L = PX.ex.learn(def.id), why = unavailable(def);
+    var can = practisable(def.id), marked = can && isPractised(rec, def.id), lv = level(rec, def, now), r = rungOf(def.id), name = def.name;
+    var tags = can ? probeTags(def, rec, why) : [{ text: 'check-only', kind: null }];
+    host.appendChild(h('div.px-screen-head.px-ex-head',
+      h('p.px-screen-meta', PX.ui.kit.spec([e.code, PROBE_KIND[def.id] || e.kind, e.abilities.join(' ')])),
+      h('h1', def.name, ' ', h('span.px-ex-tags', tagEls(def, tags))),
+      h('p.px-lead', (L && L.goal) || '')));
+    var at = markedAt(rec, def.id);
+    var note = marked ? 'You practise ' + name + (at ? ' (since ' + U.fmtDate(at, 'long') + ')' : '') + ': your Spatial Check still gives its items and reports it apart, outside the carry-over result. Your other check tasks keep counting.'
+      : can ? 'Check-only so far: your Spatial Check uses ' + name + ' to measure whether your training carries over to tasks you have not practised. You can practise it here; the first time, a warning says what that changes.'
+        : name + ' stays check-only: it is the word task that measures familiarity with testing, so the Spatial Check needs it untrained.';
+    host.appendChild(h('p.px-notice.px-ex-note', { 'data-note': marked ? 'practised' : 'check-only' }, PX.ui.kit.icon('about'), h('span', note)));
+    if (why) host.appendChild(h('p.px-notice.px-notice--warn.px-ex-note', PX.ui.kit.icon('warn'), h('span', why === 'coming soon' ? 'This task is coming soon.' : why)));
+    if (can) {
+      var top = h('div.px-ex-top');
+      top.appendChild(section('Your level', [
+        probeLevel(def, rec, lv),
+        factsList([['Answers', lv.n ? lv.n + ', last ' + ago(lv.last, now) : 'none yet']]),
+      ], { 'data-section': 'level' }));
+      var go = ui.button(marked ? 'Practise ' + name : 'Practise', { kind: 'primary', onClick: function () { practiseProbe(def); } });
+      go.setAttribute('data-ex-action', 'practise');
+      var again = marked ? ui.button('Watch, Try, Go again', { kind: 'ghost', onClick: function () { watch(def); } }) : null;
+      if (again) again.setAttribute('data-ex-action', 'watch');
+      top.appendChild(section('Practise', [
+        h('p', 'Rated practice with feedback and See solution, like a training exercise: its worked example, a short Try at the easiest level, then items at the edge of your level on this task.'),
+        h('div.px-data-row', go, again),
+      ], { 'data-section': 'practise' }));
+      host.appendChild(top);
+    }
+    var howBtn = ui.button('How to play', { kind: 'ghost', onClick: function () { howTo(def); } });
+    howBtn.setAttribute('data-ex-action', 'howto');
+    var howKids = [h('div.px-data-row', howBtn)];
+    if (L && Array.isArray(L.brief)) L.brief.forEach(function (t) { if (typeof t === 'string') howKids.push(h('p', t)); });
+    if (L && L.parts && L.parts.length) howKids.push(h('dl.px-parts', L.parts.map(function (p) { return h('div', h('dt', p.label), h('dd', p.text)); })));
+    if (L && L.kinds && Array.isArray(def.variants)) {
+      howKids.push(h('dl.px-parts', { 'data-kinds': '' }, def.variants.filter(function (v) { return typeof L.kinds[v] === 'string'; }).map(function (v) {
+        return h('div', h('dt', kindName(def, v)), h('dd', L.kinds[v]));
+      })));
+    }
+    host.appendChild(section('How to play', howKids, { 'data-section': 'howto' }));
+    if (r) {
+      host.appendChild(section('In the Spatial Check', [
+        h('p', (RUNG_LONG[r] || r) + (r === 'alone' ? '' : ' The meter and the combined result read every task on the ladder that you have not practised.')),
+        can ? h('p.px-meta', 'Practising a task takes it out of the carry-over result for good; the Check still gives its items and reports it apart.') : null,
+      ], { 'data-section': 'check' }));
+    }
+    var rows = def.dims.map(function (d) {
+      var vals = d.levels.map(function (v) { return valueText(d, v); });
+      return h('div', h('dt', d.label), h('dd', vals.length > 8 ? vals[0] + ' to ' + vals[vals.length - 1] + ' (' + vals.length + ' steps)' : vals.join(', ')));
+    });
+    host.appendChild(section('What changes as you go up', [
+      h('p.px-muted.px-ex-intro', 'Items get harder along these settings' + (can ? '. Once you practise it, your level is placed on this task’s own range: level 1 is its easiest item, level 100 its hardest.' : '.')),
+      h('dl.px-facts.px-facts--dims', rows),
+      Array.isArray(def.variants) && def.variants.length > 1 ? h('p.px-meta', 'Kinds of question: ' + def.variants.map(function (v) { return kindName(def, v).toLowerCase(); }).join(', ') + '.') : null,
+    ], { 'data-section': 'settings' }));
+  }
+
   /* ---------- one exercise ---------- */
 
   var LIMIT = 'Practice improves the practised task and often similar spatial tests. Effects on grades, work, sport or IQ have not been shown.';
@@ -642,9 +867,11 @@
     var def = PX.ex.get(route.arg);
     var rec = PX.core.store.state, now = Date.now();
     host.appendChild(h('p.px-back', ui.button('Library', { kind: 'ghost', small: true, go: 'library', ariaLabel: 'Library: back to the list' })));
+    // v1.3: a Spatial Check task has a page (practisable ones and Word Links, the control); a Lab check has none
+    if (def && def.role === 'probe' && (practisable(def.id) || def.id === (E().config.measure && E().config.measure.control))) { renderProbe(host, def); return; }
     if (!def || def.role !== 'train') {
       host.appendChild(h('div.px-screen-head', h('h1', 'Exercise not found'),
-        h('p.px-lead', def ? 'This task is a Spatial Check probe: it is never trained, so it has no page here.' : 'There is no exercise called “' + route.arg + '” in this version.')));
+        h('p.px-lead', def ? def.short + ' is a Lab check: it is never practised and shows no results, so it has no page here. The Lab explains it.' : 'There is no exercise called “' + route.arg + '” in this version.')));
       return;
     }
     var e = entry(def.id), L = PX.ex.learn(def.id), lv = level(rec, def, now), why = unavailable(def), pi = pathInfo(rec, def);
@@ -668,6 +895,9 @@
       levelBlock(def, lv, true),
       factsList([
         ['Path', 'stage ' + pi.stage + ' of 10' + (pi.passed ? ', ' + pi.passed + (pi.passed === 1 ? ' stage passed' : ' stages passed') : '')],
+      ]),
+      pathNote(def),
+      factsList([
         ['Answers', lv.n ? lv.n + ', last ' + ago(lv.last, now) : 'none yet'],
         best ? ['Best whole block', levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right), ' + U.fmtDate(best.at, 'long')] : null,
       ]),
@@ -731,12 +961,13 @@
     tags: tags, tagEls: tagEls, modeName: modeName, pct: pct, secs: secs, when: when, ago: ago,
     protocolsOf: protocolsOf, PROTOCOL_NAMES: PROTOCOL_NAMES, MODES: MODES, MODE_WHEN: MODE_WHEN, levelText: levelText,
     rangeName: rangeName, RANGE_NOTE: RANGE_NOTE, rangeBlock: rangeBlock, // v1.2 milestone 8 (CONTRACT-v1.2 W3)
+    probes: probes, kindName: kindName, practiseProbe: practiseProbe, gateWords: gateWords, // v1.3 (part 1, B1)
   };
-  PX.ui.library = { practiseSheet: practiseSheet, freePlay: freePlay, howTo: howTo, watch: watch, options: practiseOptions };
+  PX.ui.library = { practiseSheet: practiseSheet, freePlay: freePlay, howTo: howTo, watch: watch, options: practiseOptions, practiseProbe: practiseProbe };
   PX.ui.screens = PX.ui.screens || {};
   PX.ui.screens.library = { title: 'Library', render: renderLibrary };
   PX.ui.screens.exercise = {
-    title: function (route) { var d = route && PX.ex.get(route.arg); return d ? d.short : 'Exercise'; },
+    title: function (route) { var d = route && PX.ex.get(route.arg); return d ? d.short || d.name : 'Exercise'; },
     render: renderExercise,
   };
 })(window.PX);

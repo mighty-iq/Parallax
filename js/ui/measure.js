@@ -28,7 +28,8 @@
     'likely no change': 'Likely no change: any rise beyond familiarity is small at this precision.',
     'unclear yet': 'Unclear yet: the usual verdict for one person at this point. It is not the same as no progress.',
   };
-  var RUNGS = [['near', 'Near', 'Other Way Round: the same skills, run backwards'], ['mid', 'Mid', 'other spatial tasks you never train'], ['far', 'Far', 'motion and mechanisms: furthest from the training']];
+  // (v1.3: a player may practise a check task, so the rows say "you have not practised"; a practised task is left out)
+  var RUNGS = [['near', 'Near', 'Other Way Round: the same skills, run backwards'], ['mid', 'Mid', 'other spatial tasks you have not practised'], ['far', 'Far', 'motion and mechanisms: furthest from the training']];
   var SESSION_MODES = { train: 1, path: 1, speed: 1 };
 
   function E() { return PX.engine; }
@@ -399,8 +400,8 @@
     var route = 'play?mode=check&kind=' + nm.kind;
     if (nm.kind === 'B1') {
       out.title = 'Starting point not measured yet';
-      out.text = nm.when === 'after-tutorial' ? 'Your first tutorial ends with it: ' + m + ' of short tasks you never practise, without feedback, so later changes have something to stand on.' :
-        'Your next session opens with it: ' + m + ' of short tasks you never practise, without feedback.' + (nm.late ? ' It comes after some training, so the report says so.' : '');
+      out.text = nm.when === 'after-tutorial' ? 'Your first tutorial ends with it: ' + m + ' of short tasks you have not practised, without feedback, so later changes have something to stand on.' :
+        'Your next session opens with it: ' + m + ' of short tasks you have not practised, without feedback.' + (nm.late ? ' It comes after some training, so the report says so.' : '');
       out.label = 'Take baseline 1 now'; out.route = route;
     } else if (nm.kind === 'B2' || nm.kind === 'B3') {
       out.title = nm.due ? name + ' opens your next session' : name + ' from ' + when(nm.at);
@@ -462,6 +463,32 @@
     var rows = [{ id: 'composite', name: 'Spatial probes combined', sub: 'the verdict is about this one', x: rep.composite, composite: true }];
     RUNGS.forEach(function (r) { if (rep.rungs && rep.rungs[r[0]]) rows.push({ id: r[0], name: r[1], sub: r[2], x: rep.rungs[r[0]] }); });
     return rows;
+  }
+
+  /* v1.3 (DECISIONS 1 Dec): check tasks the player practises (their Library pages, after a warning) are reported apart:
+     never in the meter, the combined result or the rungs; a rung whose tasks are all practised says so. */
+  function taskName(id) { var d = PX.ex.get(id); return d ? d.name : id; }
+  function listWords(names) { return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] || ''; }
+  function emptyRungsEl(rep) {
+    var list = rep && Array.isArray(rep.emptyRungs) ? rep.emptyRungs : [];
+    if (!list.length) return null;
+    return h('ul.px-ms-empty', list.map(function (r) {
+      var row = RUNGS.filter(function (x) { return x[0] === r; })[0], ids = (E().config.measure.rungs[r] || []).filter(function (id) { return !!PX.ex.get(id); });
+      return h('li', { 'data-rung-empty': r }, h('b', row ? row[1] : r), ': no task left that you have not practised (you practise ' + listWords(ids.map(taskName)) + '), so this rung shows no change.');
+    }));
+  }
+  function apartEl(rep) {
+    var list = rep && Array.isArray(rep.practised) ? rep.practised : [];
+    if (!list.length) return null;
+    return h('div.px-ms-apart', { 'data-section': 'apart' },
+      h('p.px-setting-label', 'Practised tasks, reported apart'),
+      h('ul.px-ms-apart-list', list.map(function (x) {
+        var bits = ['practised since ' + U.fmtDate(x.at, 'long')];
+        if (x.change) bits.push('from your first reading to your latest ' + signed(x.change.mean) + ' points (' + signed(x.change.lo) + ' to ' + signed(x.change.hi) + ')');
+        else bits.push(x.readings === 1 ? 'one reading so far' : x.readings ? x.readings + ' readings' : 'no reading yet');
+        return h('li', { 'data-apart': x.id }, h('b', taskName(x.id)), ': ' + bits.join('; ') + '.');
+      })),
+      h('p.px-meta', 'A gain on a task you practise could just be practice, so the meter, the combined result and the rungs leave these out; your other check tasks keep counting. The Check still gives their items. Changes are in points on each task’s own scale with 90 % ranges, familiarity and practice included.'));
   }
 
   /* ---------- offering a measurement in a session ---------- */
@@ -564,7 +591,7 @@
     return ctx.card({
       id: 'expect', title: 'One question first',
       // the tasks are named, since none has been seen yet (fresh-player run of 19 Nov: "tasks like these" before any)
-      lines: ['Your starting point is a set of short tasks that Parallax never trains: turning and folding shapes in your mind, gears and belts, motion graphs, remembering patterns, word pairs. How much do you expect practising in Parallax to change your results on tasks like those?', row,
+      lines: ['Your starting point is a set of short tasks you have not practised in Parallax: turning and folding shapes in your mind, gears and belts, motion graphs, remembering patterns, word pairs. How much do you expect practising in Parallax to change your results on tasks like those?', row,
         h('p.px-meta', 'Expectations alone can change test results, so the Lab keeps your answer next to your data. There is no right answer.')],
       actions: [{ label: 'Skip', value: 'skip' }],
       onShow: function (pnl, done) { close = done; },
@@ -722,7 +749,7 @@
     var b = p.body;
     b.setAttribute('data-status', rep.status);
     if (rep.status === 'none') {
-      b.appendChild(h('p.px-prog-empty', 'The Spatial Check measures change on tasks you never practise, so it can show whether your training carries over. ' + scheduleText(r)));
+      b.appendChild(h('p.px-prog-empty', 'The Spatial Check measures change on tasks you have not practised, so it can show whether your training carries over. ' + scheduleText(r)));
     } else if (rep.status !== 'trend') {
       b.appendChild(h('p', rep.lines[0] || ''));
     } else {
@@ -734,6 +761,8 @@
         meterEl(rep.meter),
         h('p.px-meta', rep.meter.line)));
       b.appendChild(rangeRows(trendRows(rep)));
+      var er = emptyRungsEl(rep);
+      if (er) b.appendChild(er);
       b.appendChild(h('p.px-meta.px-units', 'Changes are in points on each task’s difficulty scale: +1 point is about the step from 50 % to 73 % of the way from chance to certain on the same item. The ranges hold the change with a 90 % chance; the verdict words come only at milestones, and only for the combined probes.'));
       b.appendChild(h('p.px-meta', rep.lines[1] || ''));
       if (rep.verdicts.length > 1) {
@@ -742,6 +771,8 @@
       }
       if (rep.meter.late) b.appendChild(h('p.px-notice.px-like', { 'data-like': 'late' }, PX.ui.kit.icon('about'), h('span', 'Your first starting point came after some training, so the meter may read a little low.')));
     }
+    var ap = apartEl(rep);
+    if (ap) b.appendChild(ap);
     b.appendChild(h('div.px-check-next', { 'data-due': st.due ? '1' : '0' }, h('p', h('b', st.title + '. '), st.text),
       st.label && st.route ? ui.button(st.label, { kind: st.due ? 'primary' : 'ghost', go: st.route }) : null));
     var hist = historyEl(r);
@@ -781,6 +812,9 @@
     p.body.appendChild(h('p', 'Parallax measures carry-over at three distances from the training: near (Other Way Round runs the trained skills backwards), mid (other spatial tasks) and far (motion and mechanisms), with Word Links as a task training should leave alone. The meter judges the three together; each rung shows its own change with its range and no words, until pooled data tell how far familiarity alone moves each one.'));
     if (rep.status === 'trend') p.body.appendChild(rangeRows(trendRows(rep)));
     else p.body.appendChild(h('p.px-meta', 'The ladder fills in once your training has begun after your two starting points.'));
+    var er = emptyRungsEl(rep), ap = apartEl(rep); // v1.3: practised tasks stay off the ladder
+    if (er) p.body.appendChild(er);
+    if (ap) p.body.appendChild(ap);
     return { el: p.el, after: 'crossover' };
   }, { id: 'measure.ladder', order: 40 });
 
@@ -841,6 +875,6 @@
   }, { id: 'measure.balance', order: 42 });
 
   PX.ui.measure = { quiet: false, play: play, status: status, names: NAMES, words: WORDS, meterEl: meterEl, rangeRows: rangeRows, balanceRuns: balanceRuns, balanceMinutes: balanceMinutes,
-    minutesOf: minutesOf, aboutMinutes: aboutMinutes,
+    minutesOf: minutesOf, aboutMinutes: aboutMinutes, apartEl: apartEl, emptyRungsEl: emptyRungsEl,
     _: { limitRange: limitRange, sessions: SESSIONS, askExpect: askExpect, askOverlap: askOverlap, offer: offer } };
 })(window.PX);

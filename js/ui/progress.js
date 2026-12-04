@@ -269,7 +269,7 @@
     b.setAttribute('data-status', rep.status);
     if (rep.status === 'none') {
       var about = PX.ui.measure && PX.ui.measure.aboutMinutes ? PX.ui.measure.aboutMinutes('B1', rec) : null; // the config's time (W2-measure)
-      b.appendChild(h('p.px-prog-empty', 'The Spatial Check measures change on tasks you never practise, so it can show whether your training carries over. It takes ' + (about || 'a few minutes') + ', gives no feedback, and starts with two baseline checks.'));
+      b.appendChild(h('p.px-prog-empty', 'The Spatial Check measures change on tasks you have not practised, so it can show whether your training carries over. It takes ' + (about || 'a few minutes') + ', gives no feedback, and starts with two baseline checks.'));
       b.appendChild(nextLine(rec, now));
       b.appendChild(wordsList());
       return p.el;
@@ -656,7 +656,7 @@
     var meta = tot.answers ? tot.answers + (tot.answers === 1 ? ' answer' : ' answers') + ' on ' + tot.practiceDays + (tot.practiceDays === 1 ? ' day' : ' days') +
       ' · ' + fmtM(tot.practiceMs) + ' of practice · ' + checks + (checks === 1 ? ' check' : ' checks') : checks ? 'no practice yet · ' + checks + (checks === 1 ? ' check' : ' checks') : 'no practice yet';
     host.appendChild(h('div.px-screen-head', h('p.px-screen-meta', meta), h('h1', 'Progress'),
-      h('p.px-lead', 'Your levels against your own past, each with its likely range, and the Spatial Check, which tests whether practice carries over to tasks you never train.')));
+      h('p.px-lead', 'Your levels against your own past, each with its likely range, and the Spatial Check, which tests whether practice carries over to tasks you have not practised.')));
     var nav = h('nav.px-prog-nav', { 'aria-label': 'Sections of Progress' });
     SECTIONS.forEach(function (s) {
       var b = h('button.px-btn.px-btn--ghost.px-btn--small', { type: 'button', 'data-jump': s[0] }, s[1]);

@@ -28,7 +28,8 @@
      state()              the current player state; window.__play is the test API
    Route: PX.core.router.go('play', { mode, exId?, variant?, protocol?, params?, minutes?,
    deadlineMs?, trials?, challenge? }); mode: train | path | speed | threshold | free | daily |
-   check (js/ui/check.js) | tour (js/ui/tour.js) | watch. Train with exId pins it as the focus. */
+   check (js/ui/check.js) | tour (js/ui/tour.js) | watch | probe (v1.3: practice on a check task the player marked
+   practised on its Library page; js/engine/modes.js). Train with exId pins it as the focus. */
 (function (PX) {
   'use strict';
 
@@ -62,8 +63,9 @@
   // item:before, item:notes); the Daily, Threshold and friend challenges keep their fixed items
   var HOOK_MODES = { train: 1, path: 1, speed: 1, free: 1 };
   // The modes whose summary offers "Keep going" for a session too short to count toward the week (modes.start continueOf)
-  var KEEP_MODES = ['train', 'path', 'speed', 'free'];
-  var MODE_NAMES = { train: 'Train', path: 'Path', speed: 'Speed', threshold: 'Threshold', free: 'Free play', daily: 'Daily Challenge', check: 'Spatial Check', watch: 'Watch, Try, Go', tour: 'Watch, Try, Go' };
+  var KEEP_MODES = ['train', 'path', 'speed', 'free', 'probe'];
+  // (probe, v1.3: practice on a check task, from its Library page after the warning)
+  var MODE_NAMES = { train: 'Train', path: 'Path', speed: 'Speed', threshold: 'Threshold', free: 'Free play', daily: 'Daily Challenge', check: 'Spatial Check', watch: 'Watch, Try, Go', tour: 'Watch, Try, Go', probe: 'Practice' };
 
   function E() { return PX.engine; }
   function rec() { return store.state; }
@@ -1167,7 +1169,7 @@
       if (!ok) el.verdict.appendChild(h('span.pl-verdict-text', near ? 'The best spot is shown.' : P.grid ? 'The right answer is marked ✓.' : 'The right answer is shown.'));
       if (tr.outcome === 'stutter') el.verdict.appendChild(h('span.pl-verdict-void', voidText(tr.voidReason)));
       else sound.play(ok ? 'right' : 'wrong'); // a short tone when the setting is on (never during a stimulus)
-      var canShow = !!(P.view && P.view.showMe);
+      var canShow = !!showFn();
       // "See solution" after every right answer (v1.2, first-session fresh test: it came only after a slow one, so
       // Next item took the whole row after a quick answer and a tap aimed at its usual place could miss; W1-fixes had
       // asked for it after any right practice answer)
@@ -1222,13 +1224,24 @@
         if (r.height && (r.top < top || r.top > vh * 0.45)) win.scrollTo(0, Math.max(0, (win.pageYOffset || 0) + r.top - top));
       } catch (e) { /* ignore */ }
     }
+    // The worked solution after an answer: the view's show-me; v1.3: a check task practised from the Library whose view
+    // has none (Other Way Round, Motion Graphs) plays its worked-example walkthrough on the answered item instead
+    // (view.demo: learn.explain's captions, ending on the key). The Check never gets here (no feedback).
+    function showFn() {
+      var v = P.view;
+      if (!v) return null;
+      if (typeof v.showMe === 'function') return function (item, response, ctx) { return v.showMe(item, response, ctx); };
+      if (P.def && P.def.role === 'probe' && typeof v.demo === 'function') return function (item, response, ctx) { return v.demo(item, ctx); };
+      return null;
+    }
     function showMe(auto) {
-      if (P.state !== 'reveal' || !P.view || !P.view.showMe || !P.last || P.cfg.feedback === false) return Promise.resolve(false);
+      var fn = showFn();
+      if (P.state !== 'reveal' || !fn || !P.last || P.cfg.feedback === false) return Promise.resolve(false);
       var tr = P.last, p, cfg = P.cfg, exId = P.exId, n0 = P.played.finished, t0 = timing.now();
       P.showmeAt = t0;
       el.showBtn.hidden = true;
       stemIntoView();
-      try { p = Promise.resolve(P.view.showMe(tr.item, revealResponse(P.def, tr.item, tr.response), P.ctx)); } catch (e) { log('show me failed', e); p = Promise.resolve(); }
+      try { p = Promise.resolve(fn(tr.item, revealResponse(P.def, tr.item, tr.response), P.ctx)); } catch (e) { log('show me failed', e); p = Promise.resolve(); }
       return p.then(function () {
         // the showme event (CONTRACT-v1.2 O): after the answer, in its feedback, never mid-stimulus
         var pl = P.played.finished > n0 ? P.played.last : null;
@@ -2217,7 +2230,11 @@
       return exampleStep(practice[i]).then(function () { return skipped ? null : tryItem(i); });
     }
     function tryItem(i) {
-      var entry = practice[i], params = fillParams(def, entry.params), item = null, seed0 = ['px-try', exId, i, counter('tries', exId)];
+      var entry = practice[i], ep = entry.params;
+      // v1.3: a check task of several kinds (def.cycle 'variant': Other Way Round, Motion Graphs) tries the kind whose worked
+      // example Watch just showed, when its practice entry names none
+      if (def.cycle === 'variant' && isObj(ep) && ep.variant === undefined && demoSpec && isObj(demoSpec.params) && demoSpec.params.variant) ep = Object.assign({}, ep, { variant: demoSpec.params.variant });
+      var params = fillParams(def, ep), item = null, seed0 = ['px-try', exId, i, counter('tries', exId)];
       if (isNum(entry.seed)) { // a fixed Try item (learn.js chose it, e.g. for its assist)
         try { item = def.generate(PX.rng(entry.seed >>> 0), params); } catch (e) { log('practice item failed', e); }
       }
@@ -2363,6 +2380,13 @@
     wrap.appendChild(P.el.root);
     session.S = S;
     session.P = P;
+    // v1.3: practice on a check task says what it is and what it means for the Check, until the first answer
+    if (mode === 'probe' && S.plan.exs && S.plan.exs.length) {
+      var pdef = PX.ex.get(S.plan.exs[0]), pname = pdef ? pdef.name : S.plan.exs[0];
+      var pmin = CK.fmtMinutes(S.plan.budgetMs);
+      S.introLine = h('p.px-meta.pl-session-line', { 'data-probe-line': '' }, 'Practice on ' + pname + ', a Spatial Check task: ' + (/^\d/.test(pmin) ? 'about ' : '') + pmin + ', with feedback and its own level. Your Check reports it apart.');
+      P.notice(S.introLine);
+    }
     // Train has no intro card: one line names what is coming, until the first answer.
     if (mode === 'train' && S.plan.exs && S.plan.exs.length) {
       var exNames = S.plan.exs.map(function (id) { var d = PX.ex.get(id); return d ? d.short || d.name : id; });
@@ -2583,13 +2607,25 @@
           S.firstSeen[def.id] = true;
           if (!P.use(step.exId)) { skipStep(step); return null; }
           hud(step, def, item);
-          var cfg1 = cfgFor(step, def, item);
-          cfg1.newKind = newKindLine(step, def, item, cfg1);
+          var cfg1 = cfgFor(step, def, item), kl = probeKind(def, item, cfg1);
+          if (kl) item.hint = kl; // the view shows it under the question, as the Check does
+          else cfg1.newKind = newKindLine(step, def, item, cfg1);
           return P.run(item, cfg1).then(function (tr) { return afterTrial(step, def, item, tr); });
         });
       }).catch(function (e) { log('trial failed', e); end(); });
     }
 
+    // v1.3: practice on a check task of several kinds (def.cycle 'variant'): the first item of a kind not met before (in
+    // a Try, the Check or earlier practice) carries that kind's one line (learn.kinds), shown by the view as in the Check
+    function probeKind(def, item, cfg) {
+      if (mode !== 'probe' || def.cycle !== 'variant' || !item || !item.params) return null;
+      var L = PX.ex.learn(def.id) || {}, v = item.params.variant, key = kindKey(item, cfg);
+      var text = typeof v === 'string' && isObj(L.kinds) && typeof L.kinds[v] === 'string' ? L.kinds[v] : null;
+      if (!text || kindSeen(def, key)) return null;
+      markKind(def.id, key);
+      if (S.kinds[def.id]) S.kinds[def.id][key] = 1;
+      return text;
+    }
     // Round 9 (fresh-player batch): the first item of a session of a kind the player has not met (not in a practice
     // item, not in the log: its variant, or a figure set) gets one line saying what to do; once per kind and exercise.
     // Every mode with feedback (Train, Path, Speed, Threshold, Free play, the Daily); never a check or a challenge code.
@@ -3334,6 +3370,12 @@
       p = K.panel({ title: 'Speed', className: 'pl-panel', aside: 'deadline now ' + fmtRt(s.deadlineMs) });
       if (isNum(s.rcs)) rows.push('Right answers in time: ' + U.round(s.rcs, 1) + ' a minute (' + Math.round(s.pc * 100) + ' % of ' + s.n + ').');
       if (isNum(s.bis)) rows.push('Balanced score against your first timed sessions: ' + (s.bis > 0 ? '+' : '') + U.round(s.bis, 2) + ' (speed and accuracy together; 0 is where you started).');
+    } else if (mode === 'probe' && res.session) {
+      // v1.3: practice on a check task: its level is its own, and the Check reports the task apart
+      var pd = PX.ex.get(res.session.exs && res.session.exs[0]), pn = pd ? pd.name : 'This task';
+      p = K.panel({ title: 'Spatial Check', className: 'pl-panel', aside: 'reported apart' });
+      p.el.setAttribute('data-probe-practice', '');
+      rows.push(pn + ' is a Spatial Check task you practise: its level above is its own. Your Check still gives its items and reports it apart, outside the carry-over result; your other check tasks keep counting.');
     } else if (mode === 'threshold' && res.threshold && res.threshold.stopped) {
       var ts = res.threshold;
       p = K.panel({ title: 'Threshold', className: 'pl-panel', aside: ts.n + ' of ' + plural(ts.trials, 'item') });
@@ -3592,6 +3634,9 @@
     var wrap = h('div.pl-screen', { 'data-mode': 'watch' });
     host.appendChild(wrap);
     if (!def || !canRun(def)) { renderUnavailable(wrap, 'watch', 'This exercise cannot be shown on this device yet.'); return null; }
+    // v1.3: a check task's tutorial is practice (its Try gives feedback): only once the player has marked it practised
+    var probe = def.role === 'probe';
+    if (probe && !(E().assess && E().assess.isPractised(rec(), def.id))) { renderUnavailable(wrap, 'watch', PROBE_GATE); return null; }
     setChrome(true);
     var P = createPlayer({ endLabel: 'End' }), alive = true;
     wrap.appendChild(h('h1.px-sr', 'Watch, Try, Go: ' + (def.short || def.name)));
@@ -3603,6 +3648,7 @@
       setChrome(false);
       ui.clear(wrap);
       var name = def.short || def.name, done = r !== 'skipped' && r !== 'end';
+      if (probe) { probeWatchEnd(wrap, def, done, slot); return; }
       // The third step is a step of its own (Angles fresh test: "Go" seemed to skip it): the
       // stepper stays, with 3 Go current, and the screen opens at its top.
       if (done) {
@@ -3644,17 +3690,53 @@
     return function () { alive = false; setChrome(false); P.destroy(); };
   }
 
+  // v1.3: why a check task's practice or tutorial does not start without the mark (the warning on its page comes first)
+  var PROBE_GATE = 'Practice on a check task starts from its page in the Library, which first says what it changes in your Spatial Check.';
+  // The end of a practised check task's Watch, Try, Go: Go practises it (mode probe), never Train
+  function probeWatchEnd(wrap, def, done, slot) {
+    var name = def.name, exId = def.id;
+    if (done) {
+      wrap.appendChild(h('ol.pl-wtg-steps.pl-go-steps', { 'aria-label': 'Watch, Try, Go: step 3 of 3' }, ['Watch', 'Try', 'Go'].map(function (n, i) {
+        return h('li.pl-wtg-step' + (i < 2 ? '.is-done' : '.is-current'), i === 2 ? { 'aria-current': 'step' } : null, h('span.pl-wtg-n.px-num', String(i + 1)), h('span.pl-wtg-name', n));
+      })));
+    }
+    wrap.appendChild(done
+      ? screenHead('Watch, Try, Go · step 3', 'Go: ' + name + ' for real', 'That was the tutorial; nothing was logged. In Go the items count toward ' + name + '’s own level, starting with easier ones.')
+      : screenHead('Watch, Try, Go', name + ': ready', 'Skipped. How to play stays on its page in the Library.'));
+    emit('play:screen', { screen: 'watch-end', mode: 'watch', exId: exId });
+    var start = ui.button(done ? 'Go: practise ' + name : 'Practise ' + name, { kind: 'primary', onClick: function () { router.go('play', { mode: 'probe', exId: exId }, { force: true }); } });
+    start.setAttribute('data-card', 'session');
+    wrap.appendChild(h('div.pl-summary-actions', start, ui.button('Back to ' + name, { kind: 'ghost', go: 'exercise/' + exId })));
+    wrap.appendChild(slot);
+    var iv = invite('tutorial', { host: wrap, exId: exId });
+    if (iv) wrap.appendChild(iv);
+    try { win.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    var hd = wrap.querySelector('h1');
+    if (hd) { hd.setAttribute('tabindex', '-1'); try { hd.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+
   function watch(exId) { return router.go('play', { mode: 'watch', exId: String(exId) }, { force: true }); }
 
   function howTo(exId) {
     var def = PX.ex.get(exId), learn = PX.ex.learn(exId);
     if (!def) return null;
     var body = [h('div.pl-card-spec', specOf(def), tagOf(def) ? h('span.px-tag', tagOf(def)) : null)];
+    var probe = def.role === 'probe', practised = probe && !!(E().assess && E().assess.isPractised(rec(), def.id));
     if (learn && learn.goal) body.push(h('p.pl-howto-goal', learn.goal));
     if (labelLine(def)) body.push(h('p.px-meta', labelLine(def)));
+    // v1.3: a Spatial Check task: what its card in the Check says (learn.brief), then its parts and its kinds
+    if (probe && learn && Array.isArray(learn.brief)) learn.brief.forEach(function (t) { if (typeof t === 'string') body.push(h('p', t)); });
     if (learn && Array.isArray(learn.parts) && learn.parts.length) {
       body.push(h('ul.pl-parts', learn.parts.map(function (pt) { return h('li', h('b', pt.label), h('span', pt.text)); })));
     }
+    if (probe && learn && isObj(learn.kinds) && Array.isArray(def.variants)) {
+      var X = PX.ui.exinfo;
+      body.push(h('ul.pl-parts', { 'data-kinds': '' }, def.variants.filter(function (v) { return typeof learn.kinds[v] === 'string'; }).map(function (v) {
+        return h('li', h('b', X && X.kindName ? X.kindName(def, v) : v), h('span', learn.kinds[v]));
+      })));
+    }
+    if (probe) body.push(h('p.px-meta', { 'data-howto-check': '' }, practised ? 'You practise this task, so your Spatial Check reports it apart, outside the carry-over result.' :
+      'A Spatial Check task: check-only unless you choose to practise it on its page, which first says what that changes.'));
     // "Also in tests": the formats this exercise shares with published tests (B7, js/ui/overlap.js).
     var ov = null;
     try { ov = PX.ui.overlap && PX.ui.overlap.noteFor ? PX.ui.overlap.noteFor(exId) : null; } catch (e) { ov = null; }
@@ -3679,7 +3761,8 @@
     if (!canRun(def, true)) body.push(h('p.px-notice', 'This exercise cannot be shown on this device yet.'));
     var close = ui.modal({
       title: 'How to play ' + (def.short || def.name), className: 'pl-howto', body: body,
-      actions: [{ label: 'Close', kind: 'secondary', value: 'close' }, canRun(def, true) ? { label: 'Watch, Try, Go', kind: 'primary', value: 'watch' } : null],
+      // a check task's tutorial is practice: offered once the task is marked practised (v1.3)
+      actions: [{ label: 'Close', kind: 'secondary', value: 'close' }, canRun(def, true) && (!probe || practised) ? { label: 'Watch, Try, Go', kind: 'primary', value: 'watch' } : null],
       onClose: function (v) { if (v === 'watch') watch(exId); },
     });
     // A long sheet opens at its title (focusing the bottom button had scrolled it to the end).
@@ -3784,7 +3867,7 @@
   PX.ui.screens.play = {
     title: function (route) {
       var m = route && route.params && route.params.mode;
-      return m === 'daily' ? 'Daily Challenge' : m === 'check' ? 'Spatial Check' : m === 'tour' || m === 'watch' ? 'Watch, Try, Go' : m === 'free' ? 'Free play' : 'Session';
+      return m === 'daily' ? 'Daily Challenge' : m === 'check' ? 'Spatial Check' : m === 'tour' || m === 'watch' ? 'Watch, Try, Go' : m === 'free' ? 'Free play' : m === 'probe' ? 'Practice' : 'Session';
     },
     render: function (host, route, ctx) {
       var p = route.params || {}, m = String(p.mode || 'train');
