@@ -83,7 +83,7 @@
     E().climb.letters().forEach(function (a) {
       var x = st.attempts[a];
       list.appendChild(h('li', { 'data-attempt': a, 'data-state': !x ? 'open' : x.p === 1 ? 'partial' : 'done' }, h('b.px-num', a),
-        h('span', !x ? 'not climbed yet' : x.p === 1 ? 'waiting at rung ' + (x.h + 1) + (x.m ? ' (' + GU().spareLeft(st.spare, x.m) + ')' : '') : 'height ' + x.h + (x.n && x.n.length ? ' · notches at ' + x.n.join(', ') : ''))));
+        h('span', !x ? 'not climbed yet' : x.p === 1 ? 'waiting at rung ' + (isNum(x.r) ? x.r : x.h + 1) + (x.m ? ' (' + GU().spareLeft(st.spare, x.m) + ')' : '') : 'height ' + x.h + (x.n && x.n.length ? ' · notches at ' + x.n.join(', ') : ''))));
     });
     p.body.appendChild(list);
     p.body.appendChild(h('p.px-meta', (st.best !== null ? 'Best this week: ' + st.best + '. ' : '') + (st.pb ? 'Your highest run: ' + st.pb.h + '. ' : '') + (st.last !== null ? 'Last week’s best: ' + st.last + '.' : '')));
@@ -212,17 +212,19 @@
     else if (tr.outcome === 'skipped') result.outcome = 'skipped';
     if (item.fallback === true) result.fallback = true;
     var K = X.plan.climb, h0 = K.height, m0 = K.misses, out;
+    // the rung this item was on (v1.3: after a skipped rung it is not height + 1)
+    var r0 = step.climb && isNum(step.climb.rung) ? step.climb.rung : h0 + 1;
     try { out = E().modes.answer(X.plan, rec(), step, result, now(), clockNow(X)); } catch (e) { log('answer failed', e); out = { done: false, outcome: 3 }; }
     save();
     if (tr.end) X.ended = true;
     if (tr.outcome === 'skipped' || tr.error) { loop(X); return null; }
-    if (K.height > h0) { drawScale(X, true); GU().sound.rung(K.height); X.live.textContent = 'Rung ' + (h0 + 1) + ' cleared. Height ' + K.height + '.'; }
+    if (K.height > h0) { drawScale(X, true); GU().sound.rung(K.height); X.live.textContent = 'Rung ' + r0 + ' cleared. Height ' + K.height + '.'; }
     var last = 'The ' + GU().climbWords().ordinal + ' miss: the run ends at height ' + K.height + '.';
     if (K.height <= h0 && K.misses > m0) { drawScale(X, false); X.live.textContent = K.misses > K.spare ? last : 'A miss: a notch at rung ' + K.rung + '. The rung comes again.'; }
     if (out.outcome === 0 || out.outcome === 1) {
       // the step up (or the notch) on a small ruled scale under the verdict, between rungs only
       var mini = GU().scale({ max: K.R, value: K.height, notches: K.notches, best: K.weekBest, width: 220 });
-      var note = h('div.pl-note.gm-climb-note', h('p', K.height > h0 ? 'Rung ' + K.height + ' cleared.' : K.misses > K.spare ? last : 'Miss: rung ' + K.rung + ' comes again with another item (' + spareText(K) + (K.spare - K.misses > 0 ? ' left' : '') + ').'), mini);
+      var note = h('div.pl-note.gm-climb-note', h('p', K.height > h0 ? 'Rung ' + r0 + ' cleared.' : K.misses > K.spare ? last : 'Miss: rung ' + K.rung + ' comes again with another item (' + spareText(K) + (K.spare - K.misses > 0 ? ' left' : '') + ').'), mini);
       X.P.note(note);
       if (K.height > h0) GU().fx.run(mini, 'gm-fx-step', 200);
     }
@@ -277,7 +279,7 @@
     p.body.appendChild(h('p.gm-print-line', h('span', 'Height '), big, h('span.px-meta', ' of ' + c.rungs + (isNum(c.weekBest) ? ' · best this week ' + c.weekBest : '') + (isNum(c.pb) ? ' · your highest ' + c.pb : ''))));
     p.body.appendChild(GU().scale({ max: c.rungs, value: c.height, notches: c.notches, best: c.weekBest, width: 320 }));
     var lines = [];
-    if (kept) lines.push('The run is kept: it goes on at rung ' + (c.height + 1) + ' whenever you open the Climb this week.');
+    if (kept) lines.push('The run is kept: it goes on at rung ' + (isNum(c.nextRung) ? c.nextRung : c.height + 1) + ' whenever you open the Climb this week.');
     else if (c.practice) lines.push('A practice run: this week’s ' + E().climb.letters().length + ' attempts are climbed, so it changes nothing.');
     else {
       if (c.summit) lines.push('All ' + c.rungs + ' rungs cleared.');
@@ -285,6 +287,9 @@
       else if (c.newWeekBest) lines.push('Your best this week' + (isNum(c.weekBefore) ? ' (before: ' + c.weekBefore + ')' : '') + '.');
       lines.push(c.left ? plural(c.left, 'attempt', 'attempts') + ' left this week.' : 'All ' + E().climb.letters().length + ' attempts climbed; a new Climb comes on Monday.');
     }
+    // v1.3: a rung skipped after its item was voided twice (neither cleared nor notched)
+    var sk = Array.isArray(c.skipped) ? c.skipped.filter(isNum) : [];
+    if (sk.length) lines.push((sk.length === 1 ? 'Rung ' + sk[0] + ' was' : 'Rungs ' + sk.join(', ') + ' were') + ' skipped: ' + (sk.length === 1 ? 'its item was' : 'their items were') + ' interrupted twice, so ' + (sk.length === 1 ? 'it adds' : 'they add') + ' no height and no miss.');
     lines.forEach(function (t) { p.body.appendChild(h('p.gm-line', t)); });
     X.wrap.appendChild(p.el);
     if (!kept && !c.practice) {
