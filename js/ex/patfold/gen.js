@@ -34,6 +34,13 @@
    - "most like the others" / "odd one out" (total Hamming distance): a random target rank.
    With one fold that matters, the two capped rules share the foils (two each at best), so those
    items sit near one in three; the pool stays within chance + 10 points (node test).
+   Version 4 (v1.3; RV-items-1.2 H1): the same holds in every full combination but five (node test,
+   testEveryCell and SCOPED_CELLS; DECISIONS). Where the holes sit (the punch's colour, one colour,
+   distance from the centre, holes side by side, spread), how like the others a sheet is, its nearest
+   neighbour and the hole under the punch are held as above; the pool adds one hole one cell off in
+   every direction, a key tied at a cue's top or bottom pays for the cheap answer's share there, and an
+   attempt whose foils still leave the key at a cue's top or bottom against its target fails with that
+   share (standsOut), so other folds and a punch are drawn.
 
    Crease symmetry is the format's method, not a shortcut (the lead's decision after
    RV-dat-style-A §1; DECISIONS.md): keep the sheets with a hole under the punch, then take the
@@ -111,6 +118,11 @@
   }
   function rint(r, n) { return floor(r.next() * n); }
   function rankCost(t, lo, hi) { return t < lo ? lo - t : t > hi ? t - hi : 0; }
+  // v1.3 (version 4): a key tied at a cue's top or bottom meets every target inside its tie range, but the cheap
+  // answer there still picks it 1 time in (ties + 1); where the target asks for another rank that share costs.
+  function tieCost(t, rg, nf) {
+    return (rg[0] === 0 && rg[1] < nf && t > 0 ? 1 / (rg[1] + 1) : 0) + (rg[1] === nf && rg[0] > 0 && t < nf ? 1 / (nf - rg[0] + 1) : 0);
+  }
 
   /* ---------- the foil hooks (run inside lib.sheet(4, …), so N = 4 there) ---------- */
 
@@ -168,20 +180,20 @@
       }
     }
     for (var q = 1; q <= 3; q++) add(ctx.key.map(function (c) { return turnCell(c, q); }), 'the answer turned');
-    // v1.2 (RV-items-1.2 H1): where every true hole has the punch cell's checkerboard colour (diagonal creases
-    // keep a cell's colour), the pool held about two sheets that share it; a hole one cell off along a diagonal
-    // (any hole but the punch's) keeps both the colour and the hole under the punch
-    var col = (P[0] + P[1]) % 2;
-    if (ctx.key.every(function (c) { return (c[0] + c[1]) % 2 === col; })) {
-      ctx.key.forEach(function (c, ci) {
-        if (c[0] === P[0] && c[1] === P[1]) return;
-        [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (d) {
-          var nc = [c[0] + d[0], c[1] + d[1]];
-          if (nc[0] < 0 || nc[1] < 0 || nc[0] >= SIZE || nc[1] >= SIZE) return;
-          add(ctx.key.map(function (x, xi) { return xi === ci ? nc : x; }), 'a hole one cell off');
-        });
+    // A hole one cell off (any hole but the punch's, so the sheet keeps the hole under the punch). v1.2 (RV-items-1.2
+    // H1) moved it along a diagonal only, where every true hole has the punch cell's checkerboard colour (diagonal
+    // creases keep a cell's colour), so the colour is kept; v1.3 (version 4) moves it in any of the eight directions
+    // for every key: sheets a little farther from the centre or nearer, more or less spread, touching or not, on the
+    // punch's colour or not, so the cues on where the holes sit can rank the key anywhere (the folds alone often
+    // leave no wrong sheet beyond the key on them)
+    ctx.key.forEach(function (c, ci) {
+      if (c[0] === P[0] && c[1] === P[1]) return;
+      [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+        var nc = [c[0] + d[0], c[1] + d[1]];
+        if (nc[0] < 0 || nc[1] < 0 || nc[0] >= SIZE || nc[1] >= SIZE) return;
+        add(ctx.key.map(function (x, xi) { return xi === ci ? nc : x; }), 'a hole one cell off');
       });
-    }
+    });
     if (diffNow) diffPool(ctx, pool, seen);
     return pool;
   }
@@ -238,7 +250,12 @@
   // a diagonal keeps a cell's colour, so with diagonal folds every true hole has it: there as many foils as
   // possible share it, as the hole under the punch is shared), how one-coloured a sheet is, how far the holes'
   // centre lies from the sheet's centre, how many holes touch side by side, and how far they spread.
-  var NCUE = 5, CUE_W = [1.2, 1, 1.2, 1.2, 1], W_COLOUR = 10, W_TWIN = 1, W_SYM = 1.5;
+  // v1.3 (version 4; RV-items-1.2 H1): the shared colour weighs 30 (10 in 1.2: two foils shared it, so "every hole on
+  // the punch's colour" found the key a third of the time with slanted creases), a two-coloured key gets a cap from
+  // below (W_FLOOR), a key tied at a cue's top or bottom pays for the cheap answer's share (tieCost), the hole under
+  // the punch weighs 40 (20: in items with idle folds, whose wrong unfoldings change nothing, two foils had it), and
+  // the random search takes twice as many tries.
+  var NCUE = 5, CUE_W = [1.2, 1, 1.2, 1.2, 1], W_COLOUR = 30, W_FLOOR = 12, W_TWIN = 1, W_SYM = 1.5;
   function cueVals(cells, P) {
     var n = cells.length, on = 0, even = 0, cx = 0, cy = 0, adj = 0, x0 = INF, x1 = -INF, y0 = INF, y1 = -INF, has = {};
     cells.forEach(function (c) { has[c[0] + ',' + c[1]] = 1; });
@@ -280,9 +297,9 @@
     var nKey = keyCells.length, diffs = pool.filter(function (f) { return f.diff; }).length;
     if (diffNow && (diffs < ndWant || pool.length - diffs < nf - ndWant)) return null;
     var cap1 = K.s1 > 1 - EPS, capA = K.sa > 1 - EPS;
-    var wU = 20 + tilt, wS = 20.6 - tilt;
+    var wU = 40 + tilt, wS = 20.6 - tilt;
     var best = null, bestCost = INF, n = pool.length, idx = new Array(nf);
-    var tries = n <= 9 ? 240 : diffNow ? 900 : 600;
+    var tries = n <= 9 ? 480 : diffNow ? 1800 : 1200;
     for (var t = 0; t < tries; t++) {
       // nf distinct random pool entries
       for (var q = 0; q < nf; q++) {
@@ -320,7 +337,10 @@
       for (var ci = 0; ci < NCUE; ci++) {
         var cv = opt.map(function (f) { return f.cv[ci]; });
         if (ci < 2 && KC[ci] > 1 - EPS) { var same1 = 0; for (q2 = 0; q2 < nf; q2++) if (cv[q2] > 1 - EPS) same1++; cueCap += (ci ? CUE_W[ci] * 4 : W_COLOUR) / (1 + same1); }
-        else { var rc = rankRange(KC[ci], cv); cue += CUE_W[ci] * rankCost(tq[ci], rc[0], rc[1]); }
+        // v1.3 (version 4): a key of two colours in equal parts (a straight half fold's punch and twin) is the least
+        // one-coloured a sheet can be, so as many foils as possible are too (a cap from below)
+        else if (ci === 1 && KC[1] < 0.5 + EPS) { var same0 = 0; for (q2 = 0; q2 < nf; q2++) if (cv[q2] < 0.5 + EPS) same0++; cueCap += W_FLOOR / (1 + same0); }
+        else { var rc = rankRange(KC[ci], cv); cue += CUE_W[ci] * (rankCost(tq[ci], rc[0], rc[1]) + tieCost(tq[ci], rc, nf)); }
       }
       // the sheet with the nearest neighbour ("it has a twin"): the key, a near miss of every foil, had it
       var rtw = rankRange(-near[0], near.slice(1).map(function (x) { return -x; }));
@@ -337,7 +357,39 @@
         + wU / (1 + ups);
       if (cost < bestCost - EPS) { bestCost = cost; best = opt; }
     }
+    if (best && !relaxed && standsOut(r, best, KC, tq, tc, ttw)) return null;
     return best;
+  }
+  // v1.3 (version 4; RV-items-1.2 H1, DECISIONS 22 and 26 Nov): where the pool cannot give the key the rank its
+  // random target asked for on a cue that needs no folding, and the miss leaves the key at that cue's top or bottom
+  // (alone, or tied with too few foils), the attempt fails with the cheap answer's hit there (1 alone, 1/2 tied
+  // with one foil, …) and other folds and a punch are drawn. Such keys come from the folds themselves: two slanted
+  // creases through the centre leave the true holes round the centre and on the punch's checkerboard colour, a
+  // straight half fold leaves the two holes two-coloured, so the wrong sheets cannot match them. Cues: where the
+  // holes sit (the punch's colour, one colour, distance from the centre, holes side by side, spread), how like the
+  // others the sheet is, the nearest neighbour, and the hole under the punch (every key has it: its rank is the
+  // foils sharing it). Ranks count the options above the key on "larger is better" ([above, above + ties]).
+  function standsOut(r, opt, KC, tq, tc, ttw) {
+    var A = api, nf = opt.length, h = 0, q, w;
+    function miss(t, rg, top, bottom) { // the key at the top or bottom (alone or tied) where the target t asked for another rank
+      var hit = 1 / (rg[1] - rg[0] + 1);
+      if (hit <= 1 / (nf + 1) + EPS) return; // every option tied: the cheap answer is at chance
+      if (top && rg[0] === 0 && t > 0 && hit > h) h = hit;
+      if (bottom && rg[1] === nf && t < nf && hit > h) h = hit;
+    }
+    for (var ci = 0; ci < NCUE; ci++) miss(tq[ci], rankRange(KC[ci], opt.map(function (f) { return f.cv[ci]; })), true, true);
+    var tot = [0], near = [INF];
+    for (q = 0; q < nf; q++) { tot[0] += opt[q].dk; tot.push(opt[q].dk); near[0] = Math.min(near[0], opt[q].dk); near.push(opt[q].dk); }
+    for (q = 0; q < nf; q++) for (w = q + 1; w < nf; w++) { var d = A.hamming(opt[q].mask, opt[w].mask); tot[q + 1] += d; tot[w + 1] += d; if (d < near[q + 1]) near[q + 1] = d; if (d < near[w + 1]) near[w + 1] = d; }
+    // "most like the others" ranks the key by the smallest total distance: [below, below + ties] on −tot
+    miss(tc, rankRange(-tot[0], tot.slice(1).map(function (x) { return -x; })), true, true);
+    miss(ttw, rankRange(-near[0], near.slice(1).map(function (x) { return -x; })), true, false);
+    // the hole under the punch has no target of its own: three cue targets summed (uniform again, and no extra
+    // draw, so an item with no miss is the same as in version 3)
+    var ups = 0;
+    for (q = 0; q < nf; q++) ups += opt[q].up;
+    miss((tq[0] + tq[2] + tq[4]) % (nf + 1), [0, ups], true, false);
+    return h > 0 && r.next() < h;
   }
   var HOOKS = { pool: widenPool, select: selectFoils, nOptions: function () { return checkN || NOPT; } };
 
@@ -381,7 +433,7 @@
   // the tutorial (params.task 'tutorial': the Watch, the Try items and the worked examples in learn.js)
   // never comes back as a rated item. A rated item whose stem is one of theirs (TUTORIAL: hashes of
   // their stems; the node test recomputes them from learn.js) is drawn again from the seed's stream.
-  var TUTORIAL = [1013064581, 667686021, 3477199578, 240767694, 1471884249, 1236946097];
+  var TUTORIAL = [3311672474, 667686021, 3035326191, 3805686705, 1974115231, 3910515096]; // version 4 (the stems of learn.js's items)
   function stemSig(item) { return PX.rng.hash('patfold-stem', JSON.stringify([item.folds.map(function (f) { return [f.line, f.seg]; }), item.punches])); }
   function generateFresh(rng, params) {
     var item = generate(rng, params), sig;
@@ -480,7 +532,7 @@
   function score(item, response) { return { correct: isInt(response) && response === item.key }; }
 
   PX.ex.define({
-    id: 'patfold', version: 3, code: 'EX-17', name: 'Hole punch', short: 'Hole Punch',
+    id: 'patfold', version: 4, code: 'EX-17', name: 'Hole punch', short: 'Hole Punch',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train', pat: true,
     bet: 'format', format: 'patfold:fold-punch-unfold-4x4', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     starter: { dim: 'folds', levels: 1 },

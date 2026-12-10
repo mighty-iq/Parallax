@@ -23,7 +23,7 @@ export async function run(t) {
   t.ok(def, 'patfold is registered');
   if (!def) return;
   t.eq([def.id, def.version, def.code, def.abilities, def.cell, def.role, def.answer, def.nOptions, def.pat, def.perDisplay],
-    ['patfold', 3, 'EX-17', ['Vz'], 'intrinsic-dynamic', 'train', 'choice', 5, true, false], 'id, version 3 (wrong sheets with other hole counts), code, abilities, cell, role, answer, 5 options, pat');
+    ['patfold', 4, 'EX-17', ['Vz'], 'intrinsic-dynamic', 'train', 'choice', 5, true, false], 'id, version 4 (v1.3: the foils rebalanced per full combination), code, abilities, cell, role, answer, 5 options, pat');
   t.eq(def.dims.map((d) => d.key), ['folds', 'type', 'idle', 'sheets'], 'dims');
   t.eq([def.dims[3].levels, def.dims[3].at], [['counts may differ', 'all at the key\'s count'], [-0.4, 0]], 'sheets: other hole counts allowed (the official samples), then every sheet at the key\'s count (1.1)');
   t.eq(def.testRange && def.testRange.dims, { folds: ['below', 'test', 'test'], sheets: ['test', 'beyond'] }, 'test range (CONTRACT-v1.2 W3): one fold below it, every sheet at the key\'s count beyond it');
@@ -61,7 +61,7 @@ export async function run(t) {
   const acc = { count: 0, sym1: 0, low1: 0, like: 0, odd: 0, under: 0, symAny: 0, count2: 0, most: 0, fewest: 0, layers: 0, ...ALW, ...PLACE };
   const band = { count: 0, sym1: 0, low1: 0, like: 0, odd: 0, under: 0, symAny: 0, count2: 0, most: 0, fewest: 0, layers: 0, gate: 0, oneFold: 0, shareUnder: 0, symFoil: 0, ...ALW, ...PLACE };
   let sheetsOk = 0;
-  const keyPos = [0, 0, 0, 0, 0], holesHist = {}, whyHist = {}, items = [], cs = {};
+  const keyPos = [0, 0, 0, 0, 0], holesHist = {}, whyHist = {}, items = [], cs = {}, cells = {};
   for (let ci = 0; ci < all.length; ci++) {
     for (let s = 0; s < per; s++) {
       const params = all[ci], seed = PX.rng.hash('patfold-test', ci, s);
@@ -81,8 +81,12 @@ export async function run(t) {
       keyPos[item.key]++;
       holesHist[item.holes] = (holesHist[item.holes] || 0) + 1;
       item.why.forEach((w) => { if (w) { const k = w.replace(/\d+/g, '#'); whyHist[k] = (whyHist[k] || 0) + 1; } });
-      if (params.folds === 0) def.lib.onSheet((A) => { shortcuts(A, def.lib, item, band); bandChecks(A, item, band); });
-      else def.lib.onSheet((A) => { shortcuts(A, def.lib, item, acc); creaseSym(A, item, cs); });
+      let sc;
+      if (params.folds === 0) def.lib.onSheet((A) => { sc = shortcuts(A, def.lib, item, band); bandChecks(A, item, band); });
+      else def.lib.onSheet((A) => { sc = shortcuts(A, def.lib, item, acc); creaseSym(A, item, cs); });
+      const cell = cells[PX.ex.paramsKey(params)] = cells[PX.ex.paramsKey(params)] || { params, n: 0, acc: {} };
+      cell.n++;
+      for (const k of Object.keys(sc)) cell.acc[k] = (cell.acc[k] || 0) + sc[k];
     }
   }
   t.eq(threw, 0, 'generate never throws' + (firstBad && threw ? ` (${firstBad})` : ''));
@@ -206,6 +210,7 @@ export async function run(t) {
     console.log('       foils', JSON.stringify(whyHist));
   }
   testScopedCells(t, PX, def);
+  testEveryCell(t, PX, def, cells);
   testLearn(t, PX, def);
   testTutorialRepeat(t, PX, def, 'patfold');
   testSession(t);
@@ -262,54 +267,76 @@ function itemScores(A, lib, item) {
 }
 const PLACE_KEYS = ['colour', 'pure', 'mixed', 'far', 'near', 'touchFew', 'touchMost', 'spreadMost', 'spreadLeast', 'common', 'twin'];
 
-// v1.2 (round 5; DECISIONS 22 Nov): Hole Punch's scoped cells for 1.2. With two or three diagonal or mixed folds both
-// creases often cross the sheet's centre, so the holes gather there, and where they sit (centre, colour, touching,
-// spread) or how like the others the sheet is says more than chance + 10 in these full combinations (the review's
-// cell scan; measured here on 400 items per cell, each share over the bound by more than two standard errors). Each
-// is bounded at its measured share plus 3 points, so none drifts upward; rebalancing them is planned for 1.3.
+// Hole Punch's scoped cells (CLAUDE.md rule 5). v1.2 (round 5, DECISIONS 22 Nov; round 6, 26 Nov) kept sixteen full
+// combinations; v1.3 (version 4: wider foils, ties priced, an item whose key stands out on a cue its target did not ask
+// for drawn again) keeps five, where the folds leave every key alike: two slanted creases through the centre that matter
+// (with an idle corner fold between them) leave the four true holes round the centre and spread to the sheet's edges;
+// a slanted fold through the centre then a straight one leave them clustered in a corner; three folds, two straight then
+// a slanted one, leave them apart; three straight folds leave them a little nearer the centre (at the two-standard-
+// error line). Each share is measured here on 400 items per cell (chance 20 %) and bounded at it plus 3 points
+// (values for the lead's DECISIONS line, docs/dev/progress/P2-D.md); every other cell is checked by testEveryCell.
 const SCOPED_CELLS = [
-  [{ folds: 1, type: 2, idle: 0, sheets: 0 }, { near: 0.421, colour: 0.350 }],
-  [{ folds: 2, type: 2, idle: 0, sheets: 0 }, { like: 0.375 }],
-  [{ folds: 1, type: 3, idle: 0, sheets: 0 }, { far: 0.437 }],
-  [{ folds: 2, type: 3, idle: 0, sheets: 0 }, { touchFew: 0.379 }],
-  [{ folds: 2, type: 2, idle: 1, sheets: 0 }, { near: 0.424, colour: 0.356 }],
-  [{ folds: 1, type: 2, idle: 0, sheets: 1 }, { colour: 0.367, near: 0.367 }],
-  [{ folds: 1, type: 3, idle: 0, sheets: 1 }, { far: 0.476 }],
-  [{ folds: 2, type: 3, idle: 0, sheets: 1 }, { touchFew: 0.503, like: 0.377 }],
-  [{ folds: 2, type: 2, idle: 1, sheets: 1 }, { colour: 0.379, spreadMost: 0.368, near: 0.368 }],
-  [{ folds: 2, type: 3, idle: 1, sheets: 1 }, { far: 0.355 }],
-  // ... and (26 Nov) the one-fold band: a straight half fold sends a cell to the other checkerboard colour on this 4 x 4
-  // sheet, so the true pair of holes is always two-coloured; a corner fold mirrors the punch across a slanted crease, so
-  // with every sheet at two holes the true pair tends to be the most spread out; and three straight half folds, whose
-  // true holes sit nearest the centre a little often (at the two-standard-error line)
-  [{ folds: 0, type: 0, idle: 0, sheets: 0 }, { mixed: 0.349 }],
-  [{ folds: 0, type: 0, idle: 1, sheets: 0 }, { mixed: 0.349 }],
-  [{ folds: 0, type: 0, idle: 2, sheets: 0 }, { mixed: 0.349 }],
-  [{ folds: 0, type: 1, idle: 0, sheets: 1 }, { spreadMost: 0.370 }],
-  [{ folds: 0, type: 1, idle: 1, sheets: 1 }, { spreadMost: 0.369 }],
-  [{ folds: 2, type: 0, idle: 0, sheets: 0 }, { near: 0.348 }],
+  [{ folds: 2, type: 0, idle: 0, sheets: 0 }, { near: 0.355 }],
+  [{ folds: 2, type: 2, idle: 1, sheets: 0 }, { near: 0.448, spreadMost: 0.352, twin: 0.343 }],
+  [{ folds: 1, type: 3, idle: 0, sheets: 1 }, { far: 0.439 }],
+  [{ folds: 2, type: 3, idle: 0, sheets: 1 }, { touchFew: 0.387, like: 0.342 }],
+  [{ folds: 2, type: 2, idle: 1, sheets: 1 }, { near: 0.420, spreadMost: 0.402, twin: 0.351 }],
 ];
 const N_CELL = 400;
-function testScopedCells(t, PX, def) {
-  t.section('patfold: scoped cells (two or three diagonal or mixed folds, DECISIONS 22 Nov; the one-fold band, DECISIONS 26 Nov)');
-  const type = ['half', 'corner', 'diagonal', 'mixed'];
-  for (const [p, caps] of SCOPED_CELLS) {
-    const acc = {};
-    let n = 0;
-    for (let s = 0; s < N_CELL; s++) {
-      const it = def.generate(PX.rng(PX.rng.hash('patfold-cell', PX.ex.paramsKey(p), s)), p);
-      if (it.fallback) continue;
-      n++;
-      def.lib.onSheet((A) => { const sc = itemScores(A, def.lib, it); for (const k of Object.keys(caps)) acc[k] = (acc[k] || 0) + sc[k]; });
-    }
-    const name = `${p.folds + 1} folds, ${type[p.type]}, ${p.idle} idle, ${p.sheets ? 'all at the key\'s count' : 'counts may differ'}`;
-    for (const [k, m] of Object.entries(caps)) t.ok(n >= N_CELL - 4 && acc[k] / n <= m + 0.03 + 1e-9, `${name}: "${NAMES[k]}" ${(100 * acc[k] / n).toFixed(1)} % ≤ its scoped ${(100 * m).toFixed(1)} % + 3 (${n} items)`);
+function cellName(p) {
+  const type = ['half', 'corner', 'diagonal', 'mixed', 'through positions'];
+  return `${p.folds + 1} folds, ${type[p.type]}, ${p.idle} idle, ${p.sheets ? 'all at the key\'s count' : 'counts may differ'}`;
+}
+function cellShares(PX, def, p, keys, salt, n0) {
+  const acc = {};
+  let n = 0;
+  for (let s = 0; s < n0; s++) {
+    const it = def.generate(PX.rng(PX.rng.hash(salt, PX.ex.paramsKey(p), s)), p);
+    if (it.fallback) continue;
+    n++;
+    def.lib.onSheet((A) => { const sc = itemScores(A, def.lib, it); for (const k of keys) acc[k] = (acc[k] || 0) + sc[k]; });
   }
+  return { n, acc };
+}
+function testScopedCells(t, PX, def) {
+  t.section('patfold: scoped cells (v1.3, version 4: five full combinations; DECISIONS 2026-12)');
+  for (const [p, caps] of SCOPED_CELLS) {
+    const { n, acc } = cellShares(PX, def, p, Object.keys(caps), 'patfold-cell', N_CELL);
+    for (const [k, m] of Object.entries(caps)) t.ok(n >= N_CELL - 4 && acc[k] / n <= m + 0.03 + 1e-9, `${cellName(p)}: "${NAMES[k]}" ${(100 * acc[k] / n).toFixed(1)} % ≤ its scoped ${(100 * m).toFixed(1)} % + 3 (${n} items)`);
+    console.log(`       info  scoped: ${cellName(p)}: ${Object.keys(caps).map((k) => `"${NAMES[k]}" ${(100 * acc[k] / n).toFixed(1)} %`).join(', ')} (${n} items)`);
+  }
+}
+// v1.3 (version 4): every full combination, every cheap rule within chance + 10 (rule 5 on each item pool the engine
+// deals), the scoped cells' own rules aside. On the items of the main loop (about 140 a cell) a share over the bound by
+// more than two standard errors is measured again on 400 fresh items, where it must stay within two and a half
+// standard errors of the bound (the items are fixed by their seeds, so the check is deterministic).
+const BOUNDED = ['under', 'low1', 'symAny', 'like', 'odd', 'count2', 'most', 'fewest', 'always0', 'always1', 'always2', 'always3', 'always4'];
+function testEveryCell(t, PX, def, cells) {
+  t.section('patfold: every full combination within chance + 10 (v1.3, version 4)');
+  const scoped = {};
+  for (const [p, caps] of SCOPED_CELLS) scoped[PX.ex.paramsKey(p)] = caps;
+  const keys = [...BOUNDED, ...PLACE_KEYS];
+  let checked = 0, again = 0, worst = null;
+  const fails = [];
+  for (const c of Object.values(cells)) {
+    const pk = PX.ex.paramsKey(c.params), caps = scoped[pk] || {};
+    const flagged = keys.filter((k) => !(k in caps) && c.acc[k] / c.n > 0.3 + 2 * Math.sqrt(0.21 / c.n));
+    checked += keys.length;
+    for (const k of keys) if (!(k in caps) && (!worst || c.acc[k] / c.n > worst[2])) worst = [pk, k, c.acc[k] / c.n, c.n];
+    if (!flagged.length) continue;
+    again++;
+    const { n, acc } = cellShares(PX, def, c.params, flagged, 'patfold-cell-again', N_CELL);
+    for (const k of flagged) if (acc[k] / n > 0.3 + 2.5 * Math.sqrt(0.21 / n)) fails.push(`${cellName(c.params)}: "${NAMES[k]}" ${(100 * c.acc[k] / c.n).toFixed(1)} % (${c.n} items), again ${(100 * acc[k] / n).toFixed(1)} % (${n})`);
+  }
+  t.ok(Object.keys(cells).length === PX.ex.enumerate(def).length, `every combination has items (${Object.keys(cells).length})`);
+  console.log(`       info  every full combination: ${checked} rule-cells, ${again} cells measured again; highest first pass ${worst ? `${(100 * worst[2]).toFixed(1)} % "${NAMES[worst[1]]}" at ${worst[0]} (${worst[3]} items)` : '–'}${fails.length ? '; over: ' + fails.join(' | ') : ''}`);
+  t.eq(fails, [], `every cheap rule within chance + 10 in every full combination but the scoped ones (${checked} rule-cells; ${again} cells measured again on ${N_CELL} items; highest first pass ${worst ? `${(100 * worst[2]).toFixed(1)} % "${NAMES[worst[1]]}" at ${worst[0]}, ${worst[3]} items` : '–'})`);
 }
 function shortcuts(A, lib, item, acc) {
   acc.count++;
   const sc = itemScores(A, lib, item);
   for (const key of Object.keys(sc)) acc[key] += sc[key];
+  return sc;
 }
 
 // Crease symmetry (RV-dat-style-A §1; the lead's decision: the format's analytic method, not a

@@ -29,13 +29,14 @@
     // and two folds that both matter. Corner and slanted folds come later in Go, each with its tip.
     strategyFirst: 'analytic',
     minutes: 3,
-    demo: [{ params: { folds: 0, type: 0, idle: 0, sheets: 0, task: 'tutorial' }, seed: 14, kind: 'one fold' }],
+    demo: [{ params: { folds: 0, type: 0, idle: 0, sheets: 0, task: 'tutorial' }, seed: 8, kind: 'one fold' }],
     // Try 4 brings two folds that both matter, after a worked example on a sister item (note D2 addendum
     // C change 4; Try has no slanted fold, so the example goes to the first item with two folds).
     practice: [
-      // v1.2 (22 Nov, RV-items-1.2 H1, L2: the foil choice changed): seeds again so the answers sit in four places
+      // v1.2 (22 Nov, RV-items-1.2 H1, L2: the foil choice changed): seeds again so the answers sit in four places;
+      // v1.3 (version 4, the foil choice changed again): the Watch and Try 2 take new seeds for the same reasons
       { params: { folds: 0, type: 0, idle: 0, sheets: 0, task: 'tutorial' }, assist: { twin: true }, seed: 1 },
-      { params: { folds: 0, type: 0, idle: 0, sheets: 0, task: 'tutorial' }, seed: 13 },
+      { params: { folds: 0, type: 0, idle: 0, sheets: 0, task: 'tutorial' }, seed: 2 },
       { params: { folds: 1, type: 0, idle: 1, sheets: 0, task: 'tutorial' }, tip: 'idle', seed: 3 },
       { params: { folds: 1, type: 0, idle: 0, sheets: 0, task: 'tutorial' }, tip: 'two', seed: 7, example: { seed: 11 } },
     ],
