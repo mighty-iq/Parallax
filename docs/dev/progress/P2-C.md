@@ -3,7 +3,7 @@
 Builder P2-C. Scope and acceptance: docs/dev/v1.3/PART2.md, section "P2-C (Central Point and small fixes): five items".
 Started 2026-12-10 19:30 UTC.
 
-## Item 1: Central Point weighted targets (version 2)
+## Item 1: Central Point weighted targets (version 2) (commits 67ad452, 0c32289; requests d021983)
 
 ### The simulation first (note C1 §3.2, §9 #8)
 
@@ -67,6 +67,13 @@ What it found (ranges over 4–8 targets; band 1 % unless said):
   the exact form by keys, a slow Why? at 360 x 640 pictured); the other parts passed (the Free play route needed
   `weights: 0`: deadline and srcdoc 6/0 after that). Screenshots tests/e2e/out/centralpoint/cp_w_*.png looked at.
 
+- Follow-up (commit 0c32289): fit.py at 640 x 360 and 844 x 390 measured the numbers at 9.4 to 11.7 px (a sideways
+  phone's plate is about 210 to 265 px; the number was 13 px at 292). view.js numScale measures the plate once per
+  numbered item before its paint (after the player has placed its new-kind line) and scales the number to 13.3 px or
+  more there (factor 1 on larger plates, so upright phones and desktop are unchanged); a rim in the plate's colour
+  (paint-order stroke) keeps it readable where it meets the ring's line on the smallest plates. fit.py centralpoint
+  12/0 at 640 x 360, 844 x 390 and 390 x 844; harness_centralpoint weights 102/0 again.
+
 ### Proposed DECISIONS lines
 
 - 2026-12-10 (P2-C): Central Point version 2 adds weighted targets as a third dim above version 1's range (Counting:
@@ -91,6 +98,126 @@ What it found (ranges over 4–8 targets; band 1 % unless said):
 - CHANGELOG 1.3.0: "Central Point: rings with a number (a ring marked 2 counts twice) at higher levels; levels rescaled
   once (version 2)".
 - README: nothing beyond the CHANGELOG line, unless the exercise list names Central Point's settings.
+
+## Item 2: a show-me of their own for Other Way Round and Motion Graphs (commit 81fd037)
+
+- js/ex/otherway/view.js `showMe` (its view had none: practice replayed the worked example): after an answer in practice
+  (the player runs no show-me where feedback is off, so the Check is unchanged) up to four captioned steps, each marking
+  in the signal colour and drawn heavier the parts its caption names: (1) the stem's deciding parts with a line from the
+  item (turn: the axis, the arrow and its angle, "a quarter turn"/"a half turn"; fold back: the sheet's holes and their
+  number; cut back: the face; net back: the faces' letters on both pictures; view from: the flat drawing and its column
+  heights; where am I: the landmarks on the circle); (2) when the pick was wrong, the pick and what is wrong with it, from
+  the foil's own record (item.why: mirrored, turned the other way, a crease a square off, another plane…; view from: the
+  heights from that side); (3) the key and why it fits (turn: its faces; fold back: its creases, flaps and punch; cut
+  back: the face beside the key's cut, side lengths in cube widths from lib.sig; net back: the first picture's corner
+  letters on the key net; view from: the key's side arrow and the heights; where am I: dashed lines from the key spot to
+  each landmark shown, the facing arrow, the spot); (4) "So the answer is …". The captions name the marks, so colour is
+  never the only cue; nothing moves or flashes. css/ex/otherway.css `.is-owmark` and `.ow-show*`.
+- js/ex/motiongraphs/view.js `showMe`: the same steps: the stem's dots, numbers or graph points with the cart's steps
+  per flash (lib.velOf; the frame kind adds the bus's steps so far and the steps seen from the bus, lib.keyOf), the
+  pick with its foil role (position shape for speed, time reversed, mirrored, sign, the frame's mistakes…), the key's
+  points beside the stem's, the answer. css/ex/motiongraphs.css `.is-mgmark`.
+- Tests: new tests/e2e/harness_otherway.py (every strand, 158/0) and tests/e2e/harness_motiongraphs.py (every kind,
+  114/0): at 360 x 640 (touch, light) and 1366 x 768 (dark) a wrong pick by tap or click, four steps, the pick step
+  marks the pick, the key steps mark the key, the last says "So the answer is", the harness runner leaves no marks;
+  screenshots tests/e2e/out/otherway/ and tests/e2e/out/motiongraphs/ (*_showme_*.png) looked at. tests/e2e/practise.py: its Other Way Round case now
+  expects the view's own four-step show-me after a wrong answer (wording and one assertion).
+
+## Item 3: Pattern Memory's tutorial (commit b19a414)
+
+- The fresh-player run of part 1 saw the heading "Mark the squares" while the Watch's pattern still showed, and Confirm
+  140 px lower in Try than in scored items at 390 x 844 (666 against 526). The worked example (view.demo) now keeps a
+  scored item's phases: while the pattern shows, the Look screen (heading "Look", no marking bar, no Confirm, no
+  marking time); once it is gone, the marking screen (its heading, the bar with Confirm, the counter following the
+  example's marks). Every step sets its whole state, so Replay and Step work from any step.
+- In the tutorial's own items (ctx.practice and not the Check: the Watch item and Try) the player's goal line above the
+  item already says what to do, so the phase words sit in the plate's label ("LOOK", "MARK THE SQUARES THAT WERE
+  FILLED") and the heading line is visually hidden (screen readers still hear it): Confirm moved up 35 px (644 to 609
+  at 390 x 844), the stage 238 to 203. The rest of the gap (about 83 px) is the player's Watch, Try, Go header
+  (js/ui/play.js, not P2-C's file): see Open below. Scored items and the Check are unchanged.
+- Tests: tests/e2e/harness_patterns.py part 7 (new) plays the tutorial in the app at 390 x 844 on a touch phone: a
+  scored practice item keeps its heading line and the label "Pattern"; the worked example shows "Look" in the label
+  with no bar while its pattern shows, then the marking words, the bar and "Marked: 0", the counter following the
+  example's marks, the marking screen with Confirm on the screen after it; Try's pattern on the Look screen, then its
+  marking screen with Confirm on the screen within 90 px of the scored item's. harness_patterns 122/0; screenshots
+  tests/e2e/out/patterns/patterns_tut_*.png looked at.
+
+## Item 4: the history chart's labels (commit 9e0bdac)
+
+- The bins' labels were SVG text scaled with the chart (9.4 px on a 360 px phone; screens.py's "phone 360 data:
+  progress" failed now and then). They are now an HTML row under the bars (`.gm-hist-axis`, one equal grid column per
+  bar, aria-hidden: the chart's name lists every bin and its count), at max(--fs-xs, 13 px) on any screen. The bars stay
+  SVG (viewBox height 46, was 56).
+- Tests: screens.py 388/0 (was 387/1 with "phone 360 data: progress has no text under 13 px", text.gm-hist-t @9.4);
+  a close shot of the chart at 360 x 640 with six weeks of simulated data, light and dark: nine labels at 13 px, each
+  under its bar.
+
+## Item 5: phones held sideways from 640 x 360 (commit 37ecbfb)
+
+- Before (fit.py --sizes 640x360): Other Way Round 11 of 16 Check items fit (turn level 0 with its kind's line, fold
+  back and cut back level 2, where am I twice: up to 545 px of 360), Motion Graphs 1 of 5, Span's board labels 12.0 px.
+- css/ex/otherway.css and css/ex/motiongraphs.css, sideways only (max-height 500px, wider than tall): the stage takes
+  --pl-avail less the time bar (4 px + 0.4rem; in the Check the labelled bar, 13 px + 0.25rem), padding 0.625/0.5rem,
+  the question at 15 px and the kind's line at 14 px, and the pictures flex into the rest (an SVG at 100 % of what is
+  left, capped at its old maximum); a Motion Graphs strobe picture keeps its own height (its numbers are text). Where
+  am I answers in letters, so its stem takes two thirds of the width (the map at about 170 px keeps its words at 13 px);
+  Motion Graphs gives its graph-answer kinds (pos, vel) 1.25 : 1 for the longest questions, while strobe answers keep
+  half the width so their numbers stay apart.
+- css/ex/span.css: the board's labels 58 units sideways (were 52): 13.4 px at 640 x 360 with the new-kind line.
+- tests/e2e/fit.py: a run without --sizes also plays SIDEWAYS_SMALL_EX (otherway, motiongraphs, span) at 640 x 360;
+  P2-R may add 'reckon' and 'homing' to that list.
+- Checked: fit.py --sizes 640x360,844x390 for the three: 18/0 (every item at 352 of 360 and 382 of 390, no text under
+  13 px); Motion Graphs again after the strobe kinds went back to half width: 10/0; a private copy of fit.py that also
+  fails on clipped stage content (scrollHeight > clientHeight): 14/0. Screenshots of every item looked at
+  (tests/e2e/out/fit640d/, fit640e/).
+
+## Tests run (all items, 2026-12-10 UTC)
+
+- node otherway motiongraphs patterns span game layers (11 files): 962/0. node centralpoint, layers-centralpoint and
+  load at full size: 508/0 (item 1, above).
+- fit.py --sizes 360x640,390x844,640x360,844x390,1366x768 --ex otherway,motiongraphs,span,patterns,centralpoint
+  (tag fitp2c): every item of every exercise fits at every size (360 x 640: span 27, centralpoint 25, patterns 10,
+  otherway 32, motiongraphs 10; the others 2 to 16 each); the one failure, Central Point's ring numbers under 13 px at
+  640 x 360 and 844 x 390, was fixed (item 1's follow-up) and rerun: 12/0. A run without --sizes (--ex span --quick)
+  adds 640 x 360: 20/0.
+- harness_centralpoint 349/0 (all parts) and weights 102/0 after the follow-up; harness_otherway 158/0;
+  harness_motiongraphs 114/0; harness_patterns 122/0; practise.py 55/0; phones.py 459/0 (every part, pm included);
+  screens.py 388/0.
+
+## Proposed DECISIONS lines (items 2–5)
+
+- 2026-12-10 (P2-C): Other Way Round and Motion Graphs get a show-me of their own, in practice only: the stem's deciding
+  parts, the pick and what is wrong with it, the key and why it fits, in captions that name the marks. Reason: replaying
+  the worked example after a wrong answer explained a different item (PLAN-v1.3, 4 Dec); the Check stays without
+  feedback.
+- 2026-12-10 (P2-C): Pattern Memory's tutorial items put the phase words in the plate's label, not in a heading line,
+  and the worked example keeps a scored item's Look and marking screens. Reason: the fresh-player run of part 1 (a
+  "Mark" heading over a showing pattern; Confirm 140 px lower in Try than in scored items); the goal line above a
+  tutorial item already says what to do.
+- 2026-12-10 (P2-C): On sideways phones the stems of Other Way Round and Motion Graphs take the item's full height and
+  flex their pictures, and some kinds widen the stem's column (where am I 2 : 1; Motion Graphs' graph answers
+  1.25 : 1). Reason: fit.py at 640 x 360 (part 1's review M3); the narrow column wrapped the questions and kind lines
+  into 6–9 lines.
+
+## Text changes needed (guide, README, CHANGELOG; items 2–5)
+
+- CHANGELOG 1.3.0: "Other Way Round and Motion Graphs: after an answer in practice, a solution of their own that marks
+  the parts that decide it"; "Pattern Memory's tutorial: the pattern shows on the Look screen, marking comes after";
+  "Progress: the Daily points chart's numbers are larger on phones"; "Phones held sideways (from 640 × 360): Other Way
+  Round, Motion Graphs and Span fit one screen".
+- Guide: the check-task practice paragraph (part 1) says practice replays the worked example after a wrong answer for
+  Other Way Round; it now shows its own solution (and so does Motion Graphs).
+
+## Open
+
+- Pattern Memory's Try: Confirm still sits about 83 px lower than in scored items at 390 x 844 because of the player's
+  Watch, Try, Go header (js/ui/play.js, the lead's or W2-core's file); optional, in requests.md.
+- Seen, not changed (before part 2 too): on a phone held sideways Central Point's plate is 210 to 265 px, so the
+  labels drawn after an answer in plate units (lengths, "you", "best", the Map's values; 12 to 13 units, about 14 px
+  on a 360 px phone) come out at about 9 to 12 px there. fit.py measures items before the answer, so it does not see
+  them; the ring numbers (before the answer) are scaled since 0c32289. The same numScale could serve those labels.
+- Motion Graphs' strobe answers with three rows of numbers above the track bring the top number close to the
+  option's key number (1 to 4) in its corner; the key numbers show only with a keyboard, so phones do not see it.
 
 ## Requests (docs/dev/v1.3/requests.md)
 
