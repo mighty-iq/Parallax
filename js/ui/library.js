@@ -49,6 +49,7 @@
     pull: 'pull the ends', untie: 'which crossing unties it', tie: 'which crossing ties it', link: 'linked or apart',
     ring: 'rope through a ring', rings: 'which ring holds the others', mirror: 'same knot or its mirror (experimental)', // Knots, v1.3 (P3-K)
     map: 'map from above', scene: '3D board', // Orient, v1.3 (P3-O)
+    shape: 'which drawing the pen made', cross: 'how often the line crosses itself', where: 'where the pen stops', // Pen in mind, v1.3 (P3-I)
     quick: 'quick estimate, against a clock', exact: 'exact answer, no clock', // Central Point
     choose: 'choose from the options', mark: 'mark it yourself', draw: 'draw it yourself', // draw-the-answer (W2-bets)
   };
@@ -56,7 +57,7 @@
   var NAME_TAIL = { homing: 'with landmarks', reckon: 'no landmarks', steer: 'to a flag' };
   // A tag for exercises new in this version, shown until the player has rated answers on it (the
   // Library lists them by code, so a new one can sit away from where a player looks).
-  var NEW_IN = { centralpoint: '1.2', steer: '1.3', glimpse: '1.3', routes: '1.3' };
+  var NEW_IN = { centralpoint: '1.2', steer: '1.3', glimpse: '1.3', routes: '1.3', penmind: '1.3' };
   // Notes under an experimental exercise's lead (B3's wording for Homing and Reckon).
   var EXPERIMENTAL = {
     // the middle sentence follows the per-cell tables in tests/node/{homing,reckon}.test.mjs: turns alone are right
@@ -66,6 +67,10 @@
     // far apart (turn-only answers at most 50 %, gen.js LEG_CELLS); tighter tolerances and walks back leave turn-only
     // answers less (DECISIONS 19 Nov, W1-fixes)
     reckon: 'Reckon is experimental: dead reckoning with no landmarks or fixes of any kind, and every route ends with one more turn on the spot. On the easier routes the turns alone tell you much of the way home; at the legs level the same turns can end in places far apart, so every leg\'s length counts, and tighter tolerances and walks back make distances count more. Angle and distance errors are logged separately. Hard at first? Practise Homing, where landmarks help, then come back.',
+    // v1.3 (P3-I; R3 §4.2: no study shows that practising imagery tasks changes imagery itself; §4.1: people solve
+    // imagery tasks with counts too, and with no pictures in the mind's eye; the drawings keep the end, the box and the
+    // length: tests/node/penmind.test.mjs)
+    penmind: 'Pen in mind is experimental: it asks for something no other exercise here does, building a figure from moves you never see drawn and looking at it in your mind. No study has yet shown that practising imagery tasks changes imagery itself or carries over, so the pooled exports are how its learning curve gets tested. Some people see no pictures in the mind\'s eye and keep a count instead; that works here too, and the four drawings always share their end, their size and their length, so a count of where the pen went never picks one alone. Crossing items add three moves to the setting: a line needs four moves to cross itself.',
     steer: 'Steer is experimental: a flag shows for one second, then you steer to where it stood across a plain of short-lived dots, under one fixed steering law whose top speed changes from item to item, so only the ground\'s flow tells you how far you have come. It has a rating of its own, apart from Reckon\'s: steering to a place you saw is a different task from finding your way back, and its errors tend to run the other way (past the target rather than short). The rings after each stop show your habit.',
   };
   var CARD_NOTE = { reckon: 'Hard at first? Practise Homing, where landmarks help, then come back.', steer: 'New: Reckon\'s steering, with a rating of its own.' };
@@ -183,6 +188,10 @@
       if (!m) return s;
       return 'a ' + m[1] + ' × ' + m[1] + ' street map, ' + (m[2] ? 'a detour of ' + m[2] + ' blocks' + (m[3] ? ' or more' : '') : 'no detour');
     },
+    // Pen in mind (EX-24, v1.3): a crossings item has three more moves than the setting (gen.js CROSS_EXTRA)
+    'penmind.moves': function (v) { return v + ' moves (' + (v + 3) + ' when counting crossings)'; },
+    'penmind.pace': function (v) { return 'a move every ' + v + ' s'; },
+    'penmind.lattice': function (v) { return v + ' × ' + v + ' dots'; },
     'routes.traps': function (v) { return v === 'none' ? 'no near misses' : v === 'one' ? 'one near miss' : 'two near misses'; },
     'homing.route': function (v) { return String(v).replace(', ', ' with '); }, // '3 legs with small turns (30–60°)': no comma inside a list
     'homing.landmarks': function (v) { return v === 'none' ? 'no landmarks' : v === 'one' ? 'one landmark' : v + ' landmarks'; },

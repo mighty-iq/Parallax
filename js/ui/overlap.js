@@ -63,6 +63,9 @@
     // v1.3 (docs/research/v1.3/R3-new-exercises.md §3.3): finding the route a map's roadblocks leave and following a
     // line through a tangle are formats of scanning tests in ability batteries; planning a route around obstacles and
     // mazes appear in clinical tests and driving screens. Routes has no maze; no test is named here.
+    // v1.3 (docs/research/v1.3/R3-new-exercises.md §4.1, §4.3): a line pattern built from directions is a task of imagery
+    // research (the imagery-quality factor, the Brooks matrix tradition); no test is named here.
+    { id: 'penmind', format: 'lines drawn from directions', note: 'following a line moved step by step on a grid in your head, then saying where it ends or what it drew, is a task used in imagery research. Practising it here will likely raise your score on such tasks, through practice with the format' + SAY },
     { id: 'routes', format: 'routes on maps and tangled lines', note: 'finding the shortest route on a map with roadblocks, and following one line through a tangle of lines, are parts of some ability tests, and planning a route around obstacles is part of some clinical tests. Practising them here will likely raise your score on such parts, through practice with the format' + SAY },
   ];
   var NEAR_BY = {}, NOTES = {};
@@ -96,6 +99,7 @@
     { id: 'closure', label: 'Naming objects from broken or incomplete pictures', same: ['glimpse'], related: [] },
     { id: 'routes', label: 'Shortest routes on maps with roadblocks, or following lines through a tangle', same: ['routes'], related: [] },
     { id: 'mazes', label: 'Mazes', same: [], related: ['routes'] },
+    { id: 'pen', label: 'Following directions on a grid in your head (where a line ends, what it draws)', same: ['penmind'], related: [] },
     { id: 'analogies', label: 'Word analogies (“A is to B as C is to …”)', same: [], related: [],
       untrained: 'Not trained here. Only the Spatial Check’s word task uses this format, for a few minutes per check and without feedback. ' + ANALOGY_SAY },
     { id: 'matrices', label: 'Figure analogies or matrices', same: [], related: ['rotate', 'spin', 'hidden'],

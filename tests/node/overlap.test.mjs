@@ -78,7 +78,7 @@ function testMatch(t) {
   t.section('overlap helper matching');
   const { PX } = env(t);
   const O = PX.ui.overlap;
-  t.eq(O.KINDS.map((k) => k.id), ['folding', 'hidden', 'counting', 'nets', 'views', 'openings', 'angles', 'sections', 'rotation', 'directions', 'tapping', 'knots', 'central', 'closure', 'routes', 'mazes', 'analogies', 'matrices', 'dat', 'unsure'], 'the kinds a test can contain');
+  t.eq(O.KINDS.map((k) => k.id), ['folding', 'hidden', 'counting', 'nets', 'views', 'openings', 'angles', 'sections', 'rotation', 'directions', 'tapping', 'knots', 'central', 'closure', 'routes', 'mazes', 'pen', 'analogies', 'matrices', 'dat', 'unsure'], 'the kinds a test can contain');
   t.ok(O.KINDS.every((k) => k.same.concat(k.related).every((id) => /^[a-z][a-z0-9-]*$/.test(id))), 'every kind lists exercise ids');
   let m = O.match(['folding']);
   t.eq([m.same, m.related, m.untrained], [['fold', 'patfold'], [], []], 'paper folding: Fold and Hole Punch');
