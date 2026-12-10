@@ -1,4 +1,5 @@
-/* EX-08 Orient: its add-on layers (v1.2 wave 2, W2-bets; PLAN milestone 4; note T1 §4.1, §4.2). Pure: the facts
+/* EX-08 Orient: its add-on layers (v1.2 wave 2, W2-bets; PLAN milestone 4; note T1 §4.1, §4.2; v1.3: the board's look
+   layer, docs/research/v1.3/R3-orient-3d.md §6.1). Pure: the facts
    a comparison round states about a solved map, from the item's positions, and the off-screen challenge.
    Drawing: layers-view.js.
 
@@ -53,5 +54,8 @@
       note: 'Rotation practice went with better perspective taking in one study; whether this exercise changes map use outdoors has not been tested.',
     },
     facts: { rightOfYou: rightOfYou, rightOnScreen: rightOnScreen, down: down },
+    // v1.3 (P3-O): the 3D board is a look layer (js/engine/bets.js): a share of target items in Train and Path come
+    // as board items while the player's arm is on, so the pooled exports can test what the board adds
+    look: { variant: 'scene' },
   });
 })(window.PX);

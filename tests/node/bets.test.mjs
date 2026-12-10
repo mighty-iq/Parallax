@@ -38,6 +38,7 @@ export async function run(t) {
   exportHeader(t);
   guide(t);
   wholeTimes(t);
+  look(t);
 }
 
 function real(t) { return t.context().PX; }
@@ -511,7 +512,7 @@ function guide(t) {
   // the add-ons of this build, in the words js/ui/bets.js's addonsLine() uses
   const PX = real(t).PX || null; void PX;
   const R = t.context().PX, BB = R.engine.bets;
-  const WORDS = { compare: 'comparison rounds', bridge: 'bridge sets', produce: 'draw-the-answer items', calib: 'detailed feedback on your estimates' };
+  const WORDS = { compare: 'comparison rounds', bridge: 'bridge sets', produce: 'draw-the-answer items', calib: 'detailed feedback on your estimates', look: '3D board items' };
   const and = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
   const parts = BB.LAYERS.map((l) => { const ids = BB.hostsOf(l); return ids.length ? WORDS[l] + ' for ' + and(ids.map((id) => R.ex.get(id).short)) : null; }).filter(Boolean);
   const line = 'In this version: ' + parts.join('; ') + '.';
@@ -534,4 +535,59 @@ function wholeTimes(t) {
   const s = JSON.stringify(rec.bets);
   t.ok(!/\d\.\d/.test(s.replace(/"v":1/g, '')), 'no fractional time in rec.bets (' + s.slice(0, 80) + '…)');
   t.eq(B._.check(rec.bets), rec.bets, 'the repair leaves it unchanged');
+}
+
+/* ---------- v1.3 (P3-O): the look layer, Orient's 3D board ---------- */
+
+function look(t) {
+  t.section('bets: the look layer (v1.3: Orient\'s 3D board in Train and Path while the arm is on; never in the Daily, the Climb, the Check or Free play\'s own picks)');
+  const PX = real(t), E = PX.engine, B = E.bets, def = PX.ex.get('orient');
+  t.eq([B.LAYERS.includes('look'), B.hostsOf('look'), B._.lookOf('orient'), B._.unitOf('orient', 'look')], [true, ['orient'], 'scene', null], 'Orient hosts the look layer with its scene variant, on a coin of its own');
+  t.eq(def.trainVariants, ['map'], 'the scene stays out of Orient\'s automatic variants');
+  t.ok(E.config.bets.lookShare > 0 && E.config.bets.lookShare < 1, 'a share of target items (' + E.config.bets.lookShare + ')');
+  let on = null, off = null, onP = null;
+  for (let c = 0; c < 300 && (!on || !off || !onP); c++) {
+    const rec = newRecord(PX, T0 + c * 1000);
+    if (B.arm(rec, 'orient', 'look', T0) === 'on') { if (!on) on = rec; else if (!onP) onP = rec; } else if (!off) off = rec;
+  }
+  t.ok(on && off && onP, 'records with each arm exist');
+  // Train, pinned to Orient
+  const sOn = play(PX, on, 'train', { now: T0, pin: 'orient', minutes: 40 }, 160);
+  const ori = sOn.steps.filter((s) => s.exId === 'orient'), tgt = ori.filter((s) => s.kind === 'target'), sc = ori.filter((s) => s.params.variant === 'scene');
+  t.ok(sc.length >= 3 && sc.every((s) => s.kind === 'target' && s.layer === 'look'), `arm on: some of Orient's target items come as board items, each with the look layer (${sc.length} of ${tgt.length} targets)`);
+  t.ok(sc.length / tgt.length > 0.1 && sc.length / tgt.length < 0.55, 'about the configured share of the targets (' + (sc.length / tgt.length).toFixed(2) + ')');
+  t.ok(sc.every((s) => { const it = def.generate(PX.rng(s.seed), s.params); return it.scene && def.validate(it) === true; }), 'they are valid board items');
+  t.ok(ori.filter((s) => s.kind !== 'target').every((s) => s.params.variant === 'map'), 'warm-up, easy, stretch and last items stay maps');
+  t.eq(B.dose(on).layers.look.items, sc.length, 'the dose counts them (from their rows\' settings)');
+  const ev = E.events.list(on, { kind: 'assign' }).filter((e) => e.exId === 'orient' && e.data.layer === 'look');
+  t.ok(ev.length === 1 && ev[0].data.arm === 'on' && ev[0].data.unit === 'own' && ev[0].data.period === 1, 'the first period\'s assign event names the look layer, its arm and its own coin');
+  const sOff = play(PX, off, 'train', { now: T0, pin: 'orient', minutes: 40 }, 160);
+  t.eq(sOff.steps.filter((s) => s.params.variant === 'scene').length, 0, 'arm off: never a board item');
+  t.eq(B.dose(off).layers.look.items, 0, 'and the dose counts none');
+  // Path keeps its stage: board items inside the stage's band
+  const sp = play(PX, onP, 'path', { now: T0, exId: 'orient' }, 40);
+  const spSc = sp.steps.filter((s) => s.params.variant === 'scene');
+  t.ok(spSc.length >= 1 && spSc.every((s) => s.layer === 'look' && s.kind === 'target'), `Path with the arm on: board items among its targets (${spSc.length} of ${sp.steps.length})`);
+  const stageOf = (s) => sp.steps.filter((x) => x.pathStage === s.pathStage && x.params.variant === 'map' && x.kind === 'target').map((x) => x.b);
+  t.ok(spSc.every((s) => { const bs = stageOf(s); return !bs.length || (s.b >= Math.min(...bs) - 0.5 && s.b <= Math.max(...bs) + 0.5); }), 'their difficulty sits with the stage\'s own items');
+  // never outside Train and Path
+  const o = { filter: null }, hookIn = (mode) => { o.filter = null; const r = B._.pickHook({ mode, id: 'x', pos: 0, lastAt: T0 }, on, def, o, { kind: 'target', now: T0 }); return r === null && o.filter === null; };
+  t.ok(['daily', 'climb', 'check', 'free', 'speed', 'threshold', 'probe'].every(hookIn), 'the hook does nothing in the Daily, the Climb, the Check, Free play, Speed, Threshold or check-task practice');
+  const sf = play(PX, on, 'free', { now: T0 + 2 * DAY, exId: 'orient', variant: 'map' }, 20);
+  t.ok(sf.steps.length >= 10 && sf.steps.every((s) => s.params.variant === 'map'), 'Free play\'s own pick (the map) stays the map with the arm on');
+  let dailyScene = 0, dailyOri = 0;
+  for (let d = 0; d < 60; d++) {
+    E.daily.items(PX.util.addDays('2026-11-27', d)).forEach((x) => { if (x.exId === 'orient') { dailyOri++; if (x.params.variant !== 'map') dailyScene++; } });
+  }
+  t.ok(dailyOri > 20 && dailyScene === 0, `the Daily deals Orient as maps only (${dailyOri} items on 60 dates)`);
+  let climbOri = 0, climbScene = 0;
+  for (let w = 0; w < 6; w++) for (const a of ['A', 'B', 'C']) for (let r = 1; r <= 20; r++) {
+    const x = E.climb.item(PX.util.addDays('2026-11-30', 7 * w), a, r, 0);
+    if (x && x.exId === 'orient') { climbOri++; if (x.params.variant !== 'map') climbScene++; }
+  }
+  t.ok(climbOri > 5 && climbScene === 0, `the Climb deals Orient as maps only (${climbOri} rungs)`);
+  // out of the bet trials every hosted layer runs, the look too
+  const out = newRecord(PX, T0 + 999);
+  out.settings.betTrials = false;
+  t.eq([B.arm(out, 'orient', 'look', T0), B.active(out, 'orient', 'look', T0)], [null, true], 'out of the trials: no arm, and the board comes with Orient every time');
 }

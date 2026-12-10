@@ -11,7 +11,10 @@
      of(def) / exercises(bet) / byExercise() / formats()   lookups (the export header's tables)
 
    The add-on layers (note T1 §4): comparison rounds ('compare'), bridge sets ('bridge'), draw-the-answer
-   variants ('produce') and detailed calibration feedback ('calib'). An exercise hosts a layer when its
+   variants ('produce'), detailed calibration feedback ('calib') and, since v1.3, another look at the same task
+   ('look': a variant kept out of trainVariants that the exercise's layer content names, Orient's 3D board; a
+   share of its target items in Train and Path come in that variant while the arm is on, so the pooled exports
+   can test the look's effect, View Match's above all: note docs/research/v1.3/R3-orient-3d.md §6.1). An exercise hosts a layer when its
    definition says so (`def.layers`, CONTRACT S) and its content is registered (register(exId, content)
    from js/ex/<id>/layers.js). A within-player crossover switches each layer on or off per unit for
    periods of at least 28 days and 8 Train or Path sessions (the later of the two), so the pooled exports
@@ -24,7 +27,7 @@
                              player left the bet trials (every hosted layer then runs: active() is true)
      active(rec, exId, layer, now) → bool                 the layer runs for this exercise now
      due(rec, plan, exId, now, ctx) → { kind: 'compare' | 'bridge', principle, stage, set } | null
-     Hooks: pick (order 30: the produce variant's share and the calib-detail layer → step.layer);
+     Hooks: pick (order 30: the produce variant's share, the calib-detail layer and the look's share → step.layer);
             finish (order 30: periods, assign events).
    Recording (callers save the record): compared(rec, plan, info, now), bridged(rec, plan, info, now),
    offscreen(rec, exId, challenge, did, now), expect(rec, bet, rating, when, now), join(rec, on, now).
@@ -114,6 +117,7 @@
     periodDays: 28, periodSessions: 8,       // a crossover period: the later of 4 weeks and 8 sessions (note T1 §5.3)
     modes: ['train', 'path'],                 // where the layers run and whose sessions count
     produceShare: 0.25,                       // the share of target items drawn in a produce variant
+    lookShare: 0.3,                           // v1.3: the share of target items drawn in a look variant (Train and Path)
     compare: {
       perSession: 2, firstAfter: 10,          // at most two rounds a session; the first after the exercise's first block
       spacing: [3, 7, 14], recheck: 30,       // days to the next round of a principle; a retired principle's recheck
@@ -126,8 +130,9 @@
 
   /* ---------- layer content (js/ex/<id>/layers.js) ---------- */
 
-  var LAYER_IDS = ['compare', 'bridge', 'produce', 'calib'];
-  var ROW_LAYER = { compare: 'compare-apply', produce: 'produce', calib: 'calib-detail', bridge: 'bridge' };
+  var LAYER_IDS = ['compare', 'bridge', 'produce', 'calib', 'look'];
+  // (a look item's step carries layer 'look'; its row carries '' until the row codes know it: its variant names it)
+  var ROW_LAYER = { compare: 'compare-apply', produce: 'produce', calib: 'calib-detail', bridge: 'bridge', look: 'look' };
   var CONTENT = Object.create(null);
   // register(exId, { compare: { principles, statements, … }, bridge: { sets … }, offscreen: {…} })
   function register(exId, content) {
@@ -137,9 +142,17 @@
     return content;
   }
   function content(exId) { return typeof exId === 'string' && CONTENT[exId] ? CONTENT[exId] : null; }
-  // Does the exercise host the layer: its definition declares it and (compare, bridge) its content exists.
+  // v1.3: the variant a look host deals (its content's look.variant: one of its variants, out of its trainVariants), or null.
+  function lookOf(def) {
+    var d = typeof def === 'string' ? defOf(def) : def, c = d ? content(d.id) : null, v = c && isObj(c.look) ? c.look.variant : null;
+    if (!d || d.role !== 'train' || typeof v !== 'string' || !isArray(d.variants) || d.variants.indexOf(v) < 0) return null;
+    return isArray(d.trainVariants) && d.trainVariants.indexOf(v) >= 0 ? null : v;
+  }
+  // Does the exercise host the layer: its definition declares it and (compare, bridge) its content exists;
+  // a look: its content names the variant (lookOf).
   function hosts(def, layer) {
     var d = typeof def === 'string' ? defOf(def) : def, L = d && isObj(d.layers) ? d.layers : null;
+    if (layer === 'look') return lookOf(d) !== null;
     if (!L || d.role !== 'train') return false;
     var c = content(d.id);
     if (layer === 'compare') return isArray(L.compare) && L.compare.length > 0 && !!(c && c.compare);
@@ -155,7 +168,7 @@
   var STRANDS = ['turn', 'fold-back', 'cut-back', 'net-back', 'view-from', 'where-am-I'];
   var STRAND_OF = { rotate: 0, spin: 0, fold: 1, slice: 2, nets: 3, views: 4, orient: 5, reckon: 5, homing: 5 };
   // Each layer's strand units, in the order of the simulation (its shuffle depends on the order).
-  var UNITS = { compare: [0, 1, 2, 3, 4, 5], bridge: [0, 1, 2, 3, 4, 5], produce: [4, 1, 2], calib: [5] };
+  var UNITS = { compare: [0, 1, 2, 3, 4, 5], bridge: [0, 1, 2, 3, 4, 5], produce: [4, 1, 2], calib: [5], look: [] }; // look: a coin per host
 
   // The draw of the simulation: a seeded shuffle of the units; the first half (⌈n/2⌉ or ⌊n/2⌋ by the draw)
   // is on in the first period of the cycle. Cycle 0 is exactly measure-cross.mjs's assign(); later cycles
@@ -613,11 +626,18 @@
 
   // pick (order 30): the calibration detail on every item of a calib host while it is on; a share of a
   // produce host's target items in its draw-the-answer variant, in place of the run's own variant (Train
-  // only: Path keeps its stage filter).
-  // The draw uses its own stream (E.select.rng), so the plan's other choices are never shifted.
+  // only: Path keeps its stage filter); v1.3, a share of a look host's target items in its look variant in Train
+  // (in place of the run's variant) and in Path (inside the stage's band, where the variant has items there).
+  // The draws use their own streams (E.select.rng), so the plan's other choices are never shifted.
   function pickHook(plan, rec, def, o, ctx) {
-    if (!inModes(plan) || !def || !isObj(def.layers)) return null;
-    var now = ctx && isNum(ctx.now) ? ctx.now : plan.lastAt, extra = null;
+    if (!inModes(plan) || !def) return null;
+    var now = ctx && isNum(ctx.now) ? ctx.now : plan.lastAt, extra = null, lv = ctx && ctx.kind === 'target' ? lookOf(def) : null;
+    if (lv && active(rec, def.id, 'look', now) && E.select.rng(rec, 'bets:look:' + plan.id + ':' + plan.pos).chance(cfg().lookShare)) {
+      var stage = plan.mode === 'path' && typeof ctx.runFilter === 'function' ? ctx.runFilter : null;
+      var inLook = function (c) { return c.params.variant === lv && (!stage || stage(c)); };
+      if (!stage || E.model.pool(def).some(inLook)) { o.filter = inLook; return { layer: ROW_LAYER.look }; }
+    }
+    if (!isObj(def.layers)) return null;
     if (hosts(def, 'calib') && active(rec, def.id, 'calib', now)) extra = { layer: ROW_LAYER.calib };
     if (plan.mode === 'train' && ctx && ctx.kind === 'target' && hosts(def, 'produce') && active(rec, def.id, 'produce', now)) {
       var r = E.select.rng(rec, 'bets:produce:' + plan.id + ':' + plan.pos);
@@ -657,11 +677,17 @@
       var t = isObj(s) && isNum(s.start) ? Math.floor(s.start / 1000) : null;
       if (t !== null && t0 !== null && t < t0) t0 = t; // a session starts before its first answer
     });
-    var weeks = {}, bets = {}, layers = { compare: { rounds: 0, right: 0, apply: 0 }, bridge: { sets: 0, items: 0 }, produce: { items: 0 }, calib: { items: 0 }, offscreen: { seen: 0, did: 0 } };
+    var weeks = {}, bets = {}, layers = { compare: { rounds: 0, right: 0, apply: 0 }, bridge: { sets: 0, items: 0 }, produce: { items: 0 }, calib: { items: 0 }, look: { items: 0 }, offscreen: { seen: 0, did: 0 } };
+    var looks = {}; // v1.3: a look host's items of its look variant in Train and Path (named by the row's settings)
+    hostsOf('look').forEach(function (id) { looks[id] = { def: defOf(id), v: lookOf(id) }; });
     var stages = {}, exSessions = {};
     function wk(tSec) { return t0 === null ? 0 : Math.floor((tSec - t0) / (WEEK / 1000)); }
-    E.log.scan(rec, function (r, exId, mode) {
+    E.log.scan(rec, function (r, exId, mode, ver) {
       if (!exId || !hasOwn.call(PRACTICE, mode) || (r[5] !== 0 && r[5] !== 1)) return;
+      if (hasOwn.call(looks, exId) && (mode === 'train' || mode === 'path')) {
+        var lp = E.log.rowParams(looks[exId].def, r, ver);
+        if (lp && lp.variant === looks[exId].v) layers.look.items++;
+      }
       var w = wk(r[0]), W = weeks[w] || (weeks[w] = {}), x = W[exId] || (W[exId] = { n: 0, rated: 0, ms: 0 });
       x.n++;
       if (mode === 'train' || mode === 'path') x.rated++;
@@ -744,6 +770,6 @@
     compared: compared, applied: applied, bridged: bridged, offscreen: offscreen, expect: expect, expectDue: expectDue, join: join,
     calibPush: calibPush, calibSummary: calibSummary, dose: dose,
     _: { drawUnits: drawUnits, drawOwn: drawOwn, unitOf: unitOf, seedOf: seedOf, armAt: armAt, advance: advance, check: check, merge: merge,
-      sessionsSince: sessionsSince, assignEvents: assignEvents, pickHook: pickHook, planUse: planUse, UNITS: UNITS, STRAND_OF: STRAND_OF },
+      sessionsSince: sessionsSince, assignEvents: assignEvents, pickHook: pickHook, planUse: planUse, UNITS: UNITS, STRAND_OF: STRAND_OF, lookOf: lookOf },
   };
 })(window.PX);
