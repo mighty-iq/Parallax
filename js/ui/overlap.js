@@ -57,6 +57,9 @@
     // v1.2 (docs/research/v1.2/C1-central-point.md §7): a "central point" subtest of a test the owner
     // has not named; near if its format is as described. No test is named here.
     { id: 'centralpoint', format: 'picking the central point', note: 'picking the point with the least total distance to a set of marked points on a grid is a part of at least one ability test. Practising the format and its rule here will likely raise your score on such a part' + SAY },
+    // v1.3 (docs/research/v1.3/R3-new-exercises.md §2.4): naming a fragmented picture is the format of closure tests in
+    // ability batteries and of "visual closure" subtests in clinical batteries; no test is named here.
+    { id: 'glimpse', format: 'naming broken pictures', note: 'naming an everyday object from a broken or partly covered drawing is part of some ability tests and of visual-perception tests used in clinics. Practising it here will likely raise your score on such parts, through practice with the format' + SAY },
   ];
   var NEAR_BY = {}, NOTES = {};
   NEAR.forEach(function (x) { NEAR_BY[x.id] = x; NOTES[x.id] = x.note; });
@@ -86,6 +89,7 @@
     { id: 'knots', label: 'Whether a rope forms a knot when pulled', same: ['knots'], related: [] },
     { id: 'central', label: 'Picking the point closest overall to marked points', same: ['centralpoint'], related: [],
       say: 'If your test asks you to pick the point closest overall to a set of marked points, Central Point practises that format. Take the test before you practise it, or pause Central Point in Train.' },
+    { id: 'closure', label: 'Naming objects from broken or incomplete pictures', same: ['glimpse'], related: [] },
     { id: 'analogies', label: 'Word analogies (“A is to B as C is to …”)', same: [], related: [],
       untrained: 'Not trained here. Only the Spatial Check’s word task uses this format, for a few minutes per check and without feedback. ' + ANALOGY_SAY },
     { id: 'matrices', label: 'Figure analogies or matrices', same: [], related: ['rotate', 'spin', 'hidden'],

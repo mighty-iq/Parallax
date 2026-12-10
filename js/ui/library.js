@@ -55,7 +55,7 @@
   var NAME_TAIL = { homing: 'with landmarks', reckon: 'no landmarks', steer: 'to a flag' };
   // A tag for exercises new in this version, shown until the player has rated answers on it (the
   // Library lists them by code, so a new one can sit away from where a player looks).
-  var NEW_IN = { centralpoint: '1.2' };
+  var NEW_IN = { centralpoint: '1.2', glimpse: '1.3' };
   // Notes under an experimental exercise's lead (B3's wording for Homing and Reckon).
   var EXPERIMENTAL = {
     // the middle sentence follows the per-cell tables in tests/node/{homing,reckon}.test.mjs: turns alone are right
@@ -169,6 +169,12 @@
     'views.cubes': function (v) { return v + ' cubes'; }, // the starter level's value is a range ('3–4')
     // Central Point (EX-20): right within a share of the best total distance
     'centralpoint.band': function (v) { return 'right within ' + v + ' % of the best total'; },
+    // Glimpse (EX-22, v1.3): the share of the outline kept, the glimpse, stray lines, turn and names
+    'glimpse.kept': function (v) { return v + ' % of the outline kept'; },
+    'glimpse.glimpse': function (v) { return v === 'until you answer' ? 'the picture stays until you answer' : 'the picture shows for ' + v; },
+    'glimpse.clutter': function (v) { return v === 'none' ? 'no stray lines' : v + ' stray lines'; },
+    'glimpse.turn': function (v) { return v === 'upright' ? 'upright' : 'turned ' + v; },
+    'glimpse.options': function (v) { return 'names of ' + v; },
     'homing.route': function (v) { return String(v).replace(', ', ' with '); }, // '3 legs with small turns (30–60°)': no comma inside a list
     'homing.landmarks': function (v) { return v === 'none' ? 'no landmarks' : v === 'one' ? 'one landmark' : v + ' landmarks'; },
     'reckon.route': function (v) { return String(v).replace(', ', ' with '); },
