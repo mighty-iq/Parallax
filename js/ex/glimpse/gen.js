@@ -12,13 +12,13 @@
    test's pictures, cut-up-object format, inkblot-style partial drawings, faces or names are used (js/ui/overlap.js
    has the overlap note).
 
-   The icon set (the first section below): 40 objects in 10 groups of four look-alikes (vessels, tall containers,
-   tools, cutlery, round things, vehicles, animals, buildings, furniture, round tops on a stick). Each drawing reads a
+   The icon set (the first section below): 40 objects in 10 drawing families of four look-alikes (vessels, tall
+   containers, tools, cutlery, round things, vehicles, animals, buildings, furniture, round tops on a stick). Each drawing reads a
    stored vector of 16 numbers (item.u) through a Reader, so proportions, part shapes and optional parts vary by seed
    (the player never sees the same picture twice: learning stays with trained pictures unless exemplars vary,
    R3 §2.3), and the validator redraws the exact exemplar. Paths are tagged with parts; `tell` names the parts that
-   tell an object from its group (always drawn; show me rings them). A group's other three names are each object's
-   plausible wrong names.
+   tell an object from its look-alikes (always drawn; show me rings them). Its family's other three names and its
+   set's (below) are each object's plausible wrong names.
 
    Item. The drawing is scaled so its longer side is 200 units, mirrored (half the time) and turned (the `turn`
    dim), centred on a 320-unit plate. Its outline, resampled every 2 units, is cut into fragments by an on/off
@@ -27,8 +27,11 @@
    kept level every telling part keeps at least TELLMIN of its length (none at the top two levels, R3 §2.5). Stray
    lines (the `clutter` dim) are fragments cut the same way from three other objects (none of them an option, at the
    same kept share and turn level, so they share the curvature and length of the object's own fragments), moved to
-   random places at least 9 units from the object's fragments. Names: four groups' members at the `options` level 0
-   (one each from the key's group and three others), the key's whole group at level 1; the key's place is shuffled.
+   random places at least 9 units from the object's fragments. Names: at the `options` level 1 (similar shapes) the
+   key's whole set, one of ten fixed sets of four objects whose ink has similar overall statistics (SETS: the partition
+   of the forty with the smallest spread of their mean lib.features, so the overall look of the ink names the object
+   as little as four different objects allow); at level 0 (different shapes) one name from each of four drawing
+   families; the key's place is shuffled.
    The key's category is the seed's first draw (lib.catOfSeed). No session guard: a category may come back (never the
    same picture), because a guard that kept each category to one appearance per session would let a player rule out
    every name already answered (DECISIONS).
@@ -40,7 +43,7 @@
    outline or more) lies within 4 units of a fragment, and no stretch of it longer than 120 units plus one mean gap goes
    unseen. The first condition asks that the fragments lie on the reading; the others that the reading predicts ink
    where ink is (a fork's tines are near every point of a spoon's bowl but leave most of their own lines unseen).
-   Readings of an object's own bank fit 87–92 % of the time, look-alikes' 1–4 %, other groups' none (P3-G.md). An item
+   Readings of an object's own bank fit 87–92 % of the time, look-alikes' 1–4 %, other families' none (P3-G.md). An item
    is kept only when no reading as any distractor fits, so the visible fragments tell the options apart for an ideal
    observer that knows every category. It cannot prove that people recognise the object: every trial logs the
    category (score's value2, the index in lib.CATS), so pooled exports can refit category offsets and retire objects
@@ -60,23 +63,25 @@
    Difficulty: additive [DJ: designer's judgement, to be refitted from pooled exports]: kept 0.55 per level (the
    classic completeness axis: Gollin's incomplete figures, Snodgrass's fragmented pictures), glimpse 0, 0.3, 0.65, 1.1,
    1.6 (untimed, then masked exposures of 3, 1.5, 0.8 and 0.5 s: never under 0.5 s, so a dropped frame on a phone never
-   decides an item, rule 7), stray lines 0.5 per level, turn 0.25 per level, look-alike names 0.6. Base −2.2: a
+   decides an item, rule 7), stray lines 0.5 per level, turn 0.25 per level, similar-shape names 0.6. Base −2.2: a
    beginner (θ = 0) names the easiest items right about 90 % of the time with the 1-in-4 guessing rate. The untimed
    glimpse level is the starter band.
 
-   Shortcut neutrality (rule 5). Each name is shown as the key exactly as often as a quarter of its showings (a uniform
-   key, look-alike sets are whole groups, other-group names one per group), so name frequency, recency and base rates
-   carry nothing; the key's position is shuffled. Cheap features of the plate (lib.features: aspect, ink, stroke count,
-   ink centroid, hull share, orientation, turning) and single-feature solvers (lib.solvers) are bounded in
-   tests/node/glimpse.test.mjs. All geometry uses + − × ÷, Math.sqrt and the sine below, so items are the same in every
+   Shortcut neutrality (rule 5). Each name is the key on a quarter of its showings (a uniform key; similar-shape names
+   are whole sets, different-shape names one per family), so name frequency, recency and base rates carry nothing; the
+   key's position is shuffled. The overall statistics of the ink (lib.features: aspect, ink, stroke count, ink
+   centroid, hull share, stroke directions, curvature) and the single-feature solvers (lib.solvers) are measured in
+   tests/node/glimpse.test.mjs per level; at the similar-shapes level the sets keep them as low as the drawings allow,
+   and what is left (the directions and curvature of the pieces themselves) is reported there (docs/dev/progress/
+   P3-G.md). All geometry uses + − × ÷, Math.sqrt and the sine below, so items are the same in every
    engine. */
 (function (PX) {
   'use strict';
 
   /* ================================================================== the icon set
-     Forty everyday objects in ten groups of four look-alikes, each drawn by Parallax from a stored
+     Forty everyday objects in ten families of four look-alikes, each drawn by Parallax from a stored
      parameter vector (no copied icon, font or clip art). A drawing is a list of polylines in its own
-     box (y down), each tagged with a part; `tell` names the parts that tell it from its group (always
+     box (y down), each tagged with a part; `tell` names the parts that tell it from its family (always
      drawn), `tellText` says them in words. Every random choice of a drawing reads the vector through a
      Reader, so the validator redraws the same exemplar from item.u. Deterministic: + − × ÷ only, the
      sine and cosine below included. */
@@ -460,7 +465,8 @@
     { id: 'car', name: 'car', a: 'a', tell: ['cabin', 'wheels'], tellText: 'the low cabin with windows over two wheels',
       draw: function (r, p) {
         var L = r.f(78, 96), bh = r.f(10, 15), ch = r.f(13, 19), cf = r.f(0.38, 0.54), co = r.f(0.18, 0.3), wr = r.f(7.5, 10.5), sF = r.f(6, 12), sR = r.f(4, 10), wf = r.f(0.16, 0.24), win2 = r.b(0.6), light = r.b(0.5);
-        var x0 = 50 - L / 2, x1 = 50 + L / 2, yg = 80, yb = yg - wr, yt = yb - bh, yr = yt - ch, w1 = x0 + L * wf, w2 = x1 - L * wf, xc0 = x0 + L * co, xc1 = xc0 + L * cf;
+        if (bh < wr + 5) bh = wr + 5; // the arches stay under the bonnet's line
+        var x0 = 50 - L / 2, x1 = 50 + L / 2, yg = 80, yb = yg - wr, yt = yb - bh, yr = yt - ch, wo = Math.max(L * wf, wr + 7), w1 = x0 + wo, w2 = x1 - wo, xc0 = x0 + L * co, xc1 = xc0 + L * cf;
         p.part('body').M(xc0, yt).L(x0 + 5, yt).Q(x0, yt, x0, yt + 5).L(x0, yb - 2).Q(x0, yb, x0 + 2, yb).arches(x0 + 2, x1 - 2, yb, [w1, w2], wr + 2).Q(x1, yb, x1, yb - 3).L(x1, yt + 5).Q(x1, yt, x1 - 6, yt).L(xc1, yt).end();
         p.part('cabin').M(xc0, yt).L(xc0 + sR, yr).L(xc1 - sF, yr).L(xc1, yt).end();
         p.part('windows');
@@ -545,7 +551,8 @@
     { id: 'snail', name: 'snail', a: 'a', tell: ['shell'], tellText: 'the spiral shell on its back',
       draw: function (r, p) {
         var SR = r.f(18, 25), turns = r.f(1.6, 2.4), BLen = r.f(56, 72), BHt = r.f(7, 11), headH = r.f(8, 14), AL = r.f(8, 14), rot0 = r.f(0, 360);
-        var yb = 80, sx = 44, sy = yb - BHt - SR * 0.85, fx = sx + BLen * 0.52, hx = fx - 4, hy = yb - BHt - headH;
+        // the shell sits on the back with a small gap and the head stays clear of it, so no line runs along another
+        var yb = 80, sx = 44, sy = yb - BHt - SR - 2.5, fx = sx + Math.max(BLen * 0.52, SR + 18), hx = fx - 4, hy = yb - BHt - headH;
         p.part('body').M(sx - BLen * 0.48, yb).L(fx, yb).Q(fx + 6, yb, fx + 5, yb - headH * 0.6).Q(fx + 4, hy, hx, hy).Q(fx - 12, hy + headH * 0.3, fx - 14, yb - BHt).L(sx - BLen * 0.3, yb - BHt * 0.6).Q(sx - BLen * 0.48, yb - 1, sx - BLen * 0.48, yb).Z();
         p.part('shell').circle(sx, sy, SR);
         var steps = Math.round(turns * 24);
@@ -630,15 +637,17 @@
       } },
     { id: 'windmill', name: 'windmill', a: 'a', tell: ['blades'], tellText: 'the four sails on the hub',
       draw: function (r, p) {
-        var BW = r.f(26, 36), TW = r.f(14, 20), TH = r.f(40, 54), BL = r.f(30, 42), bw = r.f(7, 11), ang = r.f(10, 45), lat = r.b(0.5), door = r.b(0.6);
-        var yb = 95, yt = yb - TH, hx = 50, hy = yt - 3;
+        // the cap is a dome centred on the hub, so the sails cross it square; the sails keep 11° or more from the
+        // tower's sides (no line runs along another)
+        var BW = r.f(26, 36), TW = r.f(14, 20), TH = r.f(40, 54), BL = r.f(30, 42), bw = r.f(7, 11), ang = r.f(27, 45), lat = r.b(0.5), door = r.b(0.6);
+        var yb = 95, yt = yb - TH, hx = 50, hy = yt;
         p.part('tower').M(50 - BW / 2, yb).L(50 - TW / 2, yt).L(50 + TW / 2, yt).L(50 + BW / 2, yb).Z();
-        p.part('cap').M(50 - TW / 2 - 2, yt).L(50, yt - 9).L(50 + TW / 2 + 2, yt).end();
+        p.part('cap').arc(hx, hy, TW / 2 + 5, TW / 2 + 5, 180, 360);
         if (door) p.part('door').M(50 - 4, yb).L(50 - 4, yb - 7).Q(50, yb - 12, 50 + 4, yb - 7).L(50 + 4, yb).end();
         p.part('blades').circle(hx, hy, 3);
         for (var i = 0; i < 4; i++) {
           var a = ang + i * 90, c = cosD(a), s = sinD(a), nx = -s, ny = c, ax = hx + c * 4, ay = hy + s * 4, bx = hx + c * BL, by = hy + s * BL;
-          p.M(ax, ay).L(bx, by).L(bx + nx * bw, by + ny * bw).L(ax + c * 6 + nx * bw * 0.6, ay + s * 6 + ny * bw * 0.6).Z();
+          p.M(ax, ay).L(bx, by).L(bx + nx * bw, by + ny * bw).L(ax + c * 4 + nx * bw * 0.6, ay + s * 4 + ny * bw * 0.6).Z();
           if (lat) for (var k = 1; k <= 2; k++) { var f = 0.35 + 0.3 * k, mx = hx + c * BL * f, my = hy + s * BL * f; p.line(mx, my, mx + nx * bw * (0.6 + 0.4 * f), my + ny * bw * (0.6 + 0.4 * f)); }
         }
       } },
@@ -759,14 +768,26 @@
   ICON_DEFS.forEach(function (d, i) { BY_ID[d.id] = i; });
   function groupOf(ci) { return Math.floor(ci / 4); }
   function groupIds(g) { return [4 * g, 4 * g + 1, 4 * g + 2, 4 * g + 3]; }
+  // The similar-shapes sets: ten sets of four whose plates look alike to cheap statistics of the ink (lib.features),
+  // not to the eye: the partition with the smallest spread of the objects' mean features, measured on 4,000 plates
+  // (docs/dev/progress/P3-G.md). Look-alikes to the eye (one drawing family) are told apart by the observer; the
+  // sets stop the overall statistics of the ink from naming the object (rule 5).
+  var SETS = [['cup', 'lamp', 'chair', 'bed'], ['jug', 'kettle', 'table', 'lollipop'], ['bucket', 'clock', 'sun', 'house'],
+    ['bottle', 'vase', 'hammer', 'axe'], ['candle', 'ladle', 'tent', 'bulb'], ['saw', 'car', 'truck', 'castle'],
+    ['shovel', 'fish', 'bird', 'icecream'], ['spoon', 'fork', 'knife', 'balloon'], ['flower', 'snail', 'turtle', 'sofa'],
+    ['wheel', 'bus', 'tractor', 'windmill']];
+  var SET_OF = [];
+  SETS.forEach(function (st, g) { st.forEach(function (id) { SET_OF[BY_ID[id]] = g; }); });
+  function setOf(ci) { return SET_OF[ci]; }
+  function setIds(g) { return SETS[g].map(function (id) { return BY_ID[id]; }); }
 
   var PLATE = 320, CTR = 160, SIDE = 200, STROKE = 3.5, HALF = STROKE / 2;
-  var STEP = 2, FRAG = 18, MINFRAG = 6;
+  var STEP = 2, FRAG = 18, MINFRAG = 6, MINARC = 8; // a fragment is at least MINARC of arc (at least MINFRAG measured, corners cut)
   var KEPT = [70, 55, 42, 32, 24];
   var GLIMPSE = ['until you answer', '3 s', '1.5 s', '0.8 s', '0.5 s'], GLIMPSE_MS = [0, 3000, 1500, 800, 500];
   var CLUTTER = ['none', 'some', 'many'], CLUTTER_SHARE = [0, 0.45, 0.9], CLUTTER_MIN = [0, 4, 8];
   var TURN = ['upright', 'up to 30°', 'up to 90°'], TURN_RANGE = [[0, 0], [10, 30], [30, 90]];
-  var OPTIONS = ['different objects', 'look-alikes'];
+  var OPTIONS = ['different shapes', 'similar shapes'];
   var TELLMIN = [0.45, 0.35, 0.25, 0, 0];   // share of each telling part kept, by kept level (none at the top two)
   var KEPT_TOL = 0.02, KEPT_VTOL = 0.035;   // the kept share: generator's tolerance, validator's (its measure is approximate)
   var CLEAR = 9;                            // stray lines keep this far from the object's fragments
@@ -835,14 +856,14 @@
         var d = (on ? mOn : mOff) * (0.5 + rng.next());
         if (first) { d *= rng.next(); first = false; }
         var e = Math.min(len, t + d);
-        if (on && e - t >= MINFRAG) out.push([i, t, e]);
+        if (on && e - t >= MINARC) out.push([i, t, e]);
         t = e;
         on = !on;
       }
     }
     return out;
   }
-  // Moves fragment ends (within their path, at least MINFRAG long, 3 apart) until the kept share is within
+  // Moves fragment ends (within their path, at least MINARC long, 3 apart) until the kept share is within
   // 0.4 % of the outline of k. Null when there is nothing to adjust.
   function adjust(rng, rs, ds, k) {
     if (!ds.length) return null;
@@ -854,8 +875,8 @@
       i = rng.int(0, ds.length - 1);
       var d = ds[i], len = rs[d[0]].len, prev = i > 0 && ds[i - 1][0] === d[0] ? ds[i - 1] : null, next = i < ds.length - 1 && ds[i + 1][0] === d[0] ? ds[i + 1] : null;
       var step = Math.max(-3, Math.min(3, want - on)), a = d[1], b = d[2];
-      if (rng.chance(0.5)) b = step > 0 ? Math.min(b + step, next ? next[1] - 3 : len) : Math.max(a + MINFRAG, b + step);
-      else a = step > 0 ? Math.max(a - step, prev ? prev[2] + 3 : 0) : Math.min(b - MINFRAG, a - step);
+      if (rng.chance(0.5)) b = step > 0 ? Math.min(b + step, next ? next[1] - 3 : len) : Math.max(a + MINARC, b + step);
+      else a = step > 0 ? Math.max(a - step, prev ? prev[2] + 3 : 0) : Math.min(b - MINARC, a - step);
       on += (b - a) - (d[2] - d[1]);
       d[1] = a;
       d[2] = b;
@@ -1058,11 +1079,13 @@
 
   /* ---------- options, pose, stray lines ---------- */
 
+  // Similar shapes: the key's set. Different shapes: one name from each of four drawing families (the key's and three
+  // others), so no look-alike to the eye is among them.
   function optionsFor(rng, P, ci) {
-    var ids, g = groupOf(ci);
-    if (P.options === 1) ids = groupIds(g);
+    var ids;
+    if (P.options === 1) ids = setIds(setOf(ci));
     else {
-      var others = [];
+      var g = groupOf(ci), others = [];
       for (var x = 0; x < NGROUP; x++) if (x !== g) others.push(x);
       ids = [ci].concat(rng.shuffle(others).slice(0, 3).map(function (o) { return 4 * o + rng.int(0, 3); }));
     }
@@ -1235,9 +1258,9 @@
     if (oi.some(function (x) { return !isInt(x); })) return 'a name is not in the icon set';
     if (oi.some(function (x, i) { return oi.indexOf(x) !== i; })) return 'two names are the same';
     if (!isInt(item.key) || item.key < 0 || item.key > 3 || oi[item.key] !== ci) return 'the key is not the object drawn';
-    var gs = oi.map(groupOf);
-    if (P.options === 1 && gs.some(function (g) { return g !== gs[0]; })) return 'look-alike names must come from one group';
-    if (P.options === 0 && gs.some(function (g, i) { return gs.indexOf(g) !== i; })) return 'names of different objects must come from four groups';
+    var gs = oi.map(setOf), fs = oi.map(groupOf);
+    if (P.options === 1 && gs.some(function (g) { return g !== gs[0]; })) return 'names of similar shapes must come from one set';
+    if (P.options === 0 && fs.some(function (f, i) { return fs.indexOf(f) !== i; })) return 'names of different shapes must come from four drawing families';
     if (item.glimpseMs !== GLIMPSE_MS[P.glimpse]) return 'the glimpse time does not match its level';
     if (!Array.isArray(item.u) || item.u.length !== NU || item.u.some(function (v) { return !isNum(v) || v < 0 || v > 1; })) return 'the drawing parameters are malformed';
     var rg = TURN_RANGE[P.turn], ar = Math.abs(item.rot);
@@ -1249,7 +1272,7 @@
     var def = ICON_DEFS[ci], fine = resample(outlineOf(ci, item.u, item.rot, item.mir), 1), OH = segHash(fine, 8), i, j;
     for (i = 0; i < item.frags.length; i++) {
       var f = item.frags[i];
-      if (flatLen(f) < MINFRAG - 0.3) return 'fragment ' + i + ' is shorter than ' + MINFRAG;
+      if (flatLen(f) < MINFRAG) return 'fragment ' + i + ' is shorter than ' + MINFRAG;
       for (j = 2; j < f.length; j += 2) { var gx = f[j] - f[j - 2], gy = f[j + 1] - f[j - 1]; if (gx * gx + gy * gy > (STEP + 0.3) * (STEP + 0.3)) return 'fragment ' + i + ' jumps'; }
       for (j = 0; j < f.length; j += 2) if (hashDist(OH, f[j], f[j + 1], HALF + 0.5) > HALF) return 'fragment ' + i + ' leaves the outline';
     }
@@ -1400,11 +1423,11 @@
       // Exposure: closure is quick perception; every timed level is masked and lasts at least 0.5 s, so a
       // dropped frame on a phone never decides an item (rule 7) [DJ].
       { key: 'glimpse', label: 'Glimpse', levels: GLIMPSE.slice(), step: 0.4, at: DIFF.glimpse.slice() },
-      // Stray lines cut from other objects: the fragments must be grouped against look-alike strokes [DJ].
+      // Stray lines cut from other objects: the fragments must be grouped against strokes like their own [DJ].
       { key: 'clutter', label: 'Stray lines', levels: CLUTTER.slice(), step: DIFF.clutter },
       // Turned objects are named more slowly [unverified; measured by the log] [DJ].
       { key: 'turn', label: 'Turn', levels: TURN.slice(), step: DIFF.turn },
-      // Names of look-alikes need more of the object than names of different objects [DJ].
+      // Names of objects with similar overall lines need more of the object than names of different ones [DJ].
       { key: 'options', label: 'Names', levels: OPTIONS.slice(), step: DIFF.options },
     ],
     base: DIFF.base,
@@ -1420,6 +1443,7 @@
       Reader: Reader, Pen: Pen, sinD: sinD, cosD: cosD, drawRaw: drawRaw, normalized: normalized, posed: posed, resample: resample,
       outlineOf: outlineOf, outline: outline, bankU: bankU, bankOf: bankOf, bankShape: bankShape, bestFit: bestFit, samplePts: samplePts, fragGrid: fragGrid, seen: seen,
       observe: observe, mask: mask, features: features, typical: typical, solvers: solvers, groupOf: groupOf, groupIds: groupIds,
+      SETS: SETS, setOf: setOf, setIds: setIds,
       nameOf: nameOf, aOf: aOf, catIndex: catIndex, catOfSeed: catOfSeed, fallback: fallbackItem, attempt: attempt, norm: norm,
     }),
   });

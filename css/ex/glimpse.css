@@ -1,0 +1,46 @@
+/* EX-22 Glimpse (js/ex/glimpse/view.js sets css: true). Every rule under .ex-glimpse; tokens from css/base.css with
+   fallbacks. The plate is an SVG of 320 units: strokes are in plate units, so a piece keeps its weight against the
+   object at every size. Colour is never the only cue: the missing outline is dashed, a telling part's ring dashed, a
+   wrong reading dotted with ✗ marks. */
+
+.ex-glimpse .ex-glimpse-stem { width: 100%; }
+.ex-glimpse .ex-glimpse-stage { display: flex; justify-content: center; padding: 0; }
+.ex-glimpse .ex-glimpse-box { width: min(100%, 23rem); }
+.ex-glimpse .ex-glimpse-plate { display: block; width: 100%; height: auto; }
+/* the verdict sits on the plate's lower margin (outside the drawing's box), so nothing moves at reveal */
+.ex-glimpse .ex-glimpse-verdict { position: absolute; left: 0.5rem; bottom: 0.5rem; }
+
+/* the object's pieces, the stray lines and the mask share one stroke: the stray lines must look like pieces */
+.ex-glimpse .ex-glimpse-frags path, .ex-glimpse .ex-glimpse-stray path, .ex-glimpse .ex-glimpse-mask path {
+  fill: none; stroke: var(--ink, #1A1D21); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round;
+}
+/* the whole outline: dashed in the accent where it was missing (reveal, show me); in ink for the Watch's whole object */
+.ex-glimpse .ex-glimpse-full path { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 2.4; stroke-dasharray: 6 5; stroke-linecap: round; stroke-linejoin: round; }
+.ex-glimpse .ex-glimpse-full.is-whole path { stroke: var(--ink, #1A1D21); stroke-width: 3.5; stroke-dasharray: none; }
+.ex-glimpse .ex-glimpse-stem.is-revealed .ex-glimpse-stray path { opacity: 0.35; }
+.ex-glimpse .ex-glimpse-stem.is-strayfade .ex-glimpse-stray path { opacity: 0.12; }
+.ex-glimpse .ex-glimpse-ring { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 2.4; stroke-dasharray: 8 5; }
+.ex-glimpse .ex-glimpse-fit path { fill: none; stroke: var(--wrong, #B33A2F); stroke-width: 2.6; stroke-dasharray: 1.5 5; stroke-linecap: round; }
+.ex-glimpse .ex-glimpse-x { font-size: 19px; font-weight: 700; fill: var(--wrong, #B33A2F); paint-order: stroke; stroke: var(--stim-ground, #F7F8F7); stroke-width: 4px; }
+
+/* the names: veiled (laid out, invisible) while a timed picture shows and in the Watch's first steps */
+.ex-glimpse .px-choices.ex-glimpse-veil .px-choice { visibility: hidden; }
+.ex-glimpse .ex-glimpse-opt { min-height: 2.75rem; }
+
+/* the rules card's pictures (play.js .pl-rule-fig): heavier strokes at 96 px */
+.ex-glimpse.ex-glimpse-rulefig { width: 100%; height: 100%; }
+.ex-glimpse.ex-glimpse-rulefig .ex-glimpse-rule { display: block; width: 100%; height: 100%; }
+.ex-glimpse.ex-glimpse-rulefig .ex-glimpse-frags path, .ex-glimpse.ex-glimpse-rulefig .ex-glimpse-stray path { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 8; stroke-linecap: round; }
+.ex-glimpse .ex-glimpse-rule-box { fill: var(--surface, #FFFFFF); stroke: var(--rule-strong, #7B838A); stroke-width: 3; }
+.ex-glimpse .ex-glimpse-rule-box.is-key { stroke: var(--signal, #0B6A86); stroke-width: 6; }
+.ex-glimpse .ex-glimpse-rule-word { font-size: 30px; font-weight: 600; fill: var(--ink, #1A1D21); }
+
+/* In the player on phones (css/play.css: --pl-avail, --pl-w, --pl-col): the plate takes what the two rows of names
+   (3.5rem each, a gap) and the gap above them leave, at most the item's width. */
+@media (max-width: 719px), (max-height: 500px) {
+  .pl-trial.ex-glimpse .ex-glimpse-box { width: min(var(--pl-w, 100%), calc(var(--pl-avail, 100vh) - 8rem - 2px)); }
+}
+/* held sideways: the plate fills the left column's height, the names sit on the right */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .pl-trial.ex-glimpse .ex-glimpse-box { width: min(var(--pl-col, 50vw), calc(var(--pl-avail, 100vh) - 2px)); }
+}
