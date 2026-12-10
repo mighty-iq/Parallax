@@ -254,3 +254,23 @@ Only items the notes say were not checked, not retrieved or not read are listed.
 | Kotovsky & Gentner (1996), progressive alignment | None given | Order from close to far pairs | Same | v1.2/T1-transfer-portfolio.md  |
 | Uttal & Cohen (2012) | None given | Support for measuring transfer as faster learning of new spatial tasks | Bransford & Schwartz (1999) alone | v1.2/T1-transfer-portfolio.md §5.2  |
 | Lövdén et al. (2010), full text | None given | Recommended design features for training studies | The abstract only | v1.2/T1-transfer-portfolio.md  |
+
+## v1.3 (notes R3a, R3b, R3c; research for part 3, written 2026-12-10 UTC)
+
+Same columns as the v1.2 tables. "Permission prompt not answered" means the fetch tool asked for approval and none came; such pages must not be retried automatically.
+
+### R3a new exercises (closure speed, spatial scanning, imagery)
+
+| Source | Link | What was needed | Assumption used meanwhile | Note |
+|---|---|---|---|---|
+| ETS (1976), Manual for Kit of Factor-Referenced Cognitive Tests | None openly available (ordering page: https://www-stg-pr.pt.ets.org/content/dam/static-resources/Media/Research/pdf/FRCT-KIT-76.pdf) | Formats, item counts, time limits and reliabilities of CS-1 to CS-3 and SS-1 to SS-3 | Test names from the ETS page; descriptions from Lohman (1977), Burton & Fogarty (2003) and the VISFACTOR benchmark | v1.3/R3-new-exercises.md §2.1, §3.1 |
+| Carroll (1993), Human Cognitive Abilities, ch. 8 | None given | Datasets defining CS, SS and IM; Carroll's remarks on each | Burton & Fogarty's report of his IM definition; McGrew's 2014 codebook | v1.3/R3-new-exercises.md §2.1, §4.1 |
+| Schneider & McGrew (2012, 2018), CHC chapters | None given | Full definitions and commentary for CS, SS, IM | McGrew's 2014 codebook (slides) | v1.3/R3-new-exercises.md §2.1, §3.1, §4.1 |
+| Gollin (1960), Perceptual and Motor Skills 11(3), 289–298 | https://doi.org/10.2466/pms.1960.11.3.289 | Training and transfer results across completeness levels | The Wikipedia summary of the Gollin test | v1.3/R3-new-exercises.md §2.3 |
+| Snodgrass & Feenan (1990), JEP: General | None given | Size of the perceptual closure effect; fragmentation levels | The inverted U as reported by Snodgrass & Kinjo (1998) | v1.3/R3-new-exercises.md §2.3 |
+| Chen & Hegdé (2012), Psychological Science 23(11), full text | https://doi.org/10.1177/0956797612445315 | Training amount; transfer numbers for new targets | The abstract's qualitative claims | v1.3/R3-new-exercises.md §2.3 |
+| Furmanski & Engel (2000), Vision Research 40(5); Hussain, Sekuler & Bennett (2011), Psychological Science 22(6) (grouped) | https://doi.org/10.1177/0956797611409591 (Hussain); none given (Furmanski) | Effect sizes; the specificity tests | The abstracts | v1.3/R3-new-exercises.md §2.3 |
+| Brooks (1967) spatial matrix task; Finke, Pinker & Farah (1989) mental synthesis (grouped) | None given | Original procedures for imagery from verbal steps and for mental synthesis | Burton & Fogarty's (2003) task descriptions | v1.3/R3-new-exercises.md §4.4 |
+| Kay et al. (2024), aphantasia and mental rotation | None given | Accuracy, speed and strategies of aphantasic participants | As reported by Suggate, Milton & Tree (2026) | v1.3/R3-new-exercises.md §4.1 |
+| Wikipedia, Kaufman Assessment Battery for Children | https://en.wikipedia.org/wiki/Kaufman_Assessment_Battery_for_Children | KABC-II subtest descriptions | A PMC table (Gestalt Closure, Rover); permission prompt not answered | v1.3/R3-new-exercises.md §2.4, §3.3 |
+| Clinical visual-perception batteries (TVPS, DTVP, MVPT), Wechsler and Porteus mazes, trail-making tasks (grouped) | None given | Exact subtest names and formats, to word the overlap note | General knowledge, marked unverified | v1.3/R3-new-exercises.md §2.4, §3.3 |
