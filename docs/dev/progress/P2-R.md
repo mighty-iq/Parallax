@@ -106,6 +106,21 @@ tests/e2e/fit.py for Reckon and Homing (fit.py itself needed no change: `--sizes
   exercise page; the guide's bets table (calibrate: Reckon, Homing, Central Point, Steer); js/ui/home.js CATALOG
   and js/ui/library.js (requests.md, 21:06 UTC). No app text states the count (About, welcome, tour checked).
 
+### Steer fix round after fresh-player runs g7 and g8 (10 Dec 23:26–23:47 UTC; b8687ff 01952fe 6a619e4)
+1. Try 1 keeps the flag in view while you steer (practice entry `{ params, assist: { flag: true }, tip: 'calibrate' }`,
+   its phase line says so); Try 2 and 3 hide it after a second.
+2. Watch: the turn waits for a tap, so the walk is its own step, captioned with the cue and the flag's distance; the
+   demo's captions sit over the sky (stage class is-skycap); the ground ages at most 0.25 s per demo frame (a tap
+   that ended the walk had left every dot faded).
+3. Near flags: Steer's stage pitch −17°, a vertical field of at least 55° (kit option vfovMin), a flag three quarters
+   as tall with a 0.25 m foot ring (kit option flag): a 2 m flag's ring and an 8 m flag's cloth stay in view.
+4. Show me is one step, so one tap (Done) ends it after an answer; the "Next practice item" tap after it is the
+   player's (requests.md 23:34 UTC: play.js gives practice no direct Next).
+5. A line under Here while it waits for a walk; on sideways phones the pad sits beside Here so it fits 640 × 360.
+Tests: node steer 55/0, reckon 194/0, homing 108/0; harness_steer 40/0 (+ fit and touch 11/0 after the last CSS);
+harness_reckon v13 and demo 28/0; harness_homing 173/0; fit.py steer at 360x640, 390x844, 640x360, 844x390 and
+1366x768 all pass (the line under Here first overflowed 640 × 360 by 39 px, fixed by the sideways row).
+
 ## Commits
 - 75ff8bd Reckon and Homing fit sideways phones from 640 x 360 (item 3)
 - 8a7d17a Reckon version 4: the later rungs in the generator (item 1)
