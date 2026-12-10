@@ -10,7 +10,7 @@
    items stay as they were:
      ring    an open rope through a fixed ring (the link variant's ring): pull both ends: does the rope stay
              caught on the ring?  yesno (key true = caught)
-     (rings, three rings: its generator is below, not registered yet)
+     rings   three rings A, B, C, a chain: which one, cut, lets the other two fall apart?  choice of 3 (key: the ring)
    New variants stay out of trainVariants (the four above), so the Daily's and the Climb's picks are 1.2's.
 
    Model (shared with view.js and the tests through def.lib):
@@ -1086,7 +1086,7 @@
 
   /* ---------- pull: "Pull both ends: does a knot remain?" ---------- */
 
-  var VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring'];
+  var VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring', 'rings'];
   // v1.3: the variants automatic choices use (Train, Path, Today, the Daily, the Climb): 1.2's four, so the seeded
   // games deal 1.2's items (docs/dev/ENGINE.md §24); the newer ones are explicit picks (Free play, the Library)
   var TRAIN_VARIANTS = ['pull', 'untie', 'tie', 'link'];
@@ -1569,6 +1569,10 @@
     { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 },
   ];
   var PAIRS = [[0, 1], [1, 2], [0, 2]];
+  // The second and third rings' walks run beside other strands a little more readily than the rope's (side 0.2, the
+  // default 0.02): about a third faster per legible outline (measured), and legible() still checks every gap.
+  var RINGS_CAP = 6;
+  var RINGS_WALK = { b: function (sp) { return { sep: sp.sep, side: 0.2 }; }, c: function (sp) { return { sep: sp.sep, side: 0.2 }; } };
   // Three rings with twelve crossings rarely fit the open level's 8 × 8 lattice (1 build in 20, measured; 9 × 9 of
   // 34 px: 3 in 20): at that level they use a 10 × 10 lattice of 31 px (20 in 20), which keeps the level's strand gap
   // (≥ 30 px) and the plate's edge margin, with no two crossings on neighbouring lattice points (so ≥ 43 px apart).
@@ -1617,11 +1621,11 @@
     for (var t = 0; t < 30; t++) {
       var st = { vis: new Uint8Array(NN), axis: new Uint8Array(NN), used: new Uint8Array(NN * 2), owner: new Int8Array(NN).fill(-1) };
       var A = ringLoop(rng, L, st);
-      var B = walk(rng, L, st, 1, { open: false, self: 0, inter: P, interBy: { 0: P }, minLen: 8 }, { sep: sp.sep });
+      var B = walk(rng, L, st, 1, { open: false, self: 0, inter: P, interBy: { 0: P }, minLen: 8 }, RINGS_WALK.b(sp));
       if (!B) continue;
       // the third ring, which must cross both of the others P times, is the hard part: tried a few times on one pair
       var C = null;
-      for (var c3 = 0; c3 < 6 && !C; c3++) C = walk(rng, L, st, 2, { open: false, self: 0, inter: 2 * P, interBy: { 0: P, 1: P }, minLen: 8 }, { sep: sp.sep });
+      for (var c3 = 0; c3 < 6 && !C; c3++) C = walk(rng, L, st, 2, { open: false, self: 0, inter: 2 * P, interBy: { 0: P, 1: P }, minLen: 8 }, RINGS_WALK.c(sp));
       if (!C) continue;
       var drawn = [loopPoints(A, sp, L), loopPoints(B, sp, L), loopPoints(C, sp, L)], loops = order.map(function (k) { return drawn[k]; }), over = [];
       for (var i = 0; i < 3 * P; i++) over.push(true);
@@ -1656,10 +1660,12 @@
     }); }); });
     return out;
   }
-  // The cheap facts of three rings drawn with flags `over` (R3 §3.2's shortcut list; the tests bound them): the
-  // over-under changes round each ring, and the rings outside a visible slide-off (a loop of one ring lying on top of
-  // another at both of its crossings, with nothing else inside: only a pair that comes apart can show one, so it
-  // tells the answer without the cut in the mind).
+  // Facts of three rings drawn with flags `over`: the over-under changes round each ring (a cheap count, which the
+  // generator balances and the tests bound), and per ring, the visible slide-offs of the other two (a loop of one
+  // lying on top of the other at both of its crossings, with nothing else inside). Only a pair that comes apart can
+  // show one, so a visible slide-off answers the item without the cut in the mind; it is a move, the skill that show
+  // me teaches, not a cheap count, so it is reported and left in (about 6 items in 10 show one; DECISIONS proposal in
+  // docs/dev/progress/P3-K.md: hiding it behind the third ring made the largest ring the key half the time).
   function ringsFacts(dg, over) {
     var alts = dg.comps.map(function (cp) {
       var a = 0;
@@ -1673,23 +1679,6 @@
     for (var i = 0; i < F.length; i++) if (isR2(F[i], D)) { var c = F[i][0] >> 2; slide[3 - D.cu[c] - D.co[c]]++; }
     return { alts: alts, slide: slide, slides: slide[0] + slide[1] + slide[2] };
   }
-  // Where the key ring stands among the three by its over-under changes: 0 the most, 2 the fewest; rings with as many
-  // changes share their places at random (so a solver that takes the most, or the fewest, with ties split evenly is
-  // right as often as the key holds that place).
-  function altRank(alts, key, rng) {
-    var above = 0, same = 0;
-    for (var i = 0; i < 3; i++) if (i !== key) { if (alts[i] > alts[key]) above++; else if (alts[i] === alts[key]) same++; }
-    return above + (same ? rng.int(0, same) : 0);
-  }
-  // In a two-and-one split of the counts (two rings with as many changes, the third apart), is the key the odd one?
-  // → true, false, or null when the counts are all equal or all different.
-  function altSingle(alts, key) {
-    var o = [0, 1, 2].filter(function (i) { return i !== key; }), e01 = alts[o[0]] === alts[o[1]], k0 = alts[key] === alts[o[0]], k1 = alts[key] === alts[o[1]];
-    if (e01 && k0) return null;
-    if (e01) return true;
-    if (k0 || k1) return false;
-    return null;
-  }
   // The area each ring encloses (its control polygon: the spline's own area differs from it by a small amount for every
   // ring alike), in item order.
   function ringAreas(loops) {
@@ -1699,37 +1688,72 @@
       return Math.abs(a / 2);
     });
   }
+  // How readily a flag set is kept, from where the key ring stands among the three by over-under changes (counted
+  // round each ring): left alone, the key tends to have the most changes, since both of its pairs are linked and so
+  // alternate (TELL_ODDS above does the same for the marked crossings; the weights were set from the measured excess
+  // of each cue over chance, docs/dev/progress/P3-K.md).
+  var RINGS_KEEP = { top: 0.5, topOdd: 0.08, bottomOdd: 0.08 };
+  function keepOdds(alts, key) {
+    var o = [0, 1, 2].filter(function (i) { return i !== key; }), hi = Math.max(alts[o[0]], alts[o[1]]), lo = Math.min(alts[o[0]], alts[o[1]]);
+    if (alts[key] > hi) return hi === lo ? RINGS_KEEP.topOdd : RINGS_KEEP.top;
+    if (alts[key] < lo && hi === lo) return RINGS_KEEP.bottomOdd;
+    return 1;
+  }
   function buildRings(rng, p) {
     var sp = RINGS_SPACING[p.spacing], RR = RINGS_RUNGS[p.rope], cue = rng.fork('rings');
-    // Decided from the seed before any outline: the rings' order (their letters); the key ring's place by size (0 the
-    // largest), so that a large ring, which more easily passes between the other two (and hides their slide-off), is
-    // the key no more often than any ring; its place by over-under changes (0 the most) and, when those counts split
-    // two and one, whether it is the odd one (1 in 3, as any ring would be); and whether a visible slide-off is allowed
-    // (1 in 10). The key is then the ring of this outline at that size place, and the pair of the other two comes apart.
-    var order = cue.shuffle([0, 1, 2]), sizeRank = cue.int(0, 2), rank = cue.int(0, 2), showSlide = cue.next() < 0.1, single = cue.next() < 1 / 3;
+    // Decided from the seed before any outline: the rings' order (their letters) and the key ring's place by size (0
+    // the largest). On each outline the key is the ring at that place, and the pair of the other two comes apart;
+    // after RINGS_CAP outlines without a flag set that is kept, any ring may be the key (a time cap: generation runs
+    // after Next, but a phone should not wait; the tests bound the cues on the items as they come). Left free, the key
+    // would be the largest ring about half the time (measured), since a large ring more easily threads both others.
+    var order = cue.shuffle([0, 1, 2]), sizeRank = cue.int(0, 2);
     for (var s = 0; s < 24; s++) {
       var dg = ringsShadow(rng, sp, RR, order);
       if (!dg) continue;
       if (typeof legible(dg, { gap: sp.gap, open: false }) === 'string') continue;
       var areas = ringAreas(dg.loops), bySize = rng.shuffle([0, 1, 2]).sort(function (u, v) { return areas[v] - areas[u]; });
-      var key = bySize[sizeRank], apart = key === 2 ? 0 : key === 0 ? 1 : 2;   // PAIRS index of the other two rings
-      var sets = rng.shuffle(ringsFlagSets(dg, apart)), tried = 0;
-      for (var a = 0; a < sets.length && tried < 6; a++) {
-        var f = ringsFacts(dg, sets[a]), sg = altSingle(f.alts, key);
-        if ((f.slides && !showSlide) || (sg !== null && sg !== single) || altRank(f.alts, key, rng) !== rank) continue;
-        tried++;
-        var g = withOver(dg, sets[a]), kinds = PAIRS.map(function (q) { return pairKind(g.D, q[0], q[1]); });
+      var keys = s < RINGS_CAP ? [bySize[sizeRank]] : [0, 1, 2], cands = [], W = 0;
+      keys.forEach(function (key) {
+        var apart = key === 2 ? 0 : key === 0 ? 1 : 2;   // PAIRS index of the other two rings
+        ringsFlagSets(dg, apart).forEach(function (over) {
+          var w = keepOdds(ringsFacts(dg, over).alts, key);
+          cands.push({ key: key, apart: apart, over: over, w: w });
+          if (w > W) W = w;
+        });
+      });
+      // the outline is kept with the best keep odds among its flag sets (one that offers only telling sets is passed
+      // over as often as the odds say), then a set is drawn by its odds
+      if (!cands.length || rng.next() >= W) continue;
+      for (var tried = 0; tried < 6 && cands.length; tried++) {
+        var tot = 0, i, r;
+        for (i = 0; i < cands.length; i++) tot += cands[i].w;
+        r = rng.next() * tot;
+        for (i = 0; i < cands.length - 1 && r >= cands[i].w; i++) r -= cands[i].w;
+        var c = cands.splice(i, 1)[0];
+        var g = withOver(dg, c.over), kinds = PAIRS.map(function (q) { return pairKind(g.D, q[0], q[1]); });
         if (kinds.some(function (x) { return !x; })) continue;
-        var ups = kinds.map(function (x, i) { return x.kind === 'U' ? i : -1; }).filter(function (i) { return i >= 0; });
-        if (ups.length !== 1 || ups[0] !== apart) continue;
+        var ups = kinds.map(function (x, j) { return x.kind === 'U' ? j : -1; }).filter(function (j) { return j >= 0; });
+        if (ups.length !== 1 || ups[0] !== c.apart) continue;
         var it = itemBase(p);
-        it.n = 3 * RR.pair; it.pair = RR.pair; it.loops = dg.loops; it.over = sets[a];
+        it.n = 3 * RR.pair; it.pair = RR.pair; it.loops = dg.loops; it.over = c.over;
         it.options = [0, 1, 2];
-        it.key = key;                                  // the ring outside the pair that comes apart
+        it.key = c.key;                                // the ring outside the pair that comes apart
         return it;
       }
     }
     return null;
+  }
+  // The two rings left when ring k is cut: their curves and their own crossings' flags as diagramOf numbers the pair
+  // alone (a crossing keeps the ring that was on top). What show me replays, and what the tests check it against.
+  function ringsCut(item, k) {
+    var keep = [0, 1, 2].filter(function (i) { return i !== k; }), full = diagramOf(curvesOf(item), item.over), top = {};
+    if (typeof full === 'string') return null;
+    var at = function (x) { return Math.round(x.x * 10) + ',' + Math.round(x.y * 10); };   // crossings lie ≥ 36 px apart
+    full.X.forEach(function (x, c) { if (x.a[0] !== x.b[0]) top[at(x)] = item.over[c] ? x.a[0] : x.b[0]; });
+    var curves = keep.map(function (i) { return { pts: item.loops[i], closed: true }; }), X = crossingsOf(curves).list;
+    var over = X.map(function (x) { return top[at(x)] === keep[x.a[0]]; });
+    if (X.some(function (x) { return top[at(x)] === undefined; })) return null;
+    return { curves: curves, over: over, keep: keep };
   }
   function checkRings(item) {
     var p = item.params, RR = RINGS_RUNGS[p.rope], sp = RINGS_SPACING[p.spacing], P = RR.pair;
@@ -2379,6 +2403,89 @@
   }
 
   /* =====================================================================================
+     7. TUBES (v1.3, R3 §3.3, §3.6): a 3D centreline drawn as a tube in SVG, no WebGL. A tube polyline is the
+        show-me frame's polyline { x, y, z, closed }: x and y on the plate, z towards the viewer. The view draws each
+        strand as a shaded tube and, at every crossing of the drawing, the nearer strand's piece again over a casing in
+        the plate's colour, nearest last (the 3D form of the diagram's gap: over and under shown by occlusion, a shape
+        cue, rule 8). polyCrossings reads over and under from z, so the drawing, its checks and show me agree.
+     ===================================================================================== */
+
+  var TUBE_R = 3.25;                              // plate units: the tube's radius (6.5 across, ≥ 5 px: R2 §5.2)
+  var TUBE_GAP = 3 * TUBE_R;                      // the depth a crossing needs between its strands (three radii, R3 §3.3)
+  // A camera { yaw, pitch } in degrees: a turn about the plate's vertical axis (yaw), then a tip about its horizontal
+  // axis (pitch), orthographic and centred on the plate's middle. → [x, y, z] → [x, y, z] on the plate (z: nearer
+  // is larger). Literal sines from Math.sin are fine here: tubes are drawn and checked in one engine, never stored.
+  function camera(cam) {
+    var a = (cam && cam.yaw || 0) * Math.PI / 180, b = (cam && cam.pitch || 0) * Math.PI / 180;
+    var ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), c = PLATE / 2;
+    return function (q) {
+      var x = q[0] - c, y = q[1] - c, z = q[2];
+      var x1 = ca * x + sa * z, z1 = -sa * x + ca * z;          // yaw: about the vertical (y) axis
+      var y2 = cb * y - sb * z1, z2 = sb * y + cb * z1;          // pitch: about the horizontal (x) axis
+      return [x1 + c, y2 + c, z2];
+    };
+  }
+  // A 3D curve { p: [[x, y, z], …], closed } → its tube polyline under camera cam.
+  function project(curve, cam) {
+    var f = camera(cam), P = { x: [], y: [], z: [], closed: !!curve.closed };
+    for (var i = 0; i < curve.p.length; i++) { var q = f(curve.p[i]); P.x.push(q[0]); P.y.push(q[1]); P.z.push(q[2]); }
+    return P;
+  }
+  // The legibility of tubes (R2 §5.2 for projections, R3 §3.3): every crossing at least 35° and with a depth gap of
+  // three radii between its strands; crossings at least CROSS_GAP apart and EDGE_IN inside the plate; no third strand
+  // within two tube widths of a crossing. → { crossings } or a reason. opts.gap: the depth gap (default TUBE_GAP).
+  function tubeLegible(polys, opts) {
+    var pc;
+    try { pc = polyCrossings(polys); } catch (e) { return 'the tubes cannot be drawn: ' + e.message; }
+    var X = pc.list, gap = opts && opts.gap !== undefined ? opts.gap : TUBE_GAP, i, j, k;
+    for (i = 0; i < X.length; i++) {
+      var x = X[i], sn = Math.abs(x.da[0] * x.db[1] - x.da[1] * x.db[0]);
+      if (sn < SIN_MIN) return 'crossing ' + i + ' is too flat (' + (Math.asin(Math.min(1, sn)) * 180 / Math.PI).toFixed(0) + '°)';
+      if (Math.abs(x.za - x.zb) < gap) return 'crossing ' + i + ': the strands are only ' + Math.abs(x.za - x.zb).toFixed(1) + ' apart in depth (it needs ' + gap.toFixed(1) + ')';
+      if (!inside(x.x, x.y, EDGE_IN)) return 'crossing ' + i + ' is too close to the edge';
+      for (j = i + 1; j < X.length; j++) if (Math.hypot(x.x - X[j].x, x.y - X[j].y) < CROSS_GAP - 1e-6) return 'two crossings are ' + Math.hypot(x.x - X[j].x, x.y - X[j].y).toFixed(1) + ' px apart';
+      // a third strand: any point of the tubes within two tube widths of the crossing that is not on its own passages
+      var lim = 4 * TUBE_R;
+      for (k = 0; k < polys.length; k++) {
+        var P = polys[k], m = P.x.length;
+        for (j = 0; j < m; j++) {
+          var dx = P.x[j] - x.x, dy = P.y[j] - x.y;
+          if (dx * dx + dy * dy >= lim * lim) continue;
+          if ((k === x.a[0] && near(P, j, x.a[1], 3 * lim)) || (k === x.b[0] && near(P, j, x.b[1], 3 * lim))) continue;
+          return 'a third strand passes ' + Math.sqrt(dx * dx + dy * dy).toFixed(1) + ' px from crossing ' + i;
+        }
+      }
+    }
+    return { crossings: X.length, D: pc.D };
+  }
+  // Is point j of polyline P within `len` of parameter t along it (the passage's own stretch)?
+  function near(P, j, t, len) {
+    var m = P.x.length, i0 = Math.floor(t), d = 0, k;
+    var step = function (a, b) { return Math.hypot(P.x[b] - P.x[a], P.y[b] - P.y[a]); };
+    if (j === i0 || j === (i0 + 1) % m) return true;
+    for (k = i0; d < len; ) { var n2 = P.closed ? (k + 1) % m : k + 1; if (n2 >= m) break; d += step(k, n2); k = n2; if (k === j) return true; if (k === i0) break; }
+    for (d = 0, k = i0; d < len; ) { var p2 = P.closed ? (k - 1 + m) % m : k - 1; if (p2 < 0) break; d += step(k, p2); k = p2; if (k === j) return true; if (k === i0) break; }
+    return false;
+  }
+  // An item's curves as tubes seen from straight above (the tube look, R3 §3.6): the spline's own samples, each strand
+  // raised (z = +TUBE_LIFT) where it passes over a crossing and lowered where it passes under, with a ramp along the
+  // rope (polyOf's heights, scaled), so the drawing is the diagram's and only the over-under cue changes.
+  var TUBE_LIFT = 2 * TUBE_R;
+  function tubesOf(curves, over) {
+    var dg = diagramOf(curves, over);
+    if (typeof dg === 'string') return null;
+    return curves.map(function (cv, i) {
+      var P = polyOf(cv, over, dg.X, i);
+      P.z = P.z.map(function (z) { return z * TUBE_LIFT; });
+      return P;
+    });
+  }
+  // The same heights at any scale (show me's frames, whose heights are ±1, ±2 …): z × TUBE_LIFT.
+  function tubeFrame(polys) {
+    return polys.map(function (P) { return { x: P.x, y: P.y, z: P.z.map(function (z) { return z * TUBE_LIFT; }), closed: P.closed }; });
+  }
+
+  /* =====================================================================================
      6. THE SHARED MODEL (def.lib): the view draws and animates from it, the tests use it.
      ===================================================================================== */
 
@@ -2405,11 +2512,13 @@
     TRAIN_VARIANTS: TRAIN_VARIANTS, RING_RUNGS: RING_RUNGS, ringShadow: ringShadow, checkRing: checkRing,
     // v1.3: three rings
     RINGS_RUNGS: RINGS_RUNGS, RINGS_SPACING: RINGS_SPACING, PAIRS: PAIRS, sublink: sublink, pairKind: pairKind, pairCounts: pairCounts, ringsShadow: ringsShadow,
-    ringsFlagSets: ringsFlagSets, ringsFacts: ringsFacts, checkRings: checkRings,
+    ringsFlagSets: ringsFlagSets, ringsFacts: ringsFacts, checkRings: checkRings, ringsCut: ringsCut, ringAreas: ringAreas, RINGS_CAP: RINGS_CAP, RINGS_KEEP: RINGS_KEEP, RINGS_WALK: RINGS_WALK,
     // show me
     LIFT: LIFT, polyOf: polyOf, polyCrossings: polyCrossings, replay: replay, morph: morph, morphParts: morphParts, nextMove: nextMove, zRange: zRange,
     levelFree: levelFree, legalMotion: legalMotion, moveResult: moveResult, diagramCode: diagramCode, sameDiagram: sameDiagram,
     curvesOf: curvesOf,
+    // v1.3: tubes (the renderer's model and checks)
+    TUBE_R: TUBE_R, TUBE_GAP: TUBE_GAP, TUBE_LIFT: TUBE_LIFT, camera: camera, project: project, tubeLegible: tubeLegible, tubesOf: tubesOf, tubeFrame: tubeFrame,
   };
   // The item's curves as the validator reads them (ring: the rope, then the ring).
   function curvesOf(item) {
@@ -2505,7 +2614,7 @@
       var ok = typeof response === 'boolean' && response === item.key;
       return { correct: ok, detail: { response: typeof response === 'boolean' ? response : null, key: item.key } };
     }
-    var okC = Number.isInteger(response) && response >= 0 && response < 4 && response === item.key;
+    var okC = Number.isInteger(response) && response >= 0 && response < (item.nOptions || 4) && response === item.key;
     return { correct: okC, detail: { response: Number.isInteger(response) ? response : null, key: item.key } };
   }
 
@@ -2515,7 +2624,7 @@
     id: 'knots', version: 1, code: 'EX-13', name: 'Knots', short: 'Knots',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train',
     bet: 'compare', format: { pull: 'knots:pull-knot-remains', untie: 'knots:switch-to-untie', tie: 'knots:switch-to-tie', link: 'knots:loops-linked', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
-      ring: 'knots:rope-through-ring' }, // v1.3 (P3-K; R3 §4)
+      ring: 'knots:rope-through-ring', rings: 'knots:which-ring-holds' }, // v1.3 (P3-K; R3 §4)
     // Variants answer differently (ARCHITECTURE §6): items carry answer and nOptions.
     answer: 'yesno', answers: ANSWER,
     // Hand-set starting design (R2 §7.2), to be refitted from pooled exports:

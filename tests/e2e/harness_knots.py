@@ -33,6 +33,8 @@ SETS = [
     ('link', 'easy', 'rope:0,spacing:0', 2), ('link', 'hard', 'rope:9,spacing:2', 11),
     # v1.3 (P3-K): the rope through a ring
     ('ring', 'easy', 'rope:0,spacing:0', 3), ('ring', 'hard', 'rope:9,spacing:2', 5),
+    # three rings (lettered A-C; show me cuts the key ring and the other two come apart)
+    ('rings', 'easy', 'rope:0,spacing:0', 4), ('rings', 'hard', 'rope:9,spacing:2', 6),
 ]
 
 # What show me should end on, from the validator's own simplifier (def.lib.replay): for untie and
@@ -41,12 +43,13 @@ END_JS = """() => {
     const it = __harness.item, L = PX.ex.get('knots').lib;
     let over = it.over;
     if (it.tags) { over = it.over.slice(); over[it.tags[it.key]] = !over[it.tags[it.key]]; }
-    const apart = (it.variant === 'link' || it.variant === 'ring') && !it.key;
-    const R = L.replay(L.curvesOf(it), over, { split: apart });
+    const cut = it.variant === 'rings' ? L.ringsCut(it, it.key) : null;
+    const apart = ((it.variant === 'link' || it.variant === 'ring') && !it.key) || !!cut;
+    const R = cut ? L.replay(cut.curves, cut.over, { split: true }) : L.replay(L.curvesOf(it), over, { split: apart });
     const steps = R.steps.map((s) => s.t);
     return { left: R.end.list.length, reached: R.reached, steps: steps, apart: apart,
              lifted: apart && R.reached && R.polys.length === 2,
-             ms: (it.tags ? 1600 : 900) + steps.reduce((a, t) => a + (t === 'R3' ? 1800 : 1400), 0) + 2200 };
+             ms: (it.tags ? 1600 : cut ? 1800 : 900) + steps.reduce((a, t) => a + (t === 'R3' ? 1800 : 1400), 0) + 2200 };
 }"""
 DRAWN_JS = """() => ({ casings: document.querySelectorAll('.ex-knots-stage .ex-knots-layer .ex-knots-casing').length,
     ropes: document.querySelectorAll('.ex-knots-stage .ex-knots-rope').length,
@@ -67,10 +70,10 @@ def stage_ok(target, tag):
 def drawn_ok(target, tag):
     d = target.evaluate(DRAWN_JS)
     C.ok(d['casings'] == d['crossings'] and d['ropes'] >= d['crossings'] + 1, f'{tag}: the rope with one top-strand casing per crossing ({d})')
-    want = 4 if d['variant'] in ('untie', 'tie') else 0
+    want = 4 if d['variant'] in ('untie', 'tie') else 3 if d['variant'] == 'rings' else 0
     C.ok(d['tags'] == want, f'{tag}: {want} tags on the plate ({d["tags"]})')
     n = target.locator('.hx-grid .px-choice').count()
-    C.ok(n == (4 if want else 2), f'{tag}: {4 if want else 2} answers ({n})')
+    C.ok(n == (want if want else 2), f'{tag}: {want if want else 2} answers ({n})')
 
 
 def answer_keyboard(page, frame, tag):
@@ -99,8 +102,8 @@ def answer_pointer(page, frame, tag, tap=False):
 
 def answer_tag(page, frame, tag, tap=False):
     """untie/tie: a tap on a tag (not the key) answers with that tag."""
-    key = frame.evaluate('() => __harness.key')
-    wrong = (key + 2) % 4
+    key, m = frame.evaluate('() => [__harness.key, __harness.item.nOptions]')
+    wrong = (key + 2) % m
     disc = frame.locator(f'.ex-knots-tag[data-tag="{wrong}"] .ex-knots-tagdisc')
     (disc.tap() if tap else disc.click())
     frame.wait_for_function(STATE, arg='reveal', timeout=10000)
@@ -155,7 +158,7 @@ def desktop_and_phone(b, cons):
                     shot(page, name + '_showme_end.png')
                     page.keyboard.press('Space')  # next
                     page.wait_for_function(READY, timeout=10000)
-                    if variant in ('untie', 'tie'):
+                    if variant in ('untie', 'tie', 'rings'):
                         answer_tag(page, page, name, tap=phone)
                     else:
                         answer_pointer(page, page, name, tap=phone)
@@ -242,6 +245,42 @@ def normal_speed(b, cons):
     return times
 
 
+TUBES_JS = """() => ({ tubes: document.querySelectorAll('.ex-knots-stage .ex-knots-layer .ex-knots-tube').length,
+    casings: document.querySelectorAll('.ex-knots-stage .ex-knots-layer .ex-knots-tube-casing').length,
+    gaps: document.querySelectorAll('.ex-knots-stage .ex-knots-layer .ex-knots-casing').length,
+    curves: PX.ex.get('knots').lib.curvesOf(__harness.item).length, crossings: __harness.item.over.length })"""
+
+
+def tube_look(b, cons):
+    """v1.3 (P3-K): the tube look (a Free play look, R3 §3.6) on every variant, light and dark, desktop and phone:
+    each strand a tube, at each crossing the nearer strand's piece over a casing (no diagram gaps), the plate non-blank;
+    an answer and show me still play in it."""
+    for vp, tag, kw in [((1366, 768), '1366', {}), ((390, 844), '390', {'device_scale_factor': 2, 'is_mobile': True, 'has_touch': True})]:
+        ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, **kw)
+        page = ctx.new_page()
+        cons.append(Console(page))
+        for variant, set_name, params, seed in SETS[::2]:
+            for theme in ('light', 'dark'):
+                name = f'knots_tube_{variant}_{tag}_{theme}'
+                page.goto(file_url('tests/dev/harness.html', ex='knots', seed=seed, p=params, v=variant, fast=1, theme=theme))
+                page.wait_for_function(READY, timeout=30000)
+                page.evaluate("() => PX.ex.view('knots').setLook('tube')")
+                d = page.evaluate(TUBES_JS)
+                C.ok(d['tubes'] == d['curves'] + d['crossings'] and d['casings'] == d['crossings'] and d['gaps'] == 0,
+                     f'{name}: every strand a tube and every crossing a casing under the nearer strand, no diagram gaps ({d})')
+                stage_ok(page, name)
+                shot(page, name + '.png')
+                if theme == 'light' and tag == '390':
+                    page.evaluate('() => __harness.answer(true)')
+                    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+                    show_me(page, name, page=page)
+                    after = page.evaluate(TUBES_JS)
+                    C.ok(after['tubes'] >= 1 and after['gaps'] == 0, f'{name}: show me plays in tubes ({after})')
+                    shot(page, name + '_showme_end.png')
+                page.evaluate("() => PX.ex.view('knots').setLook('diagram')")
+        ctx.close()
+
+
 def sandboxed(b, cons):
     doc = harness_single('knots', {'seed': 21, 'p': 'rope:4,spacing:1', 'v': 'untie', 'fast': True})
     host = srcdoc_host('harness_knots', doc)
@@ -270,6 +309,7 @@ def main():
     with sync_playwright() as p:
         b = launch(p)
         desktop_and_phone(b, cons)
+        tube_look(b, cons)
         times = normal_speed(b, cons)
         sandboxed(b, cons)
         b.close()

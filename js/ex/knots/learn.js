@@ -16,6 +16,7 @@
       tie: 'Which marked crossing, switched, ties a knot?',
       link: 'Are the two loops linked, or could you pull them apart?',
       ring: 'Pull both ends of the rope: does it stay caught on the ring, or come free?', // v1.3 (P3-K)
+      rings: 'Three rings: which one, cut, lets the other two fall apart?',
     },
     parts: [
       { id: 'rope', label: 'Rope', text: 'One rope. Both ends run off the plate and are pulled apart. It is perfectly slippery and cannot pass through itself.' },
@@ -24,6 +25,7 @@
       { id: 'tags-tie', label: 'Marks A–D', variant: 'tie', text: 'This rope falls open as it is. One marked crossing, switched, would tie a real knot.' },
       { id: 'loops', label: 'Two loops', variant: 'link', text: 'Two closed loops, each plain on its own. Linked loops cannot be pulled apart without cutting one.' },
       { id: 'ring', label: 'Ring', variant: 'ring', text: 'A rope runs through a ring that stays put (the thicker, coloured loop). Both ends of the rope are pulled; nothing can pass through anything.' },
+      { id: 'rings', label: 'Rings A–C', variant: 'rings', text: 'Three closed rings, each plain on its own and each with a letter. Cut one in your mind: do the other two fall apart?' },
       { id: 'answer', label: 'Answer', text: 'Tap Knot or No knot (Linked or Apart, Caught or Free), or press 1 or 2. For the marks, tap a letter (on the rope or below it) or press 1–4.' },
     ],
     // Easiest level; each seed's kind is tested (tests/node/knots.test.mjs), and each one's show me
@@ -40,6 +42,8 @@
       // three moves
       { params: { rope: 0, spacing: 0, variant: 'ring' }, seed: 3, kind: 'caught' },
       { params: { rope: 0, spacing: 0, variant: 'ring' }, seed: 7, kind: 'free' },
+      // three rings: B holds the other two, and no slide-off shows until B is cut (two slide-offs then part A and C)
+      { params: { rope: 0, spacing: 0, variant: 'rings' }, seed: 4, kind: 'rings' },
     ],
     // v1.2 (W3-exfix, fresh-player test g3: Try 1 looked much harder than the demo): Try 1 is a fixed item at the
     // demo's level that is no harder than it: a knot whose show me takes one move (a loop slides off), its rope as
@@ -58,6 +62,7 @@
       { id: 'tie', when: { variant: 'tie' }, text: 'This rope falls open as it is. Switch each marked crossing in your mind and pull: exactly one leaves a knot that holds.' },
       { id: 'link', when: { variant: 'link' }, text: 'Slide off what you can. If one loop still goes over and under the other in a way nothing undoes, they are linked.' },
       { id: 'ring', when: { variant: 'ring' }, text: 'The ring stays put; the rope slides. Take off what you can: if the rope still winds round the ring in a way nothing undoes, it is caught.' },
+      { id: 'rings', when: { variant: 'rings' }, text: 'Take the rings two at a time and leave the third out of the picture: the two that come apart on their own are held together only by the ring you left out.' },
       { id: 'slide-off', when: { variant: 'pull' }, text: 'A loop that lies on top at both of its crossings slides off, and a curl untwists. Take off what you can: if nothing is left, there is no knot.' },
       { id: 'slippery', when: { variant: 'pull', dim: 'rope', levels: [0, 1] }, text: 'The rope is perfectly slippery and cannot pass through itself: real ropes can jam, these cannot.' },
       { id: 'slide-over', when: { dim: 'rope', levels: [4, 6, 7, 8, 9] }, text: 'Nothing comes off at first? Slide a strand over a crossing (a slide-over); then a loop may come off.' },
@@ -135,6 +140,13 @@
       ringCaught: 'The rope winds round the ring {lk}: it cannot come free.',
       ringCaughtZero: 'The rope winds round the ring and back, yet no move frees it: it is caught.',
       brokenRing: 'The rest takes more moves of the same three kinds: in the end the rope comes free of the ring.',
+      // v1.3 (P3-K): three rings
+      ringsIntro: 'Three rings, each plain on its own. Cut one in your mind: which cut lets the other two fall apart?',
+      ringsCut: 'Cut ring {r}: only the other two are left.',
+      ringsApart: 'Nothing holds {a} and {b} together now: they come apart.',
+      brokenRings: 'The rest takes more moves of the same three kinds: in the end the two rings come apart.',
+      ringsHold: 'Cut {r} instead: {a} and {b} still wind round each other {lk}, so they hold.',
+      ringsHoldZero: 'Cut {r} instead: {a} and {b} still hold each other.',
     },
     bridge: 'Following a rope through its crossings and picturing it pulled tight is part of sailing, climbing and surgical knot tying. People who score higher on spatial tests learn to tie knots a little more easily. Practising knot diagrams has not been shown to improve knot tying or anything else.',
   });

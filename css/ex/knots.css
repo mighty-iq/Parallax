@@ -8,6 +8,7 @@
 .ex-knots {
   --knots-rope: var(--ink, #1A1D21);
   --knots-rope-b: var(--stim-target, #0B6A86);
+  --knots-rope-c: var(--warn, #875F00);     /* v1.3: a third ring (three rings), amber on both themes */
   --knots-plate-bg: var(--stim-ground, #F7F8F7);
   --knots-plate: clamp(15rem, min(56vh, 86vw), 30rem);
 }
@@ -23,6 +24,31 @@
   fill: none; stroke: var(--knots-rope); stroke-width: 4.5px; stroke-linecap: round; stroke-linejoin: round;
 }
 .ex-knots .ex-knots-rope--b { stroke: var(--knots-rope-b); stroke-width: 6.5px; }
+/* v1.3 three rings: the third ring 5.5 px, between the other two (width is a shape cue; the rings also carry letters) */
+.ex-knots .ex-knots-rope--c { stroke: var(--knots-rope-c); stroke-width: 5.5px; }
+/* v1.3 tubes (a Free play look, R3 §3.6; the pull-tight demo): a rim in the rope's tone, a lighter body, a shade and a
+   highlight inside it (a 3D cue drawn, not lit), and at each crossing a casing in the plate's colour under the nearer
+   strand. Widths follow lib.TUBE_R (3.25): body 6.5, rim 8, casing 15 plate units. */
+.ex-knots .ex-knots-tube-rim { fill: none; stroke: var(--knots-rope); stroke-width: 8px; stroke-linecap: round; stroke-linejoin: round; }
+.ex-knots .ex-knots-tube {
+  fill: none; stroke: var(--knots-rope); stroke: color-mix(in srgb, var(--knots-rope) 80%, #FFF);
+  stroke-width: 6.5px; stroke-linecap: round; stroke-linejoin: round;
+}
+.ex-knots .ex-knots-tube-rim.ex-knots-rope--b { stroke: var(--knots-rope-b); }
+.ex-knots .ex-knots-tube.ex-knots-rope--b { stroke: var(--knots-rope-b); stroke: color-mix(in srgb, var(--knots-rope-b) 80%, #FFF); }
+.ex-knots .ex-knots-tube-rim.ex-knots-rope--c { stroke: var(--knots-rope-c); }
+.ex-knots .ex-knots-tube.ex-knots-rope--c { stroke: var(--knots-rope-c); stroke: color-mix(in srgb, var(--knots-rope-c) 80%, #FFF); }
+/* the shade and the highlight are opaque mixes of the tube's tone, so a crossing's redrawn piece covers the tube under
+   it without a seam (a transparent overlay would darken where the two overlap) */
+.ex-knots .ex-knots-tube-shade, .ex-knots .ex-knots-tube-hi { --tube: var(--knots-rope); fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ex-knots .ex-knots-tube-shade { stroke: #555; stroke: color-mix(in srgb, var(--tube) 72%, #000); stroke-width: 2.2px; }
+.ex-knots .ex-knots-tube-hi { stroke: #DDD; stroke: color-mix(in srgb, var(--tube) 45%, #FFF); stroke-width: 1.8px; }
+.ex-knots .ex-knots-tube-shade.ex-knots-rope--b, .ex-knots .ex-knots-tube-hi.ex-knots-rope--b { --tube: var(--knots-rope-b); }
+.ex-knots .ex-knots-tube-shade.ex-knots-rope--c, .ex-knots .ex-knots-tube-hi.ex-knots-rope--c { --tube: var(--knots-rope-c); }
+.ex-knots .ex-knots-tube-casing { fill: none; stroke: var(--knots-plate-bg); stroke-width: 15px; stroke-linecap: butt; stroke-linejoin: round; }
+.ex-knots .ex-knots-tube-piece { stroke-linecap: butt; }
+/* show me: where a cut ring was (a faint dashed ghost, under everything) */
+.ex-knots .ex-knots-cutring { fill: none; stroke: var(--ink-3, #5D646C); stroke-width: 2px; stroke-dasharray: 3 5; opacity: 0.55; }
 .ex-knots .ex-knots-casing {
   fill: none; stroke: var(--knots-plate-bg); stroke-width: 14px; stroke-linecap: butt; stroke-linejoin: round;
 }

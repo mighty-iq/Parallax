@@ -58,33 +58,74 @@
     g.appendChild(el('path', { d: d, class: 'ex-knots-casing' }));
     g.appendChild(el('path', { d: d, class: 'ex-knots-rope ' + (cls || '') }));
   }
-  function ropeClass(k, n) { return n > 1 && k === 1 ? 'ex-knots-rope--b' : ''; }
+  // the second loop (link's loop B, the ring) in the accent tone, a third (three rings, v1.3) in a third tone; each
+  // also by its stroke width (css/ex/knots.css), and three rings carry their letters, so colour is never alone
+  /* v1.3 (R3 §3.3, §3.6): tubes. A tube polyline is drawn as four strokes (a rim in the rope's tone, the body, a shade
+     towards the lower right and a highlight towards the upper left, both inside the body), and at every crossing the
+     nearer strand's piece is drawn again over a casing in the plate's colour, nearest last: over and under by
+     occlusion. The polylines come from lib (tubesOf: the item seen from straight above; tubeFrame: a show-me frame;
+     project: a 3D clip), so the picture is the checked one. */
+  var TR = lib.TUBE_R;
+  // piece: a crossing's redrawn piece, with flat ends so that it joins the tube drawn under it without a seam
+  function tubePath(g, d, cls, piece) {
+    var pc = piece ? ' ex-knots-tube-piece' : '';
+    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-rim ' + (cls || '') + pc }));
+    g.appendChild(el('path', { d: d, class: 'ex-knots-tube ' + (cls || '') + pc }));
+    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-shade ' + (cls || '') + pc, transform: 'translate(' + f1(0.38 * TR) + ' ' + f1(0.38 * TR) + ')' }));
+    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-hi ' + (cls || '') + pc, transform: 'translate(' + f1(-0.38 * TR) + ' ' + f1(-0.38 * TR) + ')' }));
+  }
+  // cls: a function k → the class of polyline k (its tone)
+  function drawTubes(g, polys, cls) {
+    var pc;
+    try { pc = lib.polyCrossings(polys); } catch (e) { pc = { list: [] }; }
+    polys.forEach(function (Q, k) { tubePath(g, polyPath(Q.x, Q.y, Q.closed), cls(k)); });
+    pc.list.map(function (x) { return x; }).sort(function (a, b) { return Math.max(a.za, a.zb) - Math.max(b.za, b.zb); }).forEach(function (x) {
+      // the casing one sample shorter at each end than the piece, so its flat ends lie under the piece's body
+      var top = x.za > x.zb ? { k: x.a[0], seg: x.sa } : { k: x.b[0], seg: x.sb }, Q = polys[top.k];
+      g.appendChild(el('path', { d: polyPath(Q.x, Q.y, Q.closed, top.seg - 5, top.seg + 6), class: 'ex-knots-tube-casing' }));
+      tubePath(g, polyPath(Q.x, Q.y, Q.closed, top.seg - 6, top.seg + 7), cls(top.k), true);
+    });
+    polys.forEach(function (Q) { if (!Q.closed) arrows(g, { x: Q.x, y: Q.y, m: Q.x.length }); });
+    return pc;
+  }
+  // The look the item is drawn in: 'diagram' (gaps), or 'tube' (a Free play look, R3 §3.6: the player sets
+  // ctx.settings.ropeLook; setLook sets a default for the dev harness and the tests).
+  var defaultLook = 'diagram';
+  function tubeLook() { var s = st && st.ctx && st.ctx.settings; return ((s && s.ropeLook) || defaultLook) === 'tube'; }
+
+  function ropeClass(k, n) { return n > 1 && k === 1 ? 'ex-knots-rope--b' : n > 2 && k === 2 ? 'ex-knots-rope--c' : ''; }
 
   // The item as drawn: Bézier ropes, then each crossing's top strand over its casing.
+  // opts.cls (v1.3): each curve's class (the two rings left after a cut keep their own tones)
   function drawItem(g, curves, over, opts) {
     var dg = lib.diagramOf(curves, over);
     if (typeof dg === 'string') return null;
+    var cls = opts && opts.cls ? function (k) { return opts.cls[k] || ''; } : function (k) { return ropeClass(k, curves.length); };
+    if (tubeLook()) { drawTubes(g, lib.tubesOf(curves, over), cls); return dg; }
     curves.forEach(function (cv, k) {
-      g.appendChild(el('path', { d: bezierPath(cv), class: 'ex-knots-rope ' + ropeClass(k, curves.length) }));
+      g.appendChild(el('path', { d: bezierPath(cv), class: 'ex-knots-rope ' + cls(k) }));
     });
     dg.X.forEach(function (x, c) {
       var top = over[c] ? { k: x.a[0], seg: x.sa } : { k: x.b[0], seg: x.sb }, s = dg.S[top.k];
-      overPiece(g, s.x, s.y, s.closed, top.seg, ropeClass(top.k, curves.length));
+      overPiece(g, s.x, s.y, s.closed, top.seg, cls(top.k));
     });
     if (!opts || opts.arrows !== false) curves.forEach(function (cv, k) { if (!cv.closed) arrows(g, dg.S[k]); });
     return dg;
   }
   // A frame of show me: polylines with heights (lib.replay); crossings and over/under re-derived.
-  // asB: the polylines are loop B alone (the lift at the end of an "apart" show me).
+  // asB: the polylines are loop B alone (the lift at the end of an "apart" show me), or (v1.3) a list of each
+  // polyline's class (three rings: the two left after a cut keep their own tones; else st.polyCls when set).
   function drawPolys(g, polys, asB) {
-    var pc, isB = function (k) { return asB || (polys.length > 1 && k === 1); };
+    var pc, list = Array.isArray(asB) ? asB : !asB && st && st.polyCls ? st.polyCls : null;
+    var cls = function (k) { return list ? list[k] || '' : asB || (polys.length > 1 && k === 1) ? 'ex-knots-rope--b' : polys.length > 2 && k === 2 ? 'ex-knots-rope--c' : ''; };
+    if (tubeLook()) return drawTubes(g, lib.tubeFrame(polys), cls);
     try { pc = lib.polyCrossings(polys); } catch (e) { pc = { list: [] }; }
     polys.forEach(function (Q, k) {
-      g.appendChild(el('path', { d: polyPath(Q.x, Q.y, Q.closed), class: 'ex-knots-rope ' + (isB(k) ? 'ex-knots-rope--b' : '') }));
+      g.appendChild(el('path', { d: polyPath(Q.x, Q.y, Q.closed), class: 'ex-knots-rope ' + cls(k) }));
     });
     pc.list.map(function (x) { return x; }).sort(function (a, b) { return Math.max(a.za, a.zb) - Math.max(b.za, b.zb); }).forEach(function (x) {
       var top = x.za > x.zb ? { k: x.a[0], seg: x.sa } : { k: x.b[0], seg: x.sb }, Q = polys[top.k];
-      overPiece(g, Q.x, Q.y, Q.closed, top.seg, isB(top.k) ? 'ex-knots-rope--b' : '');
+      overPiece(g, Q.x, Q.y, Q.closed, top.seg, cls(top.k));
     });
     polys.forEach(function (Q) { if (!Q.closed) arrows(g, { x: Q.x, y: Q.y, m: Q.x.length }); });
     return pc;
@@ -151,6 +192,52 @@
     return out;
   }
 
+  // v1.3 three rings: a letter tag on each ring, at the point of the ring whose disc (22–34 px out along the ring's
+  // normal) is clearest of every strand, farthest from the ring's crossings and clear of the other tags' tap discs.
+  function ringTagSpots(dg) {
+    var pts = [];
+    dg.S.forEach(function (q) { for (var i = 0; i < q.m; i += 2) pts.push([q.x[i], q.y[i]]); });
+    var placed = [];
+    return dg.S.map(function (q, k) {
+      var best = null, i, j;
+      for (j = 0; j < q.m; j += 3) {
+        var tx = q.dx[j], ty = q.dy[j], tl = Math.sqrt(tx * tx + ty * ty) || 1, nx = -ty / tl, ny = tx / tl;
+        var nearX = Infinity;
+        for (i = 0; i < dg.X.length; i++) { var cx0 = dg.X[i].x - q.x[j], cy0 = dg.X[i].y - q.y[j]; nearX = Math.min(nearX, Math.sqrt(cx0 * cx0 + cy0 * cy0)); }
+        for (var sd = -1; sd <= 1; sd += 2) {
+          for (var rr = 22; rr <= 34; rr += 4) {
+            var cx = q.x[j] + sd * nx * rr, cy = q.y[j] + sd * ny * rr;
+            if (cx < TAG_R + 2 || cy < TAG_R + 2 || cx > P - TAG_R - 2 || cy > P - TAG_R - 2) continue;
+            var clear = Infinity, near = Infinity;
+            for (i = 0; i < pts.length; i++) { var dx = pts[i][0] - cx, dy = pts[i][1] - cy; clear = Math.min(clear, dx * dx + dy * dy); }
+            for (i = 0; i < placed.length; i++) { var ex = placed[i][0] - cx, ey = placed[i][1] - cy; near = Math.min(near, Math.sqrt(ex * ex + ey * ey)); }
+            clear = Math.sqrt(clear);
+            var score = Math.min(clear - TAG_R - 3, 12) + 0.5 * Math.min(nearX, 40) - 0.2 * rr;
+            if (clear < TAG_R + 3) score -= 50;              // the disc touches a strand
+            if (near < 2 * HIT_R) score -= 100;              // tap discs overlap
+            if (!best || score > best.score) best = { score: score, x: cx, y: cy, cx: q.x[j], cy: q.y[j] };
+          }
+        }
+      }
+      placed.push([best.x, best.y]);
+      return best;
+    });
+  }
+  function drawRingTags(g, dg) {
+    return ringTagSpots(dg).map(function (sp, i) {
+      var dx = sp.x - sp.cx, dy = sp.y - sp.cy, l = Math.sqrt(dx * dx + dy * dy) || 1;
+      var t = el('g', { class: 'ex-knots-tag ex-knots-tag--ring', 'data-tag': String(i), 'data-ring': String(i) });
+      t.appendChild(el('circle', { cx: f1(sp.x), cy: f1(sp.y), r: HIT_R, class: 'ex-knots-taghit' }));
+      t.appendChild(el('line', { x1: f1(sp.cx + dx / l * 4), y1: f1(sp.cy + dy / l * 4), x2: f1(sp.x - dx / l * TAG_R), y2: f1(sp.y - dy / l * TAG_R), class: 'ex-knots-leader' }));
+      t.appendChild(el('circle', { cx: f1(sp.x), cy: f1(sp.y), r: TAG_R, class: 'ex-knots-tagdisc' }));
+      var tx = el('text', { x: f1(sp.x), y: f1(sp.y + 6), 'text-anchor': 'middle', class: 'ex-knots-tagtext' });
+      tx.textContent = LETTERS[i];
+      t.appendChild(tx);
+      g.appendChild(t);
+      return { g: t, x: sp.x, y: sp.y, cx: sp.cx, cy: sp.cy };
+    });
+  }
+
   /* ---------- the stem ---------- */
 
   function mount(ctx) {
@@ -182,6 +269,7 @@
   function describe(item) {
     var n = item.n + ' crossings';
     if (item.variant === 'link') return 'Two closed loops cross each other ' + item.inter + ' times and loop B crosses itself ' + (item.n - item.inter) + ' times. Are they linked, or could they be pulled apart?';
+    if (item.variant === 'rings') return 'Three closed rings, A, B and C, each pair crossing ' + item.pair + ' times. Which ring, cut, lets the other two fall apart?';
     if (item.variant === 'ring') return 'A rope runs through a ring that stays put: it crosses the ring ' + item.inter + ' times and itself ' + (item.n - item.inter) + ' times; both ends run off the plate and are pulled apart. At each crossing a gap shows which strand is underneath. Does the rope stay caught on the ring?';
     var base = 'A rope with ' + n + '; both ends run off the plate and are pulled apart. At each crossing a gap shows which strand is underneath.';
     if (item.variant === 'pull') return base + ' Does a knot remain?';
@@ -189,9 +277,10 @@
   }
 
   function drawStill(item) {
+    st.polyCls = null; st.cutShown = false;
     clearG(st.ropeG); clearG(st.markG); clearG(st.tagG);
     st.dg = drawItem(st.ropeG, curvesOf(item), item.over);
-    st.tags = item.tags && st.dg ? drawTags(st.tagG, item, st.dg) : [];
+    st.tags = !st.dg ? [] : item.tags ? drawTags(st.tagG, item, st.dg) : item.variant === 'rings' ? drawRingTags(st.tagG, st.dg) : [];
     st.tagG.style.display = '';
   }
 
@@ -253,9 +342,9 @@
       if (item.variant === 'ring') return i === 0 ? 'Caught on the ring' : 'Free: it comes off the ring';
       return item.variant === 'pull' ? (i === 0 ? 'A knot remains' : 'No knot: it falls open') : (i === 0 ? 'Linked' : 'They come apart');
     }
-    return 'Crossing ' + LETTERS[i];
+    return (item.variant === 'rings' ? 'Ring ' : 'Crossing ') + LETTERS[i];
   }
-  function gridCols(item) { return item.answer === 'yesno' ? 2 : 4; }
+  function gridCols(item) { return item.answer === 'yesno' ? 2 : item.nOptions === 3 ? 3 : 4; }
 
   /* ---------- reveal: the truth in place, ≤ 700 ms ---------- */
 
@@ -266,7 +355,13 @@
     if (item.variant === 'pull') text = item.key ? '✓ Knot: it stays tied' : '✓ No knot: it falls open';
     else if (item.variant === 'link') text = item.key ? '✓ Linked: they cannot come apart' : '✓ Apart: they slide off each other';
     else if (item.variant === 'ring') text = item.key ? '✓ Caught: it cannot come off the ring' : '✓ Free: it slides off the ring';
-    else {
+    else if (item.variant === 'rings') {
+      text = '✓ ' + LETTERS[item.key] + ' holds the other two together';
+      st.tags.forEach(function (t, i) {
+        t.g.classList.toggle('is-key', i === item.key);
+        t.g.classList.toggle('is-chosen', i === response && i !== item.key);
+      });
+    } else {
       text = '✓ ' + LETTERS[item.key] + (item.variant === 'untie' ? ' unties it' : ' ties a knot');
       st.tags.forEach(function (t, i) {
         t.g.classList.toggle('is-key', i === item.key);
@@ -300,17 +395,18 @@
     var A = polys[0], B = polys[1], ca = centre(A), cb = centre(B), dx = cb[0] - ca[0], dy = cb[1] - ca[1], l = Math.sqrt(dx * dx + dy * dy);
     if (l < 8) { dx = 0; dy = -1; l = 1; }
     var off = 70 * ease(k), gA = el('g'), gB = el('g', { class: 'ex-knots-lifted', transform: 'translate(' + f1(dx / l * off) + ' ' + f1(dy / l * off) + ')' });
-    drawPolys(gA, [A]);
-    gB.appendChild(el('path', { d: polyPath(B.x, B.y, true), class: 'ex-knots-casing' }));
-    drawPolys(gB, [B], true);
+    drawPolys(gA, [A], st.polyCls ? [st.polyCls[0]] : false);
+    gB.appendChild(el('path', { d: polyPath(B.x, B.y, true), class: tubeLook() ? 'ex-knots-tube-casing' : 'ex-knots-casing' }));
+    drawPolys(gB, [B], st.polyCls ? [st.polyCls[1]] : true);
     st.ropeG.appendChild(gA);
     st.ropeG.appendChild(gB);
   }
   // tags: keep the letters A–D in view (the same outline, so their places still fit)
-  function still(curves, over, rings, tags) {
+  // cls (v1.3): each curve's class, as drawItem's opts.cls
+  function still(curves, over, rings, tags, cls) {
     clearG(st.ropeG); clearG(st.markG);
     st.tagG.style.display = tags ? '' : 'none';
-    drawItem(st.ropeG, curves, over);
+    drawItem(st.ropeG, curves, over, cls ? { cls: cls } : null);
     (rings || []).forEach(function (r) { ring(st.markG, r[0], r[1], r[2]); });
   }
   // Replays are cached per item and flags (they take a few ms, never during a stimulus).
@@ -349,7 +445,57 @@
   }
   function times(n) { return n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'; }
 
+  // v1.3 three rings: cut the key ring (a faint dashed ghost stays where it was), then the two left come apart by the
+  // validator's own moves (lib.replay of lib.ringsCut) and one is lifted off; a wrong pick then shows its own cut: the
+  // two rings left still wind round each other (their crossings ringed). Each ring keeps its tone throughout.
+  var RING_CLS = ['', 'ex-knots-rope--b', 'ex-knots-rope--c'];
+  function replayCut(item, k) {
+    var key = item.seed + '|cut' + k + '|' + item.over.map(function (b) { return b ? 1 : 0; }).join('');
+    if (!st.replays[key]) {
+      var cut = lib.ringsCut(item, k), R = cut ? lib.replay(cut.curves, cut.over, { split: true }) : null;
+      st.replays[key] = { cut: cut, R: R || { steps: [], polys: [], end: { list: [], D: { live: 0 } }, broken: 'no replay', reached: false } };
+    }
+    return st.replays[key];
+  }
+  function ghost(pts) {
+    st.ropeG.insertBefore(el('path', { d: bezierPath({ pts: pts, closed: true }), class: 'ex-knots-cutring' }), st.ropeG.firstChild);
+  }
+  function ringsSteps(item, response) {
+    var curves = curvesOf(item), out = [], k = item.key, C = replayCut(item, k), cut = C.cut, R = C.R;
+    var cls = cut ? cut.keep.map(function (i) { return RING_CLS[i]; }) : null, names = cut ? cut.keep.map(function (i) { return LETTERS[i]; }) : ['', ''];
+    function keyTag(on) { st.tags.forEach(function (t, i) { t.g.classList.toggle('is-key', on && i === k); }); }
+    out.push({
+      ms: 1800, caption: cap('ringsCut', { r: LETTERS[k] }),
+      enter: function () { st.polyCls = null; st.cutShown = false; still(curves, item.over, [], true); keyTag(true); },
+      update: function (q) { if (q >= 0.5 && cut && !st.cutShown) { st.cutShown = true; still(cut.curves, cut.over, [], false, cls); ghost(item.loops[k]); } },
+      exit: function () { st.cutShown = false; },
+    });
+    if (cut) out = out.concat(moveSteps(R).map(function (s0) {
+      var e0 = s0.enter;
+      s0.enter = function () { st.polyCls = cls; e0(); };
+      return s0;
+    }));
+    out.push({
+      ms: 2200, caption: R.reached ? cap('ringsApart', { a: names[0], b: names[1] }) : cap('brokenRings'),
+      enter: function () { st.polyCls = cls; frame(R.polys, []); },
+      update: R.reached && R.polys.length === 2 ? function (q) { st.polyCls = cls; liftFrame(R.polys, q); } : null,
+    });
+    if (Number.isInteger(response) && response !== k && response >= 0 && response < 3) {
+      var cut2 = lib.ringsCut(item, response), d2 = cut2 ? lib.diagramOf(cut2.curves, cut2.over) : null;
+      var cls2 = cut2 ? cut2.keep.map(function (i) { return RING_CLS[i]; }) : null, n2 = cut2 ? cut2.keep.map(function (i) { return LETTERS[i]; }) : ['', ''];
+      if (d2 && typeof d2 !== 'string') {
+        var lk2 = Math.abs(lib.linking(d2.D));
+        out.push({
+          ms: 2600, caption: cap(lk2 ? 'ringsHold' : 'ringsHoldZero', { r: LETTERS[response], a: n2[0], b: n2[1], lk: times(lk2) }),
+          enter: function () { st.polyCls = null; still(cut2.curves, cut2.over, d2.X.map(function (x) { return [x.x, x.y]; }), false, cls2); ghost(item.loops[response]); },
+        });
+      }
+    }
+    return out;
+  }
+
   function showSteps(item, response) {
+    if (item.variant === 'rings') return ringsSteps(item, response);
     var curves = curvesOf(item), out = [];
     if (item.variant === 'pull' || item.variant === 'link' || item.variant === 'ring') {
       // v1.3 ring: as link (the replay stops once no crossing joins the rope and the ring; the ring is lifted off)
@@ -475,6 +621,7 @@
     if (item.variant === 'untie' || item.variant === 'tie') steps.push({ ms: 2000, caption: cap('tagsIntro'), enter: function () { drawStill(item); } });
     if (item.variant === 'link') steps.push({ ms: 2000, caption: cap('loopsIntro'), enter: function () { drawStill(item); } });
     if (item.variant === 'ring') steps.push({ ms: 2400, caption: cap('ringIntro'), enter: function () { drawStill(item); } });
+    if (item.variant === 'rings') steps.push({ ms: 2600, caption: cap('ringsIntro'), enter: function () { drawStill(item); } });
     steps.push({ ms: 2600, caption: cap('moves'), enter: function () { setLabel(yours, false); drawStill(item); } });
     // then the item as it was, to answer
     return play(steps.concat(showSteps(item, null)), ctx, { name: 'demo', caption: caption || null })
@@ -501,5 +648,7 @@
     unmount: unmount,
     // for tests: the steps show me would play (from the validator's own simplifier)
     steps: function (item, response) { return st ? showSteps(item, response) : []; },
+    // v1.3: the default rope look ('diagram' or 'tube') where ctx.settings.ropeLook is not set (dev harness, tests)
+    setLook: function (name) { defaultLook = name === 'tube' ? 'tube' : 'diagram'; if (st && st.item) drawStill(st.item); return defaultLook; },
   });
 })(window.PX);

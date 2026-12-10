@@ -55,12 +55,49 @@ export async function run(t) {
   shortcuts(t, H, pools);
   replays(t, H, pools);
   testLearn(t, PX, def, H);
+  tubeChecks(t, PX, def, H);
+}
+
+/* ---------- v1.3 (P3-K): tubes, the SVG renderer's model (R3 §3.3, §3.6) ---------- */
+
+function tubeChecks(t, PX, def, H) {
+  t.section('knots: tubes');
+  // the camera: no turn is the plate itself; a quarter yaw takes the plate's x into depth; turns keep lengths
+  const id = H.camera({ yaw: 0, pitch: 0 }), q = id([10, 20, 30]);
+  t.ok(Math.abs(q[0] - 10) < 1e-9 && Math.abs(q[1] - 20) < 1e-9 && Math.abs(q[2] - 30) < 1e-9, 'a camera with no turn leaves points where they are');
+  const yaw = H.camera({ yaw: 90, pitch: 0 }), q2 = yaw([260, 160, 0]);
+  t.ok(Math.abs(q2[0] - 160) < 1e-9 && Math.abs(Math.abs(q2[2]) - 100) < 1e-9, `a quarter turn of yaw takes the plate's x into depth (${q2.map((v) => v.toFixed(2))})`);
+  const any = H.camera({ yaw: 37, pitch: -24 }), a1 = any([0, 0, 0]), a2 = any([30, 40, 120]);
+  t.ok(Math.abs(Math.hypot(a2[0] - a1[0], a2[1] - a1[1], a2[2] - a1[2]) - Math.hypot(30, 40, 120)) < 1e-9, 'a turn keeps lengths');
+  // every variant's items lifted to tubes (the tube look): the drawing gives back the item's own diagram, and it
+  // passes the tube checks (crossings at 35° or more, a depth gap of three radii, no third strand near a crossing)
+  let n = 0, same = 0, legible = 0, first = null;
+  for (const v of def.variants) {
+    for (let s = 0; s < 100; s++) {
+      const p = { rope: s % 10, spacing: s % 3, variant: v }, it = def.generate(PX.rng(PX.rng.hash('knots-tubes', v, s)), p);
+      const cv = H.curvesOf(it), T = H.tubesOf(cv, it.over), dg = H.diagramOf(cv, it.over);
+      n++;
+      if (T && H.sameDiagram(H.polyCrossings(T).D, dg.D)) same++; else first = first || `${v} seed ${s}: another diagram`;
+      const L = T ? H.tubeLegible(T) : 'no tubes';
+      if (typeof L !== 'string') legible++; else first = first || `${v} seed ${s}: ${L}`;
+    }
+  }
+  t.eq(same, n, `the tube look draws every item's own diagram (${n} items, every variant)` + (same < n ? ` (${first})` : ''));
+  t.eq(legible, n, `the tube look passes the tube checks on every item (${n})` + (legible < n ? ` (${first})` : ''));
+  // the checks themselves: strands level in depth, a flat crossing and a third strand are each refused
+  const it = def.generate(PX.rng(5), { rope: 2, spacing: 0, variant: 'pull' }), T = H.tubesOf(H.curvesOf(it), it.over);
+  const flatZ = T.map((P) => ({ x: P.x, y: P.y, z: P.z.map((z) => z / 4), closed: P.closed }));
+  t.ok(/depth/.test(String(H.tubeLegible(flatZ))), `strands too close in depth at a crossing are refused (${H.tubeLegible(flatZ)})`);
+  const shallow = { x: [40, 280], y: [150, 170], z: [20, 20], closed: false }, other = { x: [40, 280], y: [170, 150], z: [0, 0], closed: false };
+  t.ok(/flat/.test(String(H.tubeLegible([shallow, other]))), `a crossing flatter than 35° is refused (${H.tubeLegible([shallow, other])})`);
+  const tri = [{ x: [60, 260], y: [160, 160], z: [20, 20], closed: false }, { x: [160, 160], y: [60, 260], z: [0, 0], closed: false }, { x: [150, 150], y: [60, 260], z: [-20, -20], closed: false }];
+  t.ok(/third strand|apart|flat/.test(String(H.tubeLegible(tri))), `a third strand beside a crossing is refused (${H.tubeLegible(tri)})`);
 }
 
 // O33: the variants whose items this file checks; knots-b.test.mjs checks PART_B, knots-c.test.mjs (v1.3) PART_C
-export const PART_A = ['pull', 'untie'], PART_B = ['tie', 'link'], PART_C = ['ring'];
-const ALL_VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring'];
-const CHANCES = [0.5, 0.25, 0.25, 0.5, 0.5];
+export const PART_A = ['pull', 'untie'], PART_B = ['tie', 'link'], PART_C = ['ring', 'rings'];
+const ALL_VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring', 'rings'];
+const CHANCES = [0.5, 0.25, 0.25, 0.5, 0.5, 1 / 3];
 // v1.3 (P3-K): the digest of one item per combination of 1.2's variants, recorded from js/ex/knots/ as released in
 // 1.2.0 (8e5ef43; unchanged up to 91abf47), before the new variants were appended
 const ITEMS_12 = 2904924849;
@@ -223,7 +260,7 @@ function itemChecks(t, PX, def, H, all, only) {
     t.section(`knots: ${variant} items`);
     const combos = all.filter((p) => p.variant === variant), per = Math.max(1, Math.ceil(PER_VARIANT / combos.length));
     let threw = 0, invalid = 0, keyWrong = 0, otherRight = 0, malformedRight = 0, nonJson = 0, fallbacks = 0, n = 0, firstBad = null;
-    const items = [], cpu = [], keys = [0, 0, 0, 0];
+    const items = [], cpu = [], keys = [0, 0, 0, 0];  // choice keys by place (untie, tie: 4; rings: 3)
     let yes = 0;
     for (let ci = 0; ci < combos.length; ci++) {
       for (let s = 0; s < per; s++) {
@@ -237,7 +274,7 @@ function itemChecks(t, PX, def, H, all, only) {
         if (v !== true) { invalid++; firstBad = firstBad || `${JSON.stringify(combos[ci])} seed ${seed}: ${v}`; continue; }
         if (!def.score(item, item.key).correct) keyWrong++;
         if (item.answer === 'yesno') { if (def.score(item, !item.key).correct) otherRight++; yes += item.key ? 1 : 0; }
-        else { for (let i = 0; i < 4; i++) if (i !== item.key && def.score(item, i).correct) otherRight++; keys[item.key]++; }
+        else { for (let i = 0; i < item.nOptions; i++) if (i !== item.key && def.score(item, i).correct) otherRight++; keys[item.key]++; }
         if (n % 40 === 0) {
           for (const r of [-1, 4, 0.5, '1', null, undefined, NaN, [item.key], {}, item.answer === 'yesno' ? 1 : true]) {
             let res;
@@ -261,14 +298,14 @@ function itemChecks(t, PX, def, H, all, only) {
       const r = yes / items.length, tol = Math.max(0.02, 3 * Math.sqrt(0.25 / items.length));
       t.ok(Math.abs(r - 0.5) < tol, `${variant}: yes and no are balanced (${pct(r)} ${variant === 'pull' ? 'knots' : variant === 'ring' ? 'caught' : 'linked'})`);
     } else {
-      const tot = keys.reduce((a, b) => a + b, 0), worst = Math.max(...keys.map((k) => Math.abs(k / tot - 0.25)));
-      t.ok(worst < Math.max(0.03, 4 * Math.sqrt(0.1875 / tot)), `${variant}: keys spread over the four tags (${keys.join(', ')})`);
+      const m = variant === 'rings' ? 3 : 4, ks = keys.slice(0, m), tot = ks.reduce((a, b) => a + b, 0), worst = Math.max(...ks.map((k) => Math.abs(k / tot - 1 / m)));
+      t.ok(worst < Math.max(0.03, 4 * Math.sqrt((1 / m) * (1 - 1 / m) / tot)), `${variant}: keys spread over the ${m === 3 ? 'three rings' : 'four tags'} (${ks.join(', ')})`);
     }
     // a moved key is always caught by the validator
     let caught = 0, tried = 0;
     for (const x of items.slice(0, 300)) {
       const bad = JSON.parse(JSON.stringify(x.item));
-      bad.key = bad.answer === 'yesno' ? !bad.key : (bad.key + 1) % 4;
+      bad.key = bad.answer === 'yesno' ? !bad.key : (bad.key + 1) % bad.nOptions;
       tried++;
       if (def.validate(bad) !== true) caught++;
     }
@@ -512,7 +549,63 @@ function shortcuts(t, H, pools) {
     }
     lines.push('ring: ' + res.join(', ') + `, signed count (a strategy, reported) ${pct(signed / xs.length)}`);
   }
+  // v1.3 rings (R3 §3.2): per ring, the cheap cues (position, size, shape, crossing counts, over-under changes) each
+  // pick the key ≤ chance + 10 (1/3 + 0.10), overall and on every rope rung and spacing level, as most, least, odd one
+  // out and most like the others; the analytic routes are reported: the signed count round each ring (its writhe,
+  // which is twice the sum of its linking numbers), and the visible slide-off (a move between two rings, which only a
+  // pair that comes apart can show; proposed DECISIONS line in docs/dev/progress/P3-K.md)
+  if (pools.rings) {
+    const xs = pools.rings.items, n = xs.length, acc = {}, add = (k, v) => { acc[k] = (acc[k] || 0) + v; };
+    const lvl = {}, addL = (k, key, v) => { const q = (lvl[k] = lvl[k] || {}); q[key] = q[key] || { n: 0, hit: 0 }; q[key].n++; q[key].hit += v; };
+    let slide = 0, signed = 0, visible = 0;
+    for (const x of xs) {
+      const it = x.item, c = ringsCues(H, it);
+      for (const [name, v] of Object.entries(c.scores)) {
+        const cnt = (y) => v.filter((z) => Math.abs(z - y) < 1e-9).length;
+        const rules = { most: pickBest(v, it.key), least: pickBest(v.map((y) => -y), it.key), 'odd one out': pickBest(v.map((y) => -cnt(y)), it.key), 'most like the others': pickBest(v.map((y) => cnt(y)), it.key) };
+        for (const [r, h] of Object.entries(rules)) {
+          add(`${name}: ${r}`, h);
+          addL(`${name}: ${r}`, 'rope ' + x.params.rope, h); addL(`${name}: ${r}`, 'spacing ' + x.params.spacing, h);
+        }
+      }
+      slide += c.slides.some((q) => q > 0) ? pickBest(c.slides, it.key) : 1 / 3;
+      if (c.slides.some((q) => q > 0)) visible++;
+      signed += pickBest(c.writhe.map((w) => -c.writhe.filter((z) => z === w).length), it.key);
+    }
+    const bound = 1 / 3 + 0.10;
+    const worst = Object.entries(acc).map(([k, v]) => [k, v / n]).sort((a, b) => b[1] - a[1]);
+    for (const [k, v] of worst) {
+      t.ok(v <= bound, `rings: "${k}" ≤ 43.3 % (${pct(v)})`);
+      const per = Object.entries(lvl[k]).filter(([, q]) => q.n >= 200).map(([lv, q]) => [lv, q.hit / q.n, q.n]).sort((a, b) => b[1] - a[1]);
+      if (per.length) t.ok(per[0][1] <= bound + 2 * Math.sqrt(bound * (1 - bound) / per[0][2]), `rings: "${k}" within chance + 10 on every rope rung and spacing level (worst ${per[0][0]} ${pct(per[0][1])} of ${per[0][2]}; two standard errors allowed, as tests/node/shortcut-levels.test.mjs does)`);
+    }
+    lines.push(`rings: worst ${worst.slice(0, 4).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}; reported: a visible slide-off in ${pct(visible / n)} of items (its pair's third ring ${pct(slide / n)}), the signed count round each ring, odd one out ${pct(signed / n)}`);
+  }
   if (REPORT) lines.forEach((l) => console.log('       knots ' + l));
+}
+// The cheap cues of a three-ring item, per ring (v1.3): position, size, shape, crossings and over-under changes; and
+// the routes reported, not bounded: each ring's signed count (writhe) and the visible slide-offs of the other two.
+function ringsCues(H, it) {
+  const dg = H.diagramOf(H.curvesOf(it), it.over), S = dg.S;
+  const cen = S.map((q) => { let x = 0, y = 0; for (let i = 0; i < q.m; i++) { x += q.x[i]; y += q.y[i]; } return [x / q.m, y / q.m]; });
+  const len = S.map((q) => { let l = 0; for (let i = 0; i < q.m; i++) { const j = (i + 1) % q.m; l += Math.hypot(q.x[j] - q.x[i], q.y[j] - q.y[i]); } return l; });
+  const area = H.ringAreas(it.loops);
+  const rect = it.loops.map((pts) => { const X = pts.map((q) => q[0]), Y = pts.map((q) => q[1]); const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y); return pts.every((q) => q[0] === x0 || q[0] === x1 || q[1] === y0 || q[1] === y1) ? 1 : 0; });
+  const ax = Math.max(...cen.map((c) => c[0])) - Math.min(...cen.map((c) => c[0])) >= Math.max(...cen.map((c) => c[1])) - Math.min(...cen.map((c) => c[1])) ? 0 : 1;
+  const sorted = cen.map((c) => c[ax]).sort((a, b) => a - b);
+  const cross = [0, 0, 0], ontop = [0, 0, 0], writhe = [0, 0, 0];
+  dg.X.forEach((x, c) => {
+    const i = x.a[0], j = x.b[0], sg = dg.D.oin[c] === 3 ? 1 : -1;
+    cross[i]++; cross[j]++; ontop[it.over[c] ? i : j]++; writhe[i] += sg; writhe[j] += sg;
+  });
+  const f = H.ringsFacts(dg, it.over);
+  return {
+    scores: {
+      'distance from the centre': cen.map((c) => Math.hypot(c[0] - 160, c[1] - 160)), 'drawn between the other two': cen.map((c) => (Math.abs(c[ax] - sorted[1]) < 1e-9 ? 1 : 0)),
+      area, length: len, 'a rectangle': rect, crossings: cross, 'crossings on top': ontop, 'over-under changes round it': f.alts,
+    },
+    writhe: writhe.map(Math.abs), slides: f.slide,
+  };
 }
 // The cheap counts of a ring item (v1.3): those of a link (linkSig) and the rope's own.
 function ringCues(H, it) {
@@ -586,6 +679,44 @@ function replays(t, H, pools) {
     t.ok(reached / n >= 0.85, `${variant}: show me plays to the end for most items (${reached} of ${n})`);
     lines.push(`${variant} ${reached}/${n} reach the end (${finished} without a stop), ${(steps / Math.max(1, n)).toFixed(1)} moves each, slide-overs ${r3} (${under} under)`);
   }
+  // v1.3 rings: show me cuts the key ring and replays the two left (lib.ringsCut, lib.replay with split): every step
+  // keeps that pair's Jones polynomial and linking number, no frame passes a strand through another, and the pair comes
+  // apart for most items; cutting either other ring leaves a pair whose linking number is not 0 (they hold)
+  if (pools.rings) {
+    const items = pools.rings.items, every = Math.max(1, Math.floor(items.length / 1000));
+    const sig = (D) => H.tText(H.jones(D)) + ' lk ' + H.linking(D);
+    let n = 0, reached = 0, steps = 0, badStep = 0, badFrame = 0, firstFrame = 0, holds = 0, holdsBad = 0, first = null;
+    for (let i = 0; i < items.length; i += every) {
+      const x = items[i], it = x.item, cut = H.ringsCut(it, it.key);
+      n++;
+      if (!cut) { firstFrame++; first = first || `rings seed ${x.seed}: no cut`; continue; }
+      const R = H.replay(cut.curves, cut.over, { split: true }), want = sig(H.diagramOf(cut.curves, cut.over).D);
+      if (sig(H.polyCrossings(R.steps.length ? R.steps[0].before : R.polys).D) !== want) { firstFrame++; first = first || `rings seed ${x.seed}: first frame`; }
+      R.steps.forEach((st, k) => {
+        steps++;
+        if (sig(H.polyCrossings(st.after).D) !== want) { badStep++; first = first || `rings seed ${x.seed}: step ${k}`; }
+        const lk0 = H.linking(H.polyCrossings(st.before).D);
+        for (const q of [0.2731, 0.5137, 0.7713]) {
+          let D = null;
+          try { D = H.polyCrossings(H.morph(st, q)).D; } catch (e) { D = null; }
+          if (!D || H.linking(D) !== lk0) { badFrame++; first = first || `rings seed ${x.seed}: step ${k} at ${q}`; }
+        }
+      });
+      if (R.reached) reached++;
+      for (const k of [0, 1, 2].filter((r) => r !== it.key)) {
+        const c2 = H.ringsCut(it, k), d2 = c2 && H.diagramOf(c2.curves, c2.over);
+        holds++;
+        if (!d2 || typeof d2 === 'string' || H.linking(d2.D) === 0) holdsBad++;
+      }
+    }
+    t.ok(n >= Math.min(900, Math.floor(PER_VARIANT / every)), `rings: ${n} show-me replays checked step by step`);
+    t.eq(firstFrame, 0, 'rings: show me starts on the two rings left by the cut' + (first && firstFrame ? ` (${first})` : ''));
+    t.eq(badStep, 0, `rings: no step of show me changes the pair (${steps} steps, Jones and linking number)` + (first && badStep ? ` (${first})` : ''));
+    t.eq(badFrame, 0, `rings: no frame inside a move passes a strand through another (${3 * steps} frames)` + (first && badFrame ? ` (${first})` : ''));
+    t.eq(holdsBad, 0, `rings: cutting either other ring leaves a pair that winds round each other (linking number ≠ 0; ${holds} cuts)`);
+    t.ok(reached / n >= 0.85, `rings: show me plays to the end for most items (${reached} of ${n})`);
+    lines.push(`rings ${reached}/${n} come apart, ${(steps / Math.max(1, n)).toFixed(1)} moves each`);
+  }
   if (REPORT) console.log('       knots show me: ' + lines.join('; '));
 }
 
@@ -602,15 +733,16 @@ function testLearn(t, PX, def, H) {
   const valid = (p) => PX.ex.validParams(def, p) === true;
   t.ok(Array.isArray(L.demo) && L.demo.length >= 2 && L.demo.every((d) => valid(d.params) && Number.isInteger(d.seed)), 'demo items with valid params');
   const kindOf = (it) => it.fallback ? 'fallback' : it.variant === 'pull' ? (it.key ? 'knot' : 'no-knot') : it.variant === 'link' ? (it.key ? 'linked' : 'apart')
-    : it.variant === 'ring' ? (it.key ? 'caught' : 'free') : it.variant;
+    : it.variant === 'ring' ? (it.key ? 'caught' : 'free') : it.variant;  // rings: 'rings'
   for (const d of L.demo) {
     const it = def.generate(PX.rng(d.seed), d.params);
     t.eq(kindOf(it), d.kind, `demo seed ${d.seed} gives a ${d.kind} item`);
     let over = it.over;
     if (it.tags) { over = it.over.slice(); over[it.tags[it.key]] = !over[it.tags[it.key]]; }
     const apart = it.variant === 'tie' ? false : it.variant === 'untie' ? true : !it.key;
-    const R = H.replay(H.curvesOf(it), over, { split: (it.variant === 'link' || it.variant === 'ring') && apart });
-    t.ok(R && !R.broken && (!apart || R.reached), `demo seed ${d.seed}: show me plays to the end`);
+    const cut = it.variant === 'rings' ? H.ringsCut(it, it.key) : null;   // v1.3: three rings replay the pair left by the cut
+    const R = cut ? H.replay(cut.curves, cut.over, { split: true }) : H.replay(H.curvesOf(it), over, { split: (it.variant === 'link' || it.variant === 'ring') && apart });
+    t.ok(R && !R.broken && (!(apart || cut) || R.reached), `demo seed ${d.seed}: show me plays to the end`);
   }
   t.ok(def.variants.every((v) => L.demo.some((d) => d.params.variant === v)), 'a demo for every variant');
   // The Watch demo of pull (the first pull demo) is a knot with a minimal pair: one crossing,
@@ -666,7 +798,8 @@ function testLearn(t, PX, def, H) {
   t.eq((L.strategies || []).map((s) => s.id), ['imagery', 'analytic', 'switch'], 'strategy cards: imagery, analytic, when to switch');
   t.ok(L.strategies.every((s) => s.title && s.text && Array.isArray(s.steps) && s.steps.length >= 2 && s.when), 'every card has a title, a text, steps and when to use it');
   const caps = ['gap', 'pair', 'copyNone', 'backToRope', 'marks', 'labelYours', 'labelCopy', 'curl', 'slide', 'slideUnder', 'over', 'under', 'none', 'knot', 'knotCore', 'brokenRope', 'brokenLoops', 'switchKey', 'unties', 'ties', 'stays', 'apart', 'linked', 'linkedZero', 'moves',
-    'ringIntro', 'ringFree', 'ringCaught', 'ringCaughtZero', 'brokenRing']; // v1.3 ring
+    'ringIntro', 'ringFree', 'ringCaught', 'ringCaughtZero', 'brokenRing', // v1.3 ring
+    'ringsIntro', 'ringsCut', 'ringsApart', 'brokenRings', 'ringsHold', 'ringsHoldZero']; // v1.3 rings
   t.ok(caps.every((k) => typeof (L.captions || {})[k] === 'string' && L.captions[k].length > 5), 'every caption the view plays is there');
   t.ok(typeof L.bridge === 'string' && /not been shown/.test(L.bridge), 'a "where it is used" text with its limitation line');
   const allText = JSON.stringify(L).toLowerCase();
@@ -712,6 +845,17 @@ export function shortcutScores(PX, def, it, params) {
     const c = ringCues(H, it), label = !!it.key;
     out['ring: odd rope-over-ring count ⇒ caught'] = { hit: c.a % 2 ? (it.key ? 1 : 0) : 0.5, chance };
     for (const [name, v] of Object.entries(c.scores)) out['ring: ' + name] = { score: v, label, chance };
+    return out;
+  }
+  if (p.variant === 'rings') { // v1.3 (P3-K): the per-ring cues the rings block of shortcuts() bounds
+    const c = ringsCues(H, it);
+    for (const [name, v] of Object.entries(c.scores)) {
+      const n = (x) => v.filter((y) => Math.abs(y - x) < 1e-9).length;
+      out['rings: ' + name + ': most'] = { hit: pickBest(v, it.key), chance };
+      out['rings: ' + name + ': least'] = { hit: pickBest(v.map((x) => -x), it.key), chance };
+      out['rings: ' + name + ': odd one out'] = { hit: pickBest(v.map((x) => -n(x)), it.key), chance };
+      out['rings: ' + name + ': most like the others'] = { hit: pickBest(v.map((x) => n(x)), it.key), chance };
+    }
     return out;
   }
   if (p.variant !== 'link') return out;
