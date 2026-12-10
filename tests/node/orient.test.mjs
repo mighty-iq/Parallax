@@ -238,6 +238,25 @@ function sceneChecks(t, PX, def, L, items, mapItems, report) {
   }
   t.eq(camBad, 0, 'each scene item\'s camera and plate are its view\'s (320 wide; ' + [0, 1, 2, 3].map((v) => L.viewFit(v).h).join(', ') + ' high)');
   t.eq(figBad, 0, 'straight down and at 60° a figure stands at A facing B (within 1°); at 45° and 32° none');
+  // the figure as drawn: its arrow's head (the solids drawList draws), projected by this test's own camera, points
+  // from A along the screen line to B, and lies wholly ahead of the figure's foot (fresh-player run, 10 Dec)
+  let arrowBad = 0, arrowWorst = 0, arrowFirst = null;
+  for (const { p, it } of items) {
+    const sc = it.scene;
+    if (!sc.figure) continue;
+    const W = L.worldOf(sc.figure.x, sc.figure.y), parts = L.placed(null, W[0], W[2], sc.figure.heading).parts;
+    const head = parts[1].vs.slice(0, 3).map((v) => myProject(sc.cam, v[0], v[1], v[2])), shaft = parts[0].vs.slice(0, 4).map((v) => myProject(sc.cam, v[0], v[1], v[2]));
+    const A = ground(sc.cam, it.objects[it.at]), B = ground(sc.cam, it.objects[it.facing]);
+    const toB = Math.atan2(B[0] - A[0], -(B[1] - A[1])) * 180 / Math.PI;
+    const tip = head.reduce((m, q) => (Math.hypot(q[0] - A[0], q[1] - A[1]) > Math.hypot(m[0] - A[0], m[1] - A[1]) ? q : m));
+    const near = shaft.slice().sort((q, r) => Math.hypot(q[0] - A[0], q[1] - A[1]) - Math.hypot(r[0] - A[0], r[1] - A[1])).slice(0, 2);
+    const back = [(near[0][0] + near[1][0]) / 2, (near[0][1] + near[1][1]) / 2]; // the middle of the shaft's back edge
+    const dir = Math.atan2(tip[0] - back[0], -(tip[1] - back[1])) * 180 / Math.PI, err = adiff(dir, toB);
+    const ahead = [...head, ...shaft].every((q) => (q[0] - A[0]) * (B[0] - A[0]) + (q[1] - A[1]) * (B[1] - A[1]) > 0);
+    arrowWorst = Math.max(arrowWorst, err);
+    if (err > 2 || !ahead) { arrowBad++; arrowFirst = arrowFirst || `view ${p.view} seed ${it.seed}: ${err.toFixed(1)}°`; }
+  }
+  t.eq(arrowBad, 0, `the figure's arrow, as drawn, points along the screen line from A to B (within 2°; largest ${arrowWorst.toFixed(2)}°) and lies wholly ahead of A` + (arrowFirst ? ` (first bad: ${arrowFirst})` : ''));
   t.eq(projBad, 0, `the projection is the camera's own (this test's, from Math.sin and Math.cos: largest difference ${maxProj.toExponential(1)} plate units)`);
   t.eq(inPlate, 0, 'A, B and C stand inside the plate');
   t.eq(flatBad, 0, 'the stored flat reading is the angle at A between the screen lines to B and C');

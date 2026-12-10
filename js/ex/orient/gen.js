@@ -369,10 +369,16 @@
     bell: { parts: [part(ngon(8, 4.4, 22.5), 0, 1.8, 1), part(ngon(8, 3.7, 22.5), 1.8, 7.0, 0.42), part(ngon(6, 0.75), 7.0, 8.1, 1)] },
     cairn: { parts: [part(CAIRN, 0, 2.5, 0.78), part(scaled(CAIRN, 0.7), 2.5, 4.7, 0.74, -0.3, 0.2), part(scaled(CAIRN, 0.46), 4.7, 6.6, 0.62, 0.2, -0.2)] },
   };
-  // The standing figure, facing local north (turned to face B): an arrowhead on the ground under it, legs, body,
-  // head and a cap's peak in front, so where it faces shows from every camera, straight down included.
-  // (1.4 times a 10.5-unit figure: from straight above the arrowhead is what shows, so it is large and dark.)
-  var FIGURE = { parts: [part(scaled([[0, -3.9], [2.5, 1.9], [-2.5, 1.9]], 1.4), 0, 0.5, 1, 0, 0, 'f-arrow'), part(scaled(rect(-1.05, -0.6, 1.05, 0.6), 1.4), 0.5, 6.6, 1),
+  // The standing figure, facing local north (turned to face B): legs, body, head and a cap's peak in front, and on
+  // the ground ahead of it an arrow (a shaft and a head, dark) pointing along its line of sight, wholly in front of
+  // the body, so its head is the point from every camera, straight down included. (A first version put a wide
+  // arrowhead under the body; from straight above its base stuck out past the body and read as pointing back:
+  // fresh-player run, 10 Dec.) ARROW, in map units ahead of A: the shaft from `from` to `neck`, the head to `tip`.
+  var ARROW = { from: 2.4, neck: 7.2, tip: 10.8, shaft: 0.55, head: 2.3 };
+  var FIGURE = { parts: [
+    part(rect(-ARROW.shaft, -ARROW.neck, ARROW.shaft, -ARROW.from), 0, 0.45, 1, 0, 0, 'f-arrow'),
+    part([[0, -ARROW.tip], [ARROW.head, -ARROW.neck], [-ARROW.head, -ARROW.neck]], 0, 0.45, 1, 0, 0, 'f-arrow'),
+    part(scaled(rect(-1.05, -0.6, 1.05, 0.6), 1.4), 0, 6.6, 1),
     part(scaled(rect(-1.6, -0.85, 1.6, 0.85), 1.4), 6.6, 12.0, 1), part(scaled(rect(-0.95, -0.95, 0.95, 0.95), 1.4), 12.0, 14.7, 1),
     part(scaled(rect(-0.75, -2.0, 0.75, -0.95), 1.4), 13.6, 14.2, 1)] };
   var TALL = 16.2;                // the highest any landmark reaches
@@ -387,7 +393,7 @@
     });
     FOOT_R[id] = rnd(r, 100);
   });
-  var FIG_R = 5.5, FIG_SIDE = 3.5;  // the figure's reach from its foot (the arrowhead's tip) and to its sides
+  var FIG_R = 2.8, FIG_SIDE = 2.3;  // the figure's body: its reach from its foot and to its sides (its arrow: ARROW)
   function figGap(id) { return rnd((FOOT_R[id] || 5) + FIG_GAP, 100); } // from A to its landmark's foot
 
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -725,6 +731,14 @@
         if (dist([q.x, q.y], [feet[j].x, feet[j].y]) < q.r + feet[j].r + FOOT_GAP) { why[0] = 'two landmarks stand too close'; return null; }
       }
     }
+    // the figure's arrow lies clear of every landmark's foot but A's own (which stands beside the figure)
+    if (fig) {
+      var a0 = step([sc.figure.x, sc.figure.y], sc.figure.heading, ARROW.from), a1 = step([sc.figure.x, sc.figure.y], sc.figure.heading, ARROW.tip);
+      for (i = 0; i < item.objects.length; i++) {
+        if (i === item.at) continue;
+        if (segDist([feet[i].x, feet[i].y], a0, a1) < feet[i].r + ARROW.head + 0.5) { why[0] = 'a landmark stands on the figure\u2019s arrow'; return null; }
+      }
+    }
     var stand = standing(item, sc), list = screenSolids(c, stand);
     for (i = 0; i < list.length; i++) {
       var bx = list[i].box;
@@ -852,7 +866,7 @@
       // v1.3: the scene (view.js draws from these; the tests read them)
       VARIANTS: VARIANTS, TRAIN_VARIANTS: TRAIN_VARIANTS, VIEWS: VIEWS, V_OFFSET: V_OFFSET, VIEW_STEP: VIEW_STEP, B_MAX: B_MAX,
       BOARD: BOARD, CAM_D: CAM_D, PLATE_W: PLATE_W, FIG_GAP: FIG_GAP, VIS_MIN: VIS_MIN, SIZE_MIN: SIZE_MIN, TAG: TAG, FLAT_ASK: FLAT_ASK,
-      MODELS: MODELS, FIGURE: FIGURE, FOOT_R: FOOT_R, TALL: TALL,
+      MODELS: MODELS, FIGURE: FIGURE, ARROW: ARROW, FOOT_R: FOOT_R, TALL: TALL,
       camera: camera, camFrame: camFrame, project: project, fit: fit, viewFit: viewFit, worldOf: worldOf, step: step,
       placed: placed, solid: solid, standing: standing, standOrder: standOrder, partOrder: partOrder, drawList: drawList,
       screenSolids: screenSolids, hitAt: hitAt, visible: visible, painterErrors: painterErrors, rayDir: rayDir, enter: enter,
