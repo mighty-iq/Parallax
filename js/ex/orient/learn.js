@@ -42,10 +42,13 @@
       { params: { shift: 1, objects: 0, tolerance: 0, view: 2, variant: 'scene' }, forVariant: 'scene', tip: 'nofigure' },
     ],
     tips: [
-      // the shift tips show on either look (a map item carries no variant to tell them apart), so they name both
-      { id: 'ahead', when: { dim: 'shift', levels: [0] }, text: 'The top of the circle is always the object you face. Here you face roughly up the map (on a board: towards its far edge).' },
-      { id: 'turned', when: { dim: 'shift', levels: [1, 2] }, text: 'Now you face across the map. Turn the map in your mind until the object you face is straight up, then point.' },
-      { id: 'behind', when: { dim: 'shift', levels: [3] }, text: 'You face down the map (on a board: towards its near edge), so left and right are swapped compared with the screen. Take your time.' },
+      // the shift tips, one wording per look (the player reads a map item, which carries no variant, as a map)
+      { id: 'ahead', when: { dim: 'shift', levels: [0], variant: 'map' }, text: 'The top of the circle is always the object you face. Here you face roughly up the map.' },
+      { id: 'turned', when: { dim: 'shift', levels: [1, 2], variant: 'map' }, text: 'Now you face across the map. Turn the map in your mind until the object you face is straight up, then point.' },
+      { id: 'behind', when: { dim: 'shift', levels: [3], variant: 'map' }, text: 'You face down the map, so left and right are swapped compared with the screen. Take your time.' },
+      { id: 'ahead-board', when: { dim: 'shift', levels: [0], variant: 'scene' }, text: 'The top of the circle is always the landmark you face. Here you face roughly towards the board’s far edge.' },
+      { id: 'turned-board', when: { dim: 'shift', levels: [1, 2], variant: 'scene' }, text: 'Now you face across the board. Picture it from above and turn it in your mind until the landmark you face is straight up, then point.' },
+      { id: 'behind-board', when: { dim: 'shift', levels: [3], variant: 'scene' }, text: 'You face the board’s near edge, so left and right are swapped compared with the screen. Take your time.' },
       // v1.3: the scene, one tip per kind of view
       { id: 'board', when: { variant: 'scene', dim: 'view', levels: [0] }, text: 'A board seen from straight above is a map. The figure stands where you stand and faces the landmark you face.' },
       { id: 'tilted', when: { variant: 'scene', dim: 'view', levels: [1] }, text: 'Seen from the side, the board’s far edge is its top. Picture looking down on it, then turn it as you would a map.' },
