@@ -22,6 +22,11 @@
 .ex-steer .ex-fp-actions > .ex-reckon-here { flex: 1 1 0; min-height: 4rem; }
 .ex-steer .ex-steer-lim { fill: var(--right-wash, #E3EFE5); stroke: var(--right, #2A7239); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .ex-steer .ex-steer-path { fill: none; }
+/* why Here waits (until you have walked a little), one line under it (fresh-player run g7) */
+.ex-steer .ex-steer-herenote { margin: 0; font-size: var(--fs-xs, 0.8125rem); line-height: 1.4; color: var(--ink-3, #5D646C); text-align: center; }
+.ex-steer .ex-steer-herenote[hidden] { display: none; }
+/* the Watch's captions over the sky, so the near ground where the dots slide stays in view (fresh-player run g8) */
+.ex-steer .ex-fp-stage.is-skycap .ex-fp-sub { top: var(--s2, 0.5rem); bottom: auto; }
 
 /* phones upright: the pad and Here share one row (Here on the left, the pad under the right thumb), so the view keeps
    its height when a Try's goal and tip stand above the item; the controls need about 13rem under the view */
@@ -33,9 +38,14 @@
   .ex-steer .ex-fp.is-steer .ex-fp-stage { max-height: min(42svh, calc(var(--pl-avail, 100vh) - 13rem)); }
 }
 
-/* phones on their side under 26rem tall: a smaller pad and a 44 px Here, so the pad, Here and the hint fit beside
-   the view */
+/* phones on their side under 26rem tall: a smaller pad beside a 44 px Here, so the pad, Here and the line under it
+   fit beside the view */
 @media (orientation: landscape) and (max-height: 26rem) {
   .ex-steer .ex-steer-pad { width: min(100%, 8.5rem, 34vh); }
   .ex-steer .ex-fp-actions > .ex-reckon-here { min-height: 2.75rem; }
+  /* the pad beside Here here too, so the line under Here fits without a scroll (640 × 360) */
+  .ex-steer .ex-fp.is-steer .ex-fp-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: row dense; align-items: center; column-gap: var(--s2, 0.5rem); }
+  .ex-steer .ex-fp.is-steer .ex-fp-side > * { grid-column: 1 / -1; }
+  .ex-steer .ex-fp.is-steer .ex-fp-side > .ex-steer-pad { grid-column: 2; width: min(7.5rem, 30vh); margin: 0; }
+  .ex-steer .ex-fp.is-steer .ex-fp-side > .ex-fp-actions { grid-column: 1; }
 }

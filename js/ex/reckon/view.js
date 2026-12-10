@@ -54,6 +54,10 @@
   var STOP_FAST_MS = 1500; // v1.3: in fast mode (tests, the debug switch) a stop goes on unanswered after this
   var STEER_MIN = 0.3;     // v1.3: m walked before Here answers a steering item
   var PATH_EVERY = 0.2;    // v1.3: s between the points kept of a steering path (for reveal and show me)
+  // Steer's stage (fresh-player run g8, 10 Dec: a 2.1 m flag's ring fell below the view): the view looks further down
+  // and keeps a vertical field of at least 55° on wide stages, and the flag is lower with a small foot ring, so a 2 m
+  // flag's ring and an 8 m flag's cloth both stay in view
+  var STEER_STAGE = { pitch: -17, vfovMin: 55, flag: { scale: 0.75, foot: [0.15, 0.25] } };
 
   function K() { var v = PX.ex.view('homing'); return v && v.kit ? v.kit : null; }
   function lib() { var d = PX.ex.get('reckon'); return (d && d.lib) || {}; }
@@ -140,7 +144,8 @@
         paused: false, hostPause: false, voided: null, voidStats: null, frames: null, respond: null, popKeys: null, W: null, walkStop: null, input: null, mode: null,
         gentle: false, mv: null, motionMs: 0, walkMs: 0, // mv: the item as it moves (gentle or not); motionMs: motion reported; walkMs: the walk back's, not yet reported
         stopping: null, stopAnswers: [], stopKeys: null, stopTimer: null, steer: null }; // v1.3: the stop in progress and the answers set; the steering state
-      st.S = kit.stage(ctx, el.stage, { cap: cap, hfov: HFOV, pitch: PITCH, eye: EYE, fog: [18, 190] });
+      st.S = kit.stage(ctx, el.stage, ID === 'steer' ? { cap: cap, hfov: HFOV, pitch: STEER_STAGE.pitch, vfovMin: STEER_STAGE.vfovMin, flag: STEER_STAGE.flag, eye: EYE, fog: [18, 190] }
+        : { cap: cap, hfov: HFOV, pitch: PITCH, eye: EYE, fog: [18, 190] });
       st.D = kit.dial({ cap: cap, onAngle: function (a, e) { if (canTurn()) setValue(a, 'dial', e); } });
       el.dialbox.appendChild(st.D.svg);
       st.F = kit.fine({ cap: cap, onTurn: function (d, e) { if (canTurn()) turnBy(d, 'fine', e); } });
@@ -168,6 +173,9 @@
       el.pad = h('div.ex-steer-pad', { hidden: true, role: 'group', 'aria-label': scap('padLabel') || 'Steering pad' }, h('span.ex-steer-padknob', { 'aria-hidden': 'true' }));
       el.turnrow.parentNode.insertBefore(el.pad, el.turnrow.nextSibling);
       padInput(el.pad);
+      // Steer: why Here waits (fresh-player run g7: a tap on the pale Here did nothing), under the row of Here
+      el.hereNote = h('p.ex-steer-herenote', { hidden: true }, scap('hereFirst'));
+      el.actions.parentNode.insertBefore(el.hereNote, el.actions.nextSibling);
       el.chart = h('div.ex-reckon-chart', { hidden: true });
       el.notes.parentNode.appendChild(el.chart);
       // a held key that loses its keyup (focus moved) stops by itself; keyup ends the press (a hold stops, a short
@@ -363,7 +371,7 @@
       S.setStart(0, 0, START_R);
       S.showRing(false);
       S.setGround(item.ground);
-      st.M.reset(); clearSteerMap(); clearRings();
+      st.M.reset(); clearSteerMap(); clearRings(); skyCaption(false);
       st.D.set(null); st.D.key(null); st.D.wedge(null); st.D.mark('');
       el.root.classList.remove('is-revealed', 'is-answering', 'is-walked');
       el.root.classList.add('is-watching');
@@ -374,7 +382,10 @@
       S.pauseNote.hidden = true;
       S.sub.textContent = '';
       el.phase.textContent = scap('phaseSteerLook');
-      el.desc.textContent = describe(item);
+      // Try 1 (ctx.assist = { flag: true }; fresh-player run g8): the flag stays in view while you steer, so the first
+      // practice item shows how far the pad takes you; the items after it hide the flag as scored items do
+      st.assistFlag = !!(ctx && ctx.assist && typeof ctx.assist === 'object' && ctx.assist.flag);
+      el.desc.textContent = describe(item) + (st.assistFlag ? ' ' + scap('describeSteerAssist') : '');
       S.moveFlag(T[0], T[1]); S.showFlag(true); S.hideStop();
       S.render();
       st.walking = true;
@@ -397,10 +408,10 @@
       }).then(function () {
         if (!st || st.item !== item) return timing.now();
         st.walking = false; st.paused = false;
-        S.showFlag(false);
+        S.showFlag(st.assistFlag);
         S.render();
         el.root.classList.remove('is-watching');
-        el.phase.textContent = scap('phaseSteer');
+        el.phase.textContent = scap(st.assistFlag ? 'phaseSteerAssist' : 'phaseSteer');
         return timing.nextPaint();
       });
     }
@@ -444,6 +455,7 @@
       st.el.pad.hidden = false;
       st.here.hidden = false;
       st.here.disabled = true;
+      hereNote(true);
       var s = st.steer = { x: 0, y: 0, h: item.startHeading, v: 0, w: 0, uf: 0, ut: 0, keys: { up: 0, left: 0, right: 0 }, walked: 0, path: [[0, 0]], tPath: 0, ms: 0, loop: null };
       var C = item.control, g = st.gentle ? (lib().GENTLE ? lib().GENTLE.SCALE : 2 / 3) : 1; // gentle motion: 2/3 of the top speeds
       if (st.popKeys) st.popKeys();
@@ -451,7 +463,7 @@
         ArrowUp: function (e) { if (!live()) return false; if (!(e && e.repeat)) steerKey('ArrowUp', 1); return undefined; },
         ArrowLeft: function (e) { if (!live()) return false; if (!(e && e.repeat)) steerKey('ArrowLeft', 1); return undefined; },
         ArrowRight: function (e) { if (!live()) return false; if (!(e && e.repeat)) steerKey('ArrowRight', 1); return undefined; },
-        Enter: function () { if (!live()) return false; if (s.walked < STEER_MIN) { st.el.readout.textContent = cap('walkFirst'); return undefined; } st.input = 'key'; confirmSteer(); return undefined; },
+        Enter: function () { if (!live()) return false; if (s.walked < STEER_MIN) { hereNote(true); return undefined; } st.input = 'key'; confirmSteer(); return undefined; },
         repeat: ['ArrowUp', 'ArrowLeft', 'ArrowRight'],
       }, { through: true });
       s.loop = timing.loop(function (dt) {
@@ -474,13 +486,16 @@
         st.S.tick(sec);
         st.S.setPose(s.x, s.y, s.h);
         st.S.render();
-        st.here.disabled = s.walked < STEER_MIN;
+        if (st.here.disabled !== s.walked < STEER_MIN) { st.here.disabled = s.walked < STEER_MIN; hereNote(st.here.disabled); }
         return true;
       });
     }
+    // The line under Here while it waits for a walk (Steer)
+    function hereNote(on) { if (st && st.el.hereNote) st.el.hereNote.hidden = !on; }
     function stopSteer() {
       if (!st) return;
       if (st.steerLook) { st.steerLook(); st.steerLook = null; }
+      hereNote(false);
       var s = st.steer;
       if (!s) return;
       if (s.loop) { s.loop(); s.loop = null; }
@@ -585,14 +600,15 @@
         if (st.steerMap !== svg) { clearSteerMap(); st.steerMap = svg; }
         if (!svg.parentNode) S.overlay.insertBefore(svg, S.overlay.firstChild);
         S.overlay.hidden = false; el.tools.hidden = false;
+        skyCaption(false);
       }
-      var M = o.minMs || 0;
-      return [
-        { ms: Math.max(M, 1800), caption: o.caption || scap('mapSteer'), enter: function () { open(); drawPath(0); } },
-        { ms: Math.max(M, 1500, Math.min(4000, 120 * path.length)), caption: o.caption || scap('mapSteer'), enter: function () { open(); drawPath(0); }, update: function (k) { drawPath(k); } },
-        { ms: Math.max(M, 2200), caption: scap('mapSteerMiss', { lim: r1(lim) }), enter: function () { open(); drawPath(1); } },
-      ];
+      // one step, so that after an answer one tap (Done) ends it (fresh-player run g8: three steps, two alike, took
+      // three taps, the first of which seemed to do nothing): the path draws itself, the circle and its size named
+      return [{ ms: Math.max(o.minMs || 0, 2500, Math.min(4000, 120 * path.length)), caption: o.caption || scap('mapSteerAll', { lim: r1(lim) }),
+        enter: function () { open(); drawPath(0); }, update: function (k) { drawPath(k); }, exit: function () { drawPath(1); } }];
     }
+    // The demo's captions over the sky, not over the near ground where the dots slide (fresh-player run g8)
+    function skyCaption(on) { if (st && st.S && st.S.el) st.S.el.classList.toggle('is-skycap', !!on); }
     // Tutorial (Steer): the flag, then the demo steers to it as a player would (a turn towards it, a straight walk at
     // three quarters of the item's top speed, a stop a little short, inside the limit), Here, and the way from above.
     // Afterwards the item is the player's, from the start: the steering state goes back to it.
@@ -606,21 +622,22 @@
       var resp = { x: path[n][0], z: path[n][1], path: path };
       function moved(k, moving) { meter.tick(moving && k > lastK); lastK = k; }
       function knobAt(x, y) { if (knob) knob.style.transform = x || y ? 'translate(' + (x * 70).toFixed(1) + '%, ' + (y * 70).toFixed(1) + '%)' : ''; }
-      function at(x, y, hh, flag) { st.M.close(); clearSteerMap(); S.showFlag(!!flag); S.setPose(x, y, hh); S.render(); }
+      function at(x, y, hh, flag) { st.M.close(); clearSteerMap(); skyCaption(true); S.showFlag(!!flag); S.setPose(x, y, hh); S.render(); }
       function walkAt(k) { var q = d * kit.ease(k); return [q * Math.sin(rad(h1)), q * Math.cos(rad(h1))]; }
       st.demoed = true;
       st.playing = true;
+      hereNote(false);
       S.moveFlag(T[0], T[1]);
       var steps = [
         { ms: M3, caption: scap('demoSteerLook'), enter: function () { knobAt(0, 0); at(0, 0, h0, true); } },
         { ms: M3, caption: scap('demoSteerGone'), enter: function () { at(0, 0, h0, false); } },
-        { ms: turnMs, caption: scap('demoSteerTurn', { deg: sd.deg, side: cap(sd.side) || sd.side }), enter: function () { lastK = 0; meter.tick(false); at(0, 0, h0, false); },
+        { ms: turnMs, motion: false, caption: scap('demoSteerTurn', { deg: sd.deg, side: cap(sd.side) || sd.side }), enter: function () { lastK = 0; meter.tick(false); at(0, 0, h0, false); },
           update: function (k) { moved(k, true); knobAt(b < 0 ? -0.6 : 0.6, 0); S.setPose(0, 0, h0 + b * kit.ease(k)); S.render(); }, exit: function () { knobAt(0, 0); } },
-        { ms: walkMs, caption: scap('demoSteerWalk'), enter: function () { lastK = 0; last = 0; meter.tick(false); at(0, 0, h1, false); },
-          update: function (k) { var t = k * walkMs / 1000, p = walkAt(k); moved(k, true); knobAt(0, -0.8); S.tick(Math.max(0, t - last)); last = t; S.setPose(p[0], p[1], h1); S.render(); },
+        { ms: walkMs, caption: scap('demoSteerWalk', { d: r1(item.target.d) }), enter: function () { lastK = 0; last = 0; meter.tick(false); at(0, 0, h1, false); },
+          update: function (k) { var t = k * walkMs / 1000, p = walkAt(k); moved(k, true); knobAt(0, -0.8); S.tick(Math.min(0.25, Math.max(0, t - last))); last = t; S.setPose(p[0], p[1], h1); S.render(); },
           exit: function () { knobAt(0, 0); } },
         { ms: M3, caption: scap('demoSteerHere'), enter: function () { var p = walkAt(1); at(p[0], p[1], h1, false); } },
-      ].concat(steerMapSteps(item, resp, { minMs: M3, caption: scap('demoSteerMap') }));
+      ].concat(steerMapSteps(item, resp, { minMs: M3, caption: scap('demoSteerMap', { lim: r1(item.tolerance * item.distance) }) }));
       var phase0 = el.phase.textContent;
       el.phase.textContent = cap('phaseDemo');
       return kit.play(S, steps, ctx, { name: 'demo' }).then(function () {
@@ -629,7 +646,7 @@
         st.motionMs += shown;
         knobAt(0, 0);
         if (st.item === item) el.phase.textContent = phase0;
-        st.M.close(); clearSteerMap();
+        st.M.close(); clearSteerMap(); skyCaption(false);
         S.sub.textContent = '';
         S.showFlag(false);
         // the item is the player's again, from the start
@@ -638,6 +655,7 @@
           s.x = 0; s.y = 0; s.h = h0; s.v = 0; s.w = 0; s.uf = 0; s.ut = 0; s.keys = { up: 0, left: 0, right: 0 }; s.walked = 0; s.path = [[0, 0]]; s.tPath = 0;
           S.setPose(0, 0, h0);
           st.here.disabled = true;
+          hereNote(true);
         }
         S.render();
         st.playing = false;
