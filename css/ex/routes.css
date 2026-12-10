@@ -1,0 +1,75 @@
+/* EX-23 Routes (js/ex/routes/view.js sets css: true). Every rule under .ex-routes; tokens from css/base.css with
+   fallbacks. The plate is an SVG of 320 units, so strokes keep their weight at every size. Colour is never the only
+   cue: barriers are bars across a street, the flag has a pole and a pennant, the asked wire's number is ringed and
+   larger, the solution is ringed and named in words, the best route through a wrong letter is dashed. */
+
+.ex-routes .ex-routes-stem { width: 100%; }
+.ex-routes .ex-routes-stage { display: flex; justify-content: center; padding: 0; }
+.ex-routes .ex-routes-box { width: min(100%, 26rem); }
+.ex-routes .ex-routes-plate { display: block; width: 100%; height: auto; }
+/* the verdict sits on the plate's lower margin, so nothing moves at reveal */
+/* under the plate: one reserved row for the caption; the verdict lies over it after an answer (hidden in show me) */
+.ex-routes .ex-routes-under { position: relative; min-height: 2.35rem; }
+.ex-routes .ex-routes-verdict { position: absolute; left: 0; top: 0.3rem; }
+
+/* the map: blocks on a ground, streets are the gaps between them */
+.ex-routes .ex-routes-ground { fill: var(--stim-ground, #F7F8F7); stroke: var(--rule, #D5D9DC); stroke-width: 1; }
+.ex-routes .ex-routes-block { fill: var(--rule, #D5D9DC); }
+.ex-routes .ex-routes-bar { fill: var(--ink, #1A1D21); stroke: var(--stim-ground, #F7F8F7); stroke-width: 1.2; }
+.ex-routes .ex-routes-bar.is-new { fill: var(--wrong, #B33A2F); }
+.ex-routes .ex-routes-start { fill: var(--ink, #1A1D21); stroke: var(--stim-ground, #F7F8F7); stroke-width: 2.5; }
+.ex-routes .ex-routes-flagfoot { fill: var(--ink, #1A1D21); stroke: var(--stim-ground, #F7F8F7); stroke-width: 1.5; }
+.ex-routes .ex-routes-pole { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 2.4; stroke-linecap: round; }
+.ex-routes .ex-routes-pennant { fill: var(--ink, #1A1D21); stroke: var(--stim-ground, #F7F8F7); stroke-width: 1; stroke-linejoin: round; }
+
+/* letters (markers on the map, ends on the wires): a disc with the letter; the tap disc around it is invisible */
+.ex-routes .ex-routes-mark { cursor: pointer; }
+.ex-routes .ex-routes-hit { fill: transparent; stroke: none; }
+.ex-routes .ex-routes-disc { fill: var(--surface, #FFFFFF); stroke: var(--ink, #1A1D21); stroke-width: 2.2; }
+.ex-routes .ex-routes-letter { font-size: 13.5px; font-weight: 700; fill: var(--ink, #1A1D21); pointer-events: none; }
+.ex-routes .ex-routes-stem[data-phase="reveal"] .ex-routes-mark { cursor: default; }
+
+/* the route: wide and soft along the streets, under the letters */
+.ex-routes .ex-routes-path { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+.ex-routes .ex-routes-path.is-assist { opacity: 0.75; }
+.ex-routes .ex-routes-path.is-faint { opacity: 0.22; }
+.ex-routes .ex-routes-path.is-other { stroke: var(--wrong, #B33A2F); stroke-width: 4; stroke-dasharray: 7 6; opacity: 0.9; }
+.ex-routes .ex-routes-corrline { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 3; stroke-linecap: round; opacity: 0.45; }
+.ex-routes .ex-routes-ring { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 2.6; }
+.ex-routes .ex-routes-ring.is-key { stroke: var(--right, #2E7D4F); stroke-width: 3; }
+.ex-routes .ex-routes-ring.is-other { stroke: var(--wrong, #B33A2F); stroke-dasharray: 4 3; }
+.ex-routes .ex-routes-ring.is-cross { stroke-width: 2; stroke-dasharray: 3 3; }
+
+/* wires: one ink for all; terminals, numbers on the left (the asked one ringed and larger), letters on the right */
+.ex-routes .ex-routes-wire { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ex-routes .ex-routes-term { fill: var(--ink, #1A1D21); }
+.ex-routes .ex-routes-num { fill: var(--surface, #FFFFFF); stroke: var(--ink-3, #6B737A); stroke-width: 1.6; }
+.ex-routes .ex-routes-num.is-asked { stroke: var(--signal, #0B6A86); stroke-width: 3.2; }
+.ex-routes .ex-routes-numtext { font-size: 13px; font-weight: 600; fill: var(--ink-2, #3B4248); }
+.ex-routes .ex-routes-numtext.is-asked { font-size: 15px; font-weight: 800; fill: var(--ink, #1A1D21); }
+.ex-routes .ex-routes-hiwire { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+.ex-routes .ex-routes-hiwire.is-other { stroke: var(--wrong, #B33A2F); stroke-width: 4; stroke-dasharray: 7 6; }
+
+/* the options: a disc with the letter, as on the plate (the grid's own letter badge would say it twice) */
+:root .ex-routes .px-choices.px-choices--letters .px-choice-key { display: none; }
+.ex-routes .px-choice { min-height: max(3rem, var(--tap, 2.75rem)); }
+.ex-routes .ex-routes-opt { display: flex; align-items: center; justify-content: center; min-height: 1.75rem; }
+.ex-routes .ex-routes-chip {
+  display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%;
+  border: 2px solid var(--ink, #1A1D21); background: var(--surface, #FFFFFF); color: var(--ink, #1A1D21);
+  font-weight: 700; font-size: 1rem; line-height: 1;
+}
+
+/* the rules card's pictures (play.js .pl-rule-fig) */
+.ex-routes.ex-routes-rulefig { width: 100%; height: 100%; }
+.ex-routes.ex-routes-rulefig .ex-routes-rule { display: block; width: 100%; height: 100%; }
+
+/* In the player on phones (css/play.css: --pl-avail, --pl-w, --pl-col): the plate takes what the row under it (2.35rem)
+   and one row of letters (3rem and the gaps) leave, at most the item's width. */
+@media (max-width: 719px), (max-height: 500px) {
+  .pl-trial.ex-routes .ex-routes-box { width: min(var(--pl-w, 100%), calc(var(--pl-avail, 100vh) - 7.1rem - 2px)); }
+}
+/* held sideways: the plate fills the left column's height, the letters sit on the right */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .pl-trial.ex-routes .ex-routes-box { width: min(var(--pl-col, 50vw), calc(var(--pl-avail, 100vh) - 2px)); }
+}
