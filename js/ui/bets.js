@@ -538,7 +538,7 @@
       note: function (s) {
         var pct = Math.round(s.mean * 100);
         return [
-          'Over your last ' + s.n + ' answers your marker went on average ' + pct + ' % of the way from the targets’ average position to the best spot.',
+          'Over your last ' + s.n + ' answers your marker went on average ' + pct + ' % of the way from the targets’ average position (each counted as often as its number) to the best spot.',
           pct < 85 ? 'Far targets still pull your pick: a far target pulls no harder than a near one.' : pct > 115 ? 'You went past the best spot: the close group pulls no harder than the rest.' : 'Your picks reach the best spot’s side.',
         ];
       },

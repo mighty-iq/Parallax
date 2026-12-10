@@ -338,7 +338,7 @@
     // v1.2: an exercise's Quick deadline (def.pace; js/engine/pace.js) where no other deadline is set
     // (Speed and the deadline protocol keep their own; the Spatial Check has none)
     if (!step.deadlineMs && PACED[plan.mode] && E.pace && E.pace.applies(def, r.params)) {
-      step.deadlineMs = E.pace.ms(rec, def);
+      step.deadlineMs = E.pace.ms(rec, def, r.params);
       step.paced = true;
     }
     plan.pos += 1;

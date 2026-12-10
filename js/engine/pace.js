@@ -11,7 +11,10 @@
    in time (Kaernbach 1991's weighted rule). Only rated Train and Path answers move it.
 
      applies(def, params) → true when the item carries the deadline
-     ms(rec, def)         → the current deadline in ms (def.pace.startMs for a new player)
+     ms(rec, def, params) → the current deadline in ms (def.pace.startMs for a new player); with params,
+                            times def.pace.scale(params) where the exercise sets one (v1.3: items that take
+                            longer to read, such as Central Point's weighted targets, get longer; the
+                            staircase keeps one base deadline)
      step(rec, def, inTime) → moves the staircase and returns the new deadline */
 (function (PX) {
   'use strict';
@@ -33,10 +36,16 @@
 
   function clampMs(def, ms) { return U.clamp(Math.round(ms), def.pace.minMs, def.pace.maxMs); }
 
-  function ms(rec, def) {
+  function factor(def, params) {
+    var f = params && typeof def.pace.scale === 'function' ? def.pace.scale(params) : 1;
+    return isNum(f) && f >= 0.5 && f <= 3 ? f : 1;
+  }
+
+  function ms(rec, def, params) {
     if (!def || !def.pace) return null;
     var e = rec && isObj(rec.ex) ? rec.ex[def.id] : null, s = isObj(e) && isObj(e.pace) ? e.pace : null;
-    return clampMs(def, s && isNum(s.ms) && s.ms > 0 ? s.ms : def.pace.startMs);
+    var base = clampMs(def, s && isNum(s.ms) && s.ms > 0 ? s.ms : def.pace.startMs);
+    return params ? Math.round(base * factor(def, params)) : base;
   }
 
   function step(rec, def, inTime) {

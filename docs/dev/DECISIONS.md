@@ -504,3 +504,4 @@
   only when the middle halves separate (N1 §4.4).
 - 2026-12-10 (P2-R, v1.3 part 2 item 3): Reckon and Homing fit sideways phones from 640 × 360: under 26rem of height
   the kit's side column packs tighter and, where it is also narrow, the fine buttons flank the circle.
+- 2026-12-10 (lead, from P2-C's request): the Quick deadline gets a per-item factor, `def.pace.scale(params)`, over one base staircase per exercise; Central Point's weighted items (a number to count in) get 1.25 times the base deadline, hand-set like the other pace numbers and to refit from pooled exports. One staircase rather than one per weights level, so a player's deadline keeps one meaning and moves on every Quick answer. The calibration note on the bets screen now says the targets' average position counts each target as often as its number.

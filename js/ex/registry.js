@@ -206,7 +206,9 @@
       var tgt = pc.target === undefined ? 0.85 : pc.target, stp = pc.step === undefined ? 0.03 : pc.step;
       if (!(isNum(tgt) && tgt >= 0.5 && tgt < 1)) fail(id, 'pace.target must be in [0.5, 1)');
       if (!(isNum(stp) && stp > 0 && stp <= 0.2)) fail(id, 'pace.step must be in (0, 0.2] (log10 units)');
-      d.pace = Object.freeze({ variants: pc.variants ? Object.freeze(pc.variants.slice()) : null, startMs: pc.startMs, minMs: pc.minMs, maxMs: pc.maxMs, target: tgt, step: stp });
+      if (pc.scale !== undefined && pc.scale !== null && !isFn(pc.scale)) fail(id, 'pace.scale must be a function (params → a factor in [0.5, 3]) or left out');
+      d.pace = Object.freeze({ variants: pc.variants ? Object.freeze(pc.variants.slice()) : null, startMs: pc.startMs, minMs: pc.minMs, maxMs: pc.maxMs, target: tgt, step: stp,
+        scale: isFn(pc.scale) ? pc.scale : null });
     }
     if (d.roundScore !== undefined && d.roundScore !== null && !isFn(d.roundScore)) fail(id, 'roundScore must be a function or left out');
     if (d.roundScore === undefined) d.roundScore = null;

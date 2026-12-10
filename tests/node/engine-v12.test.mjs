@@ -177,6 +177,31 @@ function pace(t, mk) {
   t.near(up / down, Math.pow(10, 0.03), 0.01, 'an answer in time shortens it by step');
   for (let i = 0; i < 300; i++) E.pace.step(rec, q, true);
   t.eq(E.pace.ms(rec, q), 2000, 'it never goes under minMs');
+  // v1.3: def.pace.scale(params) gives an item a longer deadline over one base staircase (Central Point's weighted targets)
+  PX.ex.define(Object.assign({
+    id: 'quickz', code: 'EX-93', name: 'Scaled fixture', abilities: ['Vz'], cell: null, role: 'train', answer: 'point',
+    chance: () => 0.02, variants: ['quick'], trainVariants: ['quick'],
+    pace: { startMs: 10000, minMs: 2000, maxMs: 30000, scale: (p) => (p.heavy ? 1.25 : p.odd ? 7 : 1) },
+    dims: [{ key: 'targets', levels: [4, 5, 6], step: 0.3 }], base: -1.5, bet: 'calibrate',
+  }, stub('quickz')));
+  const z = PX.ex.get('quickz'), rz = newRecord(PX, T0);
+  t.eq([E.pace.ms(rz, z), E.pace.ms(rz, z, { targets: 0 }), E.pace.ms(rz, z, { targets: 0, heavy: true }), E.pace.ms(rz, z, { targets: 0, odd: true })],
+    [10000, 10000, 12500, 10000], 'a scale lengthens its items over the one base deadline; a factor outside [0.5, 3] is ignored');
+  E.pace.step(rz, z, true);
+  t.eq(E.pace.ms(rz, z, { heavy: true }), Math.round(E.pace.ms(rz, z) * 1.25), 'the staircase moves the base; scaled items follow it');
+  let bad = null;
+  try {
+    PX.ex.define(Object.assign({
+      id: 'quickbad', code: 'EX-94', name: 'Bad fixture', abilities: ['Vz'], cell: null, role: 'train', answer: 'point',
+      chance: () => 0.02, variants: ['quick'], pace: { startMs: 10000, minMs: 2000, maxMs: 30000, scale: 2 },
+      dims: [{ key: 'targets', levels: [4, 5], step: 0.3 }], base: -1.5, bet: 'calibrate',
+    }, stub('quickbad')));
+  } catch (e) { bad = e; }
+  t.ok(bad && /pace\.scale/.test(String(bad.message || bad)), 'the registry refuses a scale that is not a function');
+  const P2 = t.context({}).PX, cp = P2.ex.get('centralpoint'), rc = newRecord(P2, T0), b0 = P2.engine.pace.ms(rc, cp);
+  const at = (o) => P2.engine.pace.ms(rc, cp, Object.assign({ variant: 'quick', targets: 1, band: 0 }, o));
+  t.eq([at({ weights: 0 }), at({ weights: 1 }), at({ weights: 2 }), at({ weights: 1, task: 'kite' })], [b0, Math.round(b0 * 1.25), Math.round(b0 * 1.25), b0],
+    'Central Point: weighted items get 1.25 times the deadline; plain items and tutorial items the base');
   // A player whose times spread log-normally: the share in time settles near the target.
   const r2 = newRecord(PX, T0), rng = PX.rng(7);
   let inT = 0, n = 0;

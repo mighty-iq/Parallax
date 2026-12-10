@@ -143,7 +143,10 @@
   // deadline (15 s after four answers in time) and 0.17 up after a time-out, so about 85 % of answers come
   // in time: it follows the player's pace while the band ladder follows accuracy. 2.5 s is about a
   // confident tap, tap (C1 §5.5); hand-set.
-  var PACE = { variants: ['quick'], startMs: 20000, minMs: 2500, maxMs: 30000, target: 0.85, step: 0.03 };
+  // v1.3: weighted items (a number to count in) get 1.25 times the deadline (hand-set; P2-C's request,
+  // DECISIONS 10 Dec); the staircase keeps one base deadline for both
+  var PACE = { variants: ['quick'], startMs: 20000, minMs: 2500, maxMs: 30000, target: 0.85, step: 0.03,
+    scale: function (params) { return params && params.weights > 0 && params.task === undefined ? 1.25 : 1; } };
   var LATE = 0.25;                                  // the round score's pace factor for a marker left unconfirmed
 
   function clampInt(x, n) { x = isInt(x) ? x : 0; return x < 0 ? 0 : x >= n ? n - 1 : x; }
