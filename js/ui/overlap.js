@@ -60,6 +60,10 @@
     // v1.3 (docs/research/v1.3/R3-new-exercises.md §2.4): naming a fragmented picture is the format of closure tests in
     // ability batteries and of "visual closure" subtests in clinical batteries; no test is named here.
     { id: 'glimpse', format: 'naming broken pictures', note: 'naming an everyday object from a broken or partly covered drawing is part of some ability tests and of visual-perception tests used in clinics. Practising it here will likely raise your score on such parts, through practice with the format' + SAY },
+    // v1.3 (docs/research/v1.3/R3-new-exercises.md §3.3): finding the route a map's roadblocks leave and following a
+    // line through a tangle are formats of scanning tests in ability batteries; planning a route around obstacles and
+    // mazes appear in clinical tests and driving screens. Routes has no maze; no test is named here.
+    { id: 'routes', format: 'routes on maps and tangled lines', note: 'finding the shortest route on a map with roadblocks, and following one line through a tangle of lines, are parts of some ability tests, and planning a route around obstacles is part of some clinical tests. Practising them here will likely raise your score on such parts, through practice with the format' + SAY },
   ];
   var NEAR_BY = {}, NOTES = {};
   NEAR.forEach(function (x) { NEAR_BY[x.id] = x; NOTES[x.id] = x.note; });
@@ -84,12 +88,14 @@
     { id: 'angles', label: 'Ranking angles by size', same: ['angles'], related: [] },
     { id: 'sections', label: 'Cross-sections of solids', same: [], related: ['slice', 'openings'] },
     { id: 'rotation', label: 'Turned or mirrored block figures', same: [], related: ['rotate', 'spin'] },
-    { id: 'directions', label: 'Directions, maps and finding your way', same: [], related: ['orient', 'homing', 'reckon'] },
+    { id: 'directions', label: 'Directions, maps and finding your way', same: [], related: ['orient', 'homing', 'reckon', 'routes'] },
     { id: 'tapping', label: 'Remembering positions in order (block tapping)', same: ['span'], related: [] },
     { id: 'knots', label: 'Whether a rope forms a knot when pulled', same: ['knots'], related: [] },
     { id: 'central', label: 'Picking the point closest overall to marked points', same: ['centralpoint'], related: [],
       say: 'If your test asks you to pick the point closest overall to a set of marked points, Central Point practises that format. Take the test before you practise it, or pause Central Point in Train.' },
     { id: 'closure', label: 'Naming objects from broken or incomplete pictures', same: ['glimpse'], related: [] },
+    { id: 'routes', label: 'Shortest routes on maps with roadblocks, or following lines through a tangle', same: ['routes'], related: [] },
+    { id: 'mazes', label: 'Mazes', same: [], related: ['routes'] },
     { id: 'analogies', label: 'Word analogies (“A is to B as C is to …”)', same: [], related: [],
       untrained: 'Not trained here. Only the Spatial Check’s word task uses this format, for a few minutes per check and without feedback. ' + ANALOGY_SAY },
     { id: 'matrices', label: 'Figure analogies or matrices', same: [], related: ['rotate', 'spin', 'hidden'],
