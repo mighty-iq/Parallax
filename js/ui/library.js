@@ -56,7 +56,7 @@
   var NAME_TAIL = { homing: 'with landmarks', reckon: 'no landmarks', steer: 'to a flag' };
   // A tag for exercises new in this version, shown until the player has rated answers on it (the
   // Library lists them by code, so a new one can sit away from where a player looks).
-  var NEW_IN = { centralpoint: '1.2', glimpse: '1.3', routes: '1.3' };
+  var NEW_IN = { centralpoint: '1.2', steer: '1.3', glimpse: '1.3', routes: '1.3' };
   // Notes under an experimental exercise's lead (B3's wording for Homing and Reckon).
   var EXPERIMENTAL = {
     // the middle sentence follows the per-cell tables in tests/node/{homing,reckon}.test.mjs: turns alone are right
@@ -636,7 +636,19 @@
       } });
       toPat.setAttribute('data-lib', 'to-pat');
     }
-    return h('div.px-lib-jump', h('label', { for: 'px-lib-jump' }, 'Jump to'), sel, toPat);
+    // v1.3 (fresh-player run: Steer and Routes sat 21st and 23rd of 23 cards): this version's new exercises, one tap
+    // away; the row lists NEW_IN entries of the running version only, so it empties itself in the next one
+    var ver = String(PX.version || '').split('.').slice(0, 2).join('.');
+    var fresh = main.filter(function (d) { return NEW_IN[d.id] === ver; });
+    var newRow = fresh.length ? h('div.px-lib-new', h('span.px-lib-new-label', 'New in ' + ver + ':'), fresh.map(function (d) {
+      var b = ui.button(entry(d.id).name, { kind: 'ghost', small: true, ariaLabel: entry(d.id).name + ', new in ' + ver + ': go to its card', onClick: function () {
+        var el = host.querySelector('.px-excard[data-ex="' + d.id + '"]');
+        goTo(el, el && el.querySelector('.px-excard-name'));
+      } });
+      b.setAttribute('data-lib', 'new-' + d.id);
+      return b;
+    })) : null;
+    return h('div.px-lib-jump', h('label', { for: 'px-lib-jump' }, 'Jump to'), sel, toPat, newRow);
   }
 
   /* ---------- the DAT-style formats (v1.1 PLAN M5; R3 §6, §8.0, §9) ---------- */

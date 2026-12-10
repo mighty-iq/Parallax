@@ -70,6 +70,10 @@
 /* round 9 (W2-core): the way down to the DAT-style group, beside the select (under it on a phone); the group's head
    says they are opt-in and holds their switch, in a box of its own */
 .px-lib-jump > [data-lib="to-pat"] { flex: 0 0 auto; min-height: 44px; }
+/* v1.3: this version's new exercises, one tap away */
+.px-lib-new { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.px-lib-new-label { font-weight: 600; }
+.px-lib-new > button { min-height: 44px; }
 .px-lib-group[data-group="pat"], .px-lib-group[data-group="probe"] { scroll-margin-top: calc(var(--s5) + 56px); }
 /* v1.3: the Spatial Check tasks (cards and pages; the warning before a first practice) */
 .px-probe-warn .px-modal-body p + p { margin-top: var(--s3); }

@@ -112,7 +112,18 @@ def library(page, C):
     C.ok(page.locator('.px-excard[data-ex="cubematch"], .px-probecard[data-ex="wordlinks"], .px-probecard[data-ex="balance"]').count() == 0,
          f'{tag}: check tasks are not training cards; Word Links and Balance have none')
     meta = page.locator('.px-screen-head .px-screen-meta').first.inner_text()
-    C.ok(meta.startswith('20 training exercises') and 'check task' not in meta, f'{tag}: the header line names no check task before any is practised ({meta!r})')
+    n_train = page.evaluate("PX.ex.list('train').length")
+    C.ok(meta.startswith(f'{n_train} training exercises') and 'check task' not in meta, f'{tag}: the header line names no check task before any is practised ({meta!r})')
+    # v1.3: this version's new exercises, one tap away beside Jump to; a tap brings the card into view
+    new_ids = page.evaluate('[...document.querySelectorAll(".px-lib-new [data-lib^=new-]")].map((b) => b.dataset.lib.slice(4))')
+    C.ok(all(x in new_ids for x in ['steer', 'glimpse', 'routes']), f'{tag}: the new-in row lists the new exercises ({new_ids})')
+    if new_ids:
+        last = new_ids[-1]
+        page.locator(f'.px-lib-new [data-lib="new-{last}"]').click()
+        page.wait_for_timeout(300)
+        top = page.evaluate(f'document.querySelector(\'.px-excard[data-ex="{last}"]\').getBoundingClientRect().top')
+        C.ok(-5 <= top <= 400, f'{tag}: a tap on {last} brings its card into view (top {top:.0f} px)')
+        page.evaluate('window.scrollTo(0, 0)')
     shot(page, 'library_tasks.png', full=True)
 
 
@@ -274,7 +285,8 @@ def guards(page, C):
     to_route(page, 'library')
     page.wait_for_selector('.px-lib-group[data-group="probe"]', timeout=8000)
     meta = page.locator('.px-screen-head .px-screen-meta').first.inner_text()
-    C.ok(meta.startswith('20 training exercises') and meta.endswith(' · 2 check tasks practised'), f'library: the header line counts the practised check tasks ({meta!r})')
+    n_train = page.evaluate("PX.ex.list('train').length")
+    C.ok(meta.startswith(f'{n_train} training exercises') and meta.endswith(' · 2 check tasks practised'), f'library: the header line counts the practised check tasks ({meta!r})')
 
 
 def following_check(page, C):
