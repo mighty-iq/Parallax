@@ -84,6 +84,11 @@ EXERCISES = [
     ('cubes', 'ex18', 7, 'cubes:2,height:2,asked:0', None, None),
     ('form', 'ex19', 7, 'solid:1,marks:2,view:1,foil:1', None, None),
     ('centralpoint', 'ex20', 7, 'targets:2,band:0', 'quick', ('fb', 0)),
+    # v1.3: Steer (the flag while it shows; then a near miss by keys, see steer_miss) and Glimpse (the picture stays
+    # until the answer at its first level, so the still shows it; show me rings the telling parts). Seeds are first
+    # guesses: look at the pictures and change them.
+    ('steer', 'ex21', 21, 'ground:0,tolerance:1', None, ('fb', 0)),
+    ('glimpse', 'ex22', 574, 'kept:1,glimpse:0,clutter:1,turn:0,options:0', None, ('sm', 2500)),
     ('cubematch', 'pr1', 7, 'rotation:1,change:0,glyphs:1', None, None),
     ('viewmatch', 'pr2', 7, 'angle:2,objects:1,foils:0', None, None),
     ('mechanisms', 'pr3', 7, 'gears:1,structure:2', None, None),            # version 2: no question dim
@@ -96,12 +101,15 @@ EXERCISES = [
 # Further shots of an exercise under their own names: (id, name, seed, params, variant, second).
 EXTRA = [
     ('knots', 'ex13-knots-untie', 4, 'rope:0,spacing:0', 'untie', ('sm', 1300)),
+    # v1.3: Orient's 3D board at 60° with the figure (seed 21 is the board's own Watch layout), show me paused
+    ('orient', 'ex08-orient-board', 21, 'shift:0,objects:0,tolerance:0,view:1', 'scene', ('sm', 3000)),
 ]
 COVER = {'rotate', 'nets', 'slice', 'views'}   # stage-only crops for the guide's cover
 FAST = {'reckon'}                              # walks played at the harness's fast speed (the shots are after the walk)
 LABEL = {'track': 'EX-01 · Track', 'rotate': 'EX-02 · Rotate', 'spin': 'EX-03 · Spin', 'fold': 'EX-04 · Fold',
          'nets': 'EX-05 · Nets', 'slice': 'EX-06 · Slice', 'views': 'EX-07 · Views', 'orient': 'EX-08 · Orient',
          'span': 'EX-09 · Span', 'hidden': 'EX-10 · Hidden', 'homing': 'EX-11 · Homing', 'reckon': 'EX-12 · Reckon',
+         'steer': 'EX-21 · Steer', 'glimpse': 'EX-22 · Glimpse',
          'knots': 'EX-13 · Knots', 'openings': 'EX-14 · Openings', 'patviews': 'EX-15 · Missing View',
          'angles': 'EX-16 · Angles', 'patfold': 'EX-17 · Hole Punch', 'cubes': 'EX-18 · Painted Cubes',
          'form': 'EX-19 · Form', 'centralpoint': 'EX-20 · Central Point', 'cubematch': 'PR-1 · Cube Match',
@@ -185,6 +193,25 @@ def reckon_miss(page):
     page.wait_for_timeout(900)
 
 
+def steer_miss(page):
+    """A near miss on a Steer item by keys: turn to the flag's bearing (← →, 60°/s), hold ↑ for about 80 % of its
+    distance at the item's own top speed, wait for the lag to stop you, tap Here (Enter)."""
+    it = page.evaluate('() => ({ b: __harness.item.target.b, d: __harness.item.target.d, v: __harness.item.control.v })')
+    page.wait_for_function("() => !PX.ex.view('steer').state().flag", timeout=10000)   # the flag has gone
+    k = 'ArrowRight' if it['b'] > 0 else 'ArrowLeft'
+    page.keyboard.down(k)
+    page.wait_for_timeout(int(1000 * abs(it['b']) / 60) + 150)
+    page.keyboard.up(k)
+    page.wait_for_timeout(700)
+    page.keyboard.down('ArrowUp')
+    page.wait_for_timeout(int(1000 * 0.8 * it['d'] / it['v']))
+    page.keyboard.up('ArrowUp')
+    page.wait_for_timeout(1200)
+    page.keyboard.press('Enter')
+    page.wait_for_function(STATE, arg='reveal', timeout=15000)
+    page.wait_for_timeout(900)
+
+
 def wrong_answer(page, wait_ms=1600):
     page.wait_for_timeout(wait_ms)          # a plausible response time in the feedback line
     page.evaluate('() => __harness.answer(false)')
@@ -211,7 +238,7 @@ def shoot_exercise(page, ex, code, seed, params, variant, second, name=None):
         if second:
             placeholder(page, name + ('-feedback' if second[0] == 'fb' else '-showme'), LABEL[ex], 'its view is not built yet')
         return
-    tries = 6 if ex in ('homing', 'track', 'reckon') else 3   # timed 3D stimuli can stutter under software WebGL;
+    tries = 6 if ex in ('homing', 'track', 'reckon', 'steer') else 3   # timed 3D stimuli can stutter under software WebGL;
     for attempt in range(tries):                    # a stuttered trial says so on screen, so try again
         open_harness(page, ex, seed, params, variant)
         if ex == 'track':
@@ -238,6 +265,15 @@ def shoot_exercise(page, ex, code, seed, params, variant, second, name=None):
             page.wait_for_timeout(3600)     # on the walk, a landmark in view
             save(page, name)
             page.wait_for_function(STATE, arg='respond', timeout=120000)
+        elif ex == 'steer':                 # the flag shows for one second: shoot it, then steer and miss a little
+            page.wait_for_function("() => window.__harness && __harness.state !== 'loading'", timeout=30000)
+            page.wait_for_timeout(450)
+            save(page, name)
+            steer_miss(page)
+            if voided(page) and attempt < tries - 1:
+                continue
+            save(page, name + '-feedback', page.evaluate(CLIP_TRIAL))
+            return
         elif ex == 'reckon':                # after the walk (fast), the answer state: nothing marks the start
             page.wait_for_function(STATE, arg='respond', timeout=120000)
             page.wait_for_timeout(600)
