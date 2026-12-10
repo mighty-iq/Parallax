@@ -7,27 +7,44 @@
 
   PX.ex.learn('orient', {
     goal: 'Imagine standing at one object, facing another: which way is the third?',
+    // v1.3 (P3-O): the scene variant, a board of landmarks seen from its near edge (a map item carries no
+    // variant, so the player falls back on `goal` for it)
+    goals: {
+      map: 'Imagine standing at one object, facing another: which way is the third?',
+      scene: 'Imagine standing at one landmark on the board, facing another: which way is the third?',
+    },
     parts: [
       { id: 'question', label: 'Question', text: 'Where you stand, what you face, and what to point to. Each name has its map symbol beside it.' },
       { id: 'map', label: 'Map', text: 'The objects seen from above. The top of the map is not ahead of you: the object you face is.' },
       { id: 'circle', label: 'Arrow circle', text: 'You stand in the middle, facing the object named at the top. Left and right are marked.' },
       { id: 'answer', label: 'Answer', text: 'Drag or tap the circle, or turn the arrow with ← and → (Shift: 1°). Confirm with Enter.' },
+      { id: 'board', label: 'Board', variant: 'scene', text: 'The same task on a board of landmarks, seen from its near edge. Its far edge is the top of the map, not ahead of you.' },
+      { id: 'figure', label: 'Figure', variant: 'scene', text: 'On the first boards a small figure stands where you stand, facing the landmark you face; later it is gone.' },
     ],
     // The easiest levels (0–45° shift, 5 objects, 40°): seed 21 faces 42° left of map-up; the target is
     // 118° to the right, behind (on the map, read with up as ahead, it looks ahead-right at 76°).
     demo: [
-      { params: { shift: 0, objects: 0, tolerance: 0 }, seed: 21, kind: 'right' },
+      { params: { shift: 0, objects: 0, tolerance: 0, view: 0 }, seed: 21, kind: 'right' },
+      // v1.3: the scene's Watch, the same layout (seed 21 passes the scene's checks first time): seen from above like
+      // the map, then tilted to 60° with the figure at A, then the solution, which looks down on it again
+      { params: { shift: 0, objects: 0, tolerance: 0, view: 0, variant: 'scene' }, seed: 21, kind: 'right' },
     ],
+    // (v1.3: every dim named, view 0, which map items ignore: the same four items as before)
     practice: [
-      { shift: 0, objects: 0, tolerance: 0 },
-      { shift: 1, objects: 0, tolerance: 0 },
-      { shift: 2, objects: 0, tolerance: 0 },
-      { shift: 1, objects: 1, tolerance: 1 },
+      { shift: 0, objects: 0, tolerance: 0, view: 0 },
+      { shift: 1, objects: 0, tolerance: 0, view: 0 },
+      { shift: 2, objects: 0, tolerance: 0, view: 0 },
+      { shift: 1, objects: 1, tolerance: 1, view: 0 },
     ],
     tips: [
-      { id: 'ahead', when: { dim: 'shift', levels: [0] }, text: 'The top of the circle is always the object you face. Here you face roughly up the map.' },
+      // the shift tips show on either look (a map item carries no variant to tell them apart), so they name both
+      { id: 'ahead', when: { dim: 'shift', levels: [0] }, text: 'The top of the circle is always the object you face. Here you face roughly up the map (on a board: towards its far edge).' },
       { id: 'turned', when: { dim: 'shift', levels: [1, 2] }, text: 'Now you face across the map. Turn the map in your mind until the object you face is straight up, then point.' },
-      { id: 'behind', when: { dim: 'shift', levels: [3] }, text: 'You face down the map, so left and right are swapped compared with the screen. Take your time.' },
+      { id: 'behind', when: { dim: 'shift', levels: [3] }, text: 'You face down the map (on a board: towards its near edge), so left and right are swapped compared with the screen. Take your time.' },
+      // v1.3: the scene, one tip per kind of view
+      { id: 'board', when: { variant: 'scene', dim: 'view', levels: [0] }, text: 'A board seen from straight above is a map. The figure stands where you stand and faces the landmark you face.' },
+      { id: 'tilted', when: { variant: 'scene', dim: 'view', levels: [1] }, text: 'Seen from the side, the board’s far edge is its top. Picture looking down on it, then turn it as you would a map.' },
+      { id: 'nofigure', when: { variant: 'scene', dim: 'view', levels: [2, 3] }, text: 'No figure now, and the board is tilted: the screen squashes its angles from near to far, so judge them on the board, not on the screen.' },
       { id: 'crowd', when: { dim: 'objects', levels: [2] }, text: 'Nine objects: find the three named ones first; the symbols in the question help.' },
       { id: 'tight', when: { dim: 'tolerance', levels: [2] }, text: 'Only 20° either side counts now. With Shift, ← and → turn the arrow 1°.' },
     ],
@@ -50,7 +67,10 @@
       {
         id: 'analytic', title: 'Measure the angle',
         text: 'Where you stand, two lines meet: one to the object you face and one to the target. The angle between them is the answer.',
+        // v1.3: the board's first step, "look down on it" (note R3-orient-3d §4.7: phone users of a 3D map drifted to
+        // 2D readings, Oulasvirta et al. 2009; slant in a picture is underestimated, Todd et al. 2010)
         steps: [
+          'On a board seen from the side, look down on it first: picture the camera rising until you see it from straight above, a map.',
           'Picture the line to what you face and the line to the target.',
           'Estimate the angle between them: a right angle is 90°, a straight line 180°.',
           'Find the side: turning from the first line to the second clockwise is right, counter-clockwise is left.',
@@ -64,6 +84,7 @@
           'If you catch yourself pointing as if the top of the screen were ahead, step into the map again.',
           'If the imagined turn is large (facing down the map), measure the angle instead.',
           'Check the side last: facing that way, is the target on your left or your right?',
+          'On a tilted board, do not measure the angle on the screen: the tilt squashes it. Look down on the board first.',
         ],
         when: 'After a miss of more than 90°, decide in front or behind first.',
       },
@@ -95,6 +116,8 @@
       whereSide: 'roughly level with you',
       hintMapUp: 'Your arrow matches the map as drawn, with its top as ahead. Turn the map in your mind first, until the {facing} is straight up.',
       hintSides: 'Left and right were swapped: the right direction is on the other side.',
+      hintFlat: 'Your arrow matches the angle as the screen shows it, but the tilt squashes the board. Look down on it in your mind first: show me does it.',
+      hintScreenUp: 'Your arrow matches the picture with its top as ahead. Turn the board in your mind first, until the {facing} is straight up.',
       hintFrontBack: 'The arrow points the other way round: decide first whether the target is in front of you or behind you.',
       voidRotated: 'The screen turned, so this item doesn’t count; keep the phone still while you answer.',
       // badges on the map
@@ -112,7 +135,19 @@
       demoFacing: '…looking towards the {facing}.',
       demoTarget: 'Which way is the {target} from there?',
       demoAnswer: 'To answer, set the arrow: drag or tap the circle, or use ← → (Shift: 1°). Then Confirm or press Enter.',
+      // v1.3: the scene (a board of landmarks)
+      describeScene: 'A board of {n} landmarks seen from its near edge, {how}, and an arrow circle. You stand at the {at}, facing the {facing}. Set the arrow with the left and right arrow keys (5°, with Shift 1°) and confirm with Enter.',
+      howDown: 'from straight above',
+      howUp: 'from {deg}° above the board',
+      howFigure: 'with a small figure where you stand',
+      tagYou: 'you',
+      tagFacing: 'facing',
+      tagTarget: 'point to',
+      rise: 'Look down on it: the camera rises until you see the board from straight above, like a map.',
+      demoBoard: 'A board of landmarks seen from straight above: the same as a map.',
+      demoTilt: 'The same board seen from its near edge. Its far edge is the top of the map.',
+      demoFigure: 'The figure stands where you stand, at the {at}, facing the {facing}.',
     },
-    bridge: 'Reading a map that is not turned the way you face, or giving directions from where someone else stands, uses this skill. Practising here improves this task and often similar ones; it has not been shown to improve grades or job performance.',
+    bridge: 'Reading a map that is not turned the way you face, a landscape from a hill or a scale model, or giving directions from where someone else stands, uses this skill. Practising here improves this task and often similar ones; it has not been shown to improve grades or job performance, and whether the board helps with landscapes or models has not been tested.',
   });
 })(window.PX);

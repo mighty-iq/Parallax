@@ -138,3 +138,60 @@
 .ex-orient .ex-orient-badge { font-size: max(2.9px, calc(13px * var(--px-u, 0))); }
 .ex-orient .ex-orient-dial-name { font-size: max(7px, calc(13px * var(--px-u, 0))); }
 .ex-orient .ex-orient-dial-side { font-size: max(6.5px, calc(13px * var(--px-u, 0))); }
+
+/* v1.3 (P3-O): the scene, a board of landmarks (js/ex/orient/view.js draws gen.js's projection). The plate is 320
+   units wide and as high as its view needs (320 straight down, 194 at 32°): --plate-ar on the stem is its
+   width over its height, so the stage keeps the board's shape. Plate units are about a CSS px on a phone. */
+.ex-orient .ex-orient-stage.is-scene { aspect-ratio: var(--plate-ar, 1); background: var(--stim-ground, #F7F8F7); }
+.ex-orient .ex-orient-scene { display: block; width: 100%; height: 100%; }
+.ex-orient .sc-b-top { fill: var(--surface, #FFFFFF); stroke: var(--stim-edge, #22262A); stroke-width: 1; stroke-linejoin: round; }
+.ex-orient .sc-b-side { fill: var(--stim-face-3, #A4ABB2); stroke: var(--stim-edge, #22262A); stroke-width: 1; stroke-linejoin: round; }
+.ex-orient .sc-b-grid { stroke: var(--stim-edge, #22262A); stroke-opacity: 0.14; stroke-width: 0.8; }
+.ex-orient .sc-f-top, .ex-orient .sc-f-lit, .ex-orient .sc-f-mid, .ex-orient .sc-f-dim { stroke: var(--stim-edge, #22262A); stroke-width: 0.7; stroke-linejoin: round; }
+.ex-orient .sc-f-top { fill: var(--stim-face, #ECEEF0); }
+.ex-orient .sc-f-lit { fill: var(--stim-face-2, #C9CED3); }
+.ex-orient .sc-f-mid { fill: var(--stim-face-2, #C9CED3); fill: color-mix(in srgb, var(--stim-face-2, #C9CED3) 50%, var(--stim-face-3, #A4ABB2)); }
+.ex-orient .sc-f-dim { fill: var(--stim-face-3, #A4ABB2); }
+.ex-orient .sc-f-water { fill: var(--stim-face-3, #A4ABB2); stroke: var(--stim-edge, #22262A); stroke-width: 0.5; }
+.ex-orient .sc-f-ring { fill: none; stroke: var(--stim-edge, #22262A); stroke-width: 0.5; stroke-opacity: 0.6; }
+/* the figure: where you stand, in the signal colour (its shape and the "you" word carry it too) */
+.ex-orient .sc-figure { stroke: var(--signal, #0B6A86); stroke-width: 0.7; }
+.ex-orient .sc-figure.sc-f-top, .ex-orient .sc-figure.sc-f-lit { fill: var(--signal-wash, #E0EEF2); }
+.ex-orient .sc-figure.sc-f-mid, .ex-orient .sc-figure.sc-f-dim { fill: var(--signal, #0B6A86); fill-opacity: 0.55; }
+.ex-orient .sc-figure.sc-f-arrow { fill: var(--signal, #0B6A86); stroke: var(--signal, #0B6A86); }
+/* the parts at the reveal and in show me (outline and dashes as well as colour) */
+.ex-orient .ex-orient-things .is-at { stroke: var(--signal, #0B6A86); stroke-width: 1.2; }
+.ex-orient .ex-orient-things .is-facing { stroke-dasharray: 2.4 1.6; stroke-width: 1.1; }
+.ex-orient .ex-orient-things .is-target { stroke: var(--right, #2A7239); stroke-width: 1.4; }
+/* name tags (validated boxes: 15-unit text, 19 high) and the role words beside them */
+.ex-orient .ex-orient-tagbox { fill: var(--surface, #FFFFFF); fill-opacity: 0.92; stroke: var(--rule-strong, #7B838A); stroke-width: 0.8; }
+.ex-orient .ex-orient-tagtext { font-family: var(--font-sans, 'IBM Plex Sans', system-ui, sans-serif); font-size: 15px; fill: var(--ink, #1A1D21); }
+.ex-orient .ex-orient-tag.is-at .ex-orient-tagbox { stroke: var(--signal, #0B6A86); stroke-width: 1.4; }
+.ex-orient .ex-orient-tag.is-facing .ex-orient-tagbox { stroke: var(--ink-2, #454B52); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.ex-orient .ex-orient-tag.is-target .ex-orient-tagbox { stroke: var(--right, #2A7239); stroke-width: 1.6; }
+.ex-orient .ex-orient-tagbadge {
+  font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; fill: var(--signal, #0B6A86); paint-order: stroke; stroke: var(--stim-ground, #F7F8F7); stroke-width: 2.5px; stroke-linejoin: round;
+}
+.ex-orient .ex-orient-tag.is-target .ex-orient-tagbadge { fill: var(--right, #2A7239); }
+/* marks on the board's top, in plate units */
+.ex-orient .is-scene .ex-orient-ab { stroke-width: 1.6; stroke-dasharray: 5 4; }
+.ex-orient .is-scene .ex-orient-ac { stroke-width: 2; }
+.ex-orient .is-scene .ex-orient-arc { stroke-width: 1.6; }
+.ex-orient .is-scene .ex-orient-ray-line { stroke-width: 1.8; stroke-dasharray: 3 2.5; }
+.ex-orient .is-scene .ex-orient-ray-head { stroke-width: 1.4; }
+.ex-orient .ex-orient-angle-sc { font-size: 14px; font-weight: 600; fill: var(--signal, #0B6A86); paint-order: stroke; stroke: var(--surface, #FFFFFF); stroke-width: 3px; stroke-linejoin: round; }
+.ex-orient .ex-orient-icon .ex-orient-model polygon, .ex-orient .ex-orient-dial .ex-orient-model polygon { stroke-width: 0.35; }
+.ex-orient .ex-orient-icon .ex-orient-model .sc-f-water, .ex-orient .ex-orient-dial .ex-orient-model .sc-f-ring { stroke-width: 0.2; }
+
+/* phones: a scene's stage is as wide as the room its height leaves allows */
+@media (max-width: 42rem) {
+  .ex-orient .is-scene .ex-orient-stage, .ex-orient .ex-orient-stage.is-scene { max-width: min(100%, calc(46vh * var(--plate-ar, 1))); }
+}
+@media (max-width: 719px) {
+  .pl-trial.ex-orient .ex-orient-stage.is-scene { max-width: min(100%, calc((var(--pl-avail) - 17.5rem) * var(--plate-ar, 1))); }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .pl-trial.ex-orient .is-scene .ex-orient-body { grid-template-columns: min(calc(var(--pl-avail) * var(--plate-ar, 1)), 58vw) minmax(0, 1fr); }
+  .pl-trial.ex-orient .ex-orient-stage.is-scene { width: min(calc(var(--pl-avail) * var(--plate-ar, 1)), 58vw); }
+}

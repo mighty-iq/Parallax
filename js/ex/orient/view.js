@@ -74,6 +74,43 @@
     return s;
   }
 
+  /* ---------- v1.3 (P3-O): the scene's landmarks as small pictures (the same models, a fixed camera) ---------- */
+
+  function lib() { return PX.ex.get('orient').lib; }
+  var modelCache = {};
+  // A landmark (id) or the figure (null) drawn from 35° above, fitted into a box of `size` units centred on (0, 0):
+  // painter's order and flat shading as on the board (gen.js's parts and faces).
+  function modelShapes(id) {
+    var key = id === null ? '(figure)' : id;
+    if (modelCache[key]) return modelCache[key];
+    var L = lib(), pl = L.placed(id, 0, 0, id === null ? -30 : 0), cam = L.camera(35, 0, 0, 0, 60), c = L.camFrame(cam), out = [];
+    c.k = 1; c.cx = 0; c.cy = 0;
+    L.partOrder(pl.parts, c.P).forEach(function (pi) {
+      pl.parts[pi].faces.forEach(function (f) {
+        if (f.n[0] * (c.P[0] - f.vs[0][0]) + f.n[1] * (c.P[1] - f.vs[0][1]) + f.n[2] * (c.P[2] - f.vs[0][2]) <= 1e-9) return;
+        out.push({ cls: f.cls, pts: f.vs.map(function (v) { var q = L.project(c, v); return [q[0], q[1]]; }) });
+        if (f.top) pl.decals.forEach(function (dc) { if (dc.part === pi) out.push({ cls: dc.cls, pts: dc.vs.map(function (v) { var q = L.project(c, v); return [q[0], q[1]]; }) }); });
+      });
+    });
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    out.forEach(function (s) { s.pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); });
+    var sc = 1 / Math.max(x1 - x0, y1 - y0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    out.forEach(function (s) { s.pts = s.pts.map(function (p) { return [(p[0] - mx) * sc, (p[1] - my) * sc]; }); });
+    return (modelCache[key] = out);
+  }
+  function model(id, size) {
+    var g = S.el('g', { class: 'ex-orient-model' });
+    modelShapes(id).forEach(function (s) { g.appendChild(poly(s.pts.map(function (p) { return [p[0] * size, p[1] * size]; }), 'sc-' + s.cls)); });
+    return g;
+  }
+  // The question's and the circle's pictures: the map's symbols, or on a scene item the landmarks' models.
+  function mark(item, id) { return item && item.scene ? model(id, 10.4) : glyph(id); }
+  function iconFor(item, id) {
+    var s = S.svg(12, 12, { viewBox: '-6 -6 12 12', width: '1.2em', height: '1.2em', class: 'ex-orient-icon', 'aria-hidden': 'true' });
+    s.appendChild(mark(item, id));
+    return s;
+  }
+
   /* ---------- the question: item.text, with each named object's symbol beside its name ---------- */
 
   function question(item) {
@@ -84,7 +121,7 @@
       var m = re.exec(text);
       if (!m) return;
       if (m.index > at) p.appendChild(document.createTextNode(text.slice(at, m.index)));
-      p.appendChild(h('b.ex-orient-chip', icon(o.id), o.name));
+      p.appendChild(h('b.ex-orient-chip', iconFor(item, o.id), o.name));
       at = m.index + o.name.length;
     });
     p.appendChild(document.createTextNode(text.slice(at)));
@@ -230,6 +267,155 @@
     inner.setAttribute('transform', st.map.rho ? 'rotate(' + f2(-st.map.rho) + ')' : '');
   }
 
+  /* ---------- v1.3 (P3-O): the scene, a board of landmarks drawn from gen.js's projection ---------- */
+
+  // The picture is lib.drawList(item, scene, camera): the board, its grid, the landmarks' faces in the painter's
+  // order the validator checked. Camera moves (show me, the demo) draw the same list from other cameras: up to
+  // straight down (look down on it), then above A, turned until B is straight up. Never from A itself.
+  function drawScene(item) {
+    var sc = item.scene, svg = S.svg(sc.plate.w, sc.plate.h, { viewBox: '0 0 ' + sc.plate.w + ' ' + sc.plate.h, width: '100%', height: '100%', class: 'ex-orient-scene', 'aria-hidden': 'true' });
+    var clip = 'ex-orient-clip-' + (item.seed >>> 0);
+    var defs = S.el('defs', {}), cp = S.el('clipPath', { id: clip });
+    cp.appendChild(S.el('rect', { x: 0, y: 0, width: sc.plate.w, height: sc.plate.h }));
+    defs.appendChild(cp);
+    svg.appendChild(defs);
+    var all = S.el('g', { 'clip-path': 'url(#' + clip + ')' });
+    var gBoard = S.el('g', { class: 'ex-orient-board' }), gMarks = S.el('g', { class: 'ex-orient-gmarks' }), gThings = S.el('g', { class: 'ex-orient-things' });
+    var gTags = S.el('g', { class: 'ex-orient-tags' }), gOver = S.el('g', { class: 'ex-orient-over' });
+    [gBoard, gMarks, gThings, gTags, gOver].forEach(function (g) { all.appendChild(g); });
+    svg.appendChild(all);
+    var tags = [item.at, item.facing, item.target].map(function (o) {
+      var g = S.el('g', { class: 'ex-orient-tag', 'data-name': item.objects[o].name });
+      var box = S.el('rect', { class: 'ex-orient-tagbox', rx: 3, ry: 3 }), text = S.text(0, 0, item.objects[o].name, { class: 'ex-orient-tagtext', 'text-anchor': 'middle' });
+      var badge = S.text(0, 0, '', { class: 'ex-orient-tagbadge', 'text-anchor': 'middle' });
+      g.appendChild(box); g.appendChild(text); g.appendChild(badge);
+      gTags.appendChild(g);
+      return { o: o, g: g, box: box, text: text, badge: badge };
+    });
+    return { svg: svg, gBoard: gBoard, gMarks: gMarks, gThings: gThings, gTags: gTags, gOver: gOver, tags: tags, polys: [], cam: null, scene: true };
+  }
+  // The camera for a moment of a camera move: rise 0 → 1 lifts the item's camera to straight down (the board fitted
+  // into the plate all the way); turn 0 → 1 then moves it above A and turns it until B is straight up (the scale of
+  // the straight-down fit, A at the plate's centre). elev overrides the item's elevation (the demo's tilt).
+  function sceneCam(item, rise, turn, elev) {
+    var L = lib(), sc = item.scene, e0 = isNum(elev) ? elev : sc.elev, w = sc.plate.w, hh = sc.plate.h;
+    if (!(rise > 0) && !(turn > 0) && !isNum(elev)) return sc.cam;
+    var e = e0 + (90 - e0) * (rise > 0 ? Math.min(1, rise) : 0);
+    if (!(turn > 0)) return L.fit(L.camera(e, 0, 0, 0, L.CAM_D), w, hh).cam;
+    var down = L.fit(L.camera(90, 0, 0, 0, L.CAM_D), w, hh).cam, A = L.worldOf(item.objects[item.at].x, item.objects[item.at].y);
+    var c = L.camera(90, item.heading * turn, A[0] * turn, A[2] * turn, L.CAM_D);
+    c.k = down.k; c.cx = w / 2; c.cy = hh / 2;
+    return c;
+  }
+  function roleOf(item, o) { return o === -1 ? 'is-figure' : o === item.at ? 'is-at' : o === item.facing ? 'is-facing' : o === item.target ? 'is-target' : ''; }
+  function ptsAttr(pts) { return pts.map(function (p) { return f2(p[0]) + ',' + f2(p[1]); }).join(' '); }
+  // One frame of the board from camera `cam` (elements are reused between frames; the order is the painter's).
+  function boardFrame(item, cam, parts) {
+    var m = st.map, L = lib(), list = L.drawList(item, item.scene, cam), roles = {};
+    (parts || []).forEach(function (p) { roles[item[PART_OF[p]]] = 'is-' + p; });
+    if (parts && parts.indexOf('at') >= 0 && item.scene.figure) roles[-1] = 'is-at';
+    PX.ui.clear(m.gBoard);
+    var n = 0;
+    list.forEach(function (d) {
+      if (d.o === -2) {
+        m.gBoard.appendChild(d.line ? S.el('line', { x1: f2(d.line[0][0]), y1: f2(d.line[0][1]), x2: f2(d.line[1][0]), y2: f2(d.line[1][1]), class: 'sc-' + d.cls })
+          : S.el('polygon', { points: ptsAttr(d.pts), class: 'sc-' + d.cls }));
+        return;
+      }
+      var el = m.polys[n] || (m.polys[n] = S.el('polygon', {}));
+      el.setAttribute('points', ptsAttr(d.pts));
+      el.setAttribute('class', 'sc-' + d.cls + (d.o === -1 ? ' sc-figure' : '') + (roles[d.o] ? ' ' + roles[d.o] : ''));
+      m.gThings.appendChild(el); // appended in order: the painter's
+      n++;
+    });
+    for (var i = n; i < m.polys.length; i++) if (m.polys[i].parentNode) m.polys[i].parentNode.removeChild(m.polys[i]);
+    m.cam = cam;
+    return list;
+  }
+  // Name tags: where the validator placed them for the item's own camera; on any other camera above each landmark.
+  function placeTags(item, cam, roles) {
+    var m = st.map, L = lib(), own = cam === item.scene.cam, boxes = null;
+    if (!own) {
+      var c = L.camFrame(cam), stand = L.standing(item, item.scene), list = L.screenSolids(c, stand);
+      boxes = {};
+      list.forEach(function (l) { boxes[l.o] = l.box; });
+    }
+    m.tags.forEach(function (t, i) {
+      var spot = own ? item.scene.tags[i] : null, w = own ? spot.w : null;
+      if (!own) {
+        var b = boxes[t.o], ref = item.scene.tags[i];
+        w = ref.w;
+        spot = { x: (b.x0 + b.x1) / 2 - w / 2, y: b.y0 - 3 - ref.h, w: w, h: ref.h };
+      }
+      t.box.setAttribute('x', f2(spot.x)); t.box.setAttribute('y', f2(spot.y)); t.box.setAttribute('width', f2(spot.w)); t.box.setAttribute('height', f2(spot.h));
+      t.text.setAttribute('x', f2(spot.x + spot.w / 2)); t.text.setAttribute('y', f2(spot.y + spot.h * 0.7));
+      var role = roles && roles[t.o];
+      t.g.setAttribute('class', 'ex-orient-tag' + (role ? ' is-' + role : ''));
+      t.badge.textContent = role ? cap(role === 'at' ? 'tagYou' : role === 'facing' ? 'tagFacing' : 'tagTarget') : '';
+      // the role word sits outside the tag, on the side away from its landmark: above a tag that stands above it,
+      // else below the tag (above it when the plate ends there)
+      var lb = own ? landmarkBox(item, t.o) : boxes[t.o], tagAbove = !lb || spot.y + spot.h <= lb.y0 + 1;
+      var up = tagAbove || spot.y + spot.h + 11 > item.scene.plate.h;
+      t.badge.setAttribute('x', f2(spot.x + spot.w / 2));
+      t.badge.setAttribute('y', f2(up ? spot.y - 3.5 : spot.y + spot.h + 10));
+    });
+  }
+  var boxCache = { item: null, boxes: null };
+  function landmarkBox(item, o) {
+    if (boxCache.item !== item) {
+      var L = lib(), c = L.camFrame(item.scene.cam), list = L.screenSolids(c, L.standing(item, item.scene));
+      boxCache = { item: item, boxes: {} };
+      list.forEach(function (l) { boxCache.boxes[l.o] = l.box; });
+    }
+    return boxCache.boxes[o];
+  }
+  // Ground marks (on the board's top, under the landmarks): sight lines, the answer's ray, the angle at A.
+  function groundPts(cam, pts) {
+    var L = lib(), c = L.camFrame(cam);
+    return pts.map(function (p) { var q = L.project(c, [p[0] - 50, 0.05, p[1] - 50]); return [q[0], q[1]]; });
+  }
+  function groundLine(cam, a, b, cls) {
+    var q = groundPts(cam, [a, b]);
+    return S.el('line', { x1: f2(q[0][0]), y1: f2(q[0][1]), x2: f2(q[1][0]), y2: f2(q[1][1]), class: cls });
+  }
+  function boardMarks(item, cam, o) {
+    var m = st.map, A = item.objects[item.at];
+    PX.ui.clear(m.gMarks); PX.ui.clear(m.gOver);
+    function toward(to) { var T = item.objects[to], d = Math.hypot(T.x - A.x, T.y - A.y), b = Math.atan2(T.x - A.x, -(T.y - A.y)) * 180 / Math.PI; return [polar(A.x, A.y, b, 3), polar(A.x, A.y, b, d - 3)]; }
+    if (o.ab) { var ab = toward(item.facing); m.gMarks.appendChild(groundLine(cam, ab[0], ab[1], 'ex-orient-ab')); }
+    if (o.ac) { var ac = toward(item.target); m.gMarks.appendChild(groundLine(cam, ac[0], ac[1], 'ex-orient-ac')); }
+    if (o.ray && isNum(st.response)) {
+      var b = item.heading + st.response, g = S.el('g', { class: 'ex-orient-ray is-' + (st.result && st.result.correct ? 'right' : 'wrong') });
+      g.appendChild(groundLine(cam, polar(A.x, A.y, b, 3), polar(A.x, A.y, b, 28), 'ex-orient-ray-line'));
+      var hd = groundPts(cam, [polar(A.x, A.y, b, 31), polar(A.x, A.y, b - 6, 26), polar(A.x, A.y, b + 6, 26)]);
+      g.appendChild(poly(hd, 'ex-orient-ray-head'));
+      m.gMarks.appendChild(g);
+    }
+    if (o.you) { // where you face: a pointer on the ground at A (the figure does it on its levels)
+      m.gMarks.appendChild(poly(groundPts(cam, [polar(A.x, A.y, item.heading, 8.5), polar(A.x, A.y, item.heading - 26, 4.2), polar(A.x, A.y, item.heading + 26, 4.2)]), 'ex-orient-you'));
+    }
+    if (o.arc) {
+      var key = item.key, right = key <= 180, span = right ? key : 360 - key, r = 11, pts = [];
+      for (var i = 0; i <= 24; i++) pts.push(polar(A.x, A.y, item.heading + (right ? 1 : -1) * span * i / 24, r));
+      m.gMarks.appendChild(S.el('polyline', { points: ptsAttr(groundPts(cam, pts)), class: 'ex-orient-arc' }));
+      var mid = groundPts(cam, [polar(A.x, A.y, item.heading + (right ? span / 2 : -span / 2), r + 6.5)])[0];
+      m.gOver.appendChild(S.text(f2(mid[0]), f2(mid[1]), Math.round(span) + '°', { class: 'ex-orient-angle ex-orient-angle-sc', 'text-anchor': 'middle', 'dominant-baseline': 'central' }));
+    }
+  }
+  // The whole board for one step: o as scene() takes it, plus rise, turn and elev (sceneCam).
+  function boardState(item, o) {
+    o = o || {};
+    var cam = sceneCam(item, o.rise || 0, o.turn || 0, o.elev), parts = o.parts === true ? ['at', 'facing', 'target'] : o.parts || [];
+    boardFrame(item, cam, parts);
+    var roles = {};
+    parts.forEach(function (p) { roles[item[PART_OF[p]]] = p; });
+    placeTags(item, cam, roles);
+    boardMarks(item, cam, { ab: o.ab, ac: o.ac, ray: o.ray, arc: o.arc, you: parts.indexOf('at') >= 0 && !item.scene.figure });
+    setArrow(st.dial.key, o.key === true ? item.key : o.key);
+    setWedge(o.wedge ? item.key : null, item.tolerance);
+    setArrow(st.dial.arrow, o.mine !== undefined ? o.mine : st.done ? st.response : st.value);
+  }
+
   /* ---------- the arrow circle ---------- */
 
   function head(len, cls) { return S.el('path', { d: 'M0 ' + (-len) + 'L-3.6 ' + (-len + 7.5) + 'L3.6 ' + (-len + 7.5) + 'Z', class: cls }); }
@@ -260,7 +446,7 @@
     var top = S.el('g', { class: 'ex-orient-top', transform: 'translate(0 ' + (-DIAL_R - 9.5) + ')' });
     var w = CHAR_W * 7 * B.name.length;
     var ic = S.el('g', { transform: 'translate(' + f2(-w / 2 - 4.8) + ' 0) scale(0.95)' });
-    ic.appendChild(glyph(B.id));
+    ic.appendChild(mark(item, B.id));
     top.appendChild(ic);
     top.appendChild(S.text(f2(2), 0, B.name, { class: 'ex-orient-dial-name' }));
     svg.appendChild(top);
@@ -273,7 +459,7 @@
     var hub = S.el('g', { class: 'ex-orient-hub' });
     hub.appendChild(circle(HUB - 0.5, 'ex-orient-hub-disc'));
     var hg = S.el('g', { transform: 'scale(0.95)' });
-    hg.appendChild(glyph(A.id));
+    hg.appendChild(mark(item, A.id));
     hub.appendChild(hg);
     svg.appendChild(hub);
     return { svg: svg, arrow: yours, key: key, wedge: wedge };
@@ -356,6 +542,7 @@
   // mine (degrees | null: the answer arrow; default: the answer after reveal, else the live arrow) }.
   function scene(item, o) {
     o = o || {};
+    if (item.scene) { boardState(item, o); return; } // v1.3: the board (k, the map's turn, is the board's turn there)
     clearMap();
     setView(item, o.k || 0);
     (o.parts === true ? ['at', 'facing', 'target'] : o.parts || []).forEach(function (p) { markPart(item, p); });
@@ -373,6 +560,11 @@
   }
   function hintFor(item, resp, result) {
     if (!isNum(resp) || !result || result.correct) return '';
+    if (item.scene) { // v1.3: the two ways a tilted picture misleads (gen.js keeps both off the key on most items)
+      var sc = item.scene, ego = lib().screenEgo(item, sc.cam);
+      if (sc.elev < 90 && adiff(sc.flat, item.key) > item.tolerance && adiff(resp, sc.flat) <= item.tolerance) return cap('hintFlat');
+      if (adiff(ego, item.key) > item.tolerance && adiff(resp, ego) <= item.tolerance) return cap('hintScreenUp', { facing: item.objects[item.facing].name });
+    }
     // pointing as if facing up the map (the egocentric frame) is off by exactly the shift
     if (item.shift > item.tolerance && adiff(resp, item.targetBearing) <= item.tolerance) return cap('hintMapUp', { facing: item.objects[item.facing].name });
     if (adiff(resp, 360 - item.key) <= item.tolerance) return cap('hintSides');
@@ -461,11 +653,18 @@
     st.voidNote.textContent = '';
     st.root.classList.remove('is-revealed', 'has-arrow');
     PX.ui.clear(st.qbox).appendChild(question(item));
-    st.map = drawMap(item);
+    st.map = item.scene ? drawScene(item) : drawMap(item);
     PX.ui.clear(st.stage).appendChild(st.map.svg);
+    // v1.3: a scene's plate is wider than high below straight down (css/ex/orient.css sizes the stage from it)
+    st.stage.classList.toggle('is-scene', !!item.scene);
+    st.root.classList.toggle('is-scene', !!item.scene);
+    if (item.scene) st.root.style.setProperty('--plate-ar', String(Math.round(1e4 * item.scene.plate.w / item.scene.plate.h) / 1e4));
+    else st.root.style.removeProperty('--plate-ar');
     st.dial = drawDial(item);
     PX.ui.clear(st.dialbox).appendChild(st.dial.svg);
-    textUnit(st.map.svg); textUnit(st.dial.svg);
+    if (item.scene) boardState(item, { mine: null });
+    else textUnit(st.map.svg);
+    textUnit(st.dial.svg);
     bindDial();
     st.readout.textContent = cap('readoutNone');
     st.confirm.hidden = false;
@@ -473,7 +672,9 @@
     st.verdict.hidden = true; st.verdict.textContent = '';
     st.note.hidden = true; st.note.textContent = '';
     st.caption.textContent = '';
-    st.desc.textContent = cap('describe', { n: item.objects.length, facing: item.objects[item.facing].name, at: item.objects[item.at].name });
+    var how = item.scene ? (item.scene.elev === 90 ? cap('howDown') : cap('howUp', { deg: item.scene.elev })) + (item.scene.figure ? ', ' + cap('howFigure') : '') : '';
+    st.desc.textContent = item.scene ? cap('describeScene', { n: item.objects.length, how: how, facing: item.objects[item.facing].name, at: item.objects[item.at].name })
+      : cap('describe', { n: item.objects.length, facing: item.objects[item.facing].name, at: item.objects[item.at].name });
     watchRotation(item);
     return timing.nextPaint();
   }
@@ -525,6 +726,7 @@
   // The solution from the grading geometry: stand at A facing B, turn the map by −heading (B
   // straight up, A centred), read the angle to C (the key) and carry it to the circle.
   function solution(item) {
+    if (item.scene) return boardSolution(item, item.scene.elev);
     var A = item.objects[item.at], B = item.objects[item.facing], C = item.objects[item.target];
     var hd = Math.abs(item.heading), s = side(item.key), mine = st.done ? st.response : null;
     function base(extra) {
@@ -545,6 +747,57 @@
         update: function (k) { setArrow(st.dial.key, item.key <= 180 ? item.key * ease(k) : 360 - (360 - item.key) * ease(k)); },
         exit: function () { setWedge(item.key, item.tolerance); } },
     ];
+  }
+
+  // v1.3: the board's solution from the same model: stand at A facing B; look down on it (the camera rises to
+  // straight down, so the board becomes the map); turn it about A until B is straight up; read the angle; carry it
+  // to the circle. e0: the elevation it starts from (the item's own, or the demo's tilt).
+  function boardSolution(item, e0) {
+    var A = item.objects[item.at], B = item.objects[item.facing], C = item.objects[item.target];
+    var hd = Math.abs(item.heading), s = side(item.key), mine = st.done ? st.response : null, own = e0 === item.scene.elev;
+    function base(extra) {
+      var o = { parts: ['at', 'facing'], ab: true, mine: mine };
+      if (!own) o.elev = e0;
+      for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) o[k] = extra[k];
+      return o;
+    }
+    var turnCap = hd < 4 ? cap('turnNone', { facing: B.name })
+      : cap('turn', { at: A.name, facing: B.name, deg: Math.round(hd), dir: item.heading > 0 ? 'counter-clockwise' : 'clockwise' });
+    var list = [{ ms: 1700, caption: cap('stand', { at: A.name, facing: B.name }), enter: function () { scene(item, base({})); } }];
+    if (e0 < 90) {
+      list.push({ ms: 1700, caption: cap('rise'), enter: function () { scene(item, base({})); },
+        update: function (k) { boardState(item, base({ rise: ease(k) })); } });
+    }
+    list.push(
+      { ms: Math.round(900 + 1500 * hd / 180), caption: turnCap, enter: function () { scene(item, base({ rise: 1 })); },
+        update: function (k) { boardState(item, base({ rise: 1, turn: ease(k) })); } },
+      { ms: 2100, caption: cap('read', { target: C.name, deg: s.deg, side: s.side, where: where(item.key) }),
+        enter: function () { scene(item, base({ rise: 1, turn: 1, parts: true, ac: true, arc: true })); } },
+      { ms: 1600, caption: cap('circle', { deg: s.deg, side: s.side }),
+        enter: function () { scene(item, base({ rise: 1, turn: 1, parts: true, ac: true, arc: true, key: 0 })); },
+        update: function (k) { setArrow(st.dial.key, item.key <= 180 ? item.key * ease(k) : 360 - (360 - item.key) * ease(k)); },
+        exit: function () { setWedge(item.key, item.tolerance); } }
+    );
+    return list;
+  }
+  // The board's Watch: the board as it is; seen from straight above, then tilted to 60° ("the same board, seen
+  // from the side"); the figure and the question there; then the solution from that tilt.
+  function boardDemo(item) {
+    var A = item.objects[item.at], B = item.objects[item.facing], C = item.objects[item.target], e0 = item.scene.elev;
+    var tilt = e0 === 90 ? 60 : e0, intro = [];
+    if (e0 === 90) {
+      intro.push({ ms: 2000, caption: cap('demoBoard'), enter: function () { scene(item, { mine: null }); } });
+      intro.push({ ms: 1900, caption: cap('demoTilt'), enter: function () { scene(item, { mine: null }); },
+        update: function (k) { boardState(item, { elev: 90 - (90 - tilt) * ease(k), mine: null }); } });
+    } else intro.push({ ms: 2000, caption: cap('demoTilt'), enter: function () { scene(item, { mine: null }); } });
+    var at = e0 === 90 ? { elev: tilt } : {};
+    function o(extra) { var r = { mine: null }; for (var k in at) r[k] = at[k]; for (var q in extra) r[q] = extra[q]; return r; }
+    intro.push(
+      { ms: 2000, caption: item.scene.figure ? cap('demoFigure', { at: A.name, facing: B.name }) : cap('demoAt', { at: A.name }) + ' ' + cap('demoFacing', { facing: B.name }),
+        enter: function () { scene(item, o({ parts: ['at', 'facing'], ab: true })); } },
+      { ms: 1800, caption: cap('demoTarget', { target: C.name }), enter: function () { scene(item, o({ parts: true, ab: true })); } }
+    );
+    return intro.concat(boardSolution(item, tilt).slice(1));
   }
 
   // Minimal step runner for players without ctx.play (no controls; honours fast).
@@ -604,7 +857,8 @@
       { ms: 2600, caption: cap('demoAnswer'), enter: function () { scene(item, { k: 0, mine: 0 }); dialIntoView(); },
         update: function (k) { setArrow(st.dial.arrow, item.key <= 180 ? item.key * ease(k) : 360 - (360 - item.key) * ease(k)); } },
     ];
-    return play(intro.concat(solution(item).slice(1), outro), ctx, { name: 'demo', caption: caption || null }).then(function () {
+    var list = item.scene ? boardDemo(item).concat(outro) : intro.concat(solution(item).slice(1), outro);
+    return play(list, ctx, { name: 'demo', caption: caption || null }).then(function () {
       if (!st) return;
       st.playing = false;
       if (st.item === item && !st.done) {
