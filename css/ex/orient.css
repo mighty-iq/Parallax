@@ -192,6 +192,8 @@
   .pl-trial.ex-orient .ex-orient-stage.is-scene { max-width: min(100%, calc((var(--pl-avail) - 17.5rem) * var(--plate-ar, 1))); }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
-  .pl-trial.ex-orient .is-scene .ex-orient-body { grid-template-columns: min(calc(var(--pl-avail) * var(--plate-ar, 1)), 58vw) minmax(0, 1fr); }
-  .pl-trial.ex-orient .ex-orient-stage.is-scene { width: min(calc(var(--pl-avail) * var(--plate-ar, 1)), 58vw); }
+  /* the board takes at most half the width, so the question keeps two lines and the circle fits beside it */
+  .pl-trial.ex-orient .is-scene .ex-orient-body { grid-template-columns: min(calc(var(--pl-avail) * var(--plate-ar, 1)), 50vw) minmax(0, 1fr); }
+  .pl-trial.ex-orient .ex-orient-stage.is-scene { width: min(calc(var(--pl-avail) * var(--plate-ar, 1)), 50vw); max-width: none; }
+  .pl-trial.ex-orient .is-scene .ex-orient-dialbox { width: min(calc(var(--pl-avail) - 6.5rem), 13rem); }
 }

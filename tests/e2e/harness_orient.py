@@ -13,7 +13,14 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_orient.py   (two browser slo
    the circle stays live; turning the phone during an item voids it (notice, trial:void 'rotated'),
    and reveal stops listening
 5. the harness inlined into a sandboxed srcdoc iframe renders and plays by keyboard; no console errors
-Screenshots: tests/e2e/out/orient/orient_<viewport>_<theme>[_reveal|_wrong|_showme].png """
+6. v1.3, the scene variant (a board of landmarks; P3-O): at each view, desktop and phone, light and dark, the
+   board, the landmarks (the figure on the first two views only) and three name tags inside the picture and apart,
+   at a readable size; the stage keeps the plate's shape; a right answer by keyboard and a wrong one by pointer or
+   tap; reveal marks the parts on the board and on their tags and draws the sight line and the answer's ray; show
+   me never lowers the camera below the item's own view (never A's view), rises to straight down and ends above A
+   with B straight up and the arrow at the key; the board's Watch tilts the board to 60° and ends ready to answer;
+   the srcdoc harness plays a scene item
+Screenshots: tests/e2e/out/orient/orient_<viewport>_<theme>[_reveal|_wrong|_showme].png and orient_scene_*.png """
 import math
 import sys
 
@@ -362,15 +369,228 @@ def sandboxed(b, cons):
     ctx.close()
 
 
+SCENE = 'shift:1,objects:1,tolerance:1'   # 45–90° shift, 7 objects, 30° tolerance; the view is added per case
+
+
+def scene_url(seed, view, extra=None, **kw):
+    return file_url('tests/dev/harness.html', ex='orient', seed=seed, p=f'{SCENE},view:{view}' if extra is None else extra, v='scene', **kw)
+
+
+def scene_drawn(target, tag, view):
+    d = target.evaluate("""() => {
+        const it = __harness.item, sc = it.scene, svg = document.querySelector('.ex-orient-scene');
+        if (!sc || !svg) return { none: true };
+        const r = svg.getBoundingClientRect(), stage = document.querySelector('.ex-orient-stage').getBoundingClientRect();
+        const tags = Array.from(document.querySelectorAll('.ex-orient-tag')).map((g) => { const b = g.querySelector('.ex-orient-tagbox').getBoundingClientRect(); return { x0: b.left, x1: b.right, y0: b.top, y1: b.bottom, text: g.querySelector('.ex-orient-tagtext').textContent }; });
+        let overlaps = 0, outside = 0;
+        tags.forEach((a, i) => {
+            if (a.x0 < r.left - 0.5 || a.x1 > r.right + 0.5 || a.y0 < r.top - 0.5 || a.y1 > r.bottom + 0.5) outside++;
+            tags.forEach((b, j) => { if (j > i && Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1) overlaps++; });
+        });
+        const px = parseFloat(getComputedStyle(document.querySelector('.ex-orient-tagtext')).fontSize) * r.width / sc.plate.w;
+        const want = [it.objects[it.at].name, it.objects[it.facing].name, it.objects[it.target].name];
+        return { tags: tags.map((t) => t.text), want, overlaps, outside, px, ar: [stage.width / stage.height, sc.plate.w / sc.plate.h], view: it.params.view,
+            polys: document.querySelectorAll('.ex-orient-things polygon').length, fig: document.querySelectorAll('.ex-orient-things .sc-figure').length,
+            board: document.querySelectorAll('.ex-orient-board .sc-b-top').length, grid: document.querySelectorAll('.ex-orient-board .sc-b-grid').length,
+            chips: document.querySelectorAll('.ex-orient-chip .ex-orient-model').length, figure: !!sc.figure,
+            desc: document.querySelector('.ex-orient-stem .px-sr').textContent };
+    }""")
+    if d.get('none'):
+        C.ok(False, f'{tag}: a scene item draws the board')
+        return d
+    ok, s = non_blank(target.locator('.ex-orient-stage').screenshot(), min_distinct=6, max_top=0.95)
+    C.ok(ok, f'{tag}: the board shows ({s})')
+    C.ok(d['view'] == view and d['board'] == 1 and d['grid'] == 18 and d['polys'] > 40, f'{tag}: the board, its grid and the landmarks are drawn ({d["polys"]} faces)')
+    C.ok((d['fig'] > 0) == (view <= 1) == d['figure'], f'{tag}: a figure stands at A on the first two views only ({d["fig"]} faces)')
+    C.ok(d['tags'] == d['want'], f'{tag}: name tags for A, B and C ({d["tags"]})')
+    C.ok(d['outside'] == 0 and d['overlaps'] == 0, f'{tag}: the tags sit inside the picture and apart ({d["outside"]} outside, {d["overlaps"]} overlapping)')
+    C.ok(d['px'] >= 12.5, f'{tag}: tags are readable ({d["px"]:.1f} px)')
+    C.ok(abs(d['ar'][0] - d['ar'][1]) < 0.03, f'{tag}: the stage keeps the plate\'s shape ({d["ar"][0]:.3f} vs {d["ar"][1]:.3f})')
+    C.ok(d['chips'] == 3, f'{tag}: the question shows the three landmarks\' models ({d["chips"]})')
+    C.ok(('from straight above' if view == 0 else 'above the board') in d['desc'], f'{tag}: the description says how the board is seen ({d["desc"][:80]}…)')
+    return d
+
+
+def scene_reveal_ok(frame, tag, right):
+    d = frame.evaluate("""() => {
+        const rot = (el) => { const m = /rotate\\(([-\\d.]+)/.exec(el.getAttribute('transform') || ''); return m ? Number(m[1]) : null; };
+        const key = document.querySelector('.ex-orient-key'), w = document.querySelector('.ex-orient-wedge'), v = document.querySelector('.ex-orient-verdict');
+        return { key: rot(key), keyVis: key.getAttribute('visibility'), wedge: w.getAttribute('visibility'), verdict: v.hidden ? '' : v.textContent,
+            ray: document.querySelectorAll('.ex-orient-gmarks .ex-orient-ray').length, ac: document.querySelectorAll('.ex-orient-gmarks .ex-orient-ac').length,
+            tags: ['is-at', 'is-facing', 'is-target'].map((c) => document.querySelectorAll('.ex-orient-tag.' + c).length),
+            badges: Array.from(document.querySelectorAll('.ex-orient-tagbadge')).map((b) => b.textContent),
+            faces: ['is-at', 'is-facing', 'is-target'].map((c) => document.querySelectorAll('.ex-orient-things polygon.' + c).length > 0),
+            itemKey: __harness.item.key };
+    }""")
+    gap = abs((d['key'] - d['itemKey'] + 540) % 360 - 180) if d['key'] is not None else 999
+    C.ok(d['keyVis'] == 'visible' and gap < 0.01 and d['wedge'] == 'visible', f'{tag}: reveal draws the right direction and the tolerance wedge')
+    C.ok(d['verdict'].startswith('✓' if right else '✗'), f'{tag}: the error in degrees with an icon ({d["verdict"]!r})')
+    C.ok(d['ray'] == 1 and d['ac'] == 1, f'{tag}: the board shows the answer\'s ray and the sight line to the target')
+    C.ok(d['tags'] == [1, 1, 1] and d['badges'] == ['you', 'facing', 'point to'] and all(d['faces']), f'{tag}: you / facing / point to on the tags and the landmarks ({d["badges"]})')
+
+
+def scene_camera(target):
+    return target.evaluate("() => { const c = PX.ex.view('orient').camera(); return c ? { elev: c.elev, bearing: c.bearing, tx: c.tx, tz: c.tz, py: c.P[1] } : null; }")
+
+
+def scene_show_me(page, tag, normal=False):
+    """Show me rises to straight down and turns about A; its camera never drops below the item's own view."""
+    before = page.evaluate('() => __harness.played.finished')
+    e0 = page.evaluate('() => __harness.item.scene.elev')
+    page.evaluate('() => { __harness.showMe(); }')
+    elevs = []
+    if normal:
+        for _ in range(60):
+            c = scene_camera(page)
+            if c:
+                elevs.append((c['elev'], c['py']))
+            if page.evaluate('(n) => __harness.played.finished > n', before):
+                break
+            page.wait_for_timeout(150)
+    page.wait_for_function('(n) => __harness.played.finished > n && __harness.state === "reveal"', arg=before, timeout=40000)
+    d = page.evaluate("""() => {
+        const it = __harness.item, L = PX.ex.get('orient').lib, c = PX.ex.view('orient').camera(), f = L.camFrame(c);
+        const A = L.project(f, L.worldOf(it.objects[it.at].x, it.objects[it.at].y)), B = L.project(f, L.worldOf(it.objects[it.facing].x, it.objects[it.facing].y));
+        const up = Math.atan2(B[0] - A[0], -(B[1] - A[1])) * 180 / Math.PI;
+        const m = /rotate\\(([-\\d.]+)/.exec(document.querySelector('.ex-orient-key').getAttribute('transform') || '');
+        return { elev: c.elev, a: [A[0] - it.scene.plate.w / 2, A[1] - it.scene.plate.h / 2], up, key: m ? Number(m[1]) : null, itemKey: it.key, ms: __harness.played.ms };
+    }""")
+    gap = abs((d['key'] - d['itemKey'] + 540) % 360 - 180) if d['key'] is not None else 999
+    C.ok(d['elev'] == 90 and abs(d['a'][0]) < 0.05 and abs(d['a'][1]) < 0.05 and abs(d['up']) < 0.05 and gap < 0.05,
+         f'{tag}: show me ends looking straight down, A at the centre, B straight up and the arrow at the key ({d})')
+    if normal:
+        low = min(e for e, _ in elevs) if elevs else None
+        C.ok(elevs and low >= e0 - 0.01 and all(e <= 90.01 and py > 100 for e, py in elevs),
+             f'{tag}: the camera stays at or above the item\'s {e0}° and high above the board all through (lowest {low}°, {len(elevs)} samples)')
+        C.ok(any(e > e0 + 5 for e, _ in elevs) if e0 < 90 else True, f'{tag}: it rises from {e0}° towards straight down')
+    return d
+
+
+def scene_tests(b, cons):
+    for vp, vtag, kw in [((1366, 768), '1366', {}), ((412, 880), '412', {'device_scale_factor': 2, 'is_mobile': True, 'has_touch': True})]:
+        ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, **kw)
+        page = ctx.new_page()
+        cons.append(Console(page))
+        phone = vtag == '412'
+        for theme in ('light', 'dark'):
+            for view in (0, 1, 2, 3):
+                name = f'orient_scene_{vtag}_{theme}_v{view}'
+                page.goto(scene_url(31 + view, view, fast=1, theme=theme))
+                page.wait_for_function(READY, timeout=30000)
+                scene_drawn(page, name, view)
+                shot(page, name + '.png')
+                if phone:
+                    phone_fit(page, name)
+                if theme == 'light' and view in (1, 3):
+                    answer_keyboard_scene(page, name)
+                    shot(page, name + '_reveal.png')
+                    scene_show_me(page, name)
+                    shot(page, name + '_showme_end.png')
+                    page.keyboard.press('Space')
+                    page.wait_for_function(READY, timeout=10000)
+                    key = page.evaluate('() => __harness.key')
+                    x, y = dial_point(page, key + 180)
+                    (page.touchscreen.tap(x, y) if phone else page.mouse.click(x, y))
+                    (page.locator('.ex-orient-confirm').tap() if phone else page.locator('.ex-orient-confirm').click())
+                    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+                    r = page.evaluate('() => __harness.last')
+                    C.ok(r['result']['correct'] is False, f'{name}: a wrong answer by {"tap" if phone else "pointer"} scores wrong ({r["result"]})')
+                    scene_reveal_ok(page, name + ' (wrong)', False)
+                    shot(page, name + '_wrong.png')
+            errs = page.evaluate('() => __harness.errors')
+            C.ok(not errs, f'scene {vtag} {theme}: no harness errors ({errs})')
+        ctx.close()
+    # normal speed: show me's camera path and length; the board's Watch
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+    page = ctx.new_page()
+    cons.append(Console(page))
+    for view in (1, 3):
+        page.goto(scene_url(41, view))
+        page.wait_for_function(READY, timeout=30000)
+        x, y = dial_point(page, 90)
+        page.mouse.click(x, y)
+        page.keyboard.press('Enter')
+        page.wait_for_function(STATE, arg='reveal', timeout=10000)
+        d = scene_show_me(page, f'scene view {view} at normal speed', normal=True)
+        C.ok(4.0 <= d['ms'] / 1000 <= 11.0, f'scene view {view}: show me takes 4–11 s ({d["ms"] / 1000:.1f} s)')
+        shot(page, f'orient_scene_1366_light_v{view}_showme.png')
+    # the Watch on the board (learn.demo's scene seed, straight down): tilts to 60°, ends ready to answer
+    page.goto(scene_url(21, 0, extra='shift:0,objects:0,tolerance:0,view:0'))
+    page.wait_for_function(READY, timeout=30000)
+    before = page.evaluate('() => __harness.played.finished')
+    page.evaluate('() => { __harness.demo(); }')
+    elevs = []
+    for i in range(140):
+        c = scene_camera(page)
+        if c:
+            elevs.append(c['elev'])
+        if i == 20:
+            shot(page, 'orient_scene_1366_light_watch.png')
+        if page.evaluate('(n) => __harness.played.finished > n', before):
+            break
+        page.wait_for_timeout(150)
+    page.wait_for_function('(n) => __harness.played.finished > n', arg=before, timeout=60000)
+    page.wait_for_timeout(100)
+    end = page.evaluate("""() => ({ cam: PX.ex.view('orient').camera(), own: __harness.item.scene.cam, vis: document.querySelector('.ex-orient-arrow').getAttribute('visibility'),
+        disabled: document.querySelector('.ex-orient-confirm').disabled })""")
+    low = min(elevs) if elevs else None
+    C.ok(elevs and abs(low - 60) < 0.5 and max(elevs) == 90, f'the board\'s Watch tilts the board to 60° and looks down again (lowest {low}°)')
+    C.ok(end['cam'] and end['cam']['elev'] == end['own']['elev'] and end['cam']['k'] == end['own']['k'] and end['vis'] == 'hidden' and end['disabled'],
+         f'the board\'s Watch ends on the item\'s own view, ready to answer')
+    answer_keyboard_scene(page, 'after the board\'s Watch')
+    ctx.close()
+
+
+def answer_keyboard_scene(page, tag):
+    key = page.evaluate('() => __harness.key')
+    page.locator('.ex-orient-dial').focus()
+    press_to(page, key)
+    page.keyboard.press('Enter')
+    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+    r = page.evaluate('() => __harness.last')
+    C.ok(r['result']['correct'] is True and r['result']['value'] <= 1, f'{tag}: a right answer by keyboard scores right ({r["result"]})')
+    scene_reveal_ok(page, tag, True)
+
+
+def scene_sandboxed(b, cons):
+    doc = harness_single('orient', {'seed': 33, 'p': SCENE + ',view:2', 'v': 'scene', 'fast': True})
+    host = srcdoc_host('harness_orient_scene', doc)
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(host.as_uri())
+    fr = child_frame(page)
+    fr.wait_for_function(READY, timeout=60000)
+    scene_drawn(fr, 'srcdoc scene', 2)
+    fr.locator('.hx-goal').click()
+    key = fr.evaluate('() => __harness.key')
+    fr.locator('.ex-orient-dial').focus()
+    press_to(page, key)
+    page.keyboard.press('Enter')
+    fr.wait_for_function(STATE, arg='reveal', timeout=10000)
+    r = fr.evaluate('() => __harness.last')
+    C.ok(r['result']['correct'] is True, f'srcdoc scene: a right answer by keyboard ({r["result"]})')
+    show_me(fr, 'srcdoc scene', page=page)
+    shot(page, 'orient_scene_srcdoc.png')
+    errs = fr.evaluate('() => __harness.errors')
+    C.ok(not errs, f'srcdoc scene: no harness errors ({errs})')
+    ctx.close()
+
+
 def main():
     cons = []
+    only_scene = '--scene' in sys.argv
     with sync_playwright() as p:
         b = launch(p)
-        desktop_and_phone(b, cons)
-        input_details(b, cons)
-        rotation_void(b, cons)
-        times = normal_speed(b, cons)
-        sandboxed(b, cons)
+        times = None
+        if not only_scene:
+            desktop_and_phone(b, cons)
+            input_details(b, cons)
+            rotation_void(b, cons)
+            times = normal_speed(b, cons)
+            sandboxed(b, cons)
+        scene_tests(b, cons)
+        scene_sandboxed(b, cons)
         b.close()
     errors = [e for c in cons for e in c.errors()]
     C.ok(not errors, f'no console errors ({errors[:5]})')

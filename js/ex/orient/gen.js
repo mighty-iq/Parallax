@@ -663,9 +663,9 @@
 
   function tagSize(name) { return { w: rnd(TAG.cw * TAG.fs * name.length + 2 * TAG.padX, 10), h: TAG.h }; }
   function overlaps(a, b) { return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1; }
-  // Tags for A, B and C, in that order: above the landmark's picture, else below, right or left; the first spot
-  // inside the plate and clear of the tags placed so far, of A's, B's and C's pictures (and the figure's), and in
-  // a first pass of every landmark's picture. null when one does not fit.
+  // Tags for A, B and C, in that order: above the landmark's picture, else below, right, left or at a corner; the
+  // first spot inside the plate and clear of the tags placed so far, of A's, B's and C's pictures (and the
+  // figure's), and in a first pass of every landmark's picture. null when one does not fit.
   function placeTags(item, list, w, h) {
     var want = [item.at, item.facing, item.target], keep = [], out = [];
     var byO = {}; list.forEach(function (l) { byO[l.o] = l; });
@@ -673,7 +673,8 @@
     if (byO[-1]) guard.push(byO[-1].box);
     for (var k = 0; k < 3; k++) {
       var o = want[k], b = byO[o].box, sz = tagSize(item.objects[o].name), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, got = null;
-      var spots = [[mx - sz.w / 2, b.y0 - TAG.gap - sz.h], [mx - sz.w / 2, b.y1 + TAG.gap], [b.x1 + TAG.gap, my - sz.h / 2], [b.x0 - TAG.gap - sz.w, my - sz.h / 2]];
+      var spots = [[mx - sz.w / 2, b.y0 - TAG.gap - sz.h], [mx - sz.w / 2, b.y1 + TAG.gap], [b.x1 + TAG.gap, my - sz.h / 2], [b.x0 - TAG.gap - sz.w, my - sz.h / 2],
+        [b.x1 - sz.w / 3, b.y0 - TAG.gap - sz.h], [b.x0 - 2 * sz.w / 3, b.y0 - TAG.gap - sz.h], [b.x1 - sz.w / 3, b.y1 + TAG.gap], [b.x0 - 2 * sz.w / 3, b.y1 + TAG.gap]];
       for (var pass = 0; pass < 2 && !got; pass++) {
         for (var s = 0; s < spots.length && !got; s++) {
           var t = { x0: spots[s][0], y0: spots[s][1], x1: spots[s][0] + sz.w, y1: spots[s][1] + sz.h };

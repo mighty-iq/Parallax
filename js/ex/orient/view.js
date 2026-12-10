@@ -332,20 +332,21 @@
     m.cam = cam;
     return list;
   }
-  // Name tags: where the validator placed them for the item's own camera; on any other camera above each landmark.
+  // Name tags: where the validator placed them for the item's own camera; on any other camera (show me, the
+  // Watch) by the same rule for that picture, else above each landmark (a landmark that left the plate).
   function placeTags(item, cam, roles) {
-    var m = st.map, L = lib(), own = cam === item.scene.cam, boxes = null;
+    var m = st.map, L = lib(), own = cam === item.scene.cam, boxes = null, moved = null;
     if (!own) {
       var c = L.camFrame(cam), stand = L.standing(item, item.scene), list = L.screenSolids(c, stand);
       boxes = {};
       list.forEach(function (l) { boxes[l.o] = l.box; });
+      moved = L.placeTags(item, list, item.scene.plate.w, item.scene.plate.h);
     }
     m.tags.forEach(function (t, i) {
-      var spot = own ? item.scene.tags[i] : null, w = own ? spot.w : null;
-      if (!own) {
+      var spot = own ? item.scene.tags[i] : moved ? moved[i] : null;
+      if (!spot) {
         var b = boxes[t.o], ref = item.scene.tags[i];
-        w = ref.w;
-        spot = { x: (b.x0 + b.x1) / 2 - w / 2, y: b.y0 - 3 - ref.h, w: w, h: ref.h };
+        spot = { x: (b.x0 + b.x1) / 2 - ref.w / 2, y: b.y0 - 3 - ref.h, w: ref.w, h: ref.h };
       }
       t.box.setAttribute('x', f2(spot.x)); t.box.setAttribute('y', f2(spot.y)); t.box.setAttribute('width', f2(spot.w)); t.box.setAttribute('height', f2(spot.h));
       t.text.setAttribute('x', f2(spot.x + spot.w / 2)); t.text.setAttribute('y', f2(spot.y + spot.h * 0.7));
@@ -895,5 +896,7 @@
     watching: function () { return !!(st && st.offRotation); },
     sideText: sideText,
     steps: function (item) { return st && st.item === item ? solution(item) : []; },
+    // v1.3: the scene's current camera (null on a map item): tests check show me's and the Watch's camera path
+    camera: function () { return st && st.map && st.map.scene && st.map.cam ? lib().camFrame(st.map.cam) : null; },
   });
 })(window.PX);
