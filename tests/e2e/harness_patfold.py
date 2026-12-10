@@ -50,6 +50,8 @@ def showme(C, frame, tag):
 if __name__ == '__main__':
     # v1.2: folds level 0 is the starter band (one fold); 2 and 3 folds are levels 1 and 2
     # version 3: dim 'sheets' (0: wrong sheets may have other hole counts; 1: all at the key's count)
-    P = Pat('patfold', [('band', 'folds:0,sheets:0', 1), ('easy', 'folds:1,idle:1,sheets:0', 3), ('three', 'folds:2,type:3,sheets:1', 6), ('corner', 'folds:2,type:1,idle:1,sheets:0', 11)], deps=['js/ex/fold/gen.js'],
+    # version 4 (v1.3): type 4, creases through a row of positions (their own model; the same view)
+    P = Pat('patfold', [('band', 'folds:0,sheets:0', 1), ('easy', 'folds:1,idle:1,sheets:0', 3), ('three', 'folds:2,type:3,sheets:1', 6), ('corner', 'folds:2,type:1,idle:1,sheets:0', 11),
+                        ('through', 'folds:1,type:4,sheets:0', 5), ('through1', 'folds:0,type:4,sheets:1', 2)], deps=['js/ex/fold/gen.js'],
             stem_check=stem, option_check=options, showme_check=showme)
     sys.exit(P.run(demo=('folds:0,sheets:0', 14), sandbox=('folds:2,type:2,sheets:0', 21)))

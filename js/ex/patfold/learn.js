@@ -42,6 +42,8 @@
     ],
     // In Try and Go the first tip that fits the item is shown, so the slanted-crease tips come first.
     tips: [
+      // v1.3 (version 4): creases through a row of positions (type 4, beyond the test's usual range)
+      { id: 'through', when: { dim: 'type', levels: [4] }, text: 'Here a crease runs through a row of positions: a hole on the flap still gets a twin straight across at the same distance, and the punch never sits on the crease itself.' },
       { id: 'diagonal', when: { dim: 'type', levels: [2, 3] }, text: 'A slanted crease mirrors on the slant: a hole crosses straight over the crease to the same distance on the other side.' },
       { id: 'corner', when: { dim: 'type', levels: [1] }, text: 'A corner fold has a slanted crease and covers only part of the paper: only a hole punched through the corner flap gets a twin, straight across the slant.' },
       { id: 'one', when: { dim: 'folds', levels: [0] }, text: 'Starter items: one fold. The punch goes through two layers, so the sheet gets two holes: the punch and its twin straight across the crease.' },

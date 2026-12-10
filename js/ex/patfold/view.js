@@ -111,6 +111,14 @@
     return svg;
   }
   function polyArea(P) { var s = 0; for (var i = 0; i < P.length; i++) { var p = P[i], q = P[(i + 1) % P.length]; s += p[0] * q[1] - q[0] * p[1]; } return s / 2; }
+  // v1.3 (version 4): creases through a row of positions (lines at a half cell)
+  function halfFolds(item) { return item.folds.some(function (f) { return Math.abs(f.line.c - Math.round(f.line.c)) > 1e-9; }); }
+  // (x, y) at least d inside the axis-aligned rectangle P (the folded paper of straight folds)
+  function inside(P, x, y, d) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    P.forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+    return x > x0 + d && x < x1 - d && y > y0 + d && y < y1 - d;
+  }
   function pip(P, x, y) {
     var c = false;
     for (var i = 0, j = P.length - 1; i < P.length; j = i++) { var a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
@@ -122,8 +130,11 @@
     var plain = plainLook(item);
     s.faces.forEach(function (face) { svg.appendChild(faceGroup(face, false, '', plain)); });
     if (item.folds.length === 1) { // the starter band: the 16 positions, faint, wherever paper lies
+      // v1.3: a crease through a row of positions leaves those positions on the paper's edge, folded in half; they
+      // get no dot (the punch never goes there), so a dot is drawn only well inside the paper
+      var onEdge = halfFolds(item) ? function (x, y) { return !inside(s.outline, x, y, 0.3); } : function () { return false; };
       for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
-        if (s.faces.some(function (f) { return pip(f.poly, i + 0.5, j + 0.5); })) svg.appendChild(S.el('circle', { cx: i + 0.5, cy: j + 0.5, r: 0.07, class: 'ex-patfold-dot' }));
+        if (s.faces.some(function (f) { return pip(f.poly, i + 0.5, j + 0.5); }) && !onEdge(i + 0.5, j + 0.5)) svg.appendChild(S.el('circle', { cx: i + 0.5, cy: j + 0.5, r: 0.07, class: 'ex-patfold-dot' }));
       }
     }
     item.punches.forEach(function (c) { svg.appendChild(plain ? S.el('circle', { cx: c[0] + 0.5, cy: c[1] + 0.5, r: HOLE_R * 0.8, class: 'ex-patfold-punch-open' }) : hole(c, 'ex-patfold-hole ex-patfold-punch')); });
@@ -151,8 +162,8 @@
     var F = item.folds.length;
     return 'A square sheet of 4 by 4 cells is folded ' + plural(F, 'time', 'times') + ', then punched once through every layer. ' +
       item.folds.map(function (f, i) {
-        var L = f.line, where = L.k === 'v' ? 'a vertical crease ' + plural(L.c, 'cell', 'cells') + ' from the left edge'
-          : L.k === 'h' ? 'a horizontal crease ' + plural(L.c, 'cell', 'cells') + ' from the top edge' : 'a slanted crease';
+        var L = f.line, half = Math.abs(L.c - Math.round(L.c)) > 1e-9, where = L.k === 'v' ? 'a vertical crease ' + (half ? 'through column ' + (Math.floor(L.c) + 1) + ' of the positions' : plural(L.c, 'cell', 'cells') + ' from the left edge')
+          : L.k === 'h' ? 'a horizontal crease ' + (half ? 'through row ' + (Math.floor(L.c) + 1) + ' of the positions' : plural(L.c, 'cell', 'cells') + ' from the top edge') : 'a slanted crease';
         return 'Fold ' + (i + 1) + ': ' + where + ', the flap goes ' + (DIRS[[Math.sign(f.dir[0]), Math.sign(f.dir[1])].join(',')] || 'over') + '.';
       }).join(' ') + ' The punch is in column ' + (item.punches[0][0] + 1) + ', row ' + (item.punches[0][1] + 1) + '. Which of the 5 unfolded sheets shows the holes?';
   }

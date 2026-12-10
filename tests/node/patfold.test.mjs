@@ -6,7 +6,7 @@ import { checkSessions } from './patviews.test.mjs';
 import { performance } from 'node:perf_hooks';
 
 const FILES = [...MANIFEST, 'js/ex/fold/gen.js', 'js/ex/patfold/gen.js', 'js/ex/patfold/learn.js'];
-const N_ITEMS = +(process.env.PX_TEST_ITEMS || 10080); // 72 level combinations × 140 (24 on the starter band)
+const N_ITEMS = +(process.env.PX_TEST_ITEMS || 12600); // 90 level combinations × 140 (30 on the starter band; 18 with creases through positions)
 const procMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
 
 // Expected accuracy of a heuristic that picks uniformly among the best-scoring options.
@@ -26,12 +26,13 @@ export async function run(t) {
     ['patfold', 4, 'EX-17', ['Vz'], 'intrinsic-dynamic', 'train', 'choice', 5, true, false], 'id, version 4 (v1.3: the foils rebalanced per full combination), code, abilities, cell, role, answer, 5 options, pat');
   t.eq(def.dims.map((d) => d.key), ['folds', 'type', 'idle', 'sheets'], 'dims');
   t.eq([def.dims[3].levels, def.dims[3].at], [['counts may differ', 'all at the key\'s count'], [-0.4, 0]], 'sheets: other hole counts allowed (the official samples), then every sheet at the key\'s count (1.1)');
-  t.eq(def.testRange && def.testRange.dims, { folds: ['below', 'test', 'test'], sheets: ['test', 'beyond'] }, 'test range (CONTRACT-v1.2 W3): one fold below it, every sheet at the key\'s count beyond it');
+  t.eq(def.testRange && def.testRange.dims, { folds: ['below', 'test', 'test'], type: ['test', 'test', 'test', 'test', 'beyond'], sheets: ['test', 'beyond'] }, 'test range (CONTRACT-v1.2 W3): one fold below it, creases through positions and every sheet at the key\'s count beyond it');
+  t.eq([def.dims[1].levels, def.dims[1].at], [['half', 'corner', 'diagonal', 'mixed', 'through positions'], [0, 0.45, 0.9, 1.35, 1.35]], 'fold types: v1.3 appends creases through a row of positions (note D1 §6.8), rated as mixed folds, so the range is unchanged');
   t.ok(Object.values(def.testRange.notes || {}).every((x) => typeof x === 'string' && x.length <= 240 && !/score|predict|harder than|easier than|DAT/i.test(x)), 'range notes describe format features only');
   t.eq(def.dims[0].levels, ['1 (starter)', 2, 3], 'one fold on the starter band (outside the official format, so labelled), then two or three folds');
   t.eq(def.starter, { dim: 'folds', levels: 1 }, 'the starter band is the first level of folds');
   const all = PX.ex.enumerate(def);
-  t.eq(all.length, 72, 'every level combination is enumerated');
+  t.eq(all.length, 90, 'every level combination is enumerated');
   const lo = PX.ex.minDifficulty(def), hi = PX.ex.maxDifficulty(def);
   t.ok(hi - lo >= 2.5, `difficulty spans at least 2.5 logits (${lo.toFixed(2)} … ${hi.toFixed(2)}; the format caps folds at 3)`);
   t.ok(Math.abs(lo + 3.55) < 1e-9 && Math.abs(def.difficulty({ folds: 0, type: 0, idle: 0, sheets: 1 }) - def.difficulty({ folds: 1, type: 0, idle: 0, sheets: 1 }) + 1.3) < 1e-9,
@@ -209,6 +210,7 @@ export async function run(t) {
     console.log('       holes', JSON.stringify(holesHist), 'keys', keyPos.join(','));
     console.log('       foils', JSON.stringify(whyHist));
   }
+  testThrough(t, PX, def, items);
   testScopedCells(t, PX, def);
   testEveryCell(t, PX, def, cells);
   testLearn(t, PX, def);
@@ -267,6 +269,58 @@ function itemScores(A, lib, item) {
 }
 const PLACE_KEYS = ['colour', 'pure', 'mixed', 'far', 'near', 'touchFew', 'touchMost', 'spreadMost', 'spreadLeast', 'common', 'twin'];
 
+// v1.3 (version 4; note D1 §6.8): creases through a row of positions (type 4) have their own model and check in gen.js
+// (hfCheck: half-cell squares, sharing no code with the generator). Every such item has straight folds only, at least
+// one crease through positions that matters, no punch on a crease (no half holes), and the check catches broken ones.
+function testThrough(t, PX, def, items) {
+  t.section('patfold: creases through positions (v1.3, version 4)');
+  const half = (f) => Math.abs(f.line.c - Math.round(f.line.c)) > 1e-9;
+  const th = items.filter((x) => x.params.type === 4).map((x) => x.item);
+  t.ok(th.length >= 150, `sampled items with creases through positions (${th.length})`);
+  t.eq(th.filter((it) => !it.folds.every((f) => f.cls === 'H' && (f.line.k === 'v' || f.line.k === 'h') && Number.isInteger(2 * f.line.c))).length, 0, 'every fold is straight, on a line at a multiple of ½');
+  t.eq(th.filter((it) => !it.folds.some((f) => half(f) && f.matters)).length, 0, 'a crease through positions matters in every item');
+  const offPaper = (it) => { // the punch's cell wholly inside the folded paper's rectangle, so no crease runs through it
+    const o = it.steps[it.steps.length - 1].outline, xs = o.map((q) => q[0]), ys = o.map((q) => q[1]), [i, j] = it.punches[0];
+    return !(i >= Math.min(...xs) && i + 1 <= Math.max(...xs) && j >= Math.min(...ys) && j + 1 <= Math.max(...ys));
+  };
+  t.eq(th.filter(offPaper).length, 0, 'the punch\'s cell lies wholly on the folded paper (never on a crease, so no half holes)');
+  const counts = {};
+  th.forEach((it) => { counts[it.holes] = (counts[it.holes] || 0) + 1; });
+  t.ok(Object.keys(counts).some((k) => k % 2 === 1), `odd hole counts occur (a crease through positions can lay three layers on one spot): ${JSON.stringify(counts)}`);
+  const band = th.filter((it) => it.params.folds === 0);
+  t.ok(band.length > 0 && band.every((it) => it.folds.length === 1 && half(it.folds[0]) && it.holes === 2), `on the starter band: one crease through positions, two holes (${band.length})`);
+  // the check catches broken items (each edit on a copy of a valid item)
+  const base = def.generate(PX.rng(5), { folds: 1, type: 4, idle: 0, sheets: 1 }), base3 = def.generate(PX.rng(6), { folds: 2, type: 4, idle: 0, sheets: 0 });
+  t.eq([def.validate(base), def.validate(base3), base.folds.length, base3.folds.length], [true, true, 2, 3], 'the reference items are valid (two and three folds)');
+  const hi = (it) => it.folds.findIndex((f) => half(f) && f.matters);
+  const broken = [
+    ['the crease through positions moved half a cell', base, (it) => { const f = it.folds[hi(it)]; f.line.c += f.line.c + 0.5 < 4 ? 0.5 : -0.5; }],
+    ['the punch moved one cell', base, (it) => { const q = it.punches[0]; q[0] = q[0] ? q[0] - 1 : 1; }],
+    ['a hole of the key moved', base, (it) => { const c = it.options[it.key][0]; c[1] = (c[1] + 1) % 4; }],
+    ['a matters flag flipped', base3, (it) => { it.folds[0].matters = !it.folds[0].matters; }],
+    ['a fold\'s direction flipped', base3, (it) => { const f = it.folds[1]; f.dir = f.dir.map((x) => -x + 0); }],
+    ['a fold made slanted', base, (it) => { it.folds[0].line = { k: 'd', c: 0 }; }],
+    ['a moved face shifted half a cell', base3, (it) => { const f = it.steps[1].faces.find((x) => x.moved); f.poly = f.poly.map(([x, y]) => [x + 0.5, y]); }],
+    ['the faces of the last step swap layers', base3, (it) => { const F = it.steps[3].faces; const a = 0, b = F.length - 1; [F[a].layer, F[b].layer] = [F[b].layer, F[a].layer]; }],
+    ['a hole on the wrong face', base3, (it) => { const F = it.steps[3].faces, a = F.findIndex((f) => f.holes.length), b = F.findIndex((f, i) => i !== a); F[b].holes.push(F[a].holes.pop()); }],
+    ['the arrow starts at the wrong place', base, (it) => { it.steps[1].faces.forEach((f) => { if (f.from) f.from = f.from.map(([x, y]) => [y, x]); }); }],
+    ['the outline of step 1 mirrored', base3, (it) => { it.steps[1].outline = it.steps[1].outline.map(([x, y]) => [4 - x, y]); }],
+  ];
+  for (const [name, b, edit] of broken) {
+    const it = JSON.parse(JSON.stringify(b));
+    edit(it);
+    const v = def.validate(it);
+    t.ok(v !== true, `rejects: ${name} (${v})`);
+  }
+  // the two models keep to their own items: a straight-fold item called "through positions" fails (no such crease
+  // matters), and an item with creases through positions called "half" fails Fold's own check (its lines)
+  const straight = def.generate(PX.rng(9), { folds: 1, type: 0, idle: 0, sheets: 1 }), asThrough = JSON.parse(JSON.stringify(straight));
+  asThrough.params.type = 4;
+  const asHalf = JSON.parse(JSON.stringify(base));
+  asHalf.params.type = 0;
+  t.ok(def.validate(asThrough) !== true && def.validate(asHalf) !== true, `each model rejects the other's items (${def.validate(asThrough)}; ${def.validate(asHalf)})`);
+}
+
 // Hole Punch's scoped cells (CLAUDE.md rule 5). v1.2 (round 5, DECISIONS 22 Nov; round 6, 26 Nov) kept sixteen full
 // combinations; v1.3 (version 4: wider foils, ties priced, an item whose key stands out on a cue its target did not ask
 // for drawn again) keeps five, where the folds leave every key alike: two slanted creases through the centre that matter
@@ -281,6 +335,10 @@ const SCOPED_CELLS = [
   [{ folds: 1, type: 3, idle: 0, sheets: 1 }, { far: 0.439 }],
   [{ folds: 2, type: 3, idle: 0, sheets: 1 }, { touchFew: 0.387, like: 0.342 }],
   [{ folds: 2, type: 2, idle: 1, sheets: 1 }, { near: 0.420, spreadMost: 0.402, twin: 0.351 }],
+  // creases through positions with two idle folds: the idle folds' flaps cover the middle rows, so the punch and its
+  // twin across the crease lie along an edge, farther from the centre than most mistakes (note: P2-D progress)
+  [{ folds: 2, type: 4, idle: 2, sheets: 0 }, { far: 0.381 }],
+  [{ folds: 2, type: 4, idle: 2, sheets: 1 }, { far: 0.392 }],
 ];
 const N_CELL = 400;
 function cellName(p) {
@@ -299,7 +357,7 @@ function cellShares(PX, def, p, keys, salt, n0) {
   return { n, acc };
 }
 function testScopedCells(t, PX, def) {
-  t.section('patfold: scoped cells (v1.3, version 4: five full combinations; DECISIONS 2026-12)');
+  t.section('patfold: scoped cells (v1.3, version 4: seven full combinations; DECISIONS 2026-12)');
   for (const [p, caps] of SCOPED_CELLS) {
     const { n, acc } = cellShares(PX, def, p, Object.keys(caps), 'patfold-cell', N_CELL);
     for (const [k, m] of Object.entries(caps)) t.ok(n >= N_CELL - 4 && acc[k] / n <= m + 0.03 + 1e-9, `${cellName(p)}: "${NAMES[k]}" ${(100 * acc[k] / n).toFixed(1)} % ≤ its scoped ${(100 * m).toFixed(1)} % + 3 (${n} items)`);
@@ -345,7 +403,7 @@ function shortcuts(A, lib, item, acc) {
 // of idle folds, by fold count, and by the key's symmetry: every crease a mirror line of the key,
 // an idle fold (a crease the punches missed) but no partial flap, or a partial flap (a fold that
 // matters, but the key is only partly symmetric about its crease).
-const TYPE_NAMES = ['half', 'corner', 'diagonal', 'mixed'];
+const TYPE_NAMES = ['half', 'corner', 'diagonal', 'mixed', 'through positions'];
 function creaseSym(H, item, cs) {
   const opts = item.options, k = item.key, lines = item.folds.map((f) => f.line), pm = H.maskOf(item.punches);
   const gate = opts.map((o) => { const m = H.maskOf(o); return (m[0] & pm[0]) === pm[0] && (m[1] & pm[1]) === pm[1] ? 10 : 0; });

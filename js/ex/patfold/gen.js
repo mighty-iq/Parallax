@@ -11,6 +11,10 @@
    original square and is never turned over as a whole), the same punch rule (never on a crease,
    always through whole cells) and the same show-me states. Fold's ids, ratings and items do not
    change: Hole Punch is its own exercise with its own rating.
+   Version 4 (v1.3; note D1 §2.4, §6.8) appends a fold type, creases through a row of positions (straight
+   folds, at least one that matters on a line through the middle of a row of positions), beyond the test's
+   usual range. Fold's model and check keep creases on grid lines, so those items have their own model and
+   independent check in this file (hfAttempt, hfCheck), on the same item shape and the same foil choice.
 
    Two or three folds, as the official rules ask (every item has more than one fold; R3 §2.2), and
    below them the starter band (v1.2; note D2 §3.6): one fold that matters, so two holes, labelled
@@ -76,7 +80,11 @@
   var INF = Infinity, EPS = 1e-9;
   var SIZE = 4;
   var FOLDS = [1, 2, 3]; // level 0 (v1.2): the starter band, one fold
-  var TYPES = ['half', 'corner', 'diagonal', 'mixed'];
+  // Fold's four types (half: straight folds; corner; diagonal; mixed), then (v1.3, version 4; note D1 §2.4, §6.8) creases
+  // through a row of positions: straight folds, at least one of them on a line through the middle of a row of
+  // positions (a "half fold" in prep sources), appended so older codes keep their items, beyond the documented test
+  // range (rare on the test, by the reports D1 read). The punch never sits on a crease, so no half holes.
+  var TYPES = ['half', 'corner', 'diagonal', 'mixed', 'through positions'], HALF = 4;
   var IDLE = [0, 1, 2];
   // dim 'sheets' (version 3; note D1 addendum A.1 row 5): as on the official samples, wrong sheets may
   // have another hole count (a fold not undone, a hole missed, an extra hole or layer), two or three of the
@@ -85,9 +93,13 @@
   // the harder level, beyond the official samples. Counting the layers under the punch is the format's
   // own method there (reported, DECISIONS); the naive counts stay within chance + 10.
   var SHEETS = ['counts may differ', 'all at the key\'s count'], SHEETS_AT = [-0.4, 0];
-  var LEVEL_TAGS = { folds: ['below', 'test', 'test'], sheets: ['test', 'beyond'] };
+  var LEVEL_TAGS = { folds: ['below', 'test', 'test'], type: ['test', 'test', 'test', 'test', 'beyond'], sheets: ['test', 'beyond'] };
   var NOPT = 5;
   var BASE = -1.85, STEP_FOLDS = 0.9, STEP_TYPE = 0.45, STEP_IDLE = -0.45;
+  // Creases through positions rate as mixed folds (hand-set, to be refitted from pooled exports: straight creases, but
+  // each moves the holes by an odd number of positions and edges the folded paper through positions), so the range
+  // and every stored level stay as they were (no re-basing).
+  var TYPE_AT = [0, STEP_TYPE, 2 * STEP_TYPE, 3 * STEP_TYPE, 3 * STEP_TYPE];
   // The starter band (v1.2; note D2 §3.6, §3.8): one fold that matters, Δ = −1.3 against two folds that
   // both matter (hand-set, to be refitted from pooled exports), so the floor moves from −2.3 (two folds,
   // one idle) to −3.15. Older combinations keep their exact difficulty.
@@ -114,7 +126,7 @@
   // As in Fold: one fold cannot mix, so a one-fold "mixed" item is a diagonal fold and rates as one.
   function difficulty(params) {
     var p = normParams(params), type = p.folds === 0 && p.type === 3 ? 2 : p.type;
-    return BASE + (p.folds === 0 ? BAND_DELTA : STEP_FOLDS * (p.folds - 1)) + STEP_TYPE * type + STEP_IDLE * idleOf(p) + SHEETS_AT[p.sheets];
+    return BASE + (p.folds === 0 ? BAND_DELTA : STEP_FOLDS * (p.folds - 1)) + TYPE_AT[type] + STEP_IDLE * idleOf(p) + SHEETS_AT[p.sheets];
   }
   function rint(r, n) { return floor(r.next() * n); }
   function rankCost(t, lo, hi) { return t < lo ? lo - t : t > hi ? t - hi : 0; }
@@ -393,6 +405,455 @@
   }
   var HOOKS = { pool: widenPool, select: selectFoils, nOptions: function () { return checkN || NOPT; } };
 
+  /* ---------- creases through positions (v1.3, version 4: type 4; note D1 §2.4, §6.8) ----------
+     Fold's model lays creases on grid lines and its check cuts every cell into four triangles, which a crease
+     through the middle of a row of positions would split; so these items have a model of their own here, on the
+     same item shape (folds, punches, options, why, steps), drawn by the same view. Every fold is straight (class
+     H): a vertical or horizontal line at a multiple of ½ inside the paper's current rectangle, the flap laid on
+     top and landing inside the rest (so the folded paper stays a rectangle, never turned over), the flap at least
+     two cells; at least one fold that matters runs through a row of positions. Reflections across such lines map
+     positions to positions; a position on a crease is folded in half there, and, as in Fold, the punch goes only
+     through whole, uncreased layers, so no half holes. Generator: every cell's centre (Fold's own bookkeeping, in
+     this file); check: an independent simulation of 8 × 8 half-cell squares (hfCheck). Foils: Fold's kinds of
+     mistakes (a crease unfolded across another line, the nearest grid line above all; two creases; two folds in the
+     wrong order; the punch one cell away; mirrors), then widenPool and the same selection as every other item. */
+  function hfRect(b) { return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]; }
+  function hfIsHalf(c) { return abs(c * 2 - Math.round(c * 2)) < EPS && abs(c - Math.round(c)) > EPS; }
+  // Affine maps p → m·p + t (signed permutation matrices), as Fold's faces use them.
+  var HF_ID = { m: [1, 0, 0, 1], t: [0, 0] };
+  function hfRefl(L) { return L.k === 'v' ? { m: [-1, 0, 0, 1], t: [2 * L.c, 0] } : { m: [1, 0, 0, -1], t: [0, 2 * L.c] }; }
+  function hfMap(T, p) { var m = T.m; return [m[0] * p[0] + m[1] * p[1] + T.t[0], m[2] * p[0] + m[3] * p[1] + T.t[1]]; }
+  function hfCompose(A2, B) { // A2 after B
+    var a = A2.m, b = B.m;
+    return { m: [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3]],
+      t: [a[0] * B.t[0] + a[1] * B.t[1] + A2.t[0], a[2] * B.t[0] + a[3] * B.t[1] + A2.t[1]] };
+  }
+  function hfInvert(T) { var m = T.m, mi = [m[0], m[2], m[1], m[3]]; return { m: mi, t: [-(mi[0] * T.t[0] + mi[1] * T.t[1]), -(mi[2] * T.t[0] + mi[3] * T.t[1])] }; }
+  function hfDet(T) { return T.m[0] * T.m[3] - T.m[1] * T.m[2]; }
+  function hfBox(P) {
+    var b = [INF, INF, -INF, -INF];
+    P.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); });
+    return b;
+  }
+
+  // The generator's state: each cell's centre (cx, cy), the folds that moved it (mask), a crease through its centre
+  // (creased), the paper's rectangle, and the centres after each fold (hist).
+  function hfNew() {
+    var n = SIZE * SIZE, st = { cx: [], cy: [], mask: [], creased: [], box: [0, 0, SIZE, SIZE], folds: [], hist: [] };
+    for (var c = 0; c < n; c++) { st.cx.push((c % SIZE) + 0.5); st.cy.push(floor(c / SIZE) + 0.5); st.mask.push(0); st.creased.push(0); }
+    st.hist.push({ cx: st.cx.slice(), cy: st.cy.slice() });
+    return st;
+  }
+  function hfClone(st) {
+    return { cx: st.cx.slice(), cy: st.cy.slice(), mask: st.mask.slice(), creased: st.creased.slice(), box: st.box.slice(), folds: st.folds.slice(), hist: st.hist.slice() };
+  }
+  // Every legal straight fold of the rectangle: a line at a multiple of ½ strictly inside it, either side moving;
+  // the flap no wider than the rest (it lands on paper), at least two cells, and holding a cell centre off the
+  // crease (a flap that could never be punched is not worth a panel). Weights: the middle fold (centreW), a crease
+  // through positions (half, more while none has been drawn), and as in Fold a first fold over the whole shape
+  // (first).
+  function hfCands(st, centreW, halfW, first) {
+    var b = st.box, out = [];
+    ['v', 'h'].forEach(function (k) {
+      var lo = k === 'v' ? b[0] : b[1], hi = k === 'v' ? b[2] : b[3], len = k === 'v' ? b[3] - b[1] : b[2] - b[0];
+      for (var c2 = Math.round(lo * 2) + 1; c2 < Math.round(hi * 2); c2++) {
+        var c = c2 / 2;
+        for (var s = 0; s < 2; s++) {
+          var m = s ? -1 : 1, fw = m > 0 ? hi - c : c - lo, sw = m > 0 ? c - lo : hi - c;
+          if (fw > sw + EPS || fw * len < 2 - EPS) continue;
+          var holds = false;
+          for (var q = 0; q < st.cx.length && !holds; q++) {
+            var v = m * ((k === 'v' ? st.cx[q] : st.cy[q]) - c);
+            if (v > EPS && !st.creased[q]) holds = true;
+          }
+          if (!holds) continue;
+          var half = c2 % 2 === 1, w = (abs(fw - sw) < EPS ? centreW : 1) * (half ? halfW : 1);
+          if (first && abs(fw - sw) < EPS) w *= first;
+          out.push({ line: { k: k, c: c }, move: m, half: half, w: w });
+        }
+      }
+    });
+    return out;
+  }
+  function hfApply(st, f, k) {
+    var L = f.line, m = f.move, b = st.box;
+    for (var q = 0; q < st.cx.length; q++) {
+      var x = st.cx[q], y = st.cy[q], v = m * ((L.k === 'v' ? x : y) - L.c);
+      if (v > EPS) {
+        if (L.k === 'v') st.cx[q] = 2 * L.c - x; else st.cy[q] = 2 * L.c - y;
+        st.mask[q] |= 1 << k;
+      } else if (abs(v) < EPS) st.creased[q] = 1;
+    }
+    var prev = b.slice(), sta = b.slice();
+    if (L.k === 'v') { if (m > 0) sta[2] = L.c; else sta[0] = L.c; } else if (m > 0) sta[3] = L.c; else sta[1] = L.c;
+    var mov = L.k === 'v' ? (m > 0 ? [L.c, b[1], b[2], b[3]] : [b[0], b[1], L.c, b[3]]) : (m > 0 ? [b[0], L.c, b[2], b[3]] : [b[0], b[1], b[2], L.c]);
+    st.box = sta;
+    st.folds.push({ cls: 'H', line: { k: L.k, c: L.c }, move: m, half: f.half, prev: hfRect(prev), sta: hfRect(sta), mov: hfRect(mov),
+      seg: L.k === 'v' ? [[L.c, prev[1]], [L.c, prev[3]]] : [[prev[0], L.c], [prev[2], L.c]] });
+    st.hist.push({ cx: st.cx.slice(), cy: st.cy.slice() });
+  }
+  // Positions of the folded paper that may be punched: the cell wholly inside the rectangle, every layer under it
+  // a whole cell with no crease through its centre.
+  function hfPunchable(st) {
+    var b = st.box, at = {}, out = [];
+    for (var q = 0; q < st.cx.length; q++) { var kk = (st.cx[q] - 0.5) + ',' + (st.cy[q] - 0.5); (at[kk] = at[kk] || []).push(q); }
+    for (var j = 0; j < SIZE; j++) for (var i = 0; i < SIZE; i++) {
+      if (i < b[0] - EPS || i + 1 > b[2] + EPS || j < b[1] - EPS || j + 1 > b[3] + EPS) continue;
+      var lay = at[i + ',' + j];
+      if (!lay) continue;
+      var ok = true, mask = 0;
+      lay.forEach(function (q2) { if (st.creased[q2]) ok = false; mask |= st.mask[q2]; });
+      if (ok) out.push({ cell: [i, j], layers: lay, mask: mask });
+    }
+    return out;
+  }
+  // Folds one by one, depth first with backtracking (at most 150 folds tried); the last state must hold a punch
+  // whose layers make exactly `need` folds matter, a crease through positions among them, within `cap` holes.
+  function hfChoose(r, F, idle, cap) {
+    var g = { r: r, F: F, need: F - idle, cap: cap, budget: 150, centreW: idle > 0 ? 1 : 3 };
+    return hfStep(g, hfNew(), 0);
+  }
+  function hfPunches(g, st) {
+    var halfMask = 0;
+    st.folds.forEach(function (f, k) { if (f.half) halfMask |= 1 << k; });
+    return hfPunchable(st).filter(function (v) { return bitCount(v.mask) === g.need && (v.mask & halfMask) && v.layers.length <= g.cap; });
+  }
+  function bitCount(x) { var n = 0; while (x) { n += x & 1; x >>>= 1; } return n; }
+  function hfStep(g, st, k) {
+    if (k === g.F) return hfPunches(g, st).length ? st : null;
+    var anyHalf = st.folds.some(function (f) { return f.half; });
+    var cands = hfCands(st, g.centreW, anyHalf ? 1.5 : k === g.F - 1 ? 1e6 : 4, k === 0 ? (g.F - g.need ? 0.3 : 6) : 0);
+    while (cands.length && g.budget > 0) {
+      g.budget--;
+      var i = pickWeighted(g.r, cands.map(function (c) { return c.w; })), f = cands.splice(i, 1)[0];
+      var ns = hfClone(st);
+      hfApply(ns, f, k);
+      var res = hfStep(g, ns, k + 1);
+      if (res) return res;
+    }
+    return null;
+  }
+  function pickWeighted(r, w) {
+    var sum = 0, i;
+    for (i = 0; i < w.length; i++) sum += w[i];
+    var x = r.next() * sum;
+    for (i = 0; i < w.length; i++) { x -= w[i]; if (x < 0) return i; }
+    return w.length - 1;
+  }
+  // The drawn states (Fold's buildSteps and stateOut on this file's maps): faces are the pieces that moved together,
+  // each fold's flap on top in reverse layer order; each face lists the punched cells lying on it.
+  function hfSteps(folds, keyCells) {
+    var lib = foldLib(), faces = [{ src: hfRect([0, 0, SIZE, SIZE]), T: HF_ID, layer: 0, moved: false }], states = [];
+    function out(L, outline) {
+      var all = {}, list = [];
+      var fs = faces.slice().sort(function (a, b) { return a.layer - b.layer; }).map(function (fc) {
+        var poly = fc.src.map(function (p) { return hfMap(fc.T, p); }), bx = hfBox(fc.src), holes = [];
+        keyCells.forEach(function (c) {
+          var cx = c[0] + 0.5, cy = c[1] + 0.5;
+          if (!(cx > bx[0] + EPS && cx < bx[2] - EPS && cy > bx[1] + EPS && cy < bx[3] - EPS)) return;
+          var p = hfMap(fc.T, [cx, cy]), cell = [p[0] - 0.5, p[1] - 0.5];
+          holes.push(cell);
+          if (!all[cell.join()]) { all[cell.join()] = 1; list.push(cell); }
+        });
+        var o = { poly: poly, layer: fc.layer, back: hfDet(fc.T) < 0, moved: !!fc.moved, holes: sortCells(holes) };
+        if (fc.moved && L) o.from = poly.map(function (p) { return lib.reflPt(L, p); });
+        return o;
+      });
+      return { outline: outline.map(function (p) { return p.slice(); }), holes: sortCells(list), faces: fs };
+    }
+    states.push(out(null, hfRect([0, 0, SIZE, SIZE])));
+    folds.forEach(function (f) {
+      var L = f.line, m = f.move, R = hfRefl(L), top = 0, next = [];
+      faces.forEach(function (fc) { if (fc.layer > top) top = fc.layer; });
+      faces.forEach(function (fc) {
+        var cur = fc.src.map(function (p) { return hfMap(fc.T, p); }), Ti = hfInvert(fc.T);
+        var sta = lib.clip(cur, L, -m), mov = lib.clip(cur, L, m);
+        if (sta) next.push({ src: sta.map(function (p) { return hfMap(Ti, p); }), T: fc.T, layer: fc.layer, moved: false });
+        if (mov) next.push({ src: mov.map(function (p) { return hfMap(Ti, p); }), T: hfCompose(R, fc.T), layer: 2 * top + 1 - fc.layer, moved: true });
+      });
+      faces = next;
+      states.push(out(L, f.sta));
+    });
+    return states;
+  }
+  function sortCells(cells) {
+    return cells.map(function (c) { return [c[0], c[1]]; }).sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; });
+  }
+  // Fold's mistakes for one punch (its foilPool), on lines at every multiple of ½: one crease unfolded across another
+  // straight line (the nearest grid line first among them for a crease through positions), two creases (two random
+  // wrong lines each), two folds in the wrong order; then the punch one cell away and the answer mirrored.
+  function hfPool(A, ctx) {
+    var pool = [], seen = {}, size = ctx.key.length, P = ctx.punches[0], F = ctx.folds.length, order = [], k, k2;
+    seen[A.maskKey(ctx.keyMask)] = true;
+    function add(m, why) {
+      if (!m || A.popcount(m[0]) + A.popcount(m[1]) !== size) return;
+      var kk = A.maskKey(m);
+      if (seen[kk]) return;
+      seen[kk] = true;
+      pool.push({ mask: m, why: why });
+    }
+    for (k = F - 1; k >= 0; k--) order.push(k);
+    var alts = ctx.folds.map(function (f) {
+      var L = f.line, out = [];
+      for (var c2 = 1; c2 < 2 * SIZE; c2++) ['v', 'h'].forEach(function (kk) { if (kk !== L.k || c2 / 2 !== L.c) out.push({ k: kk, c: c2 / 2 }); });
+      return out;
+    });
+    function unfold(alt, ord) { return A.unfoldMask([P], ctx.steps, ord, size, alt); }
+    for (k = 0; k < F; k++) alts[k].forEach(function (L2) { var alt = {}; alt[k] = L2; add(unfold(alt, order), 'fold ' + (k + 1) + ' unfolded across another line'); });
+    for (k = 0; k < F; k++) for (k2 = k + 1; k2 < F; k2++) {
+      for (var t = 0; t < 6; t++) {
+        var alt2 = {};
+        alt2[k] = alts[k][rint(ctx.r, alts[k].length)]; alt2[k2] = alts[k2][rint(ctx.r, alts[k2].length)];
+        add(unfold(alt2, order), 'folds ' + (k + 1) + ' and ' + (k2 + 1) + ' unfolded across other lines');
+      }
+    }
+    for (k = 0; k + 1 < F; k++) {
+      var o2 = order.slice(), ia = o2.indexOf(k), ib = o2.indexOf(k + 1);
+      o2[ia] = k + 1; o2[ib] = k;
+      add(unfold(null, o2), 'folds ' + (k + 1) + ' and ' + (k + 2) + ' unfolded in the wrong order');
+    }
+    [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (d) {
+      var lay = ctx.layersAt([P[0] + d[0], P[1] + d[1]]);
+      if (lay.length === size) add(A.maskOf(lay), 'punch 1 one cell away');
+    });
+    var some = pool.slice(0, 12);
+    AXES.forEach(function (ax) {
+      add(A.maskOf(ctx.key.map(function (c) { return A.mirrorCell(ax.k, c[0], c[1]); })), 'the answer mirrored');
+      some.forEach(function (f) { add(A.maskOf(A.maskCells(f.mask).map(function (c) { return A.mirrorCell(ax.k, c[0], c[1]); })), f.why + ', mirrored'); });
+    });
+    return pool;
+  }
+  function hfAttempt(A, r, p, relaxed) {
+    var F = FOLDS[p.folds], idle = idleOf(p), cap = relaxed ? 16 : Math.min(16, 5 + F);
+    var st = hfChoose(r, F, idle, cap);
+    if (!st) return null;
+    var g = { need: F - idle, cap: cap }, valid = hfPunches(g, st);
+    if (!valid.length) return null;
+    var pick = valid[rint(r, valid.length)], punches = [pick.cell.slice()];
+    var keyCells = sortCells(pick.layers.map(function (q) { return [q % SIZE, floor(q / SIZE)]; })), keyMask = A.maskOf(keyCells);
+    // Fold's unfolding steps: where each flap lies right after its fold (img), and whether it is the whole shape
+    var steps = st.folds.map(function (f, kk) {
+      var img = new Array(SIZE * SIZE), h = st.hist[kk + 1];
+      for (var c = 0; c < img.length; c++) img[c] = 0;
+      for (var q = 0; q < SIZE * SIZE; q++) if (st.mask[q] & (1 << kk)) img[(h.cy[q] - 0.5) * SIZE + h.cx[q] - 0.5] = 1;
+      var a = hfBox(f.mov), b = hfBox(f.sta);
+      return { L: f.line, move: f.move, img: img, full: abs((a[2] - a[0]) * (a[3] - a[1]) - (b[2] - b[0]) * (b[3] - b[1])) < EPS };
+    });
+    var order = [];
+    for (var k = F - 1; k >= 0; k--) order.push(k);
+    // two bookkeepings must agree: the layers under the punch and the unfolded punch
+    var back = A.unfoldMask(punches, steps, order, keyCells.length);
+    if (!keyMask || !back || A.maskKey(back) !== A.maskKey(keyMask)) return null;
+    var at = {};
+    for (var q2 = 0; q2 < SIZE * SIZE; q2++) { var kk3 = (st.cx[q2] - 0.5) + ',' + (st.cy[q2] - 0.5); (at[kk3] = at[kk3] || []).push([q2 % SIZE, floor(q2 / SIZE)]); }
+    var ctx = { r: r, folds: st.folds, steps: steps, punches: punches, key: keyCells, keyMask: keyMask, layersAt: function (c) { return at[c[0] + ',' + c[1]] || []; } };
+    var pool = widenPool(ctx, hfPool(A, ctx));
+    var foils = selectFoils(r, keyCells, keyMask, pool, NOPT - 1, st.folds[0].line, relaxed, A.maskOf(punches));
+    if (!foils) return null;
+    var matter = pick.mask, opts = [{ cells: keyCells, why: null }].concat(foils.map(function (f) { return { cells: A.maskCells(f.mask), why: f.why }; }));
+    var perm = opts.map(function (_, i) { return i; });
+    for (var i = perm.length - 1; i > 0; i--) { var j = floor(r.next() * (i + 1)), tmp = perm[i]; perm[i] = perm[j]; perm[j] = tmp; }
+    return {
+      ex: 'patfold', v: 1, seed: 0, params: p, key: perm.indexOf(0), n: SIZE, nOptions: NOPT, holes: keyCells.length,
+      folds: st.folds.map(function (f, kk) {
+        var gd = f.line.k === 'v' ? [1, 0] : [0, 1];
+        return { cls: 'H', line: { k: f.line.k, c: f.line.c }, move: f.move, dir: [-f.move * gd[0] + 0, -f.move * gd[1] + 0], seg: f.seg, matters: !!(matter & (1 << kk)) };
+      }),
+      punches: punches,
+      options: perm.map(function (i2) { return sortCells(opts[i2].cells); }),
+      why: perm.map(function (i2) { return opts[i2].why; }),
+      steps: hfSteps(st.folds, keyCells),
+    };
+  }
+
+  /* The independent check of an item with creases through positions: 8 × 8 squares of half a cell, each tracked by
+     its centre in quarters of a cell (odd numbers; every crease is an even number there, so no square straddles a
+     line and every point test is exact), with its layer (a fold puts the flap on top, in reverse order), side up and
+     the folds that moved it. It shares no code with the generator above. Checked: each fold (a straight line at a
+     multiple of ½ inside the paper, both sides holding paper, the flap at least two cells and landing on paper, class
+     H, its direction), at least one fold that matters through a row of positions, the paper in one piece, the punch
+     (its cell wholly on paper, every layer under it a whole square-of-four with no crease through it), the folds that
+     matter, the holes (≤ 16; the key exactly equal to them), and every drawn step as Fold's checkStep checks its own:
+     outline, faces as unions of whole squares covering each place once per layer, the layer order with its flags,
+     arrows, and each face's punched cells. */
+  function hfCheck(item) {
+    var p = normParams(item.params), F = item.folds.length, n8 = 2 * SIZE, NU = n8 * n8, W = 4 * SIZE, u, k;
+    var X = [], Y = [], lay = [], flip = [], mv = [], snaps = [];
+    for (u = 0; u < NU; u++) { X.push(2 * (u % n8) + 1); Y.push(2 * floor(u / n8) + 1); lay.push(0); flip.push(0); mv.push(0); }
+    snaps.push({ X: X.slice(), Y: Y.slice(), lay: lay.slice(), flip: flip.slice(), moved: mv.map(function () { return 0; }) });
+    var halfMatters = false;
+    for (k = 0; k < F; k++) {
+      var f = item.folds[k], L = f && f.line, tag = 'fold ' + (k + 1) + ': ';
+      if (!L || (L.k !== 'v' && L.k !== 'h') || typeof L.c !== 'number' || !isInt(4 * L.c) || (4 * L.c) % 2 !== 0 || L.c <= 0 || L.c >= SIZE) return tag + 'not a straight line at a multiple of ½';
+      if (f.move !== 1 && f.move !== -1) return tag + 'move';
+      if (f.cls !== 'H') return tag + 'class ' + f.cls + ', a straight fold is H';
+      var gd = L.k === 'v' ? [1, 0] : [0, 1];
+      if (!isArray(f.dir) || f.dir[0] !== -f.move * gd[0] || f.dir[1] !== -f.move * gd[1]) return tag + 'dir';
+      var C4 = 4 * L.c, occ = {}, movPos = {}, nMov = 0, nSta = 0;
+      for (u = 0; u < NU; u++) {
+        var s = f.move * ((L.k === 'v' ? X[u] : Y[u]) - C4);
+        if (s > 0) { nMov++; movPos[X[u] + ',' + Y[u]] = 1; } else { nSta++; occ[X[u] + ',' + Y[u]] = 1; }
+      }
+      if (!nMov || !nSta) return tag + 'one side holds no paper';
+      if (Object.keys(movPos).length < 8) return tag + 'the flap is smaller than 2 cells';
+      var top = 0;
+      for (u = 0; u < NU; u++) if (lay[u] > top) top = lay[u];
+      var moved = mv.map(function () { return 0; });
+      for (u = 0; u < NU; u++) {
+        if (f.move * ((L.k === 'v' ? X[u] : Y[u]) - C4) < 0) continue;
+        var nx = L.k === 'v' ? 2 * C4 - X[u] : X[u], ny = L.k === 'h' ? 2 * C4 - Y[u] : Y[u];
+        if (!occ[nx + ',' + ny]) return tag + 'the flap overhangs the paper';
+        X[u] = nx; Y[u] = ny; lay[u] = 2 * top + 1 - lay[u]; flip[u] ^= 1; mv[u] |= 1 << k; moved[u] = 1;
+      }
+      snaps.push({ X: X.slice(), Y: Y.slice(), lay: lay.slice(), flip: flip.slice(), moved: moved });
+    }
+    // one piece: the final footprint is edge-connected
+    var places = {}, keys = [];
+    for (u = 0; u < NU; u++) { var pk = X[u] + ',' + Y[u]; if (!places[pk]) { places[pk] = 1; keys.push([X[u], Y[u]]); } }
+    var reach = {}, stack = [keys[0]];
+    reach[keys[0].join()] = 1;
+    while (stack.length) {
+      var cur = stack.pop();
+      [[2, 0], [-2, 0], [0, 2], [0, -2]].forEach(function (d) { var nk = (cur[0] + d[0]) + ',' + (cur[1] + d[1]); if (places[nk] && !reach[nk]) { reach[nk] = 1; stack.push([cur[0] + d[0], cur[1] + d[1]]); } });
+    }
+    if (Object.keys(reach).length !== keys.length) return 'the folded paper is not one piece';
+    // the punch: its four squares on paper; every cell with a square there has all four there, one on each
+    var P = item.punches[0];
+    if (!isArray(P) || !isInt(P[0]) || !isInt(P[1]) || P[0] < 0 || P[1] < 0 || P[0] >= SIZE || P[1] >= SIZE) return 'punch off the sheet';
+    var quad = {};
+    [[1, 1], [3, 1], [1, 3], [3, 3]].forEach(function (d) { quad[(4 * P[0] + d[0]) + ',' + (4 * P[1] + d[1])] = 1; });
+    var on = {}, byCell = {};
+    for (u = 0; u < NU; u++) {
+      var key2 = X[u] + ',' + Y[u];
+      if (!quad[key2]) continue;
+      on[key2] = 1;
+      var cell = floor((u % n8) / 2) + ',' + floor(floor(u / n8) / 2);
+      (byCell[cell] = byCell[cell] || {})[key2] = (byCell[cell][key2] || 0) + 1;
+    }
+    if (Object.keys(on).length !== 4) return 'the punch is not wholly on the paper';
+    var holes = [];
+    for (var cell2 in byCell) {
+      var spots = byCell[cell2], ks = Object.keys(spots);
+      if (ks.length !== 4 || ks.some(function (z) { return spots[z] !== 1; })) return 'the punch lies on a crease (cell ' + cell2 + ')';
+      holes.push(cell2.split(',').map(Number));
+    }
+    if (!holes.length || holes.length > 16) return 'holes: ' + holes.length;
+    // the folds that matter: those that moved a punched cell
+    var matter = 0;
+    for (u = 0; u < NU; u++) {
+      var ci = floor((u % n8) / 2), cj = floor(floor(u / n8) / 2);
+      if (holes.some(function (hc) { return hc[0] === ci && hc[1] === cj; })) matter |= mv[u];
+    }
+    var nm = 0;
+    for (k = 0; k < F; k++) {
+      var mk = !!(matter & (1 << k));
+      if (mk) nm++;
+      if (!!item.folds[k].matters !== mk) return 'fold ' + (k + 1) + ': matters flag';
+      if (mk && abs(item.folds[k].line.c - Math.round(item.folds[k].line.c)) > EPS) halfMatters = true;
+    }
+    if (nm !== F - idleOf(p)) return nm + ' folds matter, expected ' + (F - idleOf(p));
+    if (!halfMatters) return 'no crease through positions matters';
+    var truth = holes.map(function (hc) { return hc.join(); }).sort().join(' ');
+    if (item.holes !== holes.length) return 'hole count';
+    for (var oi = 0; oi < item.options.length; oi++) {
+      var same = item.options[oi].map(function (c) { return c.join(); }).sort().join(' ') === truth;
+      if (same !== (oi === item.key)) return same ? 'option ' + (oi + 1) + ' is right but not the key' : 'the key is not the true holes';
+    }
+    // the drawn steps
+    if (!isArray(item.steps) || item.steps.length !== F + 1) return 'steps';
+    for (var si = 0; si <= F; si++) {
+      var r0 = hfCheckStep(item.steps[si], si ? item.folds[si - 1].line : null, snaps[si], holes, W, NU);
+      if (r0 !== true) return 'step ' + si + ' as drawn: ' + r0;
+    }
+    var last = item.steps[F].holes.map(function (c) { return isArray(c) ? c.join() : '?'; }).sort().join(' ');
+    if (last !== P.join()) return 'the last step\'s holes are not the punch';
+    return true;
+  }
+  function hfQuarter(P) {
+    if (!isArray(P) || P.length < 3) return null;
+    var out = [];
+    for (var i = 0; i < P.length; i++) {
+      var pt = P[i];
+      if (!isArray(pt) || pt.length !== 2) return null;
+      var x = Math.round(4 * pt[0]), y = Math.round(4 * pt[1]);
+      if (abs(4 * pt[0] - x) > 1e-6 || abs(4 * pt[1] - y) > 1e-6 || x % 2 || y % 2) return null;
+      out.push([x, y]);
+    }
+    return out;
+  }
+  function hfInPoly(P, x, y) { // crossing number; exact (the point is never on an edge)
+    var c = false;
+    for (var i = 0, j = P.length - 1; i < P.length; j = i++) {
+      var xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1];
+      if ((yi > y) === (yj > y)) continue;
+      var lhs = (x - xi) * (yj - yi), rhs = (y - yi) * (xj - xi);
+      if (yj > yi ? lhs < rhs : lhs > rhs) c = !c;
+    }
+    return c;
+  }
+  function hfTwiceArea(P) { var s = 0; for (var i = 0, j = P.length - 1; i < P.length; j = i++) s += P[j][0] * P[i][1] - P[i][0] * P[j][1]; return abs(s); }
+  function hfCheckStep(stp, L, sn, holes, W, NU) {
+    var out = stp && hfQuarter(stp.outline), faces = stp && stp.faces, x, y, u, fi, q;
+    if (!out) return 'outline';
+    if (!isArray(faces) || !faces.length) return 'faces';
+    var polys = [];
+    for (fi = 0; fi < faces.length; fi++) {
+      var fc = faces[fi], Pq = fc && hfQuarter(fc.poly);
+      if (!Pq || !isInt(fc.layer) || typeof fc.back !== 'boolean' || typeof fc.moved !== 'boolean' || !isArray(fc.holes)) return 'face ' + (fi + 1) + ' is malformed';
+      polys.push(Pq);
+    }
+    var stack = {};
+    for (u = 0; u < NU; u++) { var k0 = sn.X[u] + ',' + sn.Y[u]; (stack[k0] = stack[k0] || []).push(u); }
+    for (y = 1; y < W; y += 2) for (x = 1; x < W; x += 2) if (hfInPoly(out, x, y) !== !!stack[x + ',' + y]) return 'the outline differs from the paper';
+    var cover = {};
+    for (fi = 0; fi < faces.length; fi++) {
+      var c = 0;
+      for (y = 1; y < W; y += 2) for (x = 1; x < W; x += 2) if (hfInPoly(polys[fi], x, y)) { c++; (cover[x + ',' + y] = cover[x + ',' + y] || []).push(fi); }
+      if (c * 8 !== hfTwiceArea(polys[fi])) return 'face ' + (fi + 1) + ' is not a union of whole squares on the sheet';
+    }
+    var faceOf = {};
+    for (var pk in cover) if (!stack[pk]) return 'a face covers a place without paper';
+    for (pk in stack) {
+      var ts = stack[pk].slice().sort(function (a, b) { return sn.lay[b] - sn.lay[a]; }), fs = (cover[pk] || []).slice().sort(function (a, b) { return faces[b].layer - faces[a].layer; });
+      if (fs.length !== ts.length) return 'faces cover a place ' + fs.length + ' times, the paper has ' + ts.length + ' layers there';
+      for (q = 0; q < ts.length; q++) {
+        var fq = faces[fs[q]];
+        if (q && faces[fs[q - 1]].layer === fq.layer) return 'two faces share a layer';
+        if (fq.back !== (sn.flip[ts[q]] === 1)) return 'face ' + (fs[q] + 1) + ': back-up flag';
+        if (fq.moved !== (sn.moved[ts[q]] === 1)) return 'face ' + (fs[q] + 1) + ': moved flag';
+        faceOf[ts[q]] = fs[q];
+      }
+    }
+    for (fi = 0; fi < faces.length; fi++) {
+      var from = faces[fi].from;
+      if (!faces[fi].moved || !L) { if (from !== undefined && from !== null) return 'face ' + (fi + 1) + ': an arrow on a face that did not move'; continue; }
+      var Fr = hfQuarter(from);
+      if (!Fr || Fr.length !== polys[fi].length) return 'face ' + (fi + 1) + ': no arrow origin';
+      for (q = 0; q < Fr.length; q++) {
+        var C4 = 4 * L.c, e = L.k === 'v' ? [2 * C4 - polys[fi][q][0], polys[fi][q][1]] : [polys[fi][q][0], 2 * C4 - polys[fi][q][1]];
+        if (Fr[q][0] !== e[0] || Fr[q][1] !== e[1]) return 'face ' + (fi + 1) + ': the arrow does not start where the flap was';
+      }
+    }
+    var want = faces.map(function () { return []; }), n8 = 2 * SIZE, posList = [];
+    holes.forEach(function (hc) {
+      var us = [], u0;
+      for (u0 = 0; u0 < NU; u0++) if (floor((u0 % n8) / 2) === hc[0] && floor(floor(u0 / n8) / 2) === hc[1]) us.push(u0);
+      var cx = floor(sn.X[us[0]] / 4), cy = floor(sn.Y[us[0]] / 4);
+      us.forEach(function (u1) { if (faceOf[u1] !== faceOf[us[0]] || floor(sn.X[u1] / 4) !== cx || floor(sn.Y[u1] / 4) !== cy) cx = NaN; });
+      if (cx !== cx) { want = null; return; }
+      want[faceOf[us[0]]].push(cx + ',' + cy);
+      if (posList.indexOf(cx + ',' + cy) < 0) posList.push(cx + ',' + cy);
+    });
+    if (!want) return 'a punched cell is split';
+    for (fi = 0; fi < faces.length; fi++) {
+      var has = faces[fi].holes.map(function (c2) { return isArray(c2) ? c2.join() : '?'; }).sort().join(' ');
+      if (has !== want[fi].sort().join(' ')) return 'face ' + (fi + 1) + ': holes';
+    }
+    var stepHoles = (stp.holes || []).map(function (c2) { return isArray(c2) ? c2.join() : '?'; }).sort().join(' ');
+    if (stepHoles !== posList.sort().join(' ')) return 'hole positions';
+    return true;
+  }
+
   /* ---------- items ---------- */
 
   function convert(raw, p, seed) {
@@ -404,6 +865,7 @@
   function attempt(A, r, p, relaxed) {
     bandNow = p.folds === 0;
     diffNow = p.sheets === 0;
+    if (p.type === HALF) return hfAttempt(A, r, p, relaxed);
     var raw = A.attempt(r, foldParams(p), relaxed);
     return raw ? convert(raw, p, 0) : null;
   }
@@ -523,6 +985,8 @@
     if (asFold.key < 0) return 'the key is not among the sheets at its own count';
     // Fold's check also re-simulates every drawn step (outline, faces per layer, flags, layer order,
     // arrow origins, holes; RV-dat-style-A §4), since the stem is drawn from item.steps.
+    // v1.3 (version 4): creases through positions have their own model and check (hfCheck, above).
+    if (p.type === HALF) { var hv = hfCheck(item); return hv === true ? true : 'creases through positions: ' + hv; }
     checkN = same.length;
     var v;
     try { v = onSheet(function (A) { return A.check(asFold); }); } finally { checkN = 0; }
@@ -540,7 +1004,7 @@
     answer: 'choice', nOptions: NOPT,
     dims: [
       { key: 'folds', label: 'Folds', levels: ['1 (starter)', 2, 3], step: STEP_FOLDS, at: [BAND_DELTA, 0, STEP_FOLDS] },
-      { key: 'type', label: 'Fold type', levels: TYPES, step: STEP_TYPE },
+      { key: 'type', label: 'Fold type', levels: TYPES, step: STEP_TYPE, at: TYPE_AT },
       { key: 'idle', label: 'Folds that do not matter', levels: IDLE, step: STEP_IDLE },
       { key: 'sheets', label: 'Wrong sheets', levels: SHEETS, step: 0.4, at: SHEETS_AT },
     ],
@@ -549,6 +1013,7 @@
       dims: LEVEL_TAGS,
       notes: {
         folds: 'One fold is a starter level: the official rules ask for more than one.',
+        type: 'Creases through a row of positions come from prep material; reports of the test describe them as rare.',
         sheets: 'On the official samples the answers differ in hole count; wrong sheets that all keep the right count come from Parallax\'s earlier versions.',
       },
     },
@@ -560,7 +1025,7 @@
     score: score,
     lib: {
       TUTORIAL: TUTORIAL, stemSig: stemSig, generateRaw: generate, sigOf: sigOf, fewStems: fewStems,
-      SIZE: SIZE, FOLDS: FOLDS, TYPES: TYPES, IDLE: IDLE, AXES: AXES, SHEETS: SHEETS, SHEETS_AT: SHEETS_AT, LEVEL_TAGS: LEVEL_TAGS,
+      SIZE: SIZE, FOLDS: FOLDS, TYPES: TYPES, HALF: HALF, TYPE_AT: TYPE_AT, IDLE: IDLE, AXES: AXES, SHEETS: SHEETS, SHEETS_AT: SHEETS_AT, LEVEL_TAGS: LEVEL_TAGS,
       norm: normParams, foldParams: foldParams, idleOf: idleOf, fallback: fallbackFor,
       // Fold's sheet helpers on the 4 × 4 sheet (maskOf, hamming, symScore, reflCell, …): fn(A).
       onSheet: onSheet,

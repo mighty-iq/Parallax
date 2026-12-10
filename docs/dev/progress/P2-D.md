@@ -87,7 +87,64 @@ least one-coloured sheet rose to 35.5 % until the floor cap).
   centre; a slanted then a straight fold leave them in a corner cluster), so no foil a fold mistake makes can match them
   and drawing again finds the same shape; every dimension level stays within chance + 10 (shortcut-levels).
 
+Commit: 9d5949a (2026-12-10 20:06 UTC). Tests: node patfold 345/0 (70 s), shortcut-levels (patfold only) 193/0;
+section, firstband, engine-v11, overlap, bets, rebase, rebase-builds, formats 1233/0; harness_patfold 244/0.
+
+## Item 2: Hole Punch, creases through a row of positions (note D1 §2.4, §6.8)
+
+What changed (js/ex/patfold/*, still version 4: nothing shipped between items 1 and 2):
+- A fifth fold type, 'through positions' (type 4): straight folds only, at least one fold that matters on a line
+  through the middle of a row of positions (D1's "half folds"; the existing type 'half' is Fold's name for straight
+  folds, so the new level needed another name). Tagged beyond the test range (testRange.dims.type; note: prep
+  material, reported as rare on the test), so Section practice and Free play's "test range only" never deal it.
+  Rated as mixed folds (TYPE_AT [0, 0.45, 0.9, 1.35, 1.35]; the type dim now has `at`), so the level range and every
+  stored level stay as they were (no re-basing). 90 level combinations (72 + 18).
+- Its own model in gen.js (Fold's model lays creases on grid lines and its check cuts cells into triangles that such
+  a crease would split; Fold's file is not this builder's and stays unchanged): hfAttempt (each cell's centre, a
+  depth-first fold search with backtracking: lines at multiples of ½, the flap no wider than the rest, at least two
+  cells, holding a cell centre off the crease; the punch only through whole, uncreased layers, so no half holes, as
+  D1 §6.8 accepts), hfSteps (the drawn states, Fold's item shape), hfPool (Fold's mistakes on lines at every multiple
+  of ½: the nearest grid line for a crease through positions is among them) then widenPool and the same selection
+  (selectFoils, standsOut) as every other item. hfCheck: an independent simulation on 8 × 8 squares of half a cell
+  (exact integers; no code shared with the generator) of the folds, the paper in one piece, the punch, the folds that
+  matter, the holes, the key and every drawn step (outline, faces, layers, flags, arrows, holes per face).
+- Half folds lay three layers on one spot (three holes from two folds that matter); counts seen: 2, 3, 4, 6, 8.
+- view.js: the spoken description names a crease through positions ("through column 2 of the positions"); on the
+  starter band a position on the paper's edge (folded in half) gets no faint dot.
+- learn.js: a tip for the new type (shown first in Try and Go where it applies).
+- tests/node/patfold.test.mjs: 12,600 items (140 per combination); testThrough (straight folds only, a crease through
+  positions matters in every item, the punch's cell wholly on the folded paper, odd hole counts occur, the band's one
+  crease and two holes, eleven broken items rejected, each model rejects the other's items); two scoped cells (below);
+  tests/e2e/harness_patfold.py: two more settings (three folds; the band).
+
+Measured (400 items per combination, test seeds): every cheap rule within chance + 10 or within two standard errors of
+it in 16 of the 18 new combinations; generation p50 2–10 ms, p95 5–24 ms CPU (node, loaded machine); no fallback in
+720 items; crease symmetry (the format's method, reported) finds the key in 95.4 % of these items.
+Scoped (new): three folds through positions with two idle folds: farthest from the centre 38.1 % (counts may differ)
+and 39.2 % (all at the key's count). The two idle folds' flaps cover the middle rows, so the punch and its twin across
+the crease lie along an edge, farther from the centre than most mistakes; a stronger rejection (every tie at an
+extreme) brought them to 32–37 % but made generation three times slower and gave fallback items in three older cells
+(up to 64 of 400), so it was not kept.
+
+### Proposed DECISIONS lines (item 2)
+- 2026-12-10 (P2-D, v1.3 part 2 item 2; note D1 §2.4, §6.8): Hole Punch appends a fold type, creases through a row of
+  positions ('through positions': straight folds, at least one that matters on a line through the middle of a row of
+  positions), tagged beyond the test range, rated as mixed folds so the range is unchanged. The punch never sits on a
+  crease, so there are no half holes (note D1 accepts dropping them). Fold's model and check keep creases on grid
+  lines (Fold unchanged), so these items have their own model and an independent check on half-cell squares in
+  js/ex/patfold/gen.js, with the same item shape, view and foil choice. Reason: D1 §6.8 plans half folds as an
+  appended type level beyond the common test range; an appended level keeps every older code's items.
+- 2026-12-10 (P2-D, item 2): Hole Punch scopes two new cells, each bounded at its share on 400 items plus 3 points:
+  three folds through positions with two idle folds, farthest from the centre 38.1 % (counts may differ) and 39.2 %
+  (all at the key's count). Reason: the idle folds' flaps cover the middle rows, so the punch and its twin lie along an
+  edge; drawing every tied extreme again cut it to 32–37 % but tripled generation time and produced fallback items in
+  older cells.
+
 ### Texts for the lead (guide, README, CHANGELOG)
 - CHANGELOG: "Hole Punch version 4: wrong sheets are chosen so that no cue on where the holes sit (centre, colour,
-  touching, spread) finds the answer more than one time in five plus ten points, in all but five settings (was sixteen)."
-- Guide: if a figure shows Hole Punch's Watch item, reshoot it (the Watch is now seed 8).
+  touching, spread) finds the answer more than one time in five plus ten points, in all but seven settings (1.2 had
+  sixteen such exceptions). A new fold type, creases through a row of positions, beyond the test's usual range:
+  straight folds whose crease runs through the middle of a row of hole positions."
+- Guide (Hole Punch page): one sentence on the new fold type (a crease through a row of positions; the punch is never
+  on a crease; tagged beyond the test range); if a figure shows Hole Punch's Watch item, reshoot it (the Watch is now
+  seed 8).
