@@ -56,7 +56,7 @@
   var NAME_TAIL = { homing: 'with landmarks', reckon: 'no landmarks', steer: 'to a flag' };
   // A tag for exercises new in this version, shown until the player has rated answers on it (the
   // Library lists them by code, so a new one can sit away from where a player looks).
-  var NEW_IN = { centralpoint: '1.2', glimpse: '1.3' };
+  var NEW_IN = { centralpoint: '1.2', glimpse: '1.3', routes: '1.3' };
   // Notes under an experimental exercise's lead (B3's wording for Homing and Reckon).
   var EXPERIMENTAL = {
     // the middle sentence follows the per-cell tables in tests/node/{homing,reckon}.test.mjs: turns alone are right
@@ -176,6 +176,14 @@
     'glimpse.clutter': function (v) { return v === 'none' ? 'no stray lines' : v + ' stray lines'; },
     'glimpse.turn': function (v) { return v === 'upright' ? 'upright' : 'turned ' + v; },
     'glimpse.options': function (v) { return 'names of ' + v; },
+    // Routes (EX-23, v1.3): wires to follow (the starter band), then street maps by size and detour; near misses
+    'routes.field': function (v) {
+      var s = String(v), w = /^(\d) wires$/.exec(s), m = /^(\d) × \d blocks(?:, detour (\d)(\+)?)?$/.exec(s), N = { 3: 'three', 5: 'five' };
+      if (w) return (N[w[1]] || w[1]) + ' wires to follow (starter)';
+      if (!m) return s;
+      return 'a ' + m[1] + ' × ' + m[1] + ' street map, ' + (m[2] ? 'a detour of ' + m[2] + ' blocks' + (m[3] ? ' or more' : '') : 'no detour');
+    },
+    'routes.traps': function (v) { return v === 'none' ? 'no near misses' : v === 'one' ? 'one near miss' : 'two near misses'; },
     'homing.route': function (v) { return String(v).replace(', ', ' with '); }, // '3 legs with small turns (30–60°)': no comma inside a list
     'homing.landmarks': function (v) { return v === 'none' ? 'no landmarks' : v === 'one' ? 'one landmark' : v + ' landmarks'; },
     'reckon.route': function (v) { return String(v).replace(', ', ' with '); },
@@ -188,7 +196,19 @@
     // Reckon version 2's legs dim (PLAN milestone 8): whether the legs' lengths decide the answer
     'reckon.legs': function (v) { return v === 'the legs decide' ? 'the legs’ lengths decide the answer' : v === 'the turns tell a lot' ? 'the turns tell much of the way' : String(v); },
     'track.time': function (v) { return v + ' s of tracking'; },
-    'knots.rope': function (v) { var m = /^(\d+)( slide-over)?$/.exec(String(v)); return m ? m[1] + ' crossings' + (m[2] ? ' with a slide-over move' : '') : String(v); },
+    // v1.3 (P3-K): the rope level's label counts a pull rope's crossings; with the item's params the words follow its
+    // variant (untie and tie start at 7 crossings; link, ring and three rings count otherwise): the counts from Knots'
+    // own model where it has them, else the level's place
+    'knots.rope': function (v, params) {
+      var m = /^(\d+)( slide-over)?$/.exec(String(v)), vr = params && params.variant, r = params && params.rope;
+      if (!m) return String(v);
+      if (!vr || vr === 'pull') return m[1] + ' crossings' + (m[2] ? ' with a slide-over move' : '');
+      var L = PX.ex.get('knots') && PX.ex.get('knots').lib, ok = L && typeof r === 'number' && r >= 0 && r < 10;
+      if (ok && (vr === 'untie' || vr === 'tie') && L.switchN) return L.switchN(r) + ' crossings';
+      if (ok && vr === 'link' && L.LINK_RUNGS) return L.LINK_RUNGS[r].n + ' crossings, ' + L.LINK_RUNGS[r].inter + ' between the loops';
+      if (ok && vr === 'ring' && L.RING_RUNGS) return L.RING_RUNGS[r].n + ' crossings, ' + L.RING_RUNGS[r].inter + ' with the ring';
+      return typeof r === 'number' ? 'rope level ' + (r + 1) + ' of 10' : m[1] + ' crossings';
+    },
     'knots.spacing': function (v) { return v === 'open' ? 'strands far apart' : v === 'close' ? 'strands close together' : v === 'tight' ? 'strands tightly packed' : v + ' spacing'; },
     // v1.3: the Spatial Check tasks a player may practise (their levels say what they handle)
     'otherway.level': function (v) { return v === 0 ? 'the simplest items of each kind' : v === 1 ? 'middle items of each kind' : 'the hardest items of each kind'; },
@@ -216,9 +236,10 @@
     'one shaded (starter)': 'one shaded face (starter)', 'plain': 'plain solids, no marks', 'shaded faces': 'two shaded faces',
     'shaded, apart in the pattern': 'two shaded faces that meet on the solid but lie apart in the pattern',
   };
-  function dimText(def, dim, v) {
+  // params (v1.3, optional): the item's settings, for phrases whose words depend on another setting (Knots' rope level)
+  function dimText(def, dim, v, params) {
     var f = def && PHRASE[def.id + '.' + dim.key];
-    if (f) return f(v);
+    if (f) return f(v, params);
     var label = dim.label || dim.key, low = label.charAt(0).toLowerCase() + label.slice(1);
     return isNum(v) && !dim.unit && COUNT_DIMS.test(label) ? numText(v) + ' ' + low : low + ' ' + valueText(dim, v);
   }
@@ -230,7 +251,7 @@
     var skip = PX.ex.ignored ? PX.ex.ignored(def, settings.params) : [];
     return cap(settings.dims.filter(function (d) { return skip.indexOf(d.key) < 0; }).map(function (d) {
       var dim = def.dims.filter(function (x) { return x.key === d.key; })[0] || d;
-      return dimText(def, dim, d.value);
+      return dimText(def, dim, d.value, settings.params);
     }).join(', '));
   }
   function variantName(def, v) { return v === undefined || v === null ? '' : hasOwn.call(VARIANTS, v) ? VARIANTS[v] : String(v); }
@@ -262,7 +283,8 @@
   }
   function paramsText(def, params) {
     if (!def || !params) return '';
-    var parts = def.dims.map(function (d) { return dimText(def, d, d.levels[params[d.key] || 0]); });
+    var skip = PX.ex.ignored ? PX.ex.ignored(def, params) : []; // v1.3: as settingsText, the dims these settings do not use
+    var parts = def.dims.filter(function (d) { return skip.indexOf(d.key) < 0; }).map(function (d) { return dimText(def, d, d.levels[params[d.key] || 0], params); });
     if (def.variants && params.variant !== undefined) parts.push(variantName(def, params.variant));
     return cap(parts.join(', '));
   }
