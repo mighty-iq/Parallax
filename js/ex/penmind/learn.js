@@ -38,15 +38,16 @@
     // The Watch per question (the player takes the one for the first item's question): the first level, 2 s a move.
     demo: [
       { params: { moves: 0, pace: 0, lattice: 0, variant: 'shape' }, seed: 17, kind: 'shape' },
-      { params: { moves: 0, pace: 0, lattice: 0, variant: 'cross' }, seed: 5, kind: 'cross' },
+      { params: { moves: 0, pace: 0, lattice: 0, variant: 'cross' }, seed: 3, kind: 'cross' },
       { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 3, kind: 'where' },
     ],
-    // Try 1 an end point with the first move drawn; Try 2 an end point; Try 3 a drawing; Try 4 the crossings (seven moves).
+    // Try 1 an end point with the first move drawn (a U); Try 2 an end point; Try 3 a drawing (its answer in another slot
+    // than the Watch's); Try 4 the crossings (seven moves, two crossings; the Watch rings one).
     practice: [
-      { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 11, assist: { first: true } },
-      { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 23 },
-      { params: { moves: 0, pace: 0, lattice: 0, variant: 'shape' }, seed: 31, tip: 'shape' },
-      { params: { moves: 0, pace: 0, lattice: 0, variant: 'cross' }, seed: 41, tip: 'cross' },
+      { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 1, assist: { first: true } },
+      { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 7 },
+      { params: { moves: 0, pace: 0, lattice: 0, variant: 'shape' }, seed: 4, tip: 'shape' },
+      { params: { moves: 0, pace: 0, lattice: 0, variant: 'cross' }, seed: 6, tip: 'cross' },
     ],
     tips: [
       { id: 'shape', when: { variant: 'shape' }, text: 'The four drawings start and end on the same dots and fill the same space. Find where they differ, then ask which one your line makes.' },
@@ -90,7 +91,7 @@
     ],
     captions: {
       start: 'The pen starts on the ringed dot.',
-      draw: 'Move {i} of {n}: {move}. Watch the pen draw it.',
+      watch: 'Watch it draw each move as the move comes.',
       hidden: 'Now the same moves again, with the pen invisible: picture its line.',
       line: 'This is the line the pen drew.',
       shape: 'Drawing {opt} is that line.',

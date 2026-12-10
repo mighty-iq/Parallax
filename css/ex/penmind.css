@@ -1,0 +1,104 @@
+/* EX-24 Pen in mind (js/ex/penmind/view.js sets css: true). Every rule under .ex-penmind; tokens from css/base.css with
+   fallbacks. Boards are SVGs in board units (dots 100 apart): strokes scale with the board, so a line keeps its weight
+   against the dots at every size. Colour is never the only cue: the start is a ring, the stop a square, crossings
+   dashed rings with numbers, a wrong pick's other lines dashed, a wrong dot ✗.
+   Phases (data-phase on the stem): look (the moves), ask (the question), reveal, showme, demo (the Watch). */
+
+.ex-penmind .ex-penmind-stem { display: flex; flex-direction: column; align-items: center; gap: var(--s2, 0.5rem); width: 100%; }
+
+/* the move card and a pip per move, above the dots */
+.ex-penmind .ex-penmind-strip { display: flex; align-items: center; justify-content: center; gap: var(--s3, 0.75rem); min-height: 3.25rem; width: 100%; }
+.ex-penmind .ex-penmind-card {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 7.5rem; height: 3.25rem; padding: 0 var(--s3, 0.75rem);
+  border: 1px solid var(--rule-strong, #7B838A); border-radius: 6px; background: var(--surface, #FFFFFF); color: var(--ink, #1A1D21);
+  font-size: 2rem; line-height: 1; font-weight: 600;
+}
+.ex-penmind .ex-penmind-card:not(.is-on) { border-style: dashed; }
+.ex-penmind .ex-penmind-count { font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); min-width: 1.2ch; text-align: left; }
+.ex-penmind .ex-penmind-pips { display: flex; flex-wrap: wrap; gap: 0.3rem; max-width: 9rem; }
+.ex-penmind .ex-penmind-pip { width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1px solid var(--rule-strong, #7B838A); background: transparent; }
+.ex-penmind .ex-penmind-pip.is-past { background: var(--rule, #C9CED3); }
+.ex-penmind .ex-penmind-pip.is-now { background: var(--ink, #1A1D21); border-color: var(--ink, #1A1D21); }
+
+/* the question line, once the moves have played */
+.ex-penmind .ex-penmind-ask { margin: 0; max-width: var(--measure, 36rem); text-align: center; color: var(--ink, #1A1D21); font-weight: 500; }
+.ex-penmind .ex-penmind-ask:empty { display: none; }
+
+/* the dots */
+.ex-penmind .ex-penmind-stage { width: min(100%, 24rem); aspect-ratio: 1 / 1; height: auto; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.ex-penmind .ex-penmind-board { width: 100%; height: 100%; }
+.ex-penmind .ex-penmind-svg, .ex-penmind .ex-penmind-opt-svg { display: block; width: 100%; height: 100%; }
+.ex-penmind .ex-penmind-dot { fill: var(--ink-3, #5D646C); }
+.ex-penmind .ex-penmind-start { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 7; }
+.ex-penmind .ex-penmind-path { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+.ex-penmind .ex-penmind-path.is-assist { stroke: var(--signal, #0B6A86); stroke-dasharray: 22 12; }
+.ex-penmind .ex-penmind-path.is-ghost { stroke-dasharray: 18 14; stroke-width: 14; }
+.ex-penmind .ex-penmind-end { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 6; }
+.ex-penmind .ex-penmind-meet circle { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 6; stroke-dasharray: 14 9; }
+.ex-penmind .ex-penmind-meet-n { font-size: 44px; font-weight: 700; fill: var(--signal, #0B6A86); paint-order: stroke; stroke: var(--stim-ground, #F7F8F7); stroke-width: 8px; }
+.ex-penmind .ex-penmind-x { font-size: 64px; font-weight: 700; fill: var(--wrong, #B33A2F); paint-order: stroke; stroke: var(--stim-ground, #F7F8F7); stroke-width: 8px; }
+.ex-penmind .ex-penmind-cursor { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 8; stroke-dasharray: 16 9; }
+.ex-penmind .ex-penmind-stem[data-variant="where"][data-phase="ask"] .ex-penmind-svg { cursor: pointer; }
+.ex-penmind .ex-penmind-act { display: flex; justify-content: center; }
+.ex-penmind .ex-penmind-act:has(> [hidden]:only-child) { display: none; }
+.ex-penmind .ex-penmind-here { min-height: var(--tap, 2.75rem); }
+
+/* what each phase shows: the card while moves play; a drawing item's dots give way to its drawings at the question */
+.ex-penmind .ex-penmind-stem[data-phase="ask"] .ex-penmind-strip,
+.ex-penmind .ex-penmind-stem[data-phase="reveal"] .ex-penmind-strip { display: none; }
+.ex-penmind .ex-penmind-stem[data-variant="shape"][data-phase="ask"] .ex-penmind-stage,
+.ex-penmind .ex-penmind-stem[data-variant="shape"][data-phase="reveal"] .ex-penmind-stage { display: none; }
+.ex-penmind .ex-penmind-verdict[hidden] { display: none; }
+/* show me and the Watch keep to the dots, the card and the caption */
+.ex-penmind .ex-penmind-stem[data-phase="showme"] .ex-penmind-ask, .ex-penmind .ex-penmind-stem[data-phase="demo"] .ex-penmind-ask,
+.ex-penmind .ex-penmind-stem[data-phase="showme"] .ex-penmind-verdict, .ex-penmind .ex-penmind-stem[data-phase="demo"] .ex-penmind-verdict { display: none; }
+
+/* the answers: a drawing item's grid is not laid out while the moves play; a count item's numbers are veiled */
+.ex-penmind .px-choices.ex-penmind-nogrid { display: none; }
+.ex-penmind .px-choices.ex-penmind-veil .px-choice { visibility: hidden; }
+.ex-penmind .ex-penmind-opt { display: block; width: 100%; aspect-ratio: 1 / 1; }
+.ex-penmind .ex-penmind-opt .ex-penmind-dot { r: 8px; }
+.ex-penmind .ex-penmind-opt-svg.is-tracing .ex-penmind-line { opacity: 0.22; }
+.ex-penmind .ex-penmind-pen { fill: none; stroke: var(--signal, #0B6A86); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.ex-penmind .ex-penmind-diff { stroke: var(--wrong, #B33A2F); stroke-width: 16; stroke-dasharray: 14 12; stroke-linecap: butt; }
+.ex-penmind .ex-penmind-num { min-height: 3rem; justify-content: center; }
+.ex-penmind .ex-penmind-num .ex-answer-text { font-size: 1.5rem; }
+
+/* the rules card's pictures (play.js .pl-rule-fig): heavier strokes at 96 px */
+.ex-penmind.ex-penmind-rulefig { width: 100%; height: 100%; }
+.ex-penmind.ex-penmind-rulefig .ex-penmind-rule { display: block; width: 100%; height: 100%; }
+.ex-penmind.ex-penmind-rulefig .ex-penmind-dot { r: 14px; }
+.ex-penmind.ex-penmind-rulefig .ex-penmind-start { stroke-width: 12; }
+.ex-penmind.ex-penmind-rulefig .ex-penmind-path { stroke-width: 20; }
+.ex-penmind .ex-penmind-rule-word { font-size: 84px; font-weight: 700; fill: var(--ink, #1A1D21); paint-order: stroke; stroke: var(--paper, #F4F5F3); stroke-width: 14px; }
+
+/* In the player on phones (css/play.css: --pl-avail, --pl-w, --pl-col). The dots take what the item's other rows
+   leave: the card strip (or the question line) and, below, a count item's row of numbers or the end point's button;
+   a drawing item's four drawings come in place of the dots. */
+@media (max-width: 719px), (max-height: 500px) {
+  .pl-trial.ex-penmind .ex-penmind-stem { --pm-room: 4.5rem; gap: var(--s1, 0.25rem); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="cross"] { --pm-room: 9rem; }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="where"] { --pm-room: 8.5rem; }
+  .pl-trial.ex-penmind .ex-penmind-stage { width: min(var(--pl-w, 100%), calc(var(--pl-avail, 100vh) - var(--pm-room) - 2px)); }
+  .pl-trial.ex-penmind .ex-penmind-strip { min-height: 3rem; }
+  .pl-trial.ex-penmind .ex-penmind-card { height: 3rem; font-size: 1.75rem; }
+  .pl-trial.ex-penmind .ex-penmind-ask { font-size: var(--fs-sm, 0.875rem); }
+  /* the four drawings: two rows of two that fit the height left under the question line */
+  .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, calc((var(--pl-avail, 100vh) - 4.5rem) / 2 - 1.25rem)); margin: 0 auto; }
+}
+/* held sideways: the dots fill the left column's height; the answers sit on the right (an end point's button too) */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .pl-trial.ex-penmind .ex-penmind-stage { width: min(var(--pl-col, 50vw), calc(var(--pl-avail, 100vh) - 3.5rem - 2px)); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="where"] {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; column-gap: var(--s4, 1rem);
+  }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="where"] > .ex-penmind-stage { grid-column: 1; grid-row: 1 / -1; width: min(var(--pl-col, 50vw), calc(var(--pl-avail, 100vh) - 2px)); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="where"] > :not(.ex-penmind-stage) { grid-column: 2; }
+  .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, calc(var(--pl-avail, 100vh) / 2 - 1.5rem)); }
+}
+/* desktop: the dots keep to the room the header, the strip and the answers leave on a 768 px screen */
+@media (min-width: 720px) and (min-height: 501px) {
+  .pl-trial.ex-penmind .ex-penmind-stage { width: min(100%, 24rem, calc(100vh - 24rem)); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"] .ex-penmind-stage { width: min(100%, 26rem, calc(100vh - 19rem)); }
+  .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, 13rem, calc(100vh - 21rem)); margin: 0 auto; }
+}
