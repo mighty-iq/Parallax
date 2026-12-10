@@ -129,6 +129,12 @@ tests/e2e/fit.py for Reckon and Homing (fit.py itself needed no change: `--sizes
 - 21:03 harness_steer 31/0 (keys light and dark, touch, demo, pause, fit at four sizes, srcdoc).
 - 21:05 fit.py steer, reckon, homing at the five sizes: 39/0 (Steer's Watch, Try and items at 360 x 640 included).
 - 21:08 node reckon 387/0 (the steering section moved to steer.test).
+- 21:09 fit.py steer at the five sizes after the upright row: 19/0; harness_steer fit and touch 11/0.
+- 21:11 shortcut-levels (PX_SHORTCUT_IDS=steer,reckon) 7/0: both checked level by level; node core, core-clock,
+  dims, dims-scoped, events, firstband, level, measure, overlap, plateau, playtest, section all pass.
+- 21:12 the app (index.html) on a 390 × 844 phone and at 1366 × 768: Steer's Library page renders (goal, the
+  experimental note, level, Path, the calibrate bet, Practise), no console errors.
+- 21:19 harness_reckon full 125/0 (Reckon on the factory view, every section).
 
 ## Proposed DECISIONS lines
 - 2026-12-10 (P2-R, v1.3 part 2 item 1): Reckon version 4. The later rungs of note N1 §4.1–4.2 come as one new dim,
