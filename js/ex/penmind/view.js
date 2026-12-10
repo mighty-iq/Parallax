@@ -110,6 +110,7 @@
     if (!st || !st.grid) return;
     st.grid.classList.toggle('ex-penmind-nogrid', mode === 'none');
     st.grid.classList.toggle('ex-penmind-veil', mode === 'veil');
+    st.grid.classList.toggle('ex-penmind-mini', mode === 'mini'); // the Watch: a small row under the dots
   }
   function setCard(m, i, n) {
     var a = st.card.firstChild, c = st.card.lastChild;
@@ -477,7 +478,7 @@
     if (!st || st.item !== item) return Promise.resolve();
     stopLoop();
     st.demoing = true;
-    var v = variantOf(item), look = function () { phase('demo'); gridMode(v === 'shape' ? 'none' : 'show'); st.ask.textContent = ''; focusOpt(-1); };
+    var v = variantOf(item), look = function () { phase('demo'); gridMode(v === 'shape' ? 'mini' : 'show'); st.ask.textContent = ''; focusOpt(-1); };
     var list = [{ ms: 1600, caption: cap('start') + ' ' + cap('watch'), enter: function () { look(); clearBoard(); setCard(null, -1); } }];
     list = list.concat(moveSteps(item, 1500, false, undefined).map(function (s, i) { var e = s.enter; s.enter = function () { look(); e(); }; return s; }));
     list.push({ ms: 1800, caption: cap('hidden'), enter: function () { look(); clearBoard(); setCard(null, -1); } });

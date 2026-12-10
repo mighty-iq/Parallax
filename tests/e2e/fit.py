@@ -112,7 +112,7 @@ FIT_JS = r'''() => {
   function box(el) { const r = el.getBoundingClientRect(); return { el: name(el), top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; }
   const trial = document.querySelector('.pl-trial'), host = trial && trial.querySelector('.pl-host');
   if (!trial || !host) return { error: 'no item on screen' };
-  const stimSel = '.ex-stage, .mx-question, .pm-phase, .ex-orient-q, .wl-stage, .ex-span-phase';
+  const stimSel = '.ex-stage, .mx-question, .pm-phase, .ex-orient-q, .wl-stage, .ex-span-phase, .ex-penmind-ask';
   const stim = [...host.querySelectorAll(stimSel)].filter(shown).map(box);
   const ctlSel = 'button, [role=slider], [role=radiogroup], input, select, .ex-span-board, .pm-svg, .ex-orient-dial, .pr-timer';
   const ctl = [...trial.querySelectorAll('.pl-grid .px-choice, .pl-confirm .px-btn, .pl-limit')].filter(shown).map(box)
