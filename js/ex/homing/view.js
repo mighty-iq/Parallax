@@ -567,8 +567,13 @@
 
   // opts: { ctx, fast, paused() → bool, onFrame(pose, t), onVoid(reason, stats) }. Returns W with
   // W.done (Promise of the stats), W.stop(), W.stats().
+  // v1.3 (Reckon version 4): a plan may carry its own poseAt (curved legs: lib.plan of the exercise), and opts.stops
+  // (plan times, s, ascending) with opts.onStop(i) → Promise: the walk halts exactly at each stop until the promise
+  // settles (Reckon's stops: the player points to the start from there). A stop is not a pause and shows no motion:
+  // its time counts neither as moving nor as a freeze; a turned screen or a pause during it voids as during the walk.
   function walker(S, plan, opts) {
     var L = genLib(), ctx = opts.ctx, scale = opts.fast ? 0.02 : 1, t = 0, last = -1, done = false;
+    var poseOf = typeof plan.poseAt === 'function' ? plan.poseAt : L.poseAt, stops = Array.isArray(opts.stops) ? opts.stops : [], nextStop = 0, halted = false;
     var st = { frames: 0, moving: 0, motionMs: 0, slowMs: 0, maxFreezeMs: 0, hidden: false, lost: false, turned: false, paused: false, gaps: [] };
     var size0 = shapeOf(S), doc = window.document, reason = null;
     var offLost = PX.bus && PX.bus.on ? PX.bus.on('stage3d:lost', function () { st.lost = true; judge(); }) : null;
@@ -606,8 +611,14 @@
         var gap = last < 0 ? 0 : now - last;
         last = now;
         if (opts.paused && opts.paused()) { if (!st.paused) { st.paused = true; judge(); } return true; }
+        if (halted) { // at a stop: the ground lives on (the dots' fades), nothing moves, the screen's shape is still watched
+          if (!st.turned && shapeChanged(size0, shapeOf(S))) { st.turned = true; judge(); }
+          S.tick(dt / 1000);
+          S.render();
+          return true;
+        }
         st.frames++;
-        var pose = L.poseAt(plan, Math.min(t, plan.total)), moving = pose && pose.kind !== 'stand' && t < plan.total;
+        var pose = poseOf(plan, Math.min(t, plan.total)), moving = pose && pose.kind !== 'stand' && t < plan.total;
         if (moving && gap > 0) {
           st.moving++; st.motionMs += gap;
           if (gap > SLOW_GAP) st.slowMs += gap;
@@ -616,11 +627,20 @@
         }
         if (!st.turned && shapeChanged(size0, shapeOf(S))) { st.turned = true; judge(); }
         t += dt / 1000 / scale;
+        var stopNow = nextStop < stops.length && t >= stops[nextStop];
+        if (stopNow) t = stops[nextStop]; // halt exactly at the stop
         S.tick(dt / 1000);
-        pose = L.poseAt(plan, Math.min(t, plan.total));
+        pose = poseOf(plan, Math.min(t, plan.total));
         S.setPose(pose.x, pose.y, pose.h);
         if (opts.onFrame) opts.onFrame(pose, t);
         S.render();
+        if (stopNow) {
+          var si = nextStop++;
+          halted = true;
+          var go = function () { halted = false; last = -1; }; // the first frame after it counts no gap
+          Promise.resolve(opts.onStop ? opts.onStop(si) : null).then(go, go);
+          return true;
+        }
         if (st.maxFreezeMs > FREEZE_MS) judge();
         if (t >= plan.total) { finish(); return false; }
         return true;
@@ -744,7 +764,24 @@
     m.labels.push(l);
     return l;
   }
-  // o: { legs, part: { i, k }, arcs, you: { at, k, b }, back, turn (0–1), angle, yours: { deg, r, k } }
+  // v1.3 (Reckon version 4): a curved item's legs 0 … n − 2 are arcs in the map, from pts[i] facing beta[i] (° from up),
+  // sweeping the walked turn on a radius of the leg's length over its sweep. walkedTurn: that sweep (0: straight);
+  // arcPoint: the point and bearing a fraction f along leg i; legPath: leg i drawn up to f.
+  function walkedTurn(item, i) { return item.curved && i < item.legs.length - 1 ? item.turns[i] : 0; }
+  function arcPoint(m, i, f, b0) {
+    var a = walkedTurn(m.item, i), P = m.pts[i];
+    if (!a) { var Q = m.pts[i + 1]; return { p: [P[0] + (Q[0] - P[0]) * f, P[1] + (Q[1] - P[1]) * f], b: b0 }; }
+    var r = m.item.legs[i] / Math.abs(rad(a)), sg = a > 0 ? 1 : -1, C = polar(P[0], P[1], b0 + 90 * sg, r);
+    return { p: polar(C[0], C[1], b0 - 90 * sg + a * f, r), b: b0 + a * f };
+  }
+  function legPath(m, i, f, b0, cls) {
+    var a = walkedTurn(m.item, i), q = arcPoint(m, i, f, b0).p, P = m.pts[i];
+    if (!a) return segment(P, q, cls);
+    var r = m.item.legs[i] / Math.abs(rad(a));
+    return S2.el('path', { d: 'M' + f2(P[0]) + ' ' + f2(P[1]) + 'A' + f2(r) + ' ' + f2(r) + ' 0 0 ' + (a > 0 ? 1 : 0) + ' ' + f2(q[0]) + ' ' + f2(q[1]), class: cls });
+  }
+  // o: { legs, part: { i, k }, arcs, you: { at, k, b }, back, turn (0–1), angle, yours: { deg, r, k },
+  //      stop: { k (the leg it ends), yours (deg | null), dist } (v1.3: a stop's true way to the start and your arrow) }
   function mapScene(m, o) {
     var item = m.item, kc = m.kc, pts = m.pts, u = m.u, i;
     PX.ui.clear(m.route);
@@ -754,10 +791,17 @@
     m.spots = [];
     var beta = [0];
     for (i = 0; i < item.turns.length; i++) beta.push(beta[i] + item.turns[i]);
-    for (i = 0; i < (o.legs || 0); i++) m.route.appendChild(segment(pts[i], pts[i + 1], 'ex-fp-leg'));
-    if (o.part) {
-      var a = pts[o.part.i], b = pts[o.part.i + 1];
-      m.route.appendChild(segment(a, [a[0] + (b[0] - a[0]) * o.part.k, a[1] + (b[1] - a[1]) * o.part.k], 'ex-fp-leg'));
+    for (i = 0; i < (o.legs || 0); i++) m.route.appendChild(legPath(m, i, 1, beta[i], 'ex-fp-leg'));
+    if (o.part) m.route.appendChild(legPath(m, o.part.i, o.part.k, beta[o.part.i], 'ex-fp-leg'));
+    if (o.stop) { // v1.3: at a stop (the end of leg k), the way to the start (dashed) and the arrow you set there
+      var sp = pts[o.stop.k + 1];
+      m.route.appendChild(segment(sp, pts[0], 'ex-fp-back'));
+      if (isNum(o.stop.yours)) {
+        var sb = beta[o.stop.k] + o.stop.yours, stip = polar(sp[0], sp[1], sb, Math.max(1, Math.min(o.stop.dist || 4, 6)));
+        m.route.appendChild(segment(sp, stip, 'ex-fp-yours'));
+        pointer(m, stip, sb, 'ex-fp-yours-head');
+      }
+      m.marks.appendChild(circle(1.1 * u, 'ex-fp-stop', sp[0], sp[1]));
     }
     if (o.back) m.route.appendChild(segment(m.E, pts[0], 'ex-fp-back'));
     if (o.yours && isNum(o.yours.deg)) {
@@ -773,14 +817,14 @@
       m.uprights.push(yl);
       m.spots.push(yl);
     }
-    for (i = 0; i < (o.arcs || 0); i++) arcAt(m, pts[i + 1], beta[i], item.turns[i], 3.8 * u, Math.round(Math.abs(item.turns[i])) + '°', 'ex-fp-turnarc');
+    for (i = 0; i < (o.arcs || 0); i++) if (!walkedTurn(item, i)) arcAt(m, pts[i + 1], beta[i], item.turns[i], 3.8 * u, Math.round(Math.abs(item.turns[i])) + '°', 'ex-fp-turnarc');
     m.marks.appendChild(circle(1.4 * u, 'ex-fp-startdot', pts[0][0], pts[0][1]));
     var startLabel = label(m, m.marks, pts[0], kc('mapStart') || 'start', 'ex-fp-maplabel ex-fp-maplabel--start');
     m.uprights.push(startLabel);
     m.spots.push(startLabel);
     if (o.you) {
       var at = o.you.at, p = pts[at];
-      if (o.you.k && at + 1 < pts.length) p = [p[0] + (pts[at + 1][0] - p[0]) * o.you.k, p[1] + (pts[at + 1][1] - p[1]) * o.you.k];
+      if (o.you.k && at + 1 < pts.length) p = arcPoint(m, at, o.you.k, beta[at]).p; // along the leg, straight or curved
       pointer(m, p, o.you.b);
     }
     m.angle = o.angle ? arcAt(m, m.E, beta[beta.length - 1], norm180(keyOf(item)), 6 * u, Math.round(side(keyOf(item)).deg) + '°', 'ex-fp-anglearc') : null;
@@ -789,8 +833,10 @@
   function keyOf(item) { return typeof item.key === 'number' ? item.key : item.keyDeg; }
   function sweep(key, k) { return key <= 180 ? key * k : 360 - (360 - key) * k; }
 
+  // Optional captions (v1.3): asked for only by items that need them (Reckon's curved legs and stops)
+  var CAP = { curve: 'mapCurve', stop: 'mapStop', stopYours: 'mapStopYours' };
   // The map in the stage's overlay, with the dial for the last step. o: { cap, landmarks, tools (the
-  // Hide button's row) }. M.open(item, reach), M.close(), M.state(), M.steps(item, { yours, tol }).
+  // Hide button's row) }. M.open(item, reach), M.close(), M.state(), M.steps(item, { yours, tol, stops }).
   function mapper(S, D, o) {
     var kc = o.cap, M = { m: null };
     M.open = function (item, reach) {
@@ -825,10 +871,13 @@
       function plus(a, b) { var r = {}, k; for (k in a) r[k] = a[k]; for (k in b) r[k] = b[k]; return r; }
       out.push({ ms: 1400, caption: kc('mapIntro'), enter: frame({ you: { at: 0, b: 0 } }) });
       for (i = 0; i < n; i++) (function (i) {
-        out.push({ ms: Math.round(500 + 45 * item.legs[i]), caption: kc(i ? 'mapLegThen' : 'mapLeg', { m: Math.round(item.legs[i]) }),
+        // v1.3: a curved leg turns as it goes (its caption is an optional one: only Reckon's curved items use it, so
+        // it is asked for by a name kept in CAP, not as a caption every exercise of the kit must have)
+        var a = walkedTurn(item, i), capLeg = a ? kc(CAP.curve, { m: Math.round(item.legs[i]), deg: Math.round(Math.abs(a)), dir: a > 0 ? 'right' : 'left' }) : '';
+        out.push({ ms: Math.round(500 + 45 * item.legs[i] + (a ? 450 * Math.abs(a) / 180 : 0)), caption: capLeg || kc(i ? 'mapLegThen' : 'mapLeg', { m: Math.round(item.legs[i]) }),
           enter: frame({ legs: i, arcs: i, part: { i: i, k: 0 }, you: { at: i, k: 0, b: beta[i] } }),
-          update: function (k) { mapScene(M.m, { legs: i, arcs: i, part: { i: i, k: k }, you: { at: i, k: k, b: beta[i] } }); } });
-        if (i < item.turns.length) {
+          update: function (k) { mapScene(M.m, { legs: i, arcs: i, part: { i: i, k: k }, you: { at: i, k: k, b: beta[i] + a * k } }); } });
+        if (i < item.turns.length && !a) {
           var t = item.turns[i];
           out.push({ ms: Math.round(500 + 450 * Math.abs(t) / 180), caption: kc('mapTurn', { deg: Math.round(Math.abs(t)), dir: t > 0 ? 'right' : 'left' }),
             enter: frame({ legs: i + 1, arcs: i, you: { at: i + 1, b: beta[i] } }),
@@ -839,6 +888,12 @@
       var done = { legs: n, arcs: n - 1, you: { at: n, b: last } };
       out.push({ ms: 1300, caption: kc('mapEnd'), enter: frame(done) });
       out.push({ ms: 1500, caption: kc('mapBack', { dist: Math.round(item.distance) }), enter: frame(plus(done, { back: true })) });
+      // v1.3: each stop (Reckon), with the arrow set there (x.stops: degrees or null, the body frame at the stop)
+      (Array.isArray(item.stops) ? item.stops : []).forEach(function (k, j) {
+        var sk = side(item.stopKeys[j]), mine = x.stops && isNum(x.stops[j]) ? x.stops[j] : null, ys = mine === null ? null : side(mine);
+        var c = ys ? kc(CAP.stopYours, { k: k + 1, deg: sk.deg, side: kc(sk.side) || sk.side, ydeg: ys.deg, yside: kc(ys.side) || ys.side }) : kc(CAP.stop, { k: k + 1, deg: sk.deg, side: kc(sk.side) || sk.side });
+        out.push({ ms: 2400, caption: c, enter: frame({ legs: n, arcs: n - 1, you: { at: k + 1, b: beta[k] }, stop: { k: k, yours: mine, dist: item.stopDist[j] } }) });
+      });
       if (x.yours && isNum(x.yours.deg)) {
         var ys = side(x.yours.deg), yo = { deg: x.yours.deg, r: x.yours.r };
         // a walked answer is drawn as a line to the stop ring, a turn alone as an open arrow
@@ -907,7 +962,9 @@
   // stage's fixation dot. ctx.addMotion(ms) hears of each stretch of first-person motion shown (the route, the
   // walk back, the Watch demo), measured in real time; the player counts it for its check-in cards.
   function gentleOn(ctx) { return !!(ctx && (typeof ctx.gentleMotion === 'function' ? ctx.gentleMotion() : ctx.gentleMotion)); }
-  function shownItem(item, ctx) { var L = genLib(); return gentleOn(ctx) && typeof L.gentle === 'function' ? L.gentle(item) : item; }
+  // v1.3: the item's own exercise's gentle profile (Reckon's times curved legs with their arcs), else Homing's
+  function libOf(item) { var d = item && item.ex ? PX.ex.get(item.ex) : null; return d && d.lib && typeof d.lib.gentle === 'function' ? d.lib : genLib(); }
+  function shownItem(item, ctx) { var L = libOf(item); return gentleOn(ctx) && typeof L.gentle === 'function' ? L.gentle(item) : item; }
   function reportMotion(ctx, ms) {
     ms = Math.round(ms);
     if (!(ms > 0)) return 0;

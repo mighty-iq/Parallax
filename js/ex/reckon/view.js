@@ -23,7 +23,17 @@
    The player's own errors are kept in the record field 'reckon' ({ v: 1, hist }, the last HIST_N
    answers; registered here with store.field), read by gen's lib.bias().
    v1.2: gentle motion through the kit (the route, the demo and the walk back at 2/3 speed, the fixation dot),
-   the motion shown reported to ctx.addMotion (O36); the feedback words come from gen's lib.feedback (O40). */
+   the motion shown reported to ctx.addMotion (O36); the feedback words come from gen's lib.feedback (O40).
+   v1.3 part 2 (version 4; note docs/research/v1.2/N1-reckon.md §4.1–4.3):
+   - stops: the walk halts at each of item.stops (the kit's walker, opts.stops), the circle and the fine turns go
+     live (the view stays: the dial only), Set (Enter) goes on; the answers are the response's stops (degrees in the
+     body frame there, null if not set) and appear only after the final answer (reveal, show me). In fast mode (tests)
+     a stop goes on unanswered after STOP_FAST_MS. The final answer's clock starts at the end of the route as before.
+   - curved legs: gen's lib.plan and lib.poseAt play them (the walker, the demo) and the kit's map draws the arcs.
+   - steering (task 'steer'): present shows the flag at the target for target.ms, steady, and resolves when it goes;
+     collect is a pad (drag up to walk, sideways to turn; ↑ ← →) under item.control's velocity law (a first-order lag
+     with its time constant, a dead zone), Here answers where you stopped, in the start's frame; reveal puts the flag
+     back with rings of τ·d, 2τ·d and 3τ·d round it; show me draws your path from above. */
 (function (PX) {
   'use strict';
 
@@ -37,6 +47,9 @@
                            // on after it until the next tap (v1.2, W3-exfix: a driver, or a player, who cannot hold)
   var CHART_N = 20;
   var VIEW_MIN = 4;        // m: at reveal the view stands at least this far from the flag
+  var STOP_FAST_MS = 1500; // v1.3: in fast mode (tests, the debug switch) a stop goes on unanswered after this
+  var STEER_MIN = 0.3;     // v1.3: m walked before Here answers a steering item
+  var PATH_EVERY = 0.2;    // v1.3: s between the points kept of a steering path (for reveal and show me)
 
   function K() { var v = PX.ex.view('homing'); return v && v.kit ? v.kit : null; }
   function lib() { var d = PX.ex.get('reckon'); return (d && d.lib) || {}; }
@@ -70,6 +83,31 @@
     var l = hist(), n = lib().HIST_N || 40;
     l.push(entry);
     if (l.length > n) l.splice(0, l.length - n);
+    var g = log(); // v1.3: the longer log behind Progress's drift trend
+    g.push(entry.slice());
+    if (g.length > (lib().LOG_N || 600)) g.splice(0, g.length - (lib().LOG_N || 600));
+  }
+  /* v1.3 (note N1 §4.4): the record field 'reckonLog' ({ v: 1, rows }, the last LOG_N entries as in 'reckon'), read by
+     Progress's drift trend (gen's lib.driftTrend). Backups keep it; the pooled export leaves it out (the trial rows carry
+     each answer's errors: value and value2); two tabs keep both sides' routes (lib.logRows). */
+  var memLog = [];
+  function fixLog(x) { return x && typeof x === 'object' && Array.isArray(x.rows) ? { v: 1, rows: lib().logRows ? lib().logRows(x.rows) : [] } : undefined; }
+  try {
+    var S0 = PX.core.store;
+    if (S0 && typeof S0.field === 'function') S0.field('reckonLog', function () { return { v: 1, rows: [] }; }, fixLog);
+    if (S0 && typeof S0.exportRule === 'function') S0.exportRule('reckonLog', { pooled: false });
+    if (PX.engine && PX.engine.merge && typeof PX.engine.merge.register === 'function') {
+      PX.engine.merge.register('reckonLog', function (theirs, mine) {
+        var a = theirs && Array.isArray(theirs.rows) ? theirs.rows : [], b = mine && Array.isArray(mine.rows) ? mine.rows : [];
+        return { v: 1, rows: lib().logRows ? lib().logRows(a, b) : b };
+      });
+    }
+  } catch (e) { /* already registered */ }
+  function log() {
+    var s = PX.core.store && PX.core.store.state;
+    if (!s || typeof s !== 'object') return memLog;
+    if (!s.reckonLog || !Array.isArray(s.reckonLog.rows)) s.reckonLog = { v: 1, rows: [] };
+    return s.reckonLog.rows;
   }
 
   /* ---------- mount ---------- */
@@ -77,7 +115,9 @@
   function live() { return !!(st && st.live && !st.playing); }
   function isReturn(item) { return item && item.answer === 'position'; }
   function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
-  function canTurn() { return live() && st.item.task !== 'distance' && st.dist < 0.05; }
+  // v1.3: a stop also turns the arrow (the dial only: the view stays); a steering item has no arrow to turn
+  function stopLive() { return !!(st && st.stopping && !st.playing); }
+  function canTurn() { return stopLive() || (live() && st.item.task !== 'distance' && st.item.task !== 'steer' && st.dist < 0.05); }
 
   function mount(ctx) {
     var kit = K();
@@ -86,7 +126,8 @@
     el.hint.appendChild(el.keysWalk);
     st = { ctx: ctx, el: el, kit: kit, item: null, value: null, raw: 0, dist: 0, v: 0, dir: 0, latch: 0, keyPress: null, live: false, playing: false, done: false, walking: false,
       paused: false, hostPause: false, voided: null, voidStats: null, frames: null, respond: null, popKeys: null, W: null, walkStop: null, input: null, mode: null,
-      gentle: false, mv: null, motionMs: 0, walkMs: 0 }; // mv: the item as it moves (gentle or not); motionMs: motion reported; walkMs: the walk back's, not yet reported
+      gentle: false, mv: null, motionMs: 0, walkMs: 0, // mv: the item as it moves (gentle or not); motionMs: motion reported; walkMs: the walk back's, not yet reported
+      stopping: null, stopAnswers: [], stopKeys: null, stopTimer: null, steer: null }; // v1.3: the stop in progress and the answers set; the steering state
     st.S = kit.stage(ctx, el.stage, { cap: cap, hfov: HFOV, pitch: PITCH, eye: EYE, fog: [18, 190] });
     st.D = kit.dial({ cap: cap, onAngle: function (a, e) { if (canTurn()) setValue(a, 'dial', e); } });
     el.dialbox.appendChild(st.D.svg);
@@ -103,13 +144,24 @@
       onClick: function (e) { st.input = kit.inputOf(e) || st.input; confirm(); } });
     st.here.setAttribute('aria-keyshortcuts', 'Enter');
     [st.confirm, st.here].forEach(function (b) { kit.tapAct(b, function (e) { st.input = kit.inputOf(e) || st.input; confirm(); }); });
-    [st.confirm, st.back, st.walk, st.here].forEach(function (b) { el.actions.appendChild(b); });
-    kit.drag(el.stage, { enabled: canTurn, onTurn: function (d, e) { turnBy(d, 'drag', e, true); } });
+    // v1.3: Set, at a stop (Enter): the arrow's direction is kept and the walk goes on
+    st.set = PX.ui.button(cap('set') || 'Set', { kind: 'primary', key: 'Enter', className: 'ex-reckon-set', disabled: true,
+      onClick: function () { finishStop(); } });
+    st.set.hidden = true;
+    kit.tapAct(st.set, function () { finishStop(); });
+    [st.set, st.confirm, st.back, st.walk, st.here].forEach(function (b) { el.actions.appendChild(b); });
+    // dragging the view turns it, so not at a stop (the dial only there)
+    kit.drag(el.stage, { enabled: function () { return canTurn() && !st.stopping; }, onTurn: function (d, e) { turnBy(d, 'drag', e, true); } });
+    // v1.3: the steering pad (task 'steer'): drag up to walk, sideways to turn; the knob follows the finger
+    el.pad = h('div.ex-reckon-pad', { hidden: true, role: 'group', 'aria-label': cap('padLabel') || 'Steering pad' }, h('span.ex-reckon-padknob', { 'aria-hidden': 'true' }));
+    el.turnrow.parentNode.insertBefore(el.pad, el.turnrow.nextSibling);
+    padInput(el.pad);
     el.chart = h('div.ex-reckon-chart', { hidden: true });
     el.notes.parentNode.appendChild(el.chart);
     // a held key that loses its keyup (focus moved) stops by itself; keyup ends the press (a hold stops, a short
     // press leaves the walk going: v1.2 toggle)
     st.onKeyUp = function (e) {
+      if (st.steer) { steerKey(e.key, 0); return; } // v1.3: a steering key held no longer
       var d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0, kp = st.keyPress;
       if (!d || !kp || kp.dir !== d) return;
       st.keyPress = null;
@@ -117,7 +169,7 @@
     };
     st.offLost = PX.bus && PX.bus.on ? PX.bus.on('stage3d:lost', function () { if (st) st.lostDuring = true; }) : null;
     window.addEventListener('keyup', st.onKeyUp);
-    st.onBlur = function () { setDir(0); };
+    st.onBlur = function () { setDir(0); if (st.steer) { st.steer.keys = { up: 0, left: 0, right: 0 }; st.steer.uf = 0; st.steer.ut = 0; } };
     window.addEventListener('blur', st.onBlur);
     document.addEventListener('visibilitychange', st.onBlur);
   }
@@ -172,14 +224,20 @@
 
   /* ---------- the walk ---------- */
   function leadSec() { return (lib().LEAD_MS || 1200) / 1000; }
-  function planOf(item) { return lib().homing.plan(item, leadSec()); }
+  // v1.3: gen's plan and pose play curved legs too (Homing's for every other item)
+  function planOf(item) { var L = lib(); return (L.plan || L.homing.plan)(item, leadSec()); }
+  function poseFn() { var L = lib(); return L.poseAt || L.homing.poseAt; }
+  // the angle a point answer gave (a number, or { angle, stops } for an item with stops)
+  function angleOf(r) { return isNum(r) ? r : r && typeof r === 'object' && isNum(r.angle) ? r.angle : null; }
   // the walk back's speed: the item's, or the gentle profile's (2/3 of it) while that is on (v1.2 O36)
   function speedBack() { return (st.mv || st.item).walkSpeed; }
   function endOf(item) { var E = item.path[item.path.length - 1]; return { x: E[0], y: E[1], h: item.heading }; }
   function describe(item) {
     if (item.task === 'heading') return cap('describeHeading');
     if (item.task === 'distance') return cap('describeDistance');
-    return cap('describe', { legs: item.legs.length, walk: isReturn(item) ? cap('describeWalk') : '' });
+    if (item.task === 'steer') return cap('describeSteer');
+    var n = Array.isArray(item.stops) ? item.stops.length : 0;
+    return cap('describe', { legs: item.legs.length, walk: isReturn(item) ? cap('describeWalk') : '' }) + (n ? cap('describeStops', { n: cap(n > 1 ? 'describeStopsTwice' : 'describeStopsOnce') }) : '');
   }
   function voidTrial(reason, stats, phase) {
     if (!st || st.voided) return;
@@ -193,12 +251,14 @@
     st.el.voidNote.hidden = false;
   }
   function setActions(item) {
-    var ret = isReturn(item);
-    st.confirm.hidden = ret; st.back.hidden = !ret; st.walk.hidden = !ret; st.here.hidden = !ret;
+    var ret = isReturn(item), steer = item.task === 'steer'; // v1.3: steering answers with Here alone (the pad moves you)
+    st.confirm.hidden = ret; st.back.hidden = !ret || steer; st.walk.hidden = !ret || steer; st.here.hidden = !ret;
     st.confirm.disabled = true; st.back.disabled = true; st.walk.disabled = true; st.here.disabled = true;
-    st.el.keysWalk.hidden = !ret;
-    st.el.root.classList.toggle('is-return', ret);
+    st.el.keysWalk.hidden = !ret || steer;
+    st.el.pad.hidden = true;
+    st.el.root.classList.toggle('is-return', ret && !steer);
     st.el.root.classList.toggle('is-distance', item.task === 'distance');
+    st.el.root.classList.toggle('is-steer', steer);
   }
 
   function present(item, ctx) {
@@ -210,6 +270,9 @@
     st.item = item; st.value = null; st.raw = 0; st.dist = 0; st.v = 0; st.dir = 0; st.done = false; st.playing = false; st.respond = null;
     st.voided = null; st.voidStats = null; st.paused = false; st.hostPause = false; st.frames = null; st.input = null; st.mode = null;
     st.demoed = !!ctx.demo; st.lostDuring = false; st.practice = !!ctx.practice;
+    clearStop(); stopSteer(); clearRings(); clearSteerMap();
+    st.stopAnswers = (item.stops || []).map(function () { return null; });
+    if (item.task === 'steer') return presentSteer(item, ctx); // v1.3: the steering rung
     st.gentle = st.kit.gentleOn(ctx); st.mv = st.kit.shownItem(item, ctx); st.walkMs = 0;
     var S = st.S, el = st.el, S0 = item.path[0];
     S.attach();
@@ -241,8 +304,10 @@
       if (!st || st.item !== item) return timing.now();
       // a Watch item (ctx.demo, when the player sets it): the demo replays the walk with captions, so the
       // first, silent walk is skipped and the item starts at the end of the route
-      st.W = ctx.demo ? null : st.kit.walker(S, planOf(st.mv), {
+      var pl = planOf(st.mv);
+      st.W = ctx.demo ? null : st.kit.walker(S, pl, {
         ctx: ctx, fast: ctx.fast,
+        stops: stopTimes(item, pl), onStop: onStop, // v1.3: the walk halts at each stop until Set
         paused: function () { return !!(st && (st.paused || st.hostPause || st.kit.hostPaused(ctx))); },
         // the ring hides once you have stepped out of it, for good (no fix after the start)
         onFrame: function (pose) { if (ringOn && Math.hypot(pose.x - S0[0], pose.y - S0[1]) > START_R + 0.3) { ringOn = false; S.showRing(false); } },
@@ -269,6 +334,303 @@
     });
   }
 
+  /* ---------- v1.3: the steering rung (task 'steer'; note N1 §4.3) ---------- */
+  // World: the start at (0, 0) facing item.startHeading; the start's frame has x to the right and z ahead.
+  function targetXY(item) { var b = rad(item.startHeading + item.target.b); return [item.target.d * Math.sin(b), item.target.d * Math.cos(b)]; }
+  function startFrame(item, x, y) { var hh = rad(item.startHeading); return { x: x * Math.cos(hh) - y * Math.sin(hh), z: x * Math.sin(hh) + y * Math.cos(hh) }; }
+  function worldOf(item, x, z) { var hh = rad(item.startHeading); return [x * Math.cos(hh) + z * Math.sin(hh), -x * Math.sin(hh) + z * Math.cos(hh)]; }
+  function deadZone(u, d) { var a = Math.abs(u); return a <= d ? 0 : (u < 0 ? -1 : 1) * Math.min(1, (a - d) / (1 - d)); }
+  // The flag stands at the target, still, for target.ms (the stimulus: a pause or a turned screen voids the item),
+  // then goes; present resolves with the first frame without it (the answer's clock starts there).
+  function presentSteer(item, ctx) {
+    var S = st.S, el = st.el, T = targetXY(item);
+    st.gentle = st.kit.gentleOn(ctx); st.mv = item; st.walkMs = 0;
+    S.attach();
+    S.setFix(st.gentle);
+    S.setPose(0, 0, item.startHeading);
+    S.setStart(0, 0, START_R);
+    S.showRing(false);
+    S.setGround(item.ground);
+    st.M.reset(); clearSteerMap(); clearRings();
+    st.D.set(null); st.D.key(null); st.D.wedge(null); st.D.mark('');
+    el.root.classList.remove('is-revealed', 'is-answering', 'is-walked');
+    el.root.classList.add('is-watching');
+    setActions(item);
+    st.F.disable(true);
+    el.readout.textContent = '';
+    el.verdict.hidden = true; el.notes.hidden = true; el.chart.hidden = true; el.voidNote.hidden = true;
+    S.pauseNote.hidden = true;
+    S.sub.textContent = '';
+    el.phase.textContent = cap('phaseSteerLook');
+    el.desc.textContent = describe(item);
+    S.moveFlag(T[0], T[1]); S.showFlag(true); S.hideStop();
+    S.render();
+    st.walking = true;
+    var showMs = ctx.fast ? item.target.ms * 0.02 : item.target.ms;
+    return timing.nextPaint().then(function () {
+      if (!st || st.item !== item) return null;
+      return new Promise(function (resolve) {
+        var t = 0, shape = st.kit.watchShape(S, function () { voidTrial('turned', null); });
+        st.steerLook = timing.loop(function (dt) {
+          if (!st || st.item !== item) { shape.stop(); resolve(); return false; }
+          if (st.paused || st.hostPause || st.kit.hostPaused(ctx)) voidTrial('paused', null);
+          shape.check();
+          t += dt;
+          S.tick(dt / 1000);
+          S.render();
+          if (t >= showMs) { shape.stop(); st.steerLook = null; resolve(); return false; }
+          return true;
+        });
+      });
+    }).then(function () {
+      if (!st || st.item !== item) return timing.now();
+      st.walking = false; st.paused = false;
+      S.showFlag(false);
+      S.render();
+      el.root.classList.remove('is-watching');
+      el.phase.textContent = cap('phaseSteer');
+      return timing.nextPaint();
+    });
+  }
+  // The pad: up walks (0–1 of the top speed), sideways turns (−1 to 1); the knob follows the finger; letting go
+  // leaves the lag to slow you down (item.control.tau).
+  function padInput(pad) {
+    var id = null, knob = pad.firstChild;
+    function set(e) {
+      var r = pad.getBoundingClientRect(), R = Math.max(1, Math.min(r.width, r.height) / 2), dx = (e.clientX - (r.left + r.width / 2)) / R, dy = (e.clientY - (r.top + r.height / 2)) / R, m = Math.hypot(dx, dy);
+      if (m > 1) { dx /= m; dy /= m; }
+      if (st && st.steer) { st.steer.uf = Math.max(0, -dy); st.steer.ut = dx; st.input = K().inputOf(e) || st.input; st.mode = 'drag'; }
+      knob.style.transform = 'translate(' + (dx * 70).toFixed(1) + '%, ' + (dy * 70).toFixed(1) + '%)';
+    }
+    pad.addEventListener('pointerdown', function (e) {
+      if (!st || !st.steer || !live() || (e.button !== undefined && e.button > 0)) return;
+      e.preventDefault();
+      id = e.pointerId;
+      try { pad.setPointerCapture(id); } catch (x) { /* optional */ }
+      set(e);
+    });
+    pad.addEventListener('pointermove', function (e) { if (e.pointerId === id) set(e); });
+    function end(e) { if (e.pointerId !== id) return; id = null; if (st && st.steer) { st.steer.uf = 0; st.steer.ut = 0; } knob.style.transform = ''; }
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { pad.addEventListener(ev, end); });
+    pad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  function steerKey(key, on) {
+    var s = st && st.steer;
+    if (!s) return false;
+    var k = key === 'ArrowUp' ? 'up' : key === 'ArrowLeft' ? 'left' : key === 'ArrowRight' ? 'right' : null;
+    if (!k) return false;
+    s.keys[k] = on;
+    if (on) { st.input = 'key'; st.mode = 'keys'; }
+    return true;
+  }
+  function collectSteer(item, ctx, respond) {
+    st.respond = respond;
+    st.live = true;
+    if (st.shape) st.shape.stop();
+    st.shape = st.kit.watchShape(st.S, function () { voidTrial('turned', { phase: 'answer' }, 'answer'); });
+    st.el.root.classList.add('is-answering');
+    st.el.pad.hidden = false;
+    st.here.hidden = false;
+    st.here.disabled = true;
+    var s = st.steer = { x: 0, y: 0, h: item.startHeading, v: 0, w: 0, uf: 0, ut: 0, keys: { up: 0, left: 0, right: 0 }, walked: 0, path: [[0, 0]], tPath: 0, ms: 0, loop: null };
+    var C = item.control, g = st.gentle ? (lib().GENTLE ? lib().GENTLE.SCALE : 2 / 3) : 1; // gentle motion: 2/3 of the top speeds
+    if (st.popKeys) st.popKeys();
+    st.popKeys = ctx.keys.push({
+      ArrowUp: function (e) { if (!live()) return false; if (!(e && e.repeat)) steerKey('ArrowUp', 1); return undefined; },
+      ArrowLeft: function (e) { if (!live()) return false; if (!(e && e.repeat)) steerKey('ArrowLeft', 1); return undefined; },
+      ArrowRight: function (e) { if (!live()) return false; if (!(e && e.repeat)) steerKey('ArrowRight', 1); return undefined; },
+      Enter: function () { if (!live()) return false; if (s.walked < STEER_MIN) { st.el.readout.textContent = cap('walkFirst'); return undefined; } st.input = 'key'; confirmSteer(); return undefined; },
+      repeat: ['ArrowUp', 'ArrowLeft', 'ArrowRight'],
+    }, { through: true });
+    s.loop = timing.loop(function (dt) {
+      if (!st || st.steer !== s) return false;
+      if (st.kit.hostPaused(st.ctx)) { s.v = 0; s.w = 0; return true; } // the player's pause sheet: everything stops where it is
+      if (st.shape) st.shape.check();
+      var sec = Math.min(0.1, dt / 1000), a = 1 - Math.exp(-sec / C.tau);
+      var uf = deadZone(Math.max(s.uf, s.keys.up), C.dead), ut = deadZone(Math.max(-1, Math.min(1, s.ut + s.keys.right - s.keys.left)), C.dead);
+      s.v += (C.v * g * uf - s.v) * a;
+      s.w += (C.w * g * ut - s.w) * a;
+      if (!uf && Math.abs(s.v) < 0.005) s.v = 0;
+      if (!ut && Math.abs(s.w) < 0.05) s.w = 0;
+      s.h += s.w * sec;
+      var dx = s.v * sec * Math.sin(rad(s.h)), dy = s.v * sec * Math.cos(rad(s.h));
+      s.x += dx; s.y += dy; s.walked += Math.hypot(dx, dy);
+      if (s.v || s.w) { s.ms += Math.min(250, dt); st.walkMs += Math.min(250, dt); }
+      s.tPath += sec;
+      if (s.tPath >= PATH_EVERY && (s.v || s.w) && s.path.length < 400) { s.tPath = 0; var q = startFrame(item, s.x, s.y); s.path.push([Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100]); }
+      st.S.tick(sec);
+      st.S.setPose(s.x, s.y, s.h);
+      st.S.render();
+      st.here.disabled = s.walked < STEER_MIN;
+      return true;
+    });
+  }
+  function stopSteer() {
+    if (!st) return;
+    if (st.steerLook) { st.steerLook(); st.steerLook = null; }
+    var s = st.steer;
+    if (!s) return;
+    if (s.loop) { s.loop(); s.loop = null; }
+    st.steer = null;
+    walkReport();
+  }
+  function confirmSteer() {
+    var s = st && st.steer;
+    if (!s || !live() || !st.respond || s.walked < STEER_MIN) return;
+    var item = st.item, q = startFrame(item, s.x, s.y), path = s.path.concat([[Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100]]);
+    st.steerEnd = { x: s.x, y: s.y, h: s.h };
+    stopSteer();
+    stopInput();
+    st.respond({ x: Math.round(q.x * 1000) / 1000, z: Math.round(q.z * 1000) / 1000, path: path }, answerMeta());
+  }
+  // The rings round the target at reveal: τ·d (the limit), 2τ·d and 3τ·d, thin, on the ground.
+  function clearRings() {
+    if (!st || !st.rings) return;
+    st.rings.forEach(function (m) { st.S.world.remove(m); m.geometry.dispose(); });
+    st.rings = null;
+  }
+  function addRings(item) {
+    var T3 = window.THREE, T = targetXY(item), lim = item.tolerance * item.distance;
+    clearRings();
+    if (!T3) return;
+    st.rings = [1, 2, 3].map(function (k) {
+      var r = k * lim, w = k === 1 ? 0.12 : 0.06, m = new T3.Mesh(new T3.RingGeometry(Math.max(0.01, r - w), r, 64), st.S.mats.start);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(T[0], 0.02, -T[1]);
+      st.S.world.add(m);
+      return m;
+    });
+  }
+  function revealSteer(item, response, result) {
+    stopSteer();
+    stopInput();
+    st.done = true;
+    var res = result || { correct: false }, ok = !!res.correct, el = st.el, d = res.detail || {}, kit = st.kit, T = targetXY(item);
+    el.root.classList.add('is-revealed');
+    el.pad.hidden = true;
+    st.here.hidden = true;
+    st.S.moveFlag(T[0], T[1]); st.S.showFlag(true);
+    addRings(item);
+    el.phase.textContent = cap('phaseRevealSteer');
+    el.verdict.hidden = false;
+    el.verdict.setAttribute('data-kind', ok ? 'right' : 'wrong');
+    var lim = item.tolerance * item.distance, pct = Math.round(item.tolerance * 100);
+    el.verdict.textContent = (ok ? '✓ ' : '✗ ') + (isNum(d.posErr) ? cap(ok ? 'steerRight' : 'steerWrong', { err: r1(d.posErr), pct: pct, lim: r1(lim) }) : cap('noAnswer'));
+    var sd = kit.side(item.keyDeg), over = isNum(d.radial) ? (Math.abs(d.radial) < 0.05 ? cap('steerOnLine') : cap(d.radial > 0 ? 'steerPast' : 'steerShort', { m: r1(Math.abs(d.radial)) })) : '';
+    var beside = isNum(d.lateral) ? (Math.abs(d.lateral) < 0.05 ? cap('steerOnLine') : cap(d.lateral > 0 ? 'steerRightOf' : 'steerLeft', { m: r1(Math.abs(d.lateral)) })) : '';
+    PX.ui.clear(el.notes);
+    el.notes.appendChild(h('p.ex-fp-note', cap('steerWas', { d: r1(item.distance), deg: sd.deg, side: cap(sd.side) || sd.side, over: over, side2: beside })));
+    el.notes.hidden = false;
+    el.chart.hidden = true;
+    el.readout.textContent = '';
+    window.setTimeout(function () { if (st && st.item === item) kit.showAboveBar(el.root, el.verdict, el.notes, st.ctx); }, 450);
+    // where you stopped (the response itself), a ring there; the view steps back if the flag is too close to see
+    var E = response && isNum(response.x) && isNum(response.z) ? worldOf(item, response.x, response.z) : [0, 0], hh = st.steerEnd ? st.steerEnd.h : item.startHeading;
+    st.S.setPose(E[0], E[1], hh);
+    st.S.setStop(E[0], E[1]);
+    var P = st.S.pose, dx = P.x - T[0], dy = P.y - T[1], dd = Math.hypot(dx, dy);
+    if (dd < VIEW_MIN) {
+      var b = rad(P.h), ux = dd > 0.05 ? dx / dd : -Math.sin(b), uy = dd > 0.05 ? dy / dd : -Math.cos(b);
+      st.S.setPose(T[0] + ux * VIEW_MIN, T[1] + uy * VIEW_MIN, P.h);
+      P = st.S.pose;
+    }
+    return st.S.lookTo(Math.atan2(T[0] - P.x, T[1] - P.y) * 180 / Math.PI, 600);
+  }
+  // Show me: the steering from above, start up: the start, the flag with its limit circle, your path, your stop.
+  function clearSteerMap() { if (st && st.steerMap) { if (st.steerMap.parentNode) st.steerMap.parentNode.removeChild(st.steerMap); st.steerMap = null; } }
+  function showMeSteer(item, response, ctx) {
+    var kit = st.kit, S = st.S, el = st.el, lim = item.tolerance * item.distance, T = { x: item.key.x, z: item.key.z };
+    var path = response && Array.isArray(response.path) ? response.path : [[0, 0]], end = response && isNum(response.x) ? [response.x, response.z] : [0, 0];
+    var xs = [0, T.x, end[0]].concat(path.map(function (q) { return q[0]; })), zs = [0, T.z, end[1]].concat(path.map(function (q) { return q[1]; }));
+    var x0 = Math.min.apply(null, xs) - lim - 1, x1 = Math.max.apply(null, xs) + lim + 1, z0 = Math.min.apply(null, zs) - lim - 1, z1 = Math.max.apply(null, zs) + lim + 1;
+    var w = Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, u = w / 50;
+    var svg = S2.svg(100, 100, { viewBox: [cx - w / 2, -(cz + w / 2), w, w].map(function (v) { return v.toFixed(2); }).join(' '), width: '100%', height: '100%', class: 'ex-fp-map ex-reckon-steermap', 'aria-hidden': 'true' });
+    var fs = Math.max(3.6 * u, 12.5 * w / Math.max(120, Math.min(S.el.clientWidth, S.el.clientHeight - 44)));
+    svg.appendChild(S2.el('style', {}, '.ex-fp-map text{font-size:' + fs.toFixed(2) + 'px;stroke-width:' + (fs / 4).toFixed(2) + 'px}'));
+    var lay = S2.el('g'), mine = S2.el('g');
+    lay.appendChild(S2.el('circle', { cx: T.x.toFixed(2), cy: (-T.z).toFixed(2), r: lim.toFixed(2), class: 'ex-reckon-steerlim' }));
+    lay.appendChild(S2.el('circle', { cx: T.x.toFixed(2), cy: (-T.z).toFixed(2), r: (1.4 * u).toFixed(2), class: 'ex-fp-startdot' }));
+    lay.appendChild(S2.text(T.x + 2 * u, -T.z - 2 * u, cap('mapRing') || 'flag', { class: 'ex-fp-maplabel ex-fp-maplabel--start' }));
+    lay.appendChild(S2.el('circle', { cx: 0, cy: 0, r: (1.1 * u).toFixed(2), class: 'ex-fp-stop' }));
+    lay.appendChild(S2.text(1.8 * u, 3 * u, cap('mapStart') || 'start', { class: 'ex-fp-maplabel' }));
+    svg.appendChild(lay); svg.appendChild(mine);
+    clearSteerMap();
+    st.steerMap = svg;
+    function drawPath(k) {
+      PX.ui.clear(mine);
+      var n = Math.max(1, Math.round(k * path.length)), pts = path.slice(0, n);
+      mine.appendChild(S2.el('polyline', { points: pts.map(function (q) { return q[0].toFixed(2) + ',' + (-q[1]).toFixed(2); }).join(' '), class: 'ex-fp-yours ex-reckon-steerpath' }));
+      if (k >= 1) {
+        mine.appendChild(S2.el('circle', { cx: end[0].toFixed(2), cy: (-end[1]).toFixed(2), r: (1.1 * u).toFixed(2), class: 'ex-fp-stop' }));
+        mine.appendChild(S2.el('line', { x1: end[0].toFixed(2), y1: (-end[1]).toFixed(2), x2: T.x.toFixed(2), y2: (-T.z).toFixed(2), class: 'ex-fp-miss' }));
+      }
+    }
+    function open() { if (!svg.parentNode) S.overlay.insertBefore(svg, S.overlay.firstChild); S.overlay.hidden = false; el.tools.hidden = false; }
+    var steps = [
+      { ms: 1800, caption: cap('mapSteer'), enter: function () { open(); drawPath(0); } },
+      { ms: Math.max(1500, Math.min(4000, 120 * path.length)), caption: cap('mapSteer'), enter: function () { open(); drawPath(0); }, update: function (k) { drawPath(k); } },
+      { ms: 2200, caption: cap('mapSteerMiss', { lim: r1(lim) }), enter: function () { open(); drawPath(1); } },
+    ];
+    return kit.play(S, steps, ctx, { name: 'show-me' });
+  }
+
+  /* ---------- v1.3: stops (note N1 §4.1) ---------- */
+  // The plan times at which the walk halts: the end of each stop's leg (stops come on straight routes only).
+  function stopTimes(item, pl) {
+    if (!Array.isArray(item.stops) || !item.stops.length) return [];
+    var out = [], t = 0, w = 0;
+    pl.segs.forEach(function (sg) { t += sg.dur; if (sg.kind === 'walk') { if (item.stops.indexOf(w) >= 0) out.push(t); w++; } });
+    return out;
+  }
+  // A stop: the circle and the fine turns go live (Enter sets, ← → turn the arrow), the phase line asks where the start
+  // is now; the promise settles at Set, and the walker goes on. Fast mode (tests) goes on unanswered after a while.
+  function onStop(i) {
+    return new Promise(function (resolve) {
+      if (!st || !st.item) { resolve(); return; }
+      st.stopping = { i: i, resolve: resolve };
+      st.value = null; st.raw = 0;
+      st.D.set(null);
+      st.el.root.classList.add('is-stopping');
+      st.el.phase.textContent = cap('phaseStop');
+      [st.confirm, st.back, st.walk, st.here].forEach(function (b) { b.hidden = true; });
+      st.set.hidden = false;
+      readout();
+      controls();
+      st.kit.hintOn(st.S, cap('hintTouch'));
+      if (st.ctx && st.ctx.keys) st.stopKeys = st.ctx.keys.push({
+        ArrowLeft: function (e) { return stopLive() ? turnBy(e && e.shiftKey ? -1 : -5, 'keys', e) : undefined; },
+        ArrowRight: function (e) { return stopLive() ? turnBy(e && e.shiftKey ? 1 : 5, 'keys', e) : undefined; },
+        Enter: function () { if (!stopLive()) return undefined; if (st.value === null) st.el.readout.textContent = cap('setFirst'); else finishStop(); return undefined; },
+        repeat: ['ArrowLeft', 'ArrowRight'],
+      }, { through: true });
+      if (st.ctx && st.ctx.fast) st.stopTimer = window.setTimeout(function () { finishStop(true); }, STOP_FAST_MS);
+    });
+  }
+  function finishStop(force) {
+    var s = st && st.stopping;
+    if (!s || (!force && (!stopLive() || st.value === null))) return;
+    st.stopAnswers[s.i] = st.value === null ? null : st.value;
+    clearStop();
+    st.el.phase.textContent = cap('phaseStopDone');
+    s.resolve();
+  }
+  function clearStop() {
+    if (!st) return;
+    if (st.stopTimer) { window.clearTimeout(st.stopTimer); st.stopTimer = null; }
+    if (st.stopKeys) { st.stopKeys(); st.stopKeys = null; }
+    var was = !!st.stopping;
+    st.stopping = null;
+    if (!was) return;
+    st.value = null; st.raw = 0;
+    st.D.set(null);
+    st.kit.hintOff(st.S);
+    st.el.root.classList.remove('is-stopping');
+    st.set.hidden = true; st.set.disabled = true;
+    if (st.item) setActions(st.item);
+    controls();
+    st.el.readout.textContent = cap('readoutWatch');
+  }
+
   /* ---------- the answer: turning, walking back ---------- */
   function heading() { return st.item.heading + (st.value === null ? 0 : st.raw); }
   function placeWalker() {
@@ -276,7 +638,9 @@
     st.S.setPose(x, y, b);
   }
   function readout() {
+    if (st.item && st.item.task === 'steer') { setText(st.el.readout, ''); return; } // v1.3: no arrow to read
     var t = st.kit.sideText(cap, st.value === null ? 0 : st.value);
+    if (st.stopping) { setText(st.el.readout, st.value === null ? cap('readoutStopNone') : cap('readoutStop', { dir: t })); return; } // v1.3: the arrow, not the view
     // written only when the text changes: the walk loop calls this every frame, and the phase line is a
     // polite live region
     if (live() && isReturn(st.item) && !st.item.task) setText(st.el.phase, cap(st.dist >= 0.05 ? 'phaseWalk' : 'phaseReturnTurn'));
@@ -286,6 +650,7 @@
   }
   function controls() {
     if (!st || !st.item) return;
+    if (st.stopping) { st.F.disable(!stopLive()); st.D.live = stopLive(); st.set.disabled = !stopLive() || st.value === null; return; }
     var ret = isReturn(st.item), lock = !canTurn();
     st.F.disable(!live() || lock);
     st.D.live = live() && !lock;
@@ -304,6 +669,7 @@
     st.value = st.kit.norm360(Math.round(st.raw));
     var t = st.kit.sideText(cap, st.value);
     st.D.set(st.value, t);
+    if (st.stopping) { readout(); controls(); return; } // v1.3: at a stop the arrow alone turns (the view and the answer's input stay)
     st.mode = mode;
     st.input = st.kit.inputOf(e) || (mode === 'keys' ? 'key' : st.input);
     readout();
@@ -377,12 +743,15 @@
     return undefined;
   }
   function response() {
-    var item = st.item;
-    if (!isReturn(item)) return st.value;
+    var item = st.item, stops = Array.isArray(item.stops) ? st.stopAnswers.slice(0, item.stops.length) : null;
+    if (!isReturn(item)) return stops ? { angle: st.value, stops: stops } : st.value; // v1.3: the stops' answers ride along
     var a = item.task === 'distance' ? 0 : st.value === null ? 0 : st.value;
-    return { x: Math.round(st.dist * Math.sin(rad(a)) * 1000) / 1000, z: Math.round(st.dist * Math.cos(rad(a)) * 1000) / 1000 };
+    var out = { x: Math.round(st.dist * Math.sin(rad(a)) * 1000) / 1000, z: Math.round(st.dist * Math.cos(rad(a)) * 1000) / 1000 };
+    if (stops) out.stops = stops;
+    return out;
   }
   function confirm() {
+    if (st && st.item && st.item.task === 'steer') { confirmSteer(); return; } // v1.3: Here answers where you stopped
     if (!live() || !st.respond) return;
     if (isReturn(st.item) ? st.dist < HERE_MIN : st.value === null) return;
     setDir(0);
@@ -394,6 +763,7 @@
   }
   function stopInput() {
     if (!st) return;
+    clearStop();
     st.kit.hintOff(st.S);
     st.live = false;
     st.D.live = false;
@@ -407,6 +777,7 @@
 
   function collect(item, ctx, respond) {
     if (!st || st.item !== item) return;
+    if (item.task === 'steer') return collectSteer(item, ctx, respond); // v1.3
     st.respond = respond;
     st.live = true;
     // the phone turned or the screen class changed while answering (walking back included): void (R1 §7.4)
@@ -488,12 +859,13 @@
   // stand (≤ 600 ms); the circle shows the way back.
   function reveal(item, response, result) {
     if (!st || st.item !== item) return Promise.resolve();
+    if (item.task === 'steer') return revealSteer(item, response, result); // v1.3
     stopInput();
     stopWalkBack();
     st.done = true;
     var res = result || { correct: false }, ok = !!res.correct, el = st.el, d = res.detail || {}, lines = [], kit = st.kit;
     var fb = lib().feedback ? lib().feedback(item, res) : { dist: null, drift: null }; // v1.2 O40: the numbers behind the text
-    var ret = isReturn(item), dir = ret ? (isNum(d.dir) ? d.dir : null) : isNum(response) ? kit.norm360(response) : null;
+    var ret = isReturn(item), ang = angleOf(response), dir = ret ? (isNum(d.dir) ? d.dir : null) : ang !== null ? kit.norm360(ang) : null;
     // the bias line learns only from clean answers: not a voided trial (by the view, or a lost 3D view the
     // player voids), not an item whose solution the Watch demo just showed, not a practice item
     if (!st.voided && !st.demoed && !st.lostDuring && !st.practice) remember(lib().entry(item, response, res, Date.now() / 1000, displayCode()));
@@ -534,6 +906,11 @@
         }
         var dr = fb.drift;
         if (dr) lines.push(cap('drift', { ep: dr.ep, path: dr.walked, per: dr.cm >= 1 ? cap('perMetre', { cm: dr.cm }) : cap('perMetreUnder'), lim: dr.limCm }));
+      }
+      // v1.3: the stops, now that the answer is in (note N1 §4.1: no feedback until the end)
+      if (Array.isArray(item.stops) && item.stops.length) {
+        var ds = Array.isArray(d.stops) ? d.stops : [];
+        lines.push(cap('stopsHead') + ' ' + item.stops.map(function (k, j) { var q = ds[j]; return q ? cap('stopItem', { k: k + 1, err: Math.round(q.error) }) : cap('stopNone', { k: k + 1 }); }).join('; ') + '.');
       }
       lines.push(cap(ret ? 'legendReturn' : 'legend', { tol: item.tolerance }));
       var hint = errorHint(item, dir, ok);
@@ -579,6 +956,7 @@
 
   function showMe(item, response, ctx) {
     if (!st || st.item !== item) return Promise.resolve();
+    if (item.task === 'steer') return showMeSteer(item, response, ctx); // v1.3
     var kit = st.kit, S = st.S, steps;
     if (item.task === 'heading') {
       // v1.2 (W3-exfix, fresh-player test g3): one frame throughout, the answer's: the circle's top is the way
@@ -604,9 +982,10 @@
     } else if (item.task === 'distance') {
       steps = [{ ms: 2000, caption: cap('phaseRevealDistance'), enter: function () { S.render(); } }];
     } else {
-      var res = isReturn(item) ? lib() && PX.ex.get('reckon').score(item, response) : null, d = res && res.detail ? res.detail : {};
-      var yours = isReturn(item) ? (isNum(d.dir) ? { deg: d.dir, r: d.dist, ep: d.posErr } : null) : (isNum(response) ? { deg: kit.norm360(response), r: 0 } : null);
-      steps = st.M.steps(item, { yours: yours, tol: isReturn(item) ? null : item.tolerance });
+      var res = isReturn(item) ? lib() && PX.ex.get('reckon').score(item, response) : null, d = res && res.detail ? res.detail : {}, ang = angleOf(response);
+      var yours = isReturn(item) ? (isNum(d.dir) ? { deg: d.dir, r: d.dist, ep: d.posErr } : null) : (ang !== null ? { deg: kit.norm360(ang), r: 0 } : null);
+      // v1.3: the stops' arrows too (each believed way to the start where the walk halted)
+      steps = st.M.steps(item, { yours: yours, tol: isReturn(item) ? null : item.tolerance, stops: response && typeof response === 'object' && Array.isArray(response.stops) ? response.stops : null });
     }
     return kit.play(S, steps, ctx, { name: 'show-me' });
   }
@@ -616,7 +995,8 @@
     if (!st || st.item !== item) return Promise.resolve();
     st.demoed = true;
     // the demo walks as the item does (the gentle profile when it is on); its motion is reported at the end
-    var kit = st.kit, S = st.S, L = lib().homing, pl = planOf(st.mv || item), E = endOf(item), s = sideOf(item.keyDeg), S0 = item.path[0], last = 0, meter = kit.motionMeter(), lastK = 0;
+    if (item.task === 'steer') { st.playing = false; return Promise.resolve(); } // v1.3: the steering rung has no demo yet
+    var kit = st.kit, S = st.S, pose = poseFn(), pl = planOf(st.mv || item), E = endOf(item), s = sideOf(item.keyDeg), S0 = item.path[0], last = 0, meter = kit.motionMeter(), lastK = 0;
     function moved(k, moving) { meter.tick(moving && k > lastK); lastK = k; }
     st.playing = true;
     function at(p, flag) {
@@ -629,9 +1009,9 @@
     // 1–2.6 s ones), and the phase line says the demo is playing until it ends
     var M3 = kit.DEMO_MIN_MS || 3000;
     var watch = [
-      { ms: M3, caption: cap('demoStart'), enter: function () { st.D.set(null); last = 0; at(L.poseAt(pl, 0)); } },
-      { ms: Math.max(M3, Math.round(pl.total * 1000)), caption: cap('demoWalk'), enter: function () { last = 0; lastK = 0; meter.tick(false); at(L.poseAt(pl, 0)); },
-        update: function (k) { var t = k * pl.total, p = L.poseAt(pl, t); moved(k, p.kind !== 'stand'); S.tick(Math.max(0, t - last)); last = t; at(p); } },
+      { ms: M3, caption: cap('demoStart'), enter: function () { st.D.set(null); last = 0; at(pose(pl, 0)); } },
+      { ms: Math.max(M3, Math.round(pl.total * 1000)), caption: cap('demoWalk'), enter: function () { last = 0; lastK = 0; meter.tick(false); at(pose(pl, 0)); },
+        update: function (k) { var t = k * pl.total, p = pose(pl, t); moved(k, p.kind !== 'stand'); S.tick(Math.max(0, t - last)); last = t; at(p); } },
       { ms: M3, caption: cap('demoEnd'), enter: function () { at(E); } },
     ];
     var answer = item.task ? [] : [
@@ -664,6 +1044,7 @@
     if (!st) return;
     stopInput();
     stopWalkBack();
+    stopSteer();
     if (st.W) st.W.stop();
     if (st.offLost) st.offLost();
     window.removeEventListener('keyup', st.onKeyUp);
@@ -698,7 +1079,10 @@
         value: st.value, dist: Math.round(st.dist * 1000) / 1000, speed: st.v, dir: st.dir, latch: st.latch, flag: !!(st.S.flag && st.S.flag.visible), ring: !!(st.S.ring && st.S.ring.visible),
         map: st.M.shown(), frames: st.frames, input: st.input, mode: st.mode, fade: [st.S.fadeU.value.x, st.S.fadeU.value.y],
         ground: st.S.spec ? st.S.spec.kind : null, dots: st.S.dots ? st.S.dots.count : 0, hist: hist().length,
-        gentle: st.gentle, fix: !st.S.fix.hidden, motionMs: st.motionMs, walkSpeed: st.mv ? st.mv.walkSpeed : null, fit: st.mv && st.mv.gentle ? st.mv.fit : null } : null;
+        gentle: st.gentle, fix: !st.S.fix.hidden, motionMs: st.motionMs, walkSpeed: st.mv ? st.mv.walkSpeed : null, fit: st.mv && st.mv.gentle ? st.mv.fit : null,
+        // v1.3: the stop in progress (its index), the stops' answers so far, the steering state
+        stopping: st.stopping ? st.stopping.i : null, stops: st.stopAnswers ? st.stopAnswers.slice() : [],
+        steer: st.steer ? { x: Math.round(st.steer.x * 1000) / 1000, y: Math.round(st.steer.y * 1000) / 1000, h: Math.round(st.steer.h * 100) / 100, v: st.steer.v, w: st.steer.w, walked: st.steer.walked } : null } : null;
     },
     trialInfo: function () { return st ? { input: st.input, mode: st.mode, void: st.voided, frames: st.frames, gentle: !!st.gentle } : null; },
     answerMeta: answerMeta,

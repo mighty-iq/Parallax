@@ -200,3 +200,6 @@
     .ex-fp .ex-fp-dialbox { width: min(100%, 7.5rem, 28vh); }
   }
 }
+
+/* v1.3 (Reckon version 4): a curved leg in the map is a path (an arc), which would fill without this */
+.ex-fp path.ex-fp-leg { fill: none; }

@@ -21,6 +21,11 @@ inlined harness page with Homing's gen/learn/view.js and both stylesheets (writt
 9. the real player by touch: the reveal comes and stays, no click reaches Next
 10. v1.2 (`python3 tests/e2e/harness_reckon.py v12` runs only this): gentle motion (O36), the feedback words
    (O40), the Try tips (O39) and the motion the player hears of
+11. v1.3 part 2 (`python3 tests/e2e/harness_reckon.py v13` runs only this; note N1 §4.1–4.3): stops (the walk
+   halts, the arrow alone turns, Set goes on, the answers ride with the final one and show only after it, in the
+   notes and on the map; fast mode goes on unanswered), curved legs (the view turns while walking, the map draws
+   arcs), the steering rung by keyboard and by touch on the pad (the flag shows and goes, Here, the rings, the map),
+   and the stop and steering screens at 360 × 640 and 640 × 360
 Screenshots: tests/e2e/out/reckon/reckon_<case>.png """
 import json
 import math
@@ -315,6 +320,8 @@ def app_item(page, params, until, ex='reckon'):
     intro or offer card may come first, as in fit.py)."""
     if ex == 'reckon' and 'legs' not in params:
         params = dict(params, legs=0)  # v1.2, version 2: the player's Free play asks for every dim
+    if ex == 'reckon' and 'rung' not in params:
+        params = dict(params, rung=0)  # v1.3, version 4: and the rung
     cfg = {'mode': 'free', 'exId': ex, 'run': '1', 'trials': 2, 'params': params}
     page.evaluate(f'void PX.core.router.go("play", {json.dumps(cfg)}, {{ force: true }})')
     for _ in range(900):
@@ -1049,6 +1056,196 @@ def exfix(b, cons):
     ctx.close()
 
 
+def v13(b, cons):
+    """v1.3 part 2 (version 4): stops, curved legs, the steering rung."""
+    # --- stops by keyboard (desktop): the walk halts twice, the arrow turns but the view does not, Set goes on
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(url('v13_stops', seed=7, p='route:6,flow:0,speed:0,tolerance:0,legs:0,rung:2', v='point'))
+    seen, answers, halted, still = [], [], True, True
+    for _ in range(1200):
+        s = st(page)
+        if s and s.get('stopping') is not None and s['stopping'] not in seen:
+            i = s['stopping']
+            seen.append(i)
+            p0 = page.evaluate("() => PX.ex.view('reckon').pose()")
+            page.wait_for_timeout(500)
+            p1 = page.evaluate("() => PX.ex.view('reckon').pose()")
+            halted = halted and abs(p1['x'] - p0['x']) < 1e-6 and abs(p1['y'] - p0['y']) < 1e-6
+            set_btn = page.locator('.ex-reckon-set')
+            C.ok(set_btn.is_visible() and set_btn.is_disabled(), f'stop {i}: Set shows, and waits for the arrow')
+            if i == 0:
+                shot(page, 'v13_stop_desktop')
+            for _ in range(4 + 3 * i):
+                page.keyboard.press('ArrowRight')
+            p2 = page.evaluate("() => PX.ex.view('reckon').pose()")
+            still = still and abs(p2['h'] - p1['h']) < 1e-6
+            answers.append(st(page)['value'])
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(120)
+        if page.evaluate('__harness.state') == 'respond':
+            break
+        page.wait_for_timeout(50)
+    it = page.evaluate('() => ({ stops: __harness.item.stops, keys: __harness.item.stopKeys, key: __harness.item.keyDeg })')
+    C.ok(seen == [0, 1] and halted, f'the walk halts at each of its two stops and stays there until Set ({seen})')
+    C.ok(still and answers == [20, 35], f'at a stop the arrow turns (← →: {answers}) and the view does not (the dial only)')
+    C.ok(st(page)['stops'] == answers, f'the stops\' answers are kept for the final answer ({st(page)["stops"]})')
+    turn_to(page, it['key'])
+    page.keyboard.press('Enter')
+    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+    page.wait_for_timeout(700)
+    last = page.evaluate('() => ({ resp: __harness.last.response, stops: __harness.last.result.detail.stops, ok: __harness.last.result.correct })')
+    notes = page.locator('.ex-fp-notes').inner_text()
+    C.ok(last['ok'] and isinstance(last['resp'], dict) and last['resp'].get('stops') == answers and len(last['stops']) == 2 and all(x is not None for x in last['stops']),
+         f'the answer carries the stops; the item is scored on its final answer alone ({last})')
+    C.ok('At the stops: after leg 2' in notes and 'after leg 3' in notes, f'the notes give each stop\'s error only after the answer ({notes[:160]!r})')
+    shot(page, 'v13_stops_reveal')
+    page.evaluate('PX.debug.fast(true)')
+    page.evaluate('__harness.showMe()')
+    page.wait_for_function('() => __harness.played.finished >= 1', timeout=20000)
+    page.evaluate('PX.debug.fast(false)')
+    # the map's stop steps: replay them slowly enough to see one (not awaited: evaluate would wait for its end)
+    page.evaluate('() => { __harness.showMe(); return 0; }')
+    found = False
+    for _ in range(200):
+        if page.locator('.ex-fp-map circle.ex-fp-stop').count() and 'stop after leg' in page.locator('.ex-fp-sub').inner_text():
+            found = True
+            shot(page, 'v13_stops_map')
+            break
+        page.wait_for_timeout(100)
+    C.ok(found, 'show me walks to each stop and draws the way to the start and the arrow set there')
+    ctx.close()
+
+    # --- stops in fast mode (tests, bots): a stop goes on unanswered, so a scripted run never hangs
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(url('v13_stops_fast', seed=8, p='route:3,flow:0,speed:0,tolerance:0,legs:0,rung:1', v='return', fast=True))
+    page.wait_for_function(READY, timeout=60000)
+    C.ok(st(page)['stops'] == [None], f'fast mode: the stop went on unanswered ({st(page)["stops"]})')
+    ctx.close()
+
+    # --- curved legs: the view turns while it walks; the map draws arcs
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(url('v13_curved', seed=12, p='route:6,flow:0,speed:0,tolerance:1,legs:0,rung:3', v='point'))
+    page.wait_for_function("() => window.__harness && __harness.item", timeout=30000)
+    c = page.evaluate("() => ({ curved: !!__harness.item.curved, arcs: PX.ex.view('reckon').timeline(__harness.item).segs.filter((s) => s.kind === 'walk' && s.arc).length })")
+    hs = []
+    for _ in range(400):
+        if page.evaluate('__harness.state') == 'respond':
+            break
+        hs.append(page.evaluate("() => { const p = PX.ex.view('reckon').pose(); return p ? p.h : null; }"))
+        page.wait_for_timeout(60)
+    turning = sum(1 for a, b2 in zip(hs, hs[1:]) if a is not None and b2 is not None and 0.05 < abs(norm180(b2 - a)) < 6)
+    C.ok(c['curved'] and c['arcs'] == 3 and turning >= 10, f'a curved route walks three arcs and the view turns as it walks ({c}; {turning} frames turning)')
+    drawn_ok(page, 'curved')
+    shot(page, 'v13_curved_answer')
+    page.evaluate('__harness.answer(false)')
+    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+    page.evaluate('PX.debug.fast(true)')
+    page.evaluate('__harness.showMe()')
+    page.wait_for_function('() => __harness.played.finished >= 1', timeout=20000)
+    arcs = page.evaluate("() => [...document.querySelectorAll('.ex-fp-map path.ex-fp-leg')].filter((p) => /A/.test(p.getAttribute('d') || '')).length")
+    C.ok(arcs == 3, f'show me draws the curved legs as arcs ({arcs})')
+    shot(page, 'v13_curved_map')
+    ctx.close()
+
+    # --- steering by keyboard (desktop): the flag shows, goes; ← → turn, ↑ walks; Here; rings; the map
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(url('v13_steer_keys', seed=3, p='route:0,flow:0,speed:0,tolerance:0,legs:0,rung:0', v='point', fast=True))
+    page.wait_for_function(READY, timeout=90000)
+    page.evaluate('PX.debug.fast(false)')
+    page.evaluate("() => { __harness.next({ task: 'steer', tolerance: 0, route: 0, flow: 0, speed: 0, legs: 0, rung: 0 }, 21); return 0; }")  # not awaited
+    page.wait_for_timeout(300)
+    flag = st(page)['flag']
+    shot(page, 'v13_steer_look')
+    page.wait_for_function(READY, timeout=10000)
+    tg = page.evaluate('() => __harness.item.target')
+    C.ok(flag and not st(page)['flag'] and page.locator('.ex-reckon-pad').is_visible() and page.locator('.ex-reckon-here').is_disabled(),
+         f'steering: the flag shows, then goes; the pad shows and Here waits for a walk ({tg})')
+    k = 'ArrowRight' if tg['b'] > 0 else 'ArrowLeft'
+    h0 = st(page)['steer']['h']
+    page.keyboard.down(k)
+    page.wait_for_timeout(int(1000 * abs(tg['b']) / 60) + 150)
+    page.keyboard.up(k)
+    page.wait_for_timeout(700)
+    page.keyboard.down('ArrowUp')
+    page.wait_for_timeout(int(1000 * tg['d'] / 2) + 200)
+    page.keyboard.up('ArrowUp')
+    page.wait_for_timeout(1200)
+    s1 = st(page)['steer']
+    C.ok(s1['walked'] > 0.5 * tg['d'] and abs(norm180(s1['h'] - h0)) > 0.3 * abs(tg['b']) and s1['v'] < 0.05, f'← → turn and ↑ walks under the lag, which slows you to a stop after the key ({s1})')
+    page.keyboard.press('Enter')
+    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+    page.wait_for_timeout(800)
+    r = page.evaluate('() => ({ resp: __harness.last.response, d: __harness.last.result.detail, rings: document.querySelector(".ex-fp-notes") && document.querySelector(".ex-fp-notes").textContent })')
+    C.ok(isinstance(r['resp'], dict) and len(r['resp'].get('path') or []) >= 3 and 'radial' in r['d'] and 'The flag was' in (r['rings'] or '') and st(page)['flag'],
+         f'Here answers where you stopped (with your path); the flag comes back with the miss in words ({r["d"]})')
+    shot(page, 'v13_steer_reveal')
+    page.evaluate('PX.debug.fast(true)')
+    page.evaluate('__harness.showMe()')
+    page.wait_for_function('() => __harness.played.finished >= 1', timeout=20000)
+    C.ok(page.locator('svg.ex-reckon-steermap polyline').count() == 1 and page.locator('svg.ex-reckon-steermap .ex-reckon-steerlim').count() == 1, 'show me draws your path, the flag and its limit from above')
+    shot(page, 'v13_steer_map')
+    ctx.close()
+
+    # --- steering by touch on the pad (phone)
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, **PHONE)
+    page = ctx.new_page()
+    cons.append(Console(page))
+    tt = Touch(ctx, page)
+    page.goto(url('v13_steer_touch', seed=3, p='route:0,flow:0,speed:0,tolerance:0,legs:0,rung:0', v='point', fast=True))
+    page.wait_for_function(READY, timeout=90000)
+    page.evaluate("() => __harness.next({ task: 'steer', tolerance: 1, route: 0, flow: 0, speed: 0, legs: 0, rung: 0 }, 22)")
+    page.wait_for_function(READY, timeout=10000)
+    page.locator('.ex-reckon-pad').scroll_into_view_if_needed()
+    bx = page.locator('.ex-reckon-pad').bounding_box()
+    cx, cy = bx['x'] + bx['width'] / 2, bx['y'] + bx['height'] / 2
+    tt.ev('touchStart', cx, cy)
+    for i in range(1, 11):
+        page.wait_for_timeout(16)
+        tt.ev('touchMove', cx + 4 * i, cy - 7 * i)
+    page.wait_for_timeout(1500)
+    s2 = st(page)['steer']
+    tt.ev('touchEnd')
+    page.wait_for_timeout(2000)  # the 0.3 s lag: from 1.5 m/s under 0.01 m/s in about 1.7 s
+    s3 = st(page)['steer']
+    C.ok(s2['walked'] > 0.5 and s2['v'] > 0.3 and s2['w'] > 0 and s3['v'] < 0.05, f'the pad: up walks, right turns right, letting go slows you to a stop ({s2["v"]:.2f} m/s, {s2["w"]:.1f}°/s; then {s3["v"]:.3f})')
+    shot(page, 'v13_steer_phone')
+    tt.tap('.ex-reckon-here')
+    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+    C.ok(isinstance(page.evaluate('__harness.last.response'), dict), 'Here, tapped, answers the steering item')
+    ctx.close()
+
+    # --- the stop and steering screens fit upright and sideways phones
+    for (w, h) in ((360, 640), (640, 360)):
+        ctx = b.new_context(viewport={'width': w, 'height': h}, **PHONE)
+        page = ctx.new_page()
+        cons.append(Console(page))
+        page.goto(url(f'v13_fit_{w}', seed=7, p='route:6,flow:0,speed:0,tolerance:0,legs:0,rung:2', v='return'))
+        for _ in range(600):
+            if (st(page) or {}).get('stopping') is not None:
+                break
+            page.wait_for_timeout(50)
+        fits(page, f'stop {w}x{h}', f'{w}x{h}')
+        shot(page, f'v13_stop_{w}x{h}')
+        page.keyboard.press('ArrowRight')
+        page.keyboard.press('Enter')
+        page.evaluate("() => __harness.next({ task: 'steer', tolerance: 0 }, 23)")
+        page.wait_for_function(READY, timeout=60000)
+        pad = page.locator('.ex-reckon-pad').bounding_box()
+        here = page.locator('.ex-reckon-here').bounding_box()
+        C.ok(pad and here and pad['y'] >= 0 and here['y'] + here['height'] <= h + 0.5 and pad['width'] >= 88 and here['height'] >= 44,
+             f'steering at {w}x{h}: the pad and Here fit the screen (pad {pad and round(pad["width"])} px, Here ends {here and round(here["y"] + here["height"])})')
+        shot(page, f'v13_steer_{w}x{h}')
+        ctx.close()
+
+
 def main():
     cons = []
     only = set(sys.argv[1:])
@@ -1065,6 +1262,8 @@ def main():
                 v12_shots(b, cons)
             if 'exfix' in only:
                 exfix(b, cons)
+            if 'v13' in only:
+                v13(b, cons)
             b.close()
             errors = [e for c in cons for e in c.errors()]
             C.ok(not errors, f'no console errors ({errors[:5]})')
@@ -1081,6 +1280,7 @@ def main():
         v12(b, cons)
         v12_shots(b, cons)
         exfix(b, cons)
+        v13(b, cons)
         b.close()
     errors = [e for c in cons for e in c.errors()]
     C.ok(not errors, f'no console errors ({errors[:5]})')

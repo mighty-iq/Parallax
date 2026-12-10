@@ -983,7 +983,9 @@
   var HIST_N = 40;
   function entry(item, response, result, tSec, display) {
     if (!item || item.task || item.fallback || !result || !result.detail || result.detail.invalid) return null;
-    var ret = item.answer === 'position', dir = ret ? result.detail.dir : norm360(response);
+    // v1.3: an item with stops answers { angle, stops } (point)
+    var ang = isNum(response) ? response : response && typeof response === 'object' && isNum(response.angle) ? response.angle : null;
+    var ret = item.answer === 'position', dir = ret ? result.detail.dir : ang === null ? null : norm360(ang);
     var e = [Math.round(tSec || 0), ret ? 1 : 0, item.keyDeg, dir === null || dir === undefined ? null : rnd(dir, 10), rnd(item.distance, 100),
       ret ? rnd(result.detail.dist, 100) : -1, rnd(item.pathLength, 10), result.correct ? 1 : 0];
     if (display === 0 || display === 1) e.push(display);
@@ -1010,6 +1012,74 @@
       n: list.length, turnN: over.length, turn: over.length >= 5 ? rnd(median(over), 1) : null,
       ratioN: ratios.length, ratio: ratios.length >= 3 ? rnd(median(ratios), 100) : null, swaps: swaps, sides: sides,
     };
+  }
+
+  /* ------------------------------------------------------------ v1.3: the drift trend over weeks (note N1 §4.4) */
+  // The record field 'reckonLog' (js/ex/reckon/view.js) keeps the last LOG_N entries in entry()'s form, for Progress.
+  // driftTrend(rows, opts) → { ret, point, band, min } for one display class (opts.display: 0 phone, 1 wide; entries
+  // without a class count for both), opts.weekOf(tSec) → a sortable week key (default: the local Monday, 'YYYY-MM-DD'):
+  //   ret    walks back whose route lies within DRIFT_BAND m: the end error per metre of the route, in cm per m (100 ×
+  //          the distance from the stop to the start ÷ the route's length: the reporting part of the error does not
+  //          grow with the route, so one band of lengths keeps the weeks comparable as the engine lengthens routes)
+  //   point  pointing routes: the absolute angle error (°)
+  // Each is { bins: [{ from, to, n, med, q1, q3 }], pending (the routes of a trailing week still under DRIFT_MIN),
+  // change }: routes are binned by week, a week of fewer than DRIFT_MIN routes merging into the next (a bin may span
+  // weeks: from … to); change is 'lower' or 'higher' only when the latest bin's middle half (q1 … q3) and the first's
+  // do not overlap, else null (the wording says nothing about change then). Quartiles interpolate linearly.
+  var DRIFT_BAND = [15, 28], DRIFT_MIN = 15, LOG_N = 600;
+  function quantile(sorted, q) {
+    var pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  }
+  function weekKeyOf(tSec) {
+    var U = PX.util, day = U.dayKey(tSec * 1000), n = U.dayNum(day);
+    return U.addDays(day, -((n + 3) % 7)); // 1970-01-01 was a Thursday
+  }
+  function trendBins(list) {
+    list.sort(function (a, b) { return a.wk < b.wk ? -1 : a.wk > b.wk ? 1 : a.t - b.t; });
+    var out = [], cur = null;
+    list.forEach(function (x, i) {
+      if (!cur) cur = { from: x.wk, to: x.wk, vals: [] };
+      cur.to = x.wk;
+      cur.vals.push(x.v);
+      var next = list[i + 1];
+      if (cur.vals.length >= DRIFT_MIN && (!next || next.wk !== x.wk)) { out.push(cur); cur = null; } // a bin closes at a week's end
+    });
+    var bins = out.map(function (b) {
+      var v = b.vals.slice().sort(function (x, y) { return x - y; });
+      return { from: b.from, to: b.to, n: v.length, med: rnd(quantile(v, 0.5), 10), q1: rnd(quantile(v, 0.25), 10), q3: rnd(quantile(v, 0.75), 10) };
+    });
+    var first = bins[0], last = bins[bins.length - 1];
+    var change = bins.length >= 2 ? (last.q3 < first.q1 ? 'lower' : last.q1 > first.q3 ? 'higher' : null) : null;
+    return { bins: bins, pending: cur ? cur.vals.length : 0, change: change };
+  }
+  function driftTrend(rows, opts) {
+    var o = opts || {}, disp = o.display, weekOf = typeof o.weekOf === 'function' ? o.weekOf : weekKeyOf, ret = [], pt = [];
+    (Array.isArray(rows) ? rows : []).forEach(function (e) {
+      if (!Array.isArray(e) || e.length < 8 || !isNum(e[0]) || !isNum(e[2]) || !isNum(e[3])) return;
+      if ((disp === 0 || disp === 1) && e.length >= 9 && e[8] !== disp) return;
+      var wk = weekOf(e[0]);
+      if (e[1] === 1) {
+        var d = e[4], r = e[5], L = e[6];
+        if (!(isNum(d) && d > 0 && isNum(r) && r >= 0 && isNum(L) && L >= DRIFT_BAND[0] - 1e-9 && L <= DRIFT_BAND[1] + 1e-9)) return;
+        var c = Math.cos((e[3] - e[2]) * Math.PI / 180), pe = Math.sqrt(Math.max(0, d * d + r * r - 2 * d * r * c));
+        ret.push({ wk: wk, t: e[0], v: 100 * pe / L });
+      } else pt.push({ wk: wk, t: e[0], v: adiff(e[3], e[2]) });
+    });
+    return { ret: trendBins(ret), point: trendBins(pt), band: DRIFT_BAND.slice(), min: DRIFT_MIN };
+  }
+  // The log's two-tab merge and repair: entries of either side once each (by value), in time order, the last LOG_N.
+  function logRows(a, b) {
+    var seen = {}, out = [];
+    [].concat(Array.isArray(a) ? a : [], Array.isArray(b) ? b : []).forEach(function (e) {
+      if (!Array.isArray(e) || (e.length !== 8 && e.length !== 9) || !e.every(function (v) { return v === null || isNum(v); })) return;
+      var k = e.join(',');
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(e.slice());
+    });
+    out.sort(function (x, y) { return x[0] - y[0]; });
+    return out.length > LOG_N ? out.slice(out.length - LOG_N) : out;
   }
 
   /* ------------------------------------------------------------ the numbers behind the feedback (v1.2 O40) */
@@ -1107,6 +1177,8 @@
       stopsOf: stopsOf, curvedOf: curvedOf, nArcOf: nArcOf, routeOf: routeOf, legDist: legDist, radiusOf: radiusOf, chordOf: chordOf, arcMin: arcMin,
       searchCurved: searchCurved, stopAt: stopAt, steerItem: steerItem, checkSteer: checkSteer, ignores: ignores,
       plan: planOf, poseAt: poseAt, motionSeconds: motionSeconds, checkMotion: checkMotion,
+      // v1.3: the drift trend on Progress (note N1 §4.4) and its log
+      DRIFT_BAND: DRIFT_BAND, DRIFT_MIN: DRIFT_MIN, LOG_N: LOG_N, driftTrend: driftTrend, trendBins: trendBins, quantile: quantile, weekKeyOf: weekKeyOf, logRows: logRows,
     },
   });
 })(window.PX);

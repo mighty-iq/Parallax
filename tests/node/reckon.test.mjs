@@ -683,6 +683,63 @@ export async function run(t) {
     t.ok(rows.every((r) => r.cv <= r.ch + 0.10), 'a fixed stop stays within chance + 10 at every steering level (cross-validated)');
   }
 
+  t.section('reckon: the drift trend over weeks (v1.3; note N1 §4.4)');
+  {
+    // A simulated log in entry()'s form [tSec, return?, key, answer direction, d, walked, route length, right, display]:
+    // eight weeks; walks back of week w end on average (12 − w) cm per metre of route off (a spread round it), pointing
+    // routes (26 − 2w)° off; week 3 has 6 walks back (they join week 4's), the last week 9 (left pending); a fifth of the
+    // walks back lie outside the 15–28 m band, and some routes come from the other screen class: both left out.
+    const r0 = PX.rng(PX.rng.hash('drift-sim')), WEEK = 7 * 86400, rows = [], keep = { ret: {}, point: {} };
+    const wk = (t) => 'w' + String(Math.floor(t / WEEK)).padStart(3, '0');
+    for (let w = 0; w < 8; w++) {
+      const nRet = w === 3 ? 6 : w === 7 ? 9 : 18 + (w % 3) * 4, nPt = w === 7 ? 4 : 16 + (w % 2) * 5;
+      for (let i = 0; i < nRet + Math.round(nRet / 4); i++) {
+        const t = w * WEEK + 3600 + i * 600, inBand = i < nRet, L = inBand ? r0.float(15, 28) : (i % 2 ? r0.float(8, 14.5) : r0.float(28.5, 34));
+        const drift = Math.max(0.5, 12 - w + r0.float(-4, 4)), d = r0.float(5, 18), key = r0.float(20, 340), r = d + drift * L / 100;
+        rows.push([t, 1, Math.round(key * 100) / 100, Math.round(key * 100) / 100, Math.round(d * 100) / 100, Math.round(r * 100) / 100, Math.round(L * 10) / 10, 1, 1]);
+        if (inBand) (keep.ret[wk(t)] = keep.ret[wk(t)] || []).push(100 * Math.abs(Math.round(r * 100) / 100 - Math.round(d * 100) / 100) / (Math.round(L * 10) / 10));
+      }
+      for (let i = 0; i < nPt; i++) {
+        const t = w * WEEK + 7200 + i * 600, err = Math.max(0, 26 - 2 * w + r0.float(-8, 8)) * (i % 2 ? 1 : -1), key = r0.float(20, 340);
+        rows.push([t, 0, Math.round(key * 100) / 100, Math.round(norm360(key + err) * 10) / 10, 9, -1, 20, 0, 1]);
+        (keep.point[wk(t)] = keep.point[wk(t)] || []).push(adiff(Math.round(norm360(key + err) * 10) / 10, Math.round(key * 100) / 100));
+      }
+      rows.push([w * WEEK + 9000, 1, 90, 90, 10, 14, 20, 0, 0], [w * WEEK + 9100, 0, 90, 150, 10, -1, 20, 0, 0]); // the other screen class
+    }
+    // independent: bins by week, a thin week joining the next, type-7 quartiles
+    const q = (a, p) => { const v = a.slice().sort((x, y) => x - y), pos = (v.length - 1) * p, lo = Math.floor(pos), hi = Math.ceil(pos); return v[lo] + (v[hi] - v[lo]) * (pos - lo); };
+    const expect = (byWeek) => {
+      const out = []; let cur = null;
+      Object.keys(byWeek).sort().forEach((k) => { cur = cur || { from: k, vals: [] }; cur.to = k; cur.vals.push(...byWeek[k]); if (cur.vals.length >= 15) { out.push(cur); cur = null; } });
+      return { bins: out.map((b) => ({ from: b.from, to: b.to, n: b.vals.length, med: Math.round(10 * q(b.vals, 0.5)) / 10, q1: Math.round(10 * q(b.vals, 0.25)) / 10, q3: Math.round(10 * q(b.vals, 0.75)) / 10 })), pending: cur ? cur.vals.length : 0 };
+    };
+    const tr = L.driftTrend(rows.slice().reverse(), { display: 1, weekOf: wk }), eR = expect(keep.ret), eP = expect(keep.point);
+    t.eq([L.DRIFT_BAND, L.DRIFT_MIN, L.LOG_N], [[15, 28], 15, 600], 'walks back of 15–28 m; weeks of 15 routes or more; a log of the last 600 routes');
+    t.ok(deepDiff(tr.ret.bins, eR.bins) === null && tr.ret.pending === eR.pending, `walks back: weekly medians and quartiles of the drift per metre match an independent count (${tr.ret.bins.map((b) => `${b.from}${b.to !== b.from ? '–' + b.to : ''} n ${b.n} ${b.med} (${b.q1}–${b.q3})`).join('; ')}; pending ${tr.ret.pending})`);
+    t.ok(tr.ret.bins.some((b) => b.from === 'w003' && b.to === 'w004') && tr.ret.pending === 9, 'a thin week joins the next; the last week, still thin, is left pending');
+    t.ok(deepDiff(tr.point.bins, eP.bins) === null && tr.point.pending === eP.pending, `pointing: weekly medians and quartiles of the angle error match (${tr.point.bins.map((b) => `${b.from} ${b.med}°`).join(', ')})`);
+    t.ok(tr.ret.change === 'lower' && tr.point.change === 'lower', 'the ranges separate (the last middle half lies below the first): change "lower"');
+    const flat = rows.map((e) => (e[1] === 1 ? e.slice(0, 5).concat([e[4] + (e[5] - e[4]) * (e[0] % 2 ? 1 : 0.4)], e.slice(6)) : e));
+    const trF = L.driftTrend(rows.filter((e) => e[0] < 3 * WEEK).concat(rows.filter((e) => e[0] < 3 * WEEK).map((e) => [e[0] + 3 * WEEK].concat(e.slice(1)))), { display: 1, weekOf: wk });
+    t.ok(trF.ret.change === null && trF.point.change === null, 'the same spread three weeks later: the middle halves overlap and nothing is said about change');
+    t.ok(flat.length === rows.length && L.driftTrend(rows, { display: 0, weekOf: wk }).ret.bins.length === 0 && L.driftTrend(rows, { display: 0, weekOf: wk }).ret.pending === 8, 'another screen class has its own trend (8 routes there: pending)');
+    const old = rows.slice(0, 40).map((e) => e.slice(0, 8)); // entries without a class (1.1 and early 1.2) count for both
+    t.ok(L.driftTrend(old, { display: 0, weekOf: wk }).ret.pending + L.driftTrend(old, { display: 0, weekOf: wk }).ret.bins.reduce((s2, b) => s2 + b.n, 0) > 0, 'entries without a screen class count for both classes');
+    // the default week: the local Monday of the answer's day
+    const mon = L.weekKeyOf(Date.UTC(2026, 11, 10, 12) / 1000), dn = Math.round(Date.UTC(+mon.slice(0, 4), +mon.slice(5, 7) - 1, +mon.slice(8)) / 86400000);
+    t.ok(/^\d{4}-\d{2}-\d{2}$/.test(mon) && (dn + 3) % 7 === 0 && mon <= '2026-12-10' && mon >= '2026-12-04', `weeks start on the local Monday (${mon} for 10 Dec 2026)`);
+    // the log: both tabs' routes once each, in time order, the last 600; malformed entries dropped
+    const A = rows.slice(0, 300), B = rows.slice(200, 500).concat([[1, 2, 3], 'x', [5, 1, 'a', 3, 4, 5, 6, 1]]), m = L.logRows(A, B);
+    t.ok(rows.length > 300 && m.length === Math.min(500, rows.length) && m.every((e, i) => !i || e[0] >= m[i - 1][0]), `two logs merge: each route once, in time order (${m.length} of ${rows.length})`);
+    const big = L.logRows(rows.concat(rows.map((e) => [e[0] + 100 * WEEK].concat(e.slice(1)))));
+    t.ok(big.length === 600 && big[599][0] === Math.max(...rows.map((e) => e[0])) + 100 * WEEK, 'the log keeps the last 600 routes');
+    const vsrc = readFileSync(new URL('../../js/ex/reckon/view.js', import.meta.url), 'utf8'), psrc = readFileSync(new URL('../../js/ui/progress.js', import.meta.url), 'utf8');
+    t.ok(/field\('reckonLog'/.test(vsrc) && /exportRule\('reckonLog', \{ pooled: false \}\)/.test(vsrc) && /merge\.register\('reckonLog'/.test(vsrc) && /log\(\);[^\n]*\n\s*g\.push/.test(vsrc),
+      'the view keeps the log in the record field reckonLog (backups keep it, the pooled export leaves it out, two tabs merge it) beside the last 40 routes');
+    t.ok(/function reckonSection\(rec\)/.test(psrc) && /L\.driftTrend\(rows, \{ display: c \}\)/.test(psrc) && !/improv|better|worse/i.test(psrc.slice(psrc.indexOf('function driftChart'), psrc.indexOf('function reckonSection'))),
+      'Progress draws the trend per screen class and words a change only as lower or higher with separated ranges (never "improved")');
+  }
+
   t.section('reckon: tutorial items (heading, distance)');
   let tOk = true, tFirst = null;
   const taskItems = [];

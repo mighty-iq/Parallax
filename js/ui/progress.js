@@ -511,6 +511,66 @@
     return p.el;
   }
 
+  /* ---------- v1.3: Reckon's drift over the weeks (docs/research/v1.2/N1-reckon.md §4.4; gen's lib.driftTrend) ---------- */
+  // Walks back of 15–28 m: the end error per metre of route; pointing routes: the angle error. Weekly medians with their
+  // middle half, a week of fewer than 15 routes joining the next, per screen class; worded as a tendency with a range,
+  // and a change is named only when the latest middle half and the first no longer overlap.
+  function driftChart(tr, unit, label) {
+    var W = 320, H = 120, L = 34, R = 312, T = 10, B = 92, svg = PX.core.svg, root = svg.svg(W, H, { class: 'px-curve-svg' }), bins = tr.bins;
+    var top = Math.max(1, Math.max.apply(null, bins.map(function (b) { return b.q3; })) * 1.15), step = top > 40 ? 20 : top > 20 ? 10 : top > 8 ? 4 : 2;
+    function x(i) { return bins.length === 1 ? (L + R) / 2 : L + 10 + i / (bins.length - 1) * (R - L - 20); }
+    function y(v) { return B - U.clamp(v / top, 0, 1) * (B - T); }
+    for (var g = 0; g <= top + 1e-9; g += step) {
+      root.appendChild(svg.el('line', { class: 'px-curve-grid', x1: L, x2: R, y1: y(g), y2: y(g) }));
+      root.appendChild(svg.text(L - 6, y(g), String(g), { class: 'px-curve-lab', 'text-anchor': 'end' }));
+    }
+    bins.forEach(function (b, i) {
+      root.appendChild(svg.el('line', { class: 'px-curve-bandline', x1: x(i), x2: x(i), y1: y(b.q3), y2: y(b.q1) }));
+      root.appendChild(svg.el('rect', { class: 'px-curve-pt', x: x(i) - 3, y: y(b.med) - 3, width: 6, height: 6 }));
+    });
+    root.appendChild(svg.text(x(0), H - 12, U.fmtDate(bins[0].from, 'short'), { class: 'px-curve-lab', 'text-anchor': bins.length === 1 ? 'middle' : 'start' }));
+    if (bins.length > 1) root.appendChild(svg.text(x(bins.length - 1), H - 12, U.fmtDate(bins[bins.length - 1].from, 'short'), { class: 'px-curve-lab', 'text-anchor': 'end' }));
+    var last = bins[bins.length - 1];
+    root.removeAttribute('aria-hidden');
+    root.setAttribute('role', 'img');
+    root.setAttribute('aria-label', label + ': ' + bins.length + (bins.length === 1 ? ' week' : ' weeks') + '; latest, from the week of ' + U.fmtDate(last.from, 'long') + ', median ' + last.med + ' ' + unit + ', middle half ' + last.q1 + ' to ' + last.q3 + '.');
+    return root;
+  }
+  function driftText(tr, unit, what) {
+    var out = [], bins = tr.bins, last = bins[bins.length - 1], first = bins[0];
+    function wk(b) { return b.from === b.to ? 'the week of ' + U.fmtDate(b.from, 'short') : 'the weeks of ' + U.fmtDate(b.from, 'short') + ' to ' + U.fmtDate(b.to, 'short'); }
+    if (last) out.push('In ' + wk(last) + ': median ' + last.med + ' ' + unit + ', the middle half of your ' + last.n + ' ' + what + ' from ' + last.q1 + ' to ' + last.q3 + '.');
+    if (tr.change) out.push((tr.change === 'lower' ? 'Lower' : 'Higher') + ' than in ' + wk(first) + ': the two middle halves no longer overlap.');
+    if (tr.pending) out.push('Since then: ' + tr.pending + ' ' + what + ' (a week counts from ' + DRIFT_MIN_TEXT + ').');
+    return out.join(' ');
+  }
+  var DRIFT_MIN_TEXT = '15';
+  function reckonSection(rec) {
+    var def = PX.ex.get('reckon'), L = def && def.lib;
+    if (!L || typeof L.driftTrend !== 'function' || typeof L.logRows !== 'function') return null;
+    var rows = L.logRows(rec && rec.reckon && Array.isArray(rec.reckon.hist) ? rec.reckon.hist : [], rec && rec.reckonLog && Array.isArray(rec.reckonLog.rows) ? rec.reckonLog.rows : []);
+    if (!rows.length) return null;
+    DRIFT_MIN_TEXT = String(L.DRIFT_MIN);
+    var p = section('reckon', 'Reckon: drift over the weeks', 'weekly medians, middle half'), band = L.DRIFT_BAND[0] + '–' + L.DRIFT_BAND[1] + ' m';
+    var here = X().display() === 'small' ? 0 : 1, classes = [here, 1 - here].map(function (c) { return { c: c, tr: L.driftTrend(rows, { display: c }) }; })
+      .filter(function (x) { return x.tr.ret.bins.length || x.tr.ret.pending || x.tr.point.bins.length || x.tr.point.pending; });
+    p.body.appendChild(h('p.px-meta', 'How far off your answers land, week by week: on walks back of ' + band + ', the distance from where you stopped to the start for every metre of the route; on pointing routes, the angle you were off. The dot is the week\'s median, the bar its middle half (half your routes fell inside it). This is a tendency with its range, not a score: routes differ, and weeks with fewer than ' + L.DRIFT_MIN + ' routes join the next.'));
+    classes.forEach(function (x) {
+      var figs = [];
+      [[x.tr.ret, 'cm per metre', 'walks back', 'Walks back of ' + band + ': drift'], [x.tr.point, '°', 'pointing routes', 'Pointing: angle off']].forEach(function (m) {
+        var tr = m[0];
+        if (!tr.bins.length && !tr.pending) return;
+        figs.push(h('figure.px-curve', { 'data-drift': m[2] === 'walks back' ? 'ret' : 'point' },
+          h('figcaption', h('b', m[3]), h('span.px-num', tr.bins.length ? tr.bins.length + (tr.bins.length === 1 ? ' week' : ' weeks') : 'not yet')),
+          tr.bins.length ? driftChart(tr, m[1], m[3]) : null,
+          h('p.px-meta', tr.bins.length ? driftText(tr, m[1], m[2]) : 'Fills in after ' + L.DRIFT_MIN + ' ' + m[2] + ' in a week or two in a row: ' + tr.pending + ' so far.')));
+      });
+      if (classes.length > 1) p.body.appendChild(h('h3.px-prog-sub', x.c === 0 ? 'On a phone-sized screen' : 'On a larger screen'));
+      p.body.appendChild(h('div.px-curves', figs));
+    });
+    return p.el;
+  }
+
   /* ---------- personal bests ---------- */
 
   function bestsSection(rec) {
@@ -669,8 +729,10 @@
         h('p', h('b', 'Progress fills in as you practise. '), 'Levels show after a few items, learning curves after two practice days, and the Spatial Check report after your two starting checks.'),
         h('div.px-data-row', ui.button('Start today’s session', { kind: 'primary', go: 'play?mode=train' }), startCheckButton('Take baseline 1', 'secondary'))));
     }
+    var rk = null;
+    try { rk = reckonSection(rec); } catch (e) { rk = null; } // v1.3: only when Reckon has routes; on phones it joins the Curves tab
     var box = h('div.px-prog',
-      levelsSection(rec, now, ov, !tot.answers && !checks), checkSection(rec, now), curvesSection(rec, now, focus, ov), bestsSection(rec),
+      levelsSection(rec, now, ov, !tot.answers && !checks), checkSection(rec, now), curvesSection(rec, now, focus, ov), rk, bestsSection(rec),
       goalSection(rec, now, tot), achievementsSection(rec, now), dataSection());
     // v1.2 wave 2 (CONTRACT-v1.2 R): panels other modules add, after a section (by id or title) or in
     // its place (replace: 'check'; the new panel keeps the section's id for the jump links)
@@ -681,7 +743,7 @@
     if (focus) window.setTimeout(function () { jumpTo('curves'); }, 0);
   }
 
-  PX.ui.progress = { jumpTo: jumpTo, _: { domain: domain, abilities: abilities, signed: signed } };
+  PX.ui.progress = { jumpTo: jumpTo, _: { domain: domain, abilities: abilities, signed: signed, reckonSection: reckonSection } };
   PX.ui.screens = PX.ui.screens || {};
   PX.ui.screens.progress = { title: 'Progress', render: render };
 })(window.PX);
