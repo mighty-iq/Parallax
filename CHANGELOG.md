@@ -88,6 +88,13 @@ The first part of the third update, built by the Chimera community on Discord (h
   letter only two blocks longer). Show me grows the route from both ends. Its bet is named strategies; Progress's row
   for spatial scanning says that its link to finding your way in real places is not yet known. It is not in the Daily,
   the Climb or the Spatial Check, and the test-overlap notes name it.
+- **Knots:** a rope through a ring (pull both ends: does it stay caught or come free) joins Train; three rings (which
+  ring, cut, lets the other two fall apart) and a mirror variant (experimental: which two pictures are this knot,
+  turned) are picks in Free play and the Library. Free play can draw the rope as tubes (never rated), and the pull
+  Watch ends with the rope pulled tight in 3D. The Daily and the Climb keep 1.2's four kinds.
+- **Steer's tutorial:** the first practice item keeps the flag in view while you steer, the Watch's walk is a step of
+  its own, and show me is one step.
+- **The Library:** a "New in 1.3" row beside Jump to, one tap to each new exercise's card.
 - **Orient's 3D board:** the same pointing question on a square board of landmarks seen from its near edge, from
   straight down to 32° above (a small figure stands where you stand on the first two views), in Free play; show me
   looks down on the board first, then turns it as on the map. The board shares Orient's level. For players in the bet

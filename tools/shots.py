@@ -102,6 +102,8 @@ EXERCISES = [
 # Further shots of an exercise under their own names: (id, name, seed, params, variant, second).
 EXTRA = [
     ('knots', 'ex13-knots-untie', 4, 'rope:0,spacing:0', 'untie', ('sm', 1300)),
+    # v1.3: Knots, a rope through a ring (the tube look is a Free play look: shoot it from the app if wanted)
+    ('knots', 'ex13-knots-ring', 4, 'rope:3,spacing:0', 'ring', ('sm', 1400)),
     # v1.3: Orient's 3D board at 60° with the figure (seed 21 is the board's own Watch layout), show me paused
     ('orient', 'ex08-orient-board', 21, 'shift:0,objects:0,tolerance:0,view:1', 'scene', ('sm', 3000)),
 ]
