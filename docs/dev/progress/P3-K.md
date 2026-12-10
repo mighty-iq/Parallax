@@ -82,3 +82,8 @@ Tests (node, knots-c.test.mjs at full size, 541 s): rings 10,020 items, 0 fallba
 - Knots' page, the mirror variant (experimental, Free play): "Which two pictures are this knot, turned? The other two are its mirror image." One line on show me (the knot turns into each right picture; a mirror image has to be flipped first, which no turn does) and one on the strategy pair (turn it in your mind, or read the crossings).
 
 - Knots' page: two more kinds of question in Free play: "Rope through a ring: pull both ends: does the rope stay caught on the ring, or come free?" and "Three rings: which one, cut, lets the other two fall apart?", with one line each on how show me answers them (the ring lifts off; the cut ring's partners come apart). A Free play look draws the rope as tubes (unrated).
+
+## Status at 23:3x UTC (all five steps built)
+
+- Commits: 1d01a0c, 6034b80, 4aabf23, 2693882, 72b9194, 0b89cb7, 56c61a7, e8fa69a, 0996fad, 01a7d68, 9157063, bd812ef, bc744f8.
+- Open: three rings and the mirror variant are explicit picks (Free play, the Library); ring is in Train. The mirror variant has two knot types (the trefoil and the cinquefoil, either handedness); 5_2, 6_1 and 6_2 need 3D forms of their own (R3 §3.5 lists them). Three rings' generation p95 about 104 ms (after Next, never during a stimulus). The guide's Knots page needs the lines above.
