@@ -594,3 +594,28 @@
 - 2026-12-10 (lead, from P3-O's requests): the player reads an item without params.variant as its exercise's first
   variant (kindKey, tipFor), as the log does; practice entries may carry forVariant, which makes them the Try after that
   variant's Watch (the others make every other Try; exercises without it keep one list).
+- 2026-12-10 (P3-O): Orient's scene variant (R3-orient-3d §4) is a variant of the one task: map first (map items stay
+  1.2.0's bit for bit, version 1), the view dim appended and ignored on maps, one rating and range: +0.2 for the board
+  and +0.35 a view level, capped at the map's hardest item (15 of 144 board combinations sit on the cap). Reason: a
+  wider range would move every stored level and Path stage and the Daily's aims; the steps are guesses that pooled
+  exports refit anyway.
+- 2026-12-10 (P3-O): The board is drawn in SVG from the validator's own projection (no WebGL), with Orient's twelve
+  landmarks as low-poly models (no plain solids, no round table, no flag: not View Match's look) and the figure on the
+  first two views beside A's landmark, on the side away from C. Reason: the drawing cannot disagree with the
+  validator, and a phone pays nothing for a second WebGL scene.
+- 2026-12-10 (P3-O): The note's size floor (24 px) and flat-reading target (within tolerance on at most about half
+  the items at 45° and 32°) are relaxed to what the geometry allows: every landmark at least 15 units tall on the
+  320-unit plate (low landmarks at the far edge seen from 32° are about 15), and the flat-reading steer only at 32°
+  with 20° (46 % within); at 45° the squash moves the angle by a median 9.5° (at most 25.5°), so the screen's angle
+  stays within the tolerance on 96–100 % of items there. Reason: measured on 10,080 items; a stronger perspective
+  changes the misses by a degree or two and shrinks the far landmarks.
+- 2026-12-10 (P3-O): On a tilted board the screen's egocentric answer (C as the picture shows it, its top as ahead)
+  was a real shortcut (64 % against 22 % chance at 32° facing up the board): it is now kept within the tolerance only
+  with the probability chance, as drawShift does for the map's own egocentric answer. Reason: CLAUDE.md rule 5.
+- 2026-12-10 (P3-O, the lead's call): the board enters Train and Path only as a bet trial (the look layer, 30 % of
+  Orient's target items while the arm is on), never in the Daily, the Climb, the Check or Free play's own picks.
+  Reason: the board narrows the format distance to View Match, so its effect must be randomised within players.
+- 2026-12-10 (lead, P3-O's patch): js/engine/dims.js switches a dimension off (no person offset, no lead turn, no
+  "Settings you handle" row) when every automatic candidate ignores it (def.ignores), as Orient's view does on its map
+  items; dims ignored only at some settings (Reckon's rung, Angles' size) stay on. The board's items in the look layer
+  keep the view's cost through the item model; only the person-specific offset for it is left out.

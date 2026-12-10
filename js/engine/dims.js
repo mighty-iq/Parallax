@@ -158,7 +158,7 @@
     if (hit) return hit;
     var dims = def.dims.map(function (d, i) {
       var L = d.levels.length, st = isNum(d.step) ? d.step : 0;
-      return { i: i, key: d.key, label: d.label || d.key, L: L, mid: (L - 1) / 2, step: mabs(st), hard: st < 0 ? -1 : 1, on: L > 1 && mabs(st) > 1e-9 };
+      return { i: i, key: d.key, label: d.label || d.key, L: L, mid: (L - 1) / 2, step: mabs(st), hard: st < 0 ? -1 : 1, on: L > 1 && mabs(st) > 1e-9 && !idleForAuto(def, d.key) };
     });
     var out = { dims: dims, on: dims.filter(function (x) { return x.on; }).map(function (x) { return x.i; }) };
     if (infoCache) infoCache.set(def, out);
@@ -488,6 +488,18 @@
   /* ---------- frontiers and the leading dimension ---------- */
 
   // Automatic choices keep to trainVariants (modes' autoFilter), so frontiers use what Train shows.
+  // v1.3: a dimension every automatic candidate leaves out (def.ignores: Orient's view on its map items) gets no
+  // offset, no lead and no frontier row: its level there means nothing (P3-O's patch, DECISIONS 10 Dec)
+  function idleForAuto(def, key) {
+    if (!PX.ex || typeof PX.ex.ignored !== 'function' || typeof def.ignores !== 'function') return false;
+    var f = trainFilter(def), list = M.poolEntry(def).list, seen = false;
+    for (var q = 0; q < list.length; q++) {
+      if (f && !f(list[q])) continue;
+      seen = true;
+      if (PX.ex.ignored(def, list[q].params).indexOf(key) < 0) return false;
+    }
+    return seen;
+  }
   function trainFilter(def) { return E.modes && E.modes._ && E.modes._.autoFilter ? E.modes._.autoFilter(def, null) : null; }
 
   // Per level of dimension i: the easiest candidate with that level (the other dimensions at their easiest).
