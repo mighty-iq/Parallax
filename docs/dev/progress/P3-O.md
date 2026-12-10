@@ -13,7 +13,7 @@ small edits in js/ui/library.js (variant names, the view's words) and tests/e2e/
 5. This file's final notes, DECISIONS lines, the guide's text.
 
 ## What changed
-### 1. The definition and the model (d7a713a)
+### 1. The definition and the model (ec6e835)
 - `variants: ['map', 'scene']`, map first; `trainVariants: ['map']` for now (the lead's call, requests.md 21:47 UTC:
   the Daily and the Climb draw a variant among trainVariants). Format per look: `orient:map-point-from-viewpoint` and
   `orient:scene-point-from-viewpoint` (not reserved), so pooled exports can count scene exposure from each row's
@@ -61,25 +61,95 @@ small edits in js/ui/library.js (variant names, the view's words) and tests/e2e/
   facing B within 1°, the tags, the flat reading and the visibility, all recomputed from the positions and the
   projection.
 
-### 2. The view (d7a713a)
+### 2. The view (ec6e835, 110b352)
 - The board is lib.drawList(item, scene, camera): the slab's top and visible sides, 18 grid lines, the landmarks'
-  faces in the painter's order. Name tags where the validator placed them; on other cameras (show me, the Watch)
-  above each landmark. The question's and the circle's pictures are the landmarks' models (35° above).
+  faces in the painter's order. Name tags where the validator placed them; on other cameras (show me, the Watch) by
+  the same rule for that picture (lib.placeTags), else above the landmark. The question's and the circle's pictures
+  are the landmarks' models (35° above). A tag may also sit at a landmark's corner (110b352: fewer tags over other
+  landmarks).
 - Reveal: the parts' outlines (A in the signal colour, B dashed, C green) and their role words beside the tags
   ("you", "facing", "point to"), the sight lines and the answer's ray on the board's top. Two new hints: the arrow
   matches the flat reading (the tilt squashed it) or the picture's top taken as ahead.
 - Show me: stand (the item's camera); look down on it (the camera rises to straight down, 1.7 s; skipped straight
   down); turn (the straight-down camera moves above A and turns until B is straight up); read the angle on the board;
-  carry it to the circle. Never A's own view. About 8.6 s at 60°.
+  carry it to the circle. Never A's own view: the browser test samples the camera all through (never below the item's
+  elevation, always far above the board). About 8.6 s at 60°.
 - The Watch for a scene item (learn.demo, seed 21, the map demo's layout): the board from straight above, tilted to
   60° ("the same board seen from its near edge"), the figure and the question there, then the solution from 60°.
+- Layout: the stage keeps the plate's shape (--plate-ar on the stem); on upright phones the board is as wide as the
+  height left allows; held sideways (110b352) it takes at most half the width and the circle is smaller, so 640 × 360
+  fits. Tags are 15 plate units (about 15 px on a phone).
+
+### 3. Texts (ec6e835, 13d8fa8, 944a360)
+- learn.js: goals per variant; the board's parts (Board, Figure) and three tips (straight down, 60°, no figure); the
+  shift tips name both looks (a map item carries no variant); the analytic card opens with "look down on it" for a
+  board and the switch card ends with "do not measure the angle on the screen" (the note's new card folded into the
+  three cards every exercise has); the bridge adds landscapes and scale models with its limit; the board's demo
+  (seed 21) and its own Try (forVariant 'scene', the lead's play.js 270f0eb): straight down and 60° with the figure,
+  then 45°, each with its view's tip.
+- Library (13d8fa8): variant names "map from above" and "3D board"; the view in words ("board seen from 32° above").
+- Dev harness (172918f): Demo plays the item's own variant's Watch, as the player does.
+
+### 4. The bet trial (6eba52c, a87e350; the lead's call, 10 Dec)
+- js/engine/bets.js: a layer 'look' (another look at the same task). A host names, in its layer content, a variant
+  kept out of its trainVariants (Orient's layers.js: { look: { variant: 'scene' } }), so the registry needs no new
+  key. Its arm is a coin of its own per player and period (UNITS.look = []), with an assign event per period like
+  every layer. While on, 30 % of the host's target items (config bets.lookShare) come in that variant: in Train in
+  place of the run's own variant, in Path inside the stage's band where the variant has items there. Never in the
+  Daily, the Climb, the Check, Free play's own picks, Speed, Threshold or check-task practice (inModes). Out of the
+  bet trials it runs every time, as every layer does. dose() counts the items from their rows' settings (the rows'
+  layer column stays '' until model.js's and store.js's LAYERS know 'look': requests.md, 22:24 UTC).
+- The bets screen (exercise page's bet line, the Lab panel's arms and dose) names "3D board items"; the Lab's
+  research export says in one line that board items come in some periods only and that their settings name them.
+- Measured (4 records with the arm on, 40-minute Train sessions pinned to Orient): 53 board items of 177 Orient
+  targets (0.30); Path: 16 of 80 items on two records.
 
 ## Tests
-- node tests/node/run.mjs orient: 335/0 (orient 110 checks: 10,008 map and 10,080 scene items; layers-orient 28).
-- The engine and UI node files (balance … wave3, 34 files): 3,917 checks, 2 failing in daily.test.mjs, the two
-  1.2.0-digest checks on Orient's dealt params (48 Daily, 46 Climb items), as asked of the lead; with the asked
-  normalization on a scratch copy daily.test.mjs passes 114/0.
+- node orient + layers-orient: 337/0 (orient 112 checks: 10,008 map and 10,080 scene items). daily 114/0 (with the
+  lead's 270f0eb). bets: 438 pass and one fails until the guide's add-on line names the board (requests.md 22:24).
+  engine-w2, hooks, layers-produce, layers-orient pass; game.test.mjs fails one Atlas check on Routes (not Orient).
+- The engine and UI node files (34 files, 3,917 checks) before the layer: all pass but the two Daily digests the lead
+  has since fixed.
+- Browser: harness_orient.py 406/0 (162 map checks as before, 244 for the board: every view, desktop 1366 × 768 and
+  phone 412 × 880, light and dark; keys, pointer, tap; reveal; show me's camera path; the board's Watch; srcdoc).
+  fit.py for Orient at 360 × 640 (30/30 items), 390 × 844, 640 × 360 (after the sideways fix), 844 × 390 and
+  1366 × 768: all fit; screenshots looked at for every size (tests/e2e/out/fit_p3o*/).
+
+## Proposed DECISIONS lines
+- 2026-12-10 (P3-O): Orient's scene variant (R3-orient-3d §4) is a variant of the one task: map first (map items stay
+  1.2.0's bit for bit, version 1), the view dim appended and ignored on maps, one rating and range: +0.2 for the board
+  and +0.35 a view level, capped at the map's hardest item (15 of 144 board combinations sit on the cap). Reason: a
+  wider range would move every stored level and Path stage and the Daily's aims; the steps are guesses that pooled
+  exports refit anyway.
+- 2026-12-10 (P3-O): The board is drawn in SVG from the validator's own projection (no WebGL), with Orient's twelve
+  landmarks as low-poly models (no plain solids, no round table, no flag: not View Match's look) and the figure on the
+  first two views beside A's landmark, on the side away from C. Reason: the drawing cannot disagree with the
+  validator, and a phone pays nothing for a second WebGL scene.
+- 2026-12-10 (P3-O): The note's size floor (24 px) and flat-reading target (within tolerance on at most about half
+  the items at 45° and 32°) are relaxed to what the geometry allows: every landmark at least 15 units tall on the
+  320-unit plate (low landmarks at the far edge seen from 32° are about 15), and the flat-reading steer only at 32°
+  with 20° (46 % within); at 45° the squash moves the angle by a median 9.5° (at most 25.5°), so the screen's angle
+  stays within the tolerance on 96–100 % of items there. Reason: measured on 10,080 items; a stronger perspective
+  changes the misses by a degree or two and shrinks the far landmarks.
+- 2026-12-10 (P3-O): On a tilted board the screen's egocentric answer (C as the picture shows it, its top as ahead)
+  was a real shortcut (64 % against 22 % chance at 32° facing up the board): it is now kept within the tolerance only
+  with the probability chance, as drawShift does for the map's own egocentric answer. Reason: CLAUDE.md rule 5.
+- 2026-12-10 (P3-O, the lead's call): the board enters Train and Path only as a bet trial (the look layer, 30 % of
+  Orient's target items while the arm is on), never in the Daily, the Climb, the Check or Free play's own picks.
+  Reason: the board narrows the format distance to View Match, so its effect must be randomised within players.
+
+## Guide text the change needs (not edited here)
+- Orient's page: a second look, the 3D board: the same question on a board of landmarks seen from its near edge, from
+  straight above to 32° above; a small figure stands where you stand on the first two views; show me looks down on
+  the board, then turns it as on the map; the screen squashes angles on a tilted board, so judge them on the board.
+  It comes in Free play (pick "3D board") and, for players in the bet trials, as about 3 in 10 of Orient's items in
+  Train and Path in some periods and not others. It shares Orient's level.
+- The bets section: the add-on line (requests.md 22:24 UTC) and one sentence on the look layer (what it tests:
+  whether a second look adds to perspective taking and whether it touches View Match).
+- CHANGELOG: Orient gains a 3D board (a variant of the same task) and a bet trial that brings it into Train and Path.
 
 ## Left / open
-- The lead: the Daily digest normalization; whether the scene joins Train and Path (and how the Daily keeps its
-  frozen variants); the player's variant reads (kindKey, tipFor); per-variant Try (all in requests.md, 21:47 UTC).
+- The lead: the guide's add-on line (bets.test.mjs's check), the rows' layer code (optional).
+- Not built: the comparison principle `tilt` (note §4.7). The comparison rounds draw solved maps (layers-view.js), so
+  a board principle would need a board drawing there and its own shortcut check; left for a later round.
+- A fresh-player run of the board's first items (rule 16) is the lead's round after part 3.
