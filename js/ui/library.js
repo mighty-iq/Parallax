@@ -47,7 +47,7 @@
     forward: 'forward', backward: 'backward', still: 'still camera', orbit: 'orbiting camera',
     point: 'point home', 'return': 'walk back home',
     pull: 'pull the ends', untie: 'which crossing unties it', tie: 'which crossing ties it', link: 'linked or apart',
-    ring: 'rope through a ring', rings: 'which ring holds the others', // Knots, v1.3 (P3-K)
+    ring: 'rope through a ring', rings: 'which ring holds the others', mirror: 'same knot or its mirror (experimental)', // Knots, v1.3 (P3-K)
     map: 'map from above', scene: '3D board', // Orient, v1.3 (P3-O)
     quick: 'quick estimate, against a clock', exact: 'exact answer, no clock', // Central Point
     choose: 'choose from the options', mark: 'mark it yourself', draw: 'draw it yourself', // draw-the-answer (W2-bets)
@@ -208,9 +208,13 @@
       if (ok && vr === 'link' && L.LINK_RUNGS) return L.LINK_RUNGS[r].n + ' crossings, ' + L.LINK_RUNGS[r].inter + ' between the loops';
       if (ok && vr === 'ring' && L.RING_RUNGS) return L.RING_RUNGS[r].n + ' crossings, ' + L.RING_RUNGS[r].inter + ' with the ring';
       if (ok && vr === 'rings' && L.RINGS_RUNGS) return 3 * L.RINGS_RUNGS[r].pair + ' crossings, ' + L.RINGS_RUNGS[r].pair + ' between each pair of rings';
+      if (ok && vr === 'mirror' && L.MIRROR_RUNGS) { var M = L.MIRROR_RUNGS[r]; return 'a ' + M.q + '-crossing knot, ' + ['not bent', 'bent slightly', 'bent a little', 'bent more', 'bent most'][Math.min(4, Math.round(M.bend / 4))]; }
       return typeof r === 'number' ? 'rope level ' + (r + 1) + ' of 10' : m[1] + ' crossings';
     },
-    'knots.spacing': function (v) { return v === 'open' ? 'strands far apart' : v === 'close' ? 'strands close together' : v === 'tight' ? 'strands tightly packed' : v + ' spacing'; },
+    'knots.spacing': function (v, params) {
+      if (params && params.variant === 'mirror') return ['turned on the page', 'tipped up to 35°', 'tipped, and some seen from behind'][params.spacing] || v + ' spacing'; // v1.3 (P3-K)
+      return v === 'open' ? 'strands far apart' : v === 'close' ? 'strands close together' : v === 'tight' ? 'strands tightly packed' : v + ' spacing';
+    },
     // v1.3: the Spatial Check tasks a player may practise (their levels say what they handle)
     'otherway.level': function (v) { return v === 0 ? 'the simplest items of each kind' : v === 1 ? 'middle items of each kind' : 'the hardest items of each kind'; },
     'motiongraphs.level': function (v) { return v === 0 ? 'the simplest items of each kind' : v === 1 ? 'middle items of each kind' : 'the hardest items of each kind'; },
