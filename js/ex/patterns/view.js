@@ -14,7 +14,15 @@
    Confirm) sends the sorted cell ids. Scoring is by cells either way (js/ex/patterns/gen.js). Marks are a dot as well as a
    tint (colour never alone). Reveal and show me are for development (the Check gives no feedback):
    found cells keep their dot, missed cells get a dashed outline, extra marks a cross. The time limit
-   for marking runs as a calm bar under the grid. */
+   for marking runs as a calm bar under the grid.
+   v1.3 part 2 (fresh-player run of part 1: the heading said "Mark the squares" while the Watch's pattern showed,
+   and Confirm sat lower in the tutorial than in scored items): the worked example keeps a scored item's phases
+   (the Look screen, the heading "Look", no marking bar or Confirm while the pattern shows; the heading "Mark the
+   squares that were filled" and the bar with Confirm, in their scored places, once it is gone; the counter follows
+   the example's marks); and in the tutorial's own items (ctx.practice: the Watch item and Try), where the player's
+   goal line above the item already says what to do, the phase words sit in the plate's label instead of a heading
+   line of their own, so the grid and Confirm keep a scored item's distance below the status strip. The heading
+   stays readable to screen readers. Scored items and the Check are unchanged. */
 (function (PX) {
   'use strict';
 
@@ -75,7 +83,15 @@
     st.cursorEl.classList.toggle('is-on', !!on);
   }
   function count() { return Object.keys(st.marks).length; }
-  function updateCount() { st.counter.textContent = 'Marked: ' + count(); }
+  function updateCount(n) { st.counter.textContent = 'Marked: ' + (typeof n === 'number' ? n : count()); }
+  // The phase heading ('exposeLook', 'exposeMark' or '' after the answer); in the tutorial's items its words sit
+  // in the plate's label (the heading line stays for screen readers only: css/ex/patterns.css)
+  function setPhase(key) {
+    var t = key ? cap(key) : '';
+    st.phase.textContent = t;
+    st.label.textContent = st.tut && t ? t : 'Pattern';
+    st.label.classList.toggle('is-phase', !!(st.tut && t));
+  }
 
   /* ---------- the countdown bar (marking time) ---------- */
 
@@ -116,7 +132,8 @@
     var wrap = h('div.pm-wrap', { tabindex: '0', role: 'group', 'aria-label': 'Pattern grid', 'data-px-keys': '' }, svg);
     var holder = h('div.pm-holder', wrap); // v1.3: one square slot for every grid size, so Confirm stays where it is
     var verdict = h('div.ex-verdict.pm-verdict', { hidden: true, role: 'status' });
-    var stage = h('div.ex-stage.pm-stage', h('span.ex-label', 'Pattern'), holder, verdict);
+    var label = h('span.ex-label.pm-label', 'Pattern');
+    var stage = h('div.ex-stage.pm-stage', label, holder, verdict);
     var timer = h('div.pr-timer', { 'aria-hidden': 'true', hidden: true }, h('div.pr-timer-fill'));
     // v1.3: while the pattern shows, a calm bar empties over its time (one slow linear sweep, grey, no flash); it shares
     // the marking bar's slot, so nothing moves when the pattern goes
@@ -129,9 +146,9 @@
     var caption = h('p.ex-caption', { 'aria-live': 'polite' }), desc = h('p.px-sr');
     var root = h('div.ex-patterns-stem', phase, stage, slot, bar, caption, desc);
     ctx.host.appendChild(root);
-    st = { ctx: ctx, root: root, phase: phase, svg: svg, wrap: wrap, look: look, lookFill: look.firstChild, verdict: verdict, stage: stage, timer: timer, timerFill: timer.firstChild,
+    st = { ctx: ctx, root: root, phase: phase, label: label, svg: svg, wrap: wrap, look: look, lookFill: look.firstChild, verdict: verdict, stage: stage, timer: timer, timerFill: timer.firstChild,
       counter: counter, confirm: confirm, bar: bar, caption: caption, desc: desc, item: null, cells: [], marks: {}, cursor: 0,
-      accepting: false, respond: null, popKeys: null, exposure: null, mode: null, stroke: null, strokeAt: 0 };
+      accepting: false, respond: null, popKeys: null, exposure: null, mode: null, stroke: null, strokeAt: 0, tut: false };
     // Pointers: a press on a square toggles it and starts a stroke; moving on paints (or, from a marked square, clears)
     // each square the stroke crosses. A click that a stroke already handled is ignored; a click without one (a script,
     // an assistive tool) toggles as before.
@@ -222,6 +239,9 @@
     st.marks = {};
     st.cursor = 0;
     st.exposure = null;
+    // the tutorial's own items (the Watch item, Try): the player shows its goal line above the item
+    st.tut = !!(ctx && ctx.practice) && !inCheck();
+    st.root.classList.toggle('is-tut', st.tut);
     st.root.classList.remove('is-revealed');
     st.verdict.hidden = true;
     st.caption.textContent = '';
@@ -233,7 +253,7 @@
     showCursor(item, false);
     timerHide();
     st.bar.hidden = true;
-    st.phase.textContent = cap('exposeLook');
+    setPhase('exposeLook');
     var token = st.token = {};
     // The exposure: from the paint of the pattern to the frame that shows the empty grid.
     // Unmounted during it (Skip, Stop the check): unmount() stops the loop and resolves.
@@ -251,7 +271,7 @@
           st.loopStop = null;
           paint(item, 'empty', null);
           lookHide();
-          st.phase.textContent = cap('exposeMark');
+          setPhase('exposeMark');
           st.bar.hidden = false;
           updateCount();
           timerStart(item);
@@ -318,7 +338,7 @@
     timerStop();
     st.root.classList.add('is-revealed');
     st.bar.hidden = true;
-    st.phase.textContent = '';
+    setPhase('');
     paint(item, 'reveal', marksOf(response));
     showCursor(item, false);
     var d = (result && result.detail) || {};
@@ -370,33 +390,40 @@
 
   // The one-screen instruction's worked example (learn.demo: a fixed seed the Check never scores):
   // the pattern for its real 3 s, the empty grid, the filled cells marked one by one, confirm.
+  // v1.3 part 2: each step sets a scored item's state for its moment (every enter sets it whole, so Replay and Step
+  // work from anywhere): while the pattern shows, the Look screen (heading "Look", no marking bar, no Confirm, no
+  // marking time); once it is gone, the marking screen (its heading, the bar with Confirm, the counter following the
+  // example's marks). After the example the item is the player's to answer, on the marking screen.
   function demo(item, ctx, caption) {
     if (!st || st.item !== item) return Promise.resolve();
-    var was = st.accepting;
+    var was = st.accepting, hadTimer = !st.timer.hidden;
     st.accepting = false;
     timerStop();
     var order = item.key.slice(), demoMarks = {};
+    function lookScreen() { setPhase('exposeLook'); st.bar.hidden = true; st.timer.hidden = true; }
+    function markScreen(n) { setPhase('exposeMark'); st.bar.hidden = false; st.timer.hidden = !hadTimer; updateCount(n); }
     return play([
-      { ms: item.exposureMs, caption: cap('look'), enter: function () { paint(item, 'pattern', null); showCursor(item, false); } },
-      { ms: 1500, caption: cap('empty'), enter: function () { demoMarks = {}; paint(item, 'empty', demoMarks); } },
+      { ms: item.exposureMs, caption: cap('look'), enter: function () { paint(item, 'pattern', null); showCursor(item, false); lookScreen(); } },
+      { ms: 1500, caption: cap('empty'), enter: function () { demoMarks = {}; paint(item, 'empty', demoMarks); showCursor(item, false); markScreen(0); } },
       {
         ms: 600 * order.length, caption: cap(touchOnly() ? 'markTouch' : 'mark'),
-        enter: function () { demoMarks = {}; paint(item, 'empty', demoMarks); },
+        enter: function () { demoMarks = {}; paint(item, 'empty', demoMarks); markScreen(0); },
         update: function (k) {
           var n = Math.min(order.length, Math.floor(k * order.length + 1e-9));
           demoMarks = {};
           for (var i = 0; i < n; i++) demoMarks[order[i]] = true;
           paint(item, 'empty', demoMarks);
+          updateCount(n);
           if (n) { st.cursor = order[n - 1]; showCursor(item, true); }
         },
       },
-      { ms: 1500, caption: cap('confirm'), enter: function () { paint(item, 'empty', demoMarks); } },
+      { ms: 1500, caption: cap('confirm'), enter: function () { paint(item, 'empty', demoMarks); markScreen(order.length); } },
     ], ctx, { name: 'demo', caption: caption || null }).then(function () {
       if (!st) return;
       st.marks = {};
       paint(item, 'empty', st.marks);
       showCursor(item, false);
-      updateCount();
+      markScreen();
       st.accepting = was;
     });
   }

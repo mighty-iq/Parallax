@@ -16,12 +16,18 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_patterns.py   (two browser s
    touch phone (real touch events) a finger drag paints without scrolling the page, and the grid takes
    drags only while squares can be marked (touch-action)
 6. no console errors anywhere
+7. v1.3 part 2, the tutorial in the app (a practised Pattern Memory, Watch and Try at 390 x 844 on a touch phone): the
+   worked example shows the pattern on the Look screen (the words "Look", no marking bar or Confirm), then the marking
+   screen (its words, the bar with Confirm, the counter following the example's marks); in the tutorial's items the
+   phase words sit in the plate's label (the heading line is visually hidden, still in the page for screen readers);
+   Try's Confirm is on the screen within 90 px of a scored item's (the rest is the Watch, Try, Go header)
 Screenshots: tests/e2e/out/patterns/<name>.png """
 import sys
 
 from playwright.sync_api import sync_playwright
 
 from common import OUT, Checks, Console, child_frame, file_url, harness_single, launch, non_blank, srcdoc_host
+from play import boot, go
 
 C = Checks('harness_patterns')
 EX = 'patterns'
@@ -280,6 +286,109 @@ def sandboxed(b, cons):
     ctx.close()
 
 
+TUT_JS = """() => { const q = (s) => document.querySelector(s), r = (e) => e ? e.getBoundingClientRect() : null;
+  const stem = q('.ex-patterns-stem'), ph = q('.pm-phase'), lab = q('.pm-label'), bar = q('.pm-actions'), c = q('.pm-actions .px-btn');
+  return { state: window.__play ? __play.state : null, tut: !!(stem && stem.classList.contains('is-tut')), phase: ph ? ph.textContent : null,
+    phaseShown: !!(ph && r(ph).height > 2), label: lab ? lab.textContent : null, labelPhase: !!(lab && lab.classList.contains('is-phase')),
+    bar: !!(bar && !bar.hidden && r(bar).height > 0), filled: document.querySelectorAll('.pm-cell.is-filled').length,
+    marked: document.querySelectorAll('.pm-cell.is-marked').length, counter: (q('.pm-count') || {}).textContent || null,
+    confirmTop: c && c.offsetParent ? Math.round(r(c).top + scrollY) : null, confirmBottom: c && c.offsetParent ? Math.round(r(c).bottom) : null, H: innerHeight }; }"""
+
+
+def until(page, js, ms=20000):
+    """Waits for js (a function of the page) to be true; False on time-out."""
+    try:
+        page.wait_for_function(js, timeout=ms)
+        return True
+    except Exception:
+        return False
+
+
+def tutorial(b, cons):
+    """7. The tutorial in the app (v1.3 part 2): the worked example's Look and marking screens, the phase words in the
+    plate's label in the tutorial's items, Try's Confirm near a scored item's."""
+    tag = 'tutorial'
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page = ctx.new_page()
+    cons.append(Console(page))
+    boot(page, knobs=False)
+    page.evaluate("PX.engine.assess.practise(PX.core.store.state, 'patterns', Date.now()); PX.core.store.save()")
+    # a scored practice item first: where its Confirm sits
+    go(page, {'mode': 'probe', 'exId': 'patterns'})
+    page.wait_for_selector('[data-card-box="wtg-offer"]', timeout=8000)
+    page.locator('[data-card-box] [data-card="skip"]').first.click()
+    ok = until(page, '() => __play.state === "respond"')
+    scored = page.evaluate(TUT_JS)
+    C.ok(ok and not scored['tut'] and scored['phaseShown'] and scored['label'] == 'Pattern' and scored['bar'] and scored['confirmTop'],
+         f"{tag}: a scored item keeps its heading line and the plate's label ({scored})")
+    page.evaluate('__play.end()')
+    page.wait_for_timeout(400)
+    # Watch: the worked example, step by step
+    go(page, {'mode': 'watch', 'exId': 'patterns'})
+    for _ in range(40):
+        rc = page.locator('[data-card-box="wtg-rules"] [data-card="watch"]')
+        if rc.count() and rc.first.is_visible():
+            rc.first.click()
+            break
+        page.wait_for_timeout(100)
+    ok = until(page, '() => __play.state === "showme" && document.querySelectorAll(".pm-cell.is-filled").length > 0')
+    look = page.evaluate(TUT_JS)
+    shot(page, f'{EX}_tut_watch_look.png')
+    C.ok(ok and look['tut'] and look['label'] == 'Look' and look['labelPhase'] and not look['phaseShown'] and look['phase'] == 'Look' and not look['bar'],
+         f"{tag}: while the example's pattern shows: the Look screen, its word in the plate's label, no marking bar or Confirm ({look})")
+    page.evaluate('PX.ui.play.current().showmeCmd("step")')
+    ok = until(page, '() => document.querySelectorAll(".pm-cell.is-filled").length === 0')
+    page.wait_for_timeout(200)
+    mark = page.evaluate(TUT_JS)
+    shot(page, f'{EX}_tut_watch_empty.png')
+    C.ok(ok and mark['label'] == 'Mark the squares that were filled' and mark['labelPhase'] and mark['bar'] and mark['marked'] == 0 and mark['counter'] == 'Marked: 0',
+         f'{tag}: once it is gone: the marking screen, the bar with Confirm, nothing marked yet ({mark})')
+    page.evaluate('PX.ui.play.current().showmeCmd("step")')
+    page.wait_for_timeout(200)
+    page.evaluate('PX.ui.play.current().showmeCmd("step")')
+    ok = until(page, '() => document.querySelectorAll(".pm-cell.is-marked").length > 0')
+    page.wait_for_timeout(300)
+    marking = page.evaluate(TUT_JS)
+    n = marking['marked']
+    C.ok(ok and n > 0 and marking['counter'] == f'Marked: {n}' and marking['bar'] and marking['label'] == 'Mark the squares that were filled',
+         f"{tag}: the counter follows the example's marks ({marking})")
+    # the example ends: the item is the player's to answer, on the marking screen
+    for _ in range(12):
+        if page.evaluate('__play.state') == 'respond':
+            break
+        page.evaluate('PX.ui.play.current().showmeCmd("step")')
+        page.wait_for_timeout(250)
+    ok = until(page, '() => __play.state === "respond"')
+    turn = page.evaluate(TUT_JS)
+    C.ok(ok and turn['bar'] and turn['label'] == 'Mark the squares that were filled' and turn['confirmBottom'] is not None and turn['confirmBottom'] <= turn['H'],
+         f'{tag}: after the example: the marking screen with Confirm on the screen ({turn})')
+    # Try 1: the pattern on the Look screen, then marking; Confirm near a scored item's
+    page.evaluate('__play.answer(true).catch(() => 0)')
+    until(page, '() => __play.state === "reveal"')
+    page.evaluate('__play.next()')
+    seen_look, tri = None, None
+    for _ in range(300):
+        sc = page.locator('[data-card-box="wtg-strategy"] [data-card="try"]')
+        if sc.count() and sc.first.is_visible():
+            sc.first.click()
+        m = page.evaluate(TUT_JS)
+        if m['filled'] > 0 and m['tut'] and seen_look is None:
+            seen_look = m
+            shot(page, f'{EX}_tut_try_look.png')
+        if m['state'] == 'respond' and m['tut'] and m['bar']:
+            tri = m
+            break
+        page.wait_for_timeout(50)
+    shot(page, f'{EX}_tut_try_mark.png')
+    C.ok(seen_look is not None and seen_look['label'] == 'Look' and not seen_look['bar'] and not seen_look['phaseShown'],
+         f"{tag}: Try's pattern shows on the Look screen, its word in the plate's label ({seen_look})")
+    C.ok(tri is not None and tri['label'] == 'Mark the squares that were filled' and not tri['phaseShown'] and tri['confirmBottom'] <= tri['H']
+         and abs(tri['confirmTop'] - scored['confirmTop']) <= 90,
+         f"{tag}: Try's marking screen: Confirm on the screen, within 90 px of a scored item's ({tri and tri['confirmTop']} against {scored['confirmTop']})")
+    page.evaluate('__play.end && __play.end()')
+    ctx.close()
+
+
 def main():
     cons = []
     with sync_playwright() as p:
@@ -289,6 +398,7 @@ def main():
         times = normal_speed(b, cons)
         strokes(b, cons)
         sandboxed(b, cons)
+        tutorial(b, cons)
         b.close()
     errors = [e for c in cons for e in c.errors()]
     C.ok(not errors, f'no console errors ({errors[:5]})')
