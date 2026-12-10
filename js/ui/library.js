@@ -48,6 +48,7 @@
     point: 'point home', 'return': 'walk back home',
     pull: 'pull the ends', untie: 'which crossing unties it', tie: 'which crossing ties it', link: 'linked or apart',
     ring: 'rope through a ring', // Knots, v1.3 (P3-K)
+    map: 'map from above', scene: '3D board', // Orient, v1.3 (P3-O)
     quick: 'quick estimate, against a clock', exact: 'exact answer, no clock', // Central Point
     choose: 'choose from the options', mark: 'mark it yourself', draw: 'draw it yourself', // draw-the-answer (W2-bets)
   };
@@ -204,6 +205,8 @@
     'level.tilt': function (v) { return 'tilted ' + v; },
     'level.task': function (v) { return v === 'water line' ? 'the water surface' : 'the hanging string'; },
     'level.gap': function (v) { return 'the closest wrong line ' + v; },
+    // Orient's 3D board (v1.3, P3-O): the camera's height; map items leave it out (def.ignores)
+    'orient.view': function (v) { var m = /^(\d+)° up(, with a figure)?$/.exec(String(v)); return m ? 'board seen from ' + m[1] + '° above' + (m[2] ? ', with a figure' : '') : 'board seen from straight above, with a figure'; },
   };
   var FOLD_TYPE = { half: 'straight folds only', corner: 'a corner folded in among straight folds', diagonal: 'diagonal folds only', mixed: 'diagonal and straight folds' };
   var FORM_MARKS = {
