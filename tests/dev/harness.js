@@ -326,7 +326,9 @@
     el.tip.hidden = !tip;
     el.tip.textContent = tip ? tip.text : '';
     if (tip) H.shown[tip.id] = true;
-    if (view.layout === 'stem+options') {
+    // an item with its own input in a stem+options view (layoutFor, as the player's layoutOf: Pen in mind's end point)
+    H.layout = view.layout === 'stem+options' && typeof view.layoutFor === 'function' && typeof view.collect === 'function' ? (view.layoutFor(item) || view.layout) : view.layout;
+    if (H.layout === 'stem+options') {
       var letters = (view.optionKeys === 'letters' || view.optionKeys === 'letters-only') && n <= 5;
       if (H.ctx) H.ctx.letters = letters;
       H.grid = PX.ui.choiceGrid(n, {
@@ -349,7 +351,7 @@
       if (H.item !== item) return H.state;
       setState('respond');
       status();
-      if (view.layout === 'custom') view.collect(item, H.ctx, function (r, meta) { respond(r, 'view', meta); });
+      if (H.layout === 'custom') view.collect(item, H.ctx, function (r, meta) { respond(r, 'view', meta); });
       return 'respond';
     });
   }
@@ -627,7 +629,7 @@
   // the grid exactly as a click would; a custom layout gets it through the respond path its
   // view's collect() callback uses (source 'api', meta { input: 'api' }).
   function answer(correct) {
-    if (H.state !== 'respond' || (!H.grid && H.view.layout !== 'custom')) return Promise.reject(new Error('not answering now (state ' + H.state + ')'));
+    if (H.state !== 'respond' || (!H.grid && H.layout !== 'custom')) return Promise.reject(new Error('not answering now (state ' + H.state + ')'));
     var item = H.item, type = answerType(item), key = item.key, before = H.last;
     if (H.grid) {
       var n = nOptions(item), pick;
