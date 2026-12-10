@@ -7,6 +7,7 @@
    shortens it. */
 import { MANIFEST, deepDiff } from './run.mjs';
 import { checkSessions } from './patviews.test.mjs';
+import { newRecord } from './fixtures/learner.mjs';
 
 const FILES = [...MANIFEST, 'js/ex/cubes/gen.js', 'js/ex/cubes/learn.js'];
 const N_ITEMS = +(process.env.PX_TEST_ITEMS || 10080); // figures: 40 level combinations × 252
@@ -630,7 +631,9 @@ function testFresh(t) {
   const all = PX.ex.enumerate(def), band = all.filter((p) => p.cubes === 0);
   t.ok(all.every((p) => L.fewStems(p) === (p.cubes === 0)), `fewStems: the starter band, one question a figure (${band.length} of ${all.length} settings)`);
   t.ok(band.every((p, i) => L.sigOf(i + 1, p) === L.stemSig(def.generate(PX.rng(i + 1), p))), 'on the starter band sigOf gives the figure the seed makes');
-  t.ok(all.filter((p) => p.cubes > 0).every((p) => L.sigOf(77, p) === 'seed:' + PX.rng(77).seed), 'above it sigOf names the seed while the engine does not carry sets: the guard never moves a figure set\'s first question');
+  { const was0 = PX.engine.select.carriesSets; PX.engine.select.carriesSets = false;
+    t.ok(all.filter((p) => p.cubes > 0).every((p) => L.sigOf(77, p) === 'seed:' + PX.rng(77).seed), 'above it sigOf names the seed while the engine does not carry sets (a 1.2 engine): the guard never moves a figure set\'s first question');
+    PX.engine.select.carriesSets = was0; }
   // v1.3 (version 5): once the engine carries a set along when the guard moves its first question (E.select.carriesSets,
   // docs/dev/v1.3/requests.md 10 Dec), sigOf names the figure above the band too, the same for every question of a set
   const above = all.filter((p) => p.cubes > 0), was = PX.engine.select.carriesSets;
@@ -642,6 +645,23 @@ function testFresh(t) {
   });
   PX.engine.select.carriesSets = was;
   t.eq(sigBad, 0, `with E.select.carriesSets, sigOf names the figure above the band, for every question of its set (${above.length} levels)`);
+  // the engine side (js/engine/select.js sessionGuard, v1.3): a figure set's first question whose figure was shown gets a new
+  // seed, and the open set moves with it, so its later questions ask about the new figure
+  {
+    const E = PX.engine, rec = newRecord(PX, Date.UTC(2026, 11, 10, 12)), plan = {}, shown = new Map(), OPTS = { tries: 64, ms: Infinity };
+    const p = above.find((q) => PX.ex.setSize(def, q, 901) >= 2) || above[0], ctx = (step) => ({ mode: 'train', plan, rec, step, def });
+    t.eq(E.select.carriesSets, true, 'the engine carries figure sets (E.select.carriesSets)');
+    E.select.sessionGuard(ctx({ seed: 901, params: { ...p }, kind: 'target' }), shown, OPTS);
+    const n0 = PX.ex.setSize(def, p, 901), st = { seed: 901, params: { ...p }, kind: 'target', set: { i: 0, n: n0 } };
+    plan.set = { exId: def.id, seed: 901, params: { ...p }, n: n0, i: 1 };
+    const r = E.select.sessionGuard(ctx(st), shown, OPTS), n1 = PX.ex.setSize(def, p, st.seed);
+    t.ok(r && st.seed !== 901 && r.sig !== L.sigOf(901, p), 'a set\'s first question with a figure already shown takes a new seed (' + st.seed + ')');
+    t.ok(n1 >= 2 ? plan.set && plan.set.seed === st.seed && plan.set.n === n1 && st.set.n === n1 : plan.set === null && !st.set,
+      'the open set moves to the new seed with that figure\'s number of questions (' + n1 + '), or closes when it has one');
+    const later = { seed: plan.set ? plan.set.seed : st.seed, params: { ...p, ask: 1 }, kind: 'set', set: { i: 1, n: n1 } };
+    const r2 = E.select.sessionGuard(ctx(later), shown, OPTS);
+    t.ok(!plan.set || (later.seed === st.seed && r2.sig === r.sig), 'its later questions keep the new seed and name the same figure');
+  }
   checkSessions(t, PX, def, [{ cubes: 0, height: 0, asked: 0 }, { cubes: 0, height: 1, asked: 0 }, { cubes: 0, height: 2, asked: 0 }], 10, 'cubes starter band');
 }
 

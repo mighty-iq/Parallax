@@ -436,7 +436,18 @@
       return typeof s2 === 'number' ? s2 : En.select.seed(ctx.rec);
     };
     var r = freshSeed(d, step.seed, step.params, seen, next, opts || GUARD_OPTS);
-    if (r.seed !== step.seed) step.seed = r.seed;
+    if (r.seed !== step.seed) {
+      // v1.3 (carriesSets): a step that opened a figure set (modes.js setOpen, before the guard runs) takes its set
+      // along to the new seed, so the set's later questions ask about the figure shown; setSize reads the seed, so
+      // the number of questions can change, and a figure with one question closes the set
+      var P = ctx.plan.set, old = step.seed;
+      step.seed = r.seed;
+      if (step.set && step.set.i === 0 && P && P.exId === d.id && P.i === 1 && P.seed === old) {
+        var n = PX.ex.setSize(d, step.params, r.seed);
+        P.seed = r.seed; P.n = n; step.set.n = n;
+        if (n < 2) { ctx.plan.set = null; delete step.set; }
+      }
+    }
     seen[r.sig] = ++S.n;
     return r;
   }
@@ -446,6 +457,7 @@
     weak: weak, seed: seed, pageSalt: pageSalt, syncSeeds: syncSeeds, sharedSeed: sharedSeed, mix31: mix31,
     unmix31: unmix31, rng: rngFor, eng: engState, dimTag: dimTag, freshness: freshness,
     freshSeed: freshSeed, sessionGuard: sessionGuard, GUARD_OPTS: GUARD_OPTS,
+    carriesSets: true, // v1.3: sessionGuard moves an open figure set with its first question (Painted Cubes 5 reads it)
   };
 
   E.pooled('eng', false); // seed counters and the page salt: device state, not data (v1.2)

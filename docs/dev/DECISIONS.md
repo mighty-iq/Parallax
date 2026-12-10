@@ -506,3 +506,77 @@
   the kit's side column packs tighter and, where it is also narrow, the fine buttons flank the circle.
 - 2026-12-10 (lead, from P2-C's request): the Quick deadline gets a per-item factor, `def.pace.scale(params)`, over one base staircase per exercise; Central Point's weighted items (a number to count in) get 1.25 times the base deadline, hand-set like the other pace numbers and to refit from pooled exports. One staircase rather than one per weights level, so a player's deadline keeps one meaning and moves on every Quick answer. The calibration note on the bets screen now says the targets' average position counts each target as often as its number.
 - 2026-12-10 (lead, from P3-G's note): the Daily's pool for a date before its first epoch (a device clock set years back) is epoch 1's frozen pool rather than the live list, so an exercise added in a later version can never reach the Daily or the Climb through a wrong clock; such dates were never anyone's shared Daily.
+- 2026-12-10 (P2-D, v1.3 part 2 item 1; RV-items-1.2 H1): Hole Punch version 4. The foil pool adds one hole one cell
+  off in all eight directions for every key; a key tied at a cue's top or bottom pays the cheap answer's share when its
+  random target asks for another rank; the shared colour weighs 30 and the hole under the punch 40 (10 and 20), a
+  two-coloured key gets a cap from below, and the search takes twice the tries; an attempt whose foils still leave the
+  key at a cue's top or bottom against its target fails with the cheap answer's share there, and other folds and a punch
+  are drawn. Reason: the scoped cells of 22 and 26 Nov; now every cheap rule is within chance + 10 (or within two
+  standard errors of it) in every full combination but five, measured on 400 items per cell and two seed sets, and the
+  test checks every cell (testEveryCell). Levels, steps and range unchanged (no re-basing); trials index patfold@4. The
+  Watch and Try 2 take new seeds (8, 2) so the Try answers sit in four places.
+- 2026-12-10 (P2-D, item 1): Hole Punch keeps five full combinations as scoped exceptions (eleven of 1.2's sixteen are
+  removed), each bounded in tests/node/patfold.test.mjs at its share on 400 items plus 3 points (chance 20 %): three
+  straight folds, no idle, counts may differ: nearest the centre 35.5 %; three slanted folds, one idle, counts may
+  differ: nearest the centre 44.8 %, the most spread out 35.2 %, the nearest neighbour 34.3 %; two folds, mixed, no
+  idle, all at the key's count: farthest from the centre 43.9 %; three folds, mixed, no idle, all at the key's count:
+  fewest side by side 38.7 %, most like the others 34.2 %; three slanted folds, one idle, all at the key's count:
+  nearest the centre 42.0 %, the most spread out 40.2 %, the nearest neighbour 35.1 %. Reason: in these cells nearly
+  every item has the same shape (two slanted creases through the centre leave the true holes as one orbit round the
+  centre; a slanted then a straight fold leave them in a corner cluster), so no foil a fold mistake makes can match them
+  and drawing again finds the same shape; every dimension level stays within chance + 10 (shortcut-levels).
+- 2026-12-10 (P2-D, v1.3 part 2 item 2; note D1 §2.4, §6.8): Hole Punch appends a fold type, creases through a row of
+  positions ('through positions': straight folds, at least one that matters on a line through the middle of a row of
+  positions), tagged beyond the test range, rated as mixed folds so the range is unchanged. The punch never sits on a
+  crease, so there are no half holes (note D1 accepts dropping them). Fold's model and check keep creases on grid
+  lines (Fold unchanged), so these items have their own model and an independent check on half-cell squares in
+  js/ex/patfold/gen.js, with the same item shape, view and foil choice. Reason: D1 §6.8 plans half folds as an
+  appended type level beyond the common test range; an appended level keeps every older code's items.
+- 2026-12-10 (P2-D, item 2): Hole Punch scopes two new cells, each bounded at its share on 400 items plus 3 points:
+  three folds through positions with two idle folds, farthest from the centre 38.1 % (counts may differ) and 39.2 %
+  (all at the key's count). Reason: the idle folds' flaps cover the middle rows, so the punch and its twin lie along an
+  edge; drawing every tied extreme again cut it to 32–37 % but tripled generation time and produced fallback items in
+  older cells.
+- 2026-12-10 (P2-D, v1.3 part 2 item 3; PLAN-v1.3, W3-bandA 22 Nov): Painted Cubes version 5. Leaving a top cube's
+  painted top out of the count (the mirror of counting the bottom) is a novice error bounded at chance + 10: on stacked
+  figures above the starter band a figure whose count it gives is redrawn 85 % of the time (it found 36–46 % of first
+  questions about one or two painted sides three and four high; now at most 29.5 % at every level). Later questions are
+  held per level as well as per size (LATER_W: one factor per level and count, calibrated on version 5's own figures),
+  so no level's later answers lean on one count (flat 6–9 cubes answered 2 on 41.9 % of them; now at most 31.4 % on
+  every level, within two standard errors). Levels, steps and range unchanged (no re-basing); trials index cubes@5. Try 4
+  and Try 5 take seed 10 (the same kind of figure). The starter band is unchanged.
+- 2026-12-10 (P2-D, item 3): Painted Cubes names the figure above the starter band in lib.sigOf only once the engine
+  carries a figure set along when the session guard moves its first question (E.select.carriesSets; requested from the
+  lead); until then a figure set's first question keeps its seed, as in version 4. Reason: the engine opens the set on
+  the step's seed before the guard runs, so moving only the first question would give its later questions another
+  figure.
+- 2026-12-10 (P2-D, v1.3 part 2 item 4; P1-B3's option (b)): Missing View's starter band keeps its 1.2 chooser weights and
+  its seven scoped "middle" cells. Reason: the retune (the middle 6, symmetry 3) doubled band generation time in
+  Chromium at 4× CPU slowdown, the phone stand-in PART2 set (p95 618 ms against 298 ms on the same loaded machine, over
+  the 250 ms allowed), and the cells it fixed moved the key to the extremes instead (the band's filled areas are 4, 5
+  or 6): the middle in filled area with the front view missing still 37.9 %, the fewest solid units and the smallest
+  area with the end missing 33 %, the likeness to a given view of any size with the top missing 33 %.
+- 2026-12-10 (P2-D, Openings version 4): a third foils level, 'near fits', beyond the test range: its one proportion
+  foil is a single step off (12.5–20 % of a side), where the test range keeps a quarter or more (D1 addendum A.1 row
+  17); hand-set 0.3 past the proportion level (range 5.6 → 5.9 logits, stored levels convert once); the other levels'
+  items are unchanged.
+- 2026-12-10 (P2-D): the too-large (strict-superset) foil of R3 §8.5 and D1 §6.6 is built behind gen.js SUPERSET and
+  left off: the key always fits inside it, and with it on "fits inside another opening" found the key 55.8 % and "one
+  of the most alike pair" 34.2 % of the time (720 near-fits items above the band; bound 30 %). Turning it on needs a
+  scoped exception for near fits.
+- 2026-12-10 (P2-D): the congruent-silhouette report of R3 §8.5 is a node check, and it is 0 by construction (the box's
+  sides differ pairwise).
+- 2026-12-10 (P2-D): Openings' curved features and the interaction outlines with the "face, not outline" foil wait
+  for a planned round (reasons in docs/dev/progress/P2-D.md, item 5).
+- 2026-12-10 (lead, on P2-D's call): Openings' too-large foil stays off in 1.3 (gen.js SUPERSET = false). A strict
+  superset always holds the key, so "fits inside another opening" would find the key more than half the time (55.8 %
+  against a bound of 30 %); an exception that large would let a player answer by elimination instead of matching an
+  outline. The reported solver "fits inside another opening" (34 % on the starter band, 35 % at foils level 1, chance
+  20 %) goes to the item review with Level, Word Links and Missing View's solids.
+- 2026-12-10 (lead, from P2-D's request): the session guard carries an open figure set to the new seed it gives the
+  set's first question (js/engine/select.js; E.select.carriesSets = true), so Painted Cubes 5 names the figure above
+  the starter band and a figure no longer comes back within a session; tests/node/cubes.test.mjs checks the engine side.
+- 2026-12-10 (lead): parts 2 and 3 of v1.3 get one verification round together once part 3 is built (full node and
+  browser suites, fresh players for every new exercise and variant, one independent review, the item review where
+  1.2's stopped, the texts, then a test build), instead of a round after each part: the builders ran their own
+  exercise's node and browser tests, two browser slots are shared by four builders, and one round costs less usage.

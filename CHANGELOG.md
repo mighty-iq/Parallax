@@ -65,6 +65,16 @@ The first part of the third update, built by the Chimera community on Discord (h
 - **Progress:** the Daily points chart's numbers are larger on phones.
 - **Phones held sideways, from 640 × 360:** Reckon, Homing, Steer, Other Way Round, Motion Graphs and Span fit one
   screen.
+- **Hole Punch version 4:** wrong sheets are chosen so that no cue about where the holes sit (the centre, a colour,
+  touching holes, the spread) finds the answer more than 30 times in 100 (chance 20, plus 10), except in seven
+  settings, each with its own bound in the tests (1.2 had sixteen). A new fold type beyond the test's usual range:
+  straight folds whose crease runs through the middle of a row of hole positions (the punch never sits on a crease).
+- **Painted Cubes version 5:** a figure's later questions no longer lean to one answer at any level (flat figures of 6
+  to 9 cubes were answered 2 on about two in five), forgetting that a top cube's top is painted no longer finds the
+  answer more than three times in ten, and above the starter band a figure no longer comes back within a session.
+- **Openings version 4:** a "near fits" level beyond the test range, where one opening is only a step too long or too
+  short; the other levels deal the same items as before, and stored levels convert once. On phones the solid is
+  lightly shaded with firmer edges, so it reads as a solid at 360 and 390 pixels.
 - **Daily and Climb:** from the 1.3 release day the Daily starts a new epoch with the same exercises, because Central
   Point's items now come from version 2, in the Climb and in past Dailies from the archive too. A Daily that
   Parallax 1.2 saved on or after that day stays in your log but earns no points again; one left part-way starts

@@ -138,7 +138,7 @@
     'openings.edges': function (v) { return v === 'chamfers' ? 'slanted cuts too' : 'right-angled cuts only'; },
     'openings.keyview': function (v) { return v === 'front, side or top' ? 'any of the three outlines fits' : 'mostly the ' + String(v).split(',')[0] + ' outline fits (sometimes the side)'; },
     'openings.pose': function (v) { return v === 'lying' ? 'solid shown lying on its side' : 'solid shown upright'; },
-    'openings.foils': function (v) { return v === 'proportion' ? 'one wrong opening with the wrong proportions' : 'wrong openings differ in a cut'; },
+    'openings.foils': function (v) { return v === 'proportion' ? 'one wrong opening with the wrong proportions' : v === 'near fits' ? 'one wrong opening only a step too long or too short' : 'wrong openings differ in a cut'; },
     // Openings version 3 (W1-band-B, PLAN milestone 8): the openings against the face they fit
     'openings.turn': function (v) { return v === 'as seen' ? 'openings drawn as their face is seen' : v === 'turned' ? 'openings turned in quarter turns' : 'openings turned or flipped'; },
     // Missing View
