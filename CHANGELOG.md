@@ -75,6 +75,18 @@ The first part of the third update, built by the Chimera community on Discord (h
 - **Openings version 4:** a "near fits" level beyond the test range, where one opening is only a step too long or too
   short; the other levels deal the same items as before, and stored levels convert once. On phones the solid is
   lightly shaded with firmer edges, so it reads as a solid at 360 and 390 pixels.
+- **Glimpse (EX-22), new:** an everyday object is drawn as a line picture with most of its outline missing; at the
+  first level it stays until you answer, at the others it shows for 3, 1.5, 0.8 or 0.5 seconds and a mask covers it;
+  then four names appear and you pick the object. It trains closure speed and bets on variety: forty objects in ten
+  families of four look-alikes, each drawn from numbers that change its proportions and parts every time, so no
+  picture repeats. Settings: the share of the outline kept (70 % down to 24 %), the glimpse, stray lines cut from
+  other objects, turned objects (up to 90°) and names of objects whose lines look alike. It is not in the Daily, the
+  Climb or the Spatial Check, and the app's test-overlap notes name it (naming broken pictures).
+- **Orient's 3D board:** the same pointing question on a square board of landmarks seen from its near edge, from
+  straight down to 32° above (a small figure stands where you stand on the first two views), in Free play; show me
+  looks down on the board first, then turns it as on the map. The board shares Orient's level. For players in the bet
+  trials it also comes as about 3 in 10 of Orient's target items in Train and Path in some periods and not in others
+  (a new add-on, a look), never in the Daily, the Climb or the Check; the Lab's bets screen counts the board items.
 - **Daily and Climb:** from the 1.3 release day the Daily starts a new epoch with the same exercises, because Central
   Point's items now come from version 2, in the Climb and in past Dailies from the archive too. A Daily that
   Parallax 1.2 saved on or after that day stays in your log but earns no points again; one left part-way starts
