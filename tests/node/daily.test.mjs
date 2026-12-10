@@ -5,12 +5,13 @@
    (a whole Daily, one left after three answers, one left after two on a device that could not show the second
    item's exercise; epoch 1 and the ramp), loaded through the store as a saved record, a backup's import and
    another tab's record; and a save taken in the middle of a Daily in this version, reloaded.
-   v1.3 (part 1, item 6): an item voided twice in a session is skipped, not dealt again; and the Daily's items and the
-   Climb's rungs are 1.2.0's (tests/node/fixtures/seeded-1.2.mjs), since no exercise of their pool changed. */
+   v1.3 (part 1, item 6): an item the device voids twice in a session is skipped, not dealt again; the Daily's items
+   and the Climb's rungs are 1.2.0's item by item for every exercise of their pool that did not change
+   (tests/node/fixtures/seeded-1.2.mjs); and epoch 3 deals Central Point version 2's items from the 1.3 release day. */
 import { deepDiff } from './run.mjs';
 import { newRecord } from './fixtures/learner.mjs';
 import { v11Daily, v12Daily, ANSWERED } from './fixtures/daily-saves.mjs';
-import { DAILY_12, CLIMB_12 } from './fixtures/seeded-1.2.mjs';
+import { DAILY_12, CLIMB_12, VERSIONS_12 } from './fixtures/seeded-1.2.mjs';
 
 const T0 = Date.UTC(2026, 10, 19, 10, 0, 0);
 const RAMP = '2026-11-19'; // the ramp's first day in these tests (it ships null and is set at release)
@@ -341,22 +342,94 @@ function testVoidGuard(t) {
 /* ============================================================ the same items as 1.2.0 (v1.3) */
 
 // A player on 1.2.0 and one on this version must never disagree about a Daily silently: the items come from the live
-// generators of the epoch's frozen pool, so an exercise of that pool whose items change for a given seed would deal
-// other items under the same Daily number. This version changes Reckon (version 3: perDisplay) and Missing View
-// (version 4: a DAT-style format), which no epoch's pool holds; the digests of 1.2.0's Daily items and Climb rungs
-// (tests/node/fixtures/seeded-1.2.mjs) must still match. When this fails on purpose (an exercise of the pool changed),
-// append a Daily epoch from the release day (js/engine/daily.js, ENGINE.md §24) and record the digests again.
+// generators of the epoch's frozen pool, so an exercise of that pool whose items change for a given seed deals other
+// items under the same Daily number. Version 1.3 changes Reckon (versions 3 and 4: screen-dependent), Missing View
+// (version 4: a DAT-style format) and adds Steer (screen-dependent), none of which an epoch's pool holds, and changes
+// Central Point (version 2: weighted targets), which epoch 2's pool holds: for it the release begins epoch 3 from its
+// own release day (below), and epoch 2's dates stay archive play with version 2's items. Every other item must stay 1.2.0's, item by item
+// (tests/node/fixtures/seeded-1.2.mjs). When this fails because another exercise of the pool changed on purpose, list it
+// in CHANGED with its new version and begin an epoch from the release day (js/engine/daily.js, ENGINE.md §24).
+const CHANGED = { centralpoint: 2 }; // exercises of the pool whose items changed since 1.2.0: id → their version now
+const itemDigest = (PX, x) => PX.rng.hash('px-seeded-item', JSON.stringify([x.exId, x.params, x.seed, PX.ex.get(x.exId).generate(PX.rng(x.seed), x.params)]));
 function testSameAs12(t) {
-  t.section('daily: the Daily and the Climb deal 1.2.0\'s items (no exercise of their pool changed)');
-  const PX = t.context().PX, E = PX.engine, H = PX.rng.hash;
-  const dig = (items) => H('px-seeded-digest', JSON.stringify(items.map((x) => [x.exId, x.params, x.seed, PX.ex.get(x.exId).generate(PX.rng(x.seed), x.params)])));
+  t.section('daily: the Daily and the Climb deal 1.2.0\'s items for every exercise that did not change');
+  const PX = t.context().PX, E = PX.engine;
   const pools = E.config.daily2.epochs.map((ep) => ep.pool);
   t.ok(pools.every((pool) => pool.every((id) => { const d = PX.ex.get(id); return d && d.role === 'train' && !d.perDisplay && d.pat !== true; })), 'every epoch\'s pool holds training exercises only: no screen-dependent exercise, DAT-style format or Spatial Check task');
-  t.ok(['reckon', 'patviews', 'cubematch'].every((id) => pools.every((pool) => pool.indexOf(id) < 0)), 'the exercises whose items this version changes (Reckon 3, Missing View 4) and Cube Match are in no pool');
-  const dOff = DAILY_12.filter(([day, h]) => dig(E.daily.items(day)) !== h).map(([day]) => day);
-  t.eq(dOff, [], `the Daily's items on ${DAILY_12.length} dates from ${DAILY_12[0][0]} are 1.2.0's`);
-  const cOff = CLIMB_12.filter(([wk, a, h]) => { const its = []; for (let r = 1; r <= 20; r++) for (const m of [0, 1]) its.push(E.climb.item(wk, a, r, m)); return dig(its) !== h; }).map(([wk, a]) => wk + ' ' + a);
-  t.eq(cOff, [], `the Climb's rungs in ${CLIMB_12.length} week-and-attempt runs from ${CLIMB_12[0][0]} are 1.2.0's (no miss and one miss)`);
+  t.ok(['reckon', 'patviews', 'cubematch', 'steer'].every((id) => pools.every((pool) => pool.indexOf(id) < 0)), 'Reckon, Missing View, Cube Match and Steer are in no pool');
+  // the pool's versions: as 1.2.0's, but for the exercises listed in CHANGED (and those must have changed)
+  const vOff = Object.keys(VERSIONS_12).filter((id) => { const v = PX.ex.get(id).version || 1; return CHANGED[id] === undefined ? v !== VERSIONS_12[id] : v !== CHANGED[id] || v === VERSIONS_12[id]; });
+  t.eq(vOff, [], 'the pool\'s versions are 1.2.0\'s except ' + Object.keys(CHANGED).map((id) => id + ' ' + VERSIONS_12[id] + ' → ' + CHANGED[id]).join(', '));
+  // the Daily, item by item: the same exercise in every slot; the same item unless its exercise changed
+  let slots = 0, same = 0, changed = 0;
+  const dOff = [], dSlot = [];
+  DAILY_12.forEach(([day, want]) => E.daily.items(day).forEach((x, i) => {
+    slots++;
+    if (x.exId !== want[i][0]) { dSlot.push(day + '#' + (i + 1)); return; }
+    if (CHANGED[x.exId] !== undefined) { if (itemDigest(PX, x) !== want[i][1]) changed++; return; }
+    if (itemDigest(PX, x) === want[i][1]) same++; else dOff.push(day + '#' + (i + 1) + ' ' + x.exId);
+  }));
+  t.eq(dSlot, [], `every Daily slot holds 1.2.0's exercise (${slots} items on ${DAILY_12.length} dates from ${DAILY_12[0][0]})`);
+  t.eq(dOff, [], `every Daily item of an unchanged exercise is 1.2.0's (${same} items)`);
+  t.ok(changed > 0, `the items of the changed exercises do differ (${changed} Central Point items: archive play under epoch 2, epoch 3 from the release day)`);
+  // the Climb, rung by rung (no miss and one miss)
+  let cSame = 0, cChanged = 0;
+  const cOff = [], cSlot = [];
+  CLIMB_12.forEach(([wk, a, want]) => {
+    let k = 0;
+    for (let r = 1; r <= 20; r++) for (const m of [0, 1]) {
+      const x = E.climb.item(wk, a, r, m), w = want[k++];
+      if (x.exId !== w[0]) { cSlot.push(wk + ' ' + a + ' rung ' + r + '/' + m); continue; }
+      if (CHANGED[x.exId] !== undefined) { if (itemDigest(PX, x) !== w[1]) cChanged++; continue; }
+      if (itemDigest(PX, x) === w[1]) cSame++; else cOff.push(wk + ' ' + a + ' rung ' + r + '/' + m + ' ' + x.exId);
+    }
+  });
+  t.eq(cSlot, [], `every Climb rung holds 1.2.0's exercise (${CLIMB_12.length} runs from ${CLIMB_12[0][0]}, 40 items each)`);
+  t.eq(cOff, [], `every Climb item of an unchanged exercise is 1.2.0's (${cSame} items; ${cChanged} Central Point items differ)`);
+}
+
+/* ============================================================ epoch 3 (v1.3) */
+
+// Epoch 3 begins epoch 2's rule and pool again on the 1.3 release day (its `from` ships null and is set at release, as
+// epoch 2's was), because Central Point version 2 deals other items. From that day the date's results carry epoch 3:
+// a result a 1.2 copy stores there (epoch 2) is never scored as epoch 3's ramp, and a part-way one starts again.
+function testEpoch3(t) {
+  t.section('daily: epoch 3 deals Central Point version 2\'s items from the 1.3 release day');
+  const P0 = t.context().PX, eps = P0.engine.config.daily2.epochs, e3 = eps[2];
+  t.ok(eps.length === 3 && e3.n === 3 && e3.ramp === true && JSON.stringify(e3.pool) === JSON.stringify(eps[1].pool), 'epoch 3: the ramp and epoch 2\'s pool');
+  t.ok(e3.from === null || /^\d{4}-\d{2}-\d{2}$/.test(e3.from), 'it ships off (null) in test builds and starts on the release day in a release (' + e3.from + ')');
+  if (e3.from === null) t.eq(P0.engine.daily.epoch('2027-06-01').n, 2, 'while it is off, every later date stays under epoch 2');
+  // switched on from a test date inside the fixture's range
+  const START = '2027-01-10', PX = mk(t), E = PX.engine, D = E.daily, U = PX.util;
+  const before = U.addDays(START, -1), days = [before, START, U.addDays(START, 7)];
+  const off = days.map((d) => JSON.stringify(D.items(d)));
+  E.config.daily2.epochs[2].from = START;
+  t.eq(days.map((d) => D.epoch(d).n), [2, 3, 3], 'the day before is epoch 2; from the start day, epoch 3');
+  t.eq(days.map((d) => JSON.stringify(D.items(d))), off, 'epoch 3 deals the same items as epoch 2 would on its dates (one rule, one pool): every unchanged exercise\'s item stays 1.2.0\'s');
+  t.ok(D.number(START) === D.number(before) + 1 && D.number(days[2]) === D.number(START) + 7, 'the numbers run on across the change (#' + D.number(before) + ', #' + D.number(START) + ')');
+  const cp = PX.ex.get('centralpoint'), late = [];
+  for (let i = 0; i < 16; i++) D.items(U.addDays(START, i)).forEach((x) => { if (x.exId === 'centralpoint') late.push(x); });
+  t.ok(cp.version === 2 && late.length >= 8 && late.every((x) => PX.ex.validParams(cp, x.params) === true && Object.prototype.hasOwnProperty.call(x.params, 'weights') && cp.validate(cp.generate(PX.rng(x.seed), x.params)) === true),
+    `its Central Point items are version 2's: valid settings with the Counting dim, valid items (${late.length} in 16 days; ${late.filter((x) => x.params.weights > 0).length} with numbered targets)`);
+  // a scored attempt from the start day carries epoch 3; what 1.2 would store there is not epoch 3's
+  const day = U.addDays(START, 2), now = at(day, 9), rec = newRecord(PX, T0);
+  runDaily(E, rec, now, []);
+  const e = rec.daily[day];
+  t.ok(e && e.ep === 3 && e.points === 36 && D.onRamp(day, e) && D.history(rec).ramp.n === 1, 'a whole attempt on epoch 3 is stored with epoch 3 and its points, and counts in the points histogram');
+  const r2 = newRecord(PX, T0);
+  r2.daily[day] = Object.assign({}, e, { ep: 2 });
+  const h2 = D.history(r2);
+  t.ok(!D.onRamp(day, r2.daily[day]) && h2.ramp.n === 0 && h2.plain.n === 1 && D.status(r2, now).done, 'a result stored under epoch 2 on that date (a 1.2 copy) is not scored as epoch 3\'s ramp: a plain result outside the points histogram');
+  const r3 = newRecord(PX, T0);
+  r3.daily[day] = Object.assign({}, e, { ep: 2, partial: true, answered: 3, right: 3, points: 6, outcomes: [1, 1, 1, null, null, null, null, null] });
+  const p3 = E.modes.start(r3, 'daily', { now });
+  t.ok(p3.daily.scored && !p3.daily.resumed && p3.daily.n === 0 && p3.daily.ep === 3, 'a part-way epoch-2 attempt on that date starts again under epoch 3 (its answers were to other items)');
+  // the Climb has no epoch of its own: its pool is the Daily's (the epoch of its Monday) and its Central Point rungs are
+  // version 2's from the moment this version runs
+  const wk = E.climb.week(Date.UTC(2027, 0, 13, 12)), rungs = [];
+  for (const a of ['A', 'B', 'C']) for (let r = 1; r <= 20; r++) { const x = E.climb.item(wk, a, r, 0); if (x.exId === 'centralpoint') rungs.push(x); }
+  t.ok(JSON.stringify(E.daily.poolFor(wk).map((d) => d.id)) === JSON.stringify(e3.pool) && rungs.length > 0 && rungs.every((x) => PX.ex.validParams(cp, x.params) === true && Object.prototype.hasOwnProperty.call(x.params, 'weights')),
+    `the Climb of that week climbs epoch 3's pool, its Central Point rungs version 2's (${rungs.length} rungs in attempts A-C)`);
 }
 
 /* ============================================================ the hook leaves other records alone */
@@ -381,5 +454,6 @@ export async function run(t) {
   testWriteThroughStore(t);
   testVoidGuard(t);
   testSameAs12(t);
+  testEpoch3(t);
   testOthers(t);
 }

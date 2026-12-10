@@ -21,6 +21,10 @@
              min + ((k − 0.5)/8)·(max − min) of its exercise's range; item k is worth k points, so a
              full Daily gives 1 + 2 + … + 8 = 36 points (challenge points: fixed items, scored once,
              untimed answers, nothing for time; note G1 §2.1). The pool adds Central Point.
+     epoch 3 (v1.3, from its release day, set then in config.daily2.epochs[2].from; null keeps it off): epoch 2's
+             rule and pool, begun again because Central Point version 2 (weighted targets) deals other Central Point
+             items. A result stored under epoch 2 (by 1.2) on a later date is never scored as epoch 3's ramp, and a
+             part-way one starts again; epoch 2's dates stay archive play with version 2's items.
    A missed day loses nothing: a past Daily stays playable from the archive (opts.day), scored once and
    marked archive, outside that day's shared result. No count of days in a row anywhere (note G1 §2.0 rule 4).
 
@@ -66,6 +70,9 @@
       // from: the release day of v1.2 ('YYYY-MM-DD'), set at release (a line of the release checklist);
       // null keeps the epoch off
       { n: 2, from: '2026-11-27', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'] },
+      // v1.3: Central Point version 2 changes its items in this pool, so the rule and pool begin again from the release
+      // day of v1.3 ('YYYY-MM-DD', set at release as epoch 2's was); null keeps the epoch off (test builds)
+      { n: 3, from: null, ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'] },
     ],
     max: 36,     // 1 + 2 + … + 8
     archiveDays: 28,
