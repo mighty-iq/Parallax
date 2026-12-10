@@ -62,3 +62,26 @@ Figures wanted: a drawing item's four drawings; a count item's reveal with the c
 - A fresh-player run (the two-minute start; the lead's).
 - The draw (production) variant (R3 §4.4), not built.
 - The dev harness's Demo presents the item before the demo (it does not set ctx.demo as the player's Watch does), so there the moves play once at speed before the Watch; Homing and Reckon behave the same there. Optional request.
+
+## The lead's rule-5 request (direction-only drawings), measured 2026-12-10 from 23:38 UTC
+The lead asked for drawings that share the key's ordered move lengths and differ only in directions (sign changes of a set of moves on one axis whose sum is zero: a flip of two equal opposite moves, the mirror of an axis whose net move is zero, and the like), keeping the end, box, length and lines rules, redrawing where no set is found. Scratch scripts in /tmp/p3i (dironly.mjs, dironly2.mjs, mixed.mjs, optc.mjs), on the generator's own walks; no app file changed.
+
+**With the end and box rules kept, the construction fails outright below eight moves.** Walks (about 2,000 per cell) that admit two disjoint direction-only changes with all four drawings clean, distinct and in the same box:
+
+| moves | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|
+| 5 dots | 0 % | 0 % | 0 % | 0 % | 0.27 % | 0.27 % | 1.31 % | 2.37 % | 2.74 % |
+| 6 dots | 0 % | 0 % | 0 % | 0 % | 0.19 % | 0.38 % | 1.70 % | 1.71 % | 2.64 % |
+| 7 dots | 0 % | 0 % | 0 % | 0 % | 0.13 % | 0.61 % | 1.38 % | 2.61 % | 4.90 % |
+
+Why: changing the signs of a zero-sum set of moves reflects the stretch between them; the box stays only where the rest of the walk already reaches past that reflection on both sides. With two moves on an axis (four moves) a flip always moves the box, and two flips would also close the loop (the line would end on its start); with three moves on an axis, every two-move flip moves the box too (checked case by case), so at least four moves on one axis and room around them are needed. **So the earliest starter band this construction could have is about ten moves** (eight is possible but one walk in 160–770; ten to twelve moves are 20–30 s of moves at 2 s a move).
+
+**Without the box rule** it exists from five moves (four is impossible: both axes would cancel), but the running extent then picks the drawing: 100 % at five moves, 93–97 % at six, 78–92 % at seven to nine (the box size alone 25–67 %), against lengths alone 25 % and directions alone 100 % by construction.
+
+**What can hold at the same time.** Below seven moves no flip keeps the box (above), so with the box rule every drawing item there differs in lengths only: the digit string decides, and nothing else can be built. From seven moves a flip plus a length swap exists in 1.2–15 % of walks, enough to require it in every item (optc.mjs, 150 items per cell at 7–12 moves and 5–7 dots: no failure, CPU p95 0.5–3.0 ms): lengths alone 50 %, directions alone 50 %, the first and last moves 39–48 %, every cheap cue (end, box, length, lines, odd one out, most alike) at 25 % by construction. Each partial memory then settles one choice point of two, so none decides, and none is within chance + 10.
+
+**Options for the lead**
+- A. As built: lengths decide at 4–6 moves (100 %) and pick 71–80 % at 7–9; extent 25 %.
+- B. Direction-only drawings without the box rule, from five moves: lengths 25 %, extent 78–100 %.
+- C (recommended). Drawing items from seven moves, as the crossings (the setting plus three, 7–12), every one with a flip and a length swap: lengths 50 %, directions 50 %, first and last 39–48 %, extent 25 %. The trained questions then start at seven moves (14 s at 2 s a move; the end-point question stays the gentle entry in Try 1–2 at four moves); the starter band is the seven-move level. About 30–45 minutes to build: countOf, MIX_TRIES with a redraw instead of a length-only fallback, the validator's kind check, Try 3 and the drawing Watch at seven moves, the tests' expectations, the Library phrase ("4 moves (7 for drawings and crossings)").
+- D. Direction-only drawings with the box rule from ten moves (10–15): lengths and extent 25 %, directions 100 %; rare, atypical walks and long items.
