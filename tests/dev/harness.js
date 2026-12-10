@@ -554,7 +554,9 @@
   // owns the 'showme' state (ctx.play leaves it alone) and hands its item back answerable:
   // state 'respond', with the answer clock restarted when the demo ends (or is closed).
   function runDemo() {
-    var d = H.learn && Array.isArray(H.learn.demo) ? H.learn.demo[0] : null;
+    // the demo of the item's own variant, as the player picks it (learn.demo may hold one per variant), else the first
+    var list = H.learn && Array.isArray(H.learn.demo) ? H.learn.demo : [], v = H.params && H.params.variant;
+    var d = list.filter(function (x) { return v && x && x.params && x.params.variant === v; })[0] || list[0] || null;
     if (!d || !H.view.demo) { fail('this exercise has no demo (learn.demo / view.demo)'); return Promise.resolve(false); }
     var started = next(d.params, d.seed), item = H.item; // next() sets H.item before it returns
     return started.then(function (s) {
