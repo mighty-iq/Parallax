@@ -36,7 +36,8 @@
 
   /* ---------- the bet line (exercise page, How to play) ---------- */
 
-  var LAYER_WORDS = { compare: 'comparison rounds', bridge: 'bridge sets', produce: 'draw-the-answer items', calib: 'detailed feedback on your estimates' };
+  var LAYER_WORDS = { compare: 'comparison rounds', bridge: 'bridge sets', produce: 'draw-the-answer items', calib: 'detailed feedback on your estimates',
+    look: '3D board items' }; // v1.3: Orient's board (js/engine/bets.js, the look layer)
   function betLine(def, rec, now, where) {
     var b = B(), bet = b.of(def);
     if (!bet) return null;
@@ -69,7 +70,7 @@
 
   // The add-ons this build has, in words (the guide's page says the same; bets.test.mjs checks it):
   // "In this version: comparison rounds for Spin, Nets, Orient and Central Point; …".
-  var ADDON_WORDS = { compare: 'comparison rounds', bridge: 'bridge sets', produce: 'draw-the-answer items', calib: 'detailed feedback on your estimates' };
+  var ADDON_WORDS = { compare: 'comparison rounds', bridge: 'bridge sets', produce: 'draw-the-answer items', calib: 'detailed feedback on your estimates', look: '3D board items' };
   function addonsLine() {
     var b = B(), parts = b.LAYERS.map(function (l) {
       var ids = b.hostsOf(l);
@@ -177,6 +178,7 @@
       L.bridge.sets ? L.bridge.sets + ' bridge set' + (L.bridge.sets === 1 ? '' : 's') : null,
       L.produce.items ? L.produce.items + ' draw-the-answer items' : null,
       L.calib.items ? L.calib.items + ' items with detailed feedback' : null,
+      L.look && L.look.items ? L.look.items + ' 3D board item' + (L.look.items === 1 ? '' : 's') : null,
       L.offscreen.did ? L.offscreen.did + ' off-screen challenge' + (L.offscreen.did === 1 ? '' : 's') + ' done' : null,
     ].filter(Boolean);
     return [
