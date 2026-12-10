@@ -274,3 +274,14 @@ Same columns as the v1.2 tables. "Permission prompt not answered" means the fetc
 | Kay et al. (2024), aphantasia and mental rotation | None given | Accuracy, speed and strategies of aphantasic participants | As reported by Suggate, Milton & Tree (2026) | v1.3/R3-new-exercises.md §4.1 |
 | Wikipedia, Kaufman Assessment Battery for Children | https://en.wikipedia.org/wiki/Kaufman_Assessment_Battery_for_Children | KABC-II subtest descriptions | A PMC table (Gestalt Closure, Rover); permission prompt not answered | v1.3/R3-new-exercises.md §2.4, §3.3 |
 | Clinical visual-perception batteries (TVPS, DTVP, MVPT), Wechsler and Porteus mazes, trail-making tasks (grouped) | None given | Exact subtest names and formats, to word the overlap note | General knowledge, marked unverified | v1.3/R3-new-exercises.md §2.4, §3.3 |
+
+### R3b Orient as a 3D tabletop
+
+| Source | Link | What was needed | Assumption used meanwhile | Note |
+|---|---|---|---|---|
+| A comparison of a 2D pen-and-paper orientation test with a 3D real-world pointing task (PMC article) | https://pmc.ncbi.nlm.nih.gov/articles/PMC9886631/ | How a 2D test relates to real 3D pointing | He, Chrastil & Hegarty (2022): VR walking task r = .69 with the 2D test; permission prompt not answered | v1.3/R3-orient-3d.md §8 |
+| A 2025 Journal of Environmental Psychology paper (Mannheim repository) | https://madoc.bib.uni-mannheim.de/69768/1/1-s2.0-S0272494425000672-main.pdf | Unknown: it came up in a search for perspective-taking training | Not used; a bot-check page blocked it | v1.3/R3-orient-3d.md §8 |
+| Gunalp, Moossaian & Hegarty (2019), Memory & Cognition, full text | None given (PubMed 30783909) | Viewing angle of the 3D scene, N, effect sizes of the avatar and chair cues | Details as reported by Gunalp, Chrastil & Hegarty (2021) | v1.3/R3-orient-3d.md §2.2 |
+| Kozhevnikov et al. (2006), Applied Cognitive Psychology 20(3); Kozhevnikov & Hegarty (2001), Memory & Cognition 29(5) (grouped) | https://doi.org/10.1002/acp.1192 (2006); none given (2001) | Sample sizes; effect sizes; the error pattern past 90° | The abstracts | v1.3/R3-orient-3d.md §2.1 |
+| Wraga, Creem & Proffitt (2000), JEP: LMC 26(1), full text | https://doi.org/10.1037/0278-7393.26.1.151 | Whether arrays were tabletop or room-scale; the effect of rotation angle | The abstract (viewer rotations easier than array rotations) | v1.3/R3-orient-3d.md §2.1 |
+| A perspective-taking training study (PubMed record 31144028) | https://pubmed.ncbi.nlm.nih.gov/31144028/ | Whether training perspective taking transfers | None found; a browser check blocked the record | v1.3/R3-orient-3d.md §2.3 |
