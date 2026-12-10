@@ -79,7 +79,7 @@
     captions: {
       whole: 'This is {a}, drawn whole.',
       fade: 'Now most of its outline is gone: the same {name}, in pieces.',
-      names: 'Four names appear. Which object do the pieces make?',
+      names: 'Below are four names. Which object do the pieces make?',
       tell: 'Look at {tell}: it is {a}.',
       fill: 'The missing lines drawn back in: {a}.',
       notThis: 'The dotted outline is the nearest {a} comes to the pieces: the ones marked ✗ lie off it.',

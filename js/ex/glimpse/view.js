@@ -14,7 +14,8 @@
    - show me (ctx.play): the missing lines fade back in; the telling parts are ringed (dashed); after a wrong name, the
      nearest reading of that object (the ideal observer's best fit, lib.observe) is drawn dotted, and the pieces that lie
      off it are marked ✗; the stray lines are named.
-   - demo (Watch): the object whole, most of its outline fading away, the names, the telling parts ringed.
+   - demo (Watch): the object whole, most of its outline fading away, the four names (shown throughout, as at the
+     untimed level), the telling parts ringed.
    - ctx.assist ({ tell: true }, Try 1): the first telling part is ringed from the start.
    - drawRule(el, fig): small pictures for the rules card ('pieces', 'names', 'stray'), drawn from fixed items. */
 (function (PX) {
@@ -57,7 +58,7 @@
       caption: caption, desc: desc, item: null, optItem: null, opts: [], grid: null, token: 0, loopStop: null, pending: null, exposure: null, revealed: false };
   }
   function phase(name) { if (st) st.root.setAttribute('data-phase', name); }
-  // The names hidden (the grid keeps its place) during a timed glimpse and the Watch's first steps.
+  // The names hidden (the grid keeps its place) during a timed glimpse.
   function veil(on) { if (st && st.grid) st.grid.classList.toggle('ex-glimpse-veil', !!on); }
   function draw(item) {
     strokes(st.frags, item.frags);
@@ -281,8 +282,8 @@
     if (!st || st.item !== item) return Promise.resolve();
     var icon = iconOf(item.cat), a = lib.aOf(item.cat), name = lib.nameOf(item.cat);
     var list = [
-      { ms: 2000, caption: cap('whole', { a: a }), enter: function () { stopLoop(); st.mask.style.display = 'none'; showPicture(true); clearOver(); focus(-1); veil(true); showFull(1, true); } },
-      { ms: 2200, caption: cap('fade', { name: name }), enter: function () { st.mask.style.display = 'none'; showPicture(true); clearOver(); focus(-1); veil(true); showFull(1, true); },
+      { ms: 2000, caption: cap('whole', { a: a }), enter: function () { stopLoop(); st.mask.style.display = 'none'; showPicture(true); clearOver(); focus(-1); veil(false); showFull(1, true); } },
+      { ms: 2200, caption: cap('fade', { name: name }), enter: function () { st.mask.style.display = 'none'; showPicture(true); clearOver(); focus(-1); veil(false); showFull(1, true); },
         update: function (k) { showFull(Math.max(0.001, 1 - k), true); }, exit: function () { showFull(0, true); } },
       { ms: 2400, caption: cap('names'), enter: function () { showFull(0, true); showPicture(true); clearOver(); veil(false); focus(-1); } },
       { ms: 2600, caption: cap('tell', { tell: icon.tellText, a: a }), enter: function () { showFull(0, true); showPicture(true); veil(false); clearOver(); ringTell(item); focus(item.key); } },

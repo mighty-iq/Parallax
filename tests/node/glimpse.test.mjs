@@ -254,9 +254,11 @@ function pool(t, PX, def) {
   t.eq(roundTrip, 0, 'items survive a JSON round trip (every 10th)');
   t.eq(fb + L.STATS.fallbacks - fb0, 0, 'generate never needed the fallback');
   t.ok(keyAt.every((c) => Math.abs(c / n - 0.25) <= 0.02), `the key is spread evenly over the four slots (${keyAt.map((c) => (100 * c / n).toFixed(1)).join(' / ')} %)`);
-  t.ok(catN.every((c) => Math.abs(c / n - 0.025) <= 0.009), `every object is the key about 2.5 % of the time (${(100 * Math.min(...catN) / n).toFixed(2)}–${(100 * Math.max(...catN) / n).toFixed(2)} %)`);
+  // tolerances: the full pool's, or four (three and a half) standard errors on a short run (PX_TEST_ITEMS)
+  const catTol = Math.max(0.009, 4 * Math.sqrt(0.025 * 0.975 / n)), rateTol = Math.max(0.05, 3.5 * Math.sqrt(0.25 * 0.75 / (n / 10)));
+  t.ok(catN.every((c) => Math.abs(c / n - 0.025) <= catTol), `every object is the key about 2.5 % of the time (${(100 * Math.min(...catN) / n).toFixed(2)}–${(100 * Math.max(...catN) / n).toFixed(2)} %)`);
   const rates = keyed.map((k, i) => k / shown[i]);
-  t.ok(rates.every((r) => Math.abs(r - 0.25) <= 0.05), `each name is the key on about a quarter of its showings (${Math.min(...rates).toFixed(3)}–${Math.max(...rates).toFixed(3)})`);
+  t.ok(rates.every((r) => Math.abs(r - 0.25) <= rateTol), `each name is the key on about a quarter of its showings (${Math.min(...rates).toFixed(3)}–${Math.max(...rates).toFixed(3)})`);
   t.ok(obsN > 0 && obsHit === obsN, `the honest solver (the ideal observer's fits) finds the key on every item it is run on (${obsHit}/${obsN})`);
   const r = (k) => sol[k] / n;
   for (const k of STRICT) {

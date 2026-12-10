@@ -23,7 +23,7 @@
 .ex-glimpse .ex-glimpse-fit path { fill: none; stroke: var(--wrong, #B33A2F); stroke-width: 2.6; stroke-dasharray: 1.5 5; stroke-linecap: round; }
 .ex-glimpse .ex-glimpse-x { font-size: 19px; font-weight: 700; fill: var(--wrong, #B33A2F); paint-order: stroke; stroke: var(--stim-ground, #F7F8F7); stroke-width: 4px; }
 
-/* the names: veiled (laid out, invisible) while a timed picture shows and in the Watch's first steps */
+/* the names: veiled (laid out, invisible) while a timed picture shows */
 .ex-glimpse .px-choices.ex-glimpse-veil .px-choice { visibility: hidden; }
 .ex-glimpse .ex-glimpse-opt { min-height: 2.75rem; }
 
@@ -43,4 +43,10 @@
 /* held sideways: the plate fills the left column's height, the names sit on the right */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .pl-trial.ex-glimpse .ex-glimpse-box { width: min(var(--pl-col, 50vw), calc(var(--pl-avail, 100vh) - 2px)); }
+}
+/* desktop: a name is one word, so its button is lower than a picture option's (64 px, still a large target), and
+   the plate keeps to the room the header, the item's lines and a tip leave on a 768 px screen */
+@media (min-width: 720px) and (min-height: 501px) {
+  .pl-trial.ex-glimpse .px-choice { min-height: 4rem; }
+  .pl-trial.ex-glimpse .ex-glimpse-box { width: min(100%, 23rem, calc(100vh - 25rem)); }
 }
