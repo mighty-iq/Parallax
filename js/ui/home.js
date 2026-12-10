@@ -54,6 +54,7 @@
     { id: 'steer', code: 'EX-21', name: 'Steer', kind: 'Navigation', abilities: ['NAV'], note: 'experimental', blurb: 'A flag shows for a second: steer to where it stood, with nothing to steer by.' },
     { id: 'glimpse', code: 'EX-22', name: 'Glimpse', kind: 'Closure speed', abilities: ['CS'], blurb: 'Name an everyday object from a few pieces of its outline, seen for a moment.' },
     { id: 'routes', code: 'EX-23', name: 'Routes', kind: 'Spatial scanning', abilities: ['SS'], blurb: 'Find the shortest route through a street map with barriers, or follow one wire through a tangle.' },
+    { id: 'penmind', code: 'EX-24', name: 'Pen in mind', kind: 'Visual imagery', abilities: ['IM'], note: 'experimental', blurb: 'An invisible pen moves on the dots: picture its line, then say which drawing it made or how often it crossed itself.' },
   ];
   // 'level 1 · starter items' or 'level 12' (CONTRACT-v1.2 C)
   function levelText(n) {

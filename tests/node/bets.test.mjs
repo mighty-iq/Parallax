@@ -16,7 +16,7 @@ const T0 = Date.UTC(2026, 10, 16, 18, 0, 0); // Monday 16 Nov 2026
 // note T1 §3.2: the main bet of every training exercise
 const MAIN = {
   track: 'attention', span: 'load', fold: 'variety', spin: 'variety', hidden: 'variety', rotate: 'strategy', orient: 'strategy',
-  nets: 'compare', knots: 'compare', slice: 'bridge', views: 'produce', reckon: 'calibrate', homing: 'calibrate', centralpoint: 'calibrate', steer: 'calibrate', glimpse: 'variety', routes: 'strategy',
+  nets: 'compare', knots: 'compare', slice: 'bridge', views: 'produce', reckon: 'calibrate', homing: 'calibrate', centralpoint: 'calibrate', steer: 'calibrate', glimpse: 'variety', routes: 'strategy', penmind: 'load',
   angles: 'format', cubes: 'format', openings: 'format', form: 'format', patfold: 'format', patviews: 'format',
 };
 const FORBIDDEN = /\bIQ\b|smarter|intelligen|master(ed|y)|guarantee|will (improve|raise|make)|proven|brain age|percentile/i;
