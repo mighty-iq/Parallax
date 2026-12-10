@@ -113,9 +113,12 @@ body.px-stim .gm-stretch-why { visibility: hidden !important; }
 .gm-records dt { color: var(--ink-2); }
 .gm-records dd { margin: 0; }
 .gm-hist-fig { margin: var(--s3) 0 0; }
-.gm-hist { width: 100%; max-width: 20rem; height: auto; display: block; }
+.gm-hist-wrap { width: 100%; max-width: 20rem; }
+.gm-hist { width: 100%; height: auto; display: block; }
 .gm-hist-bar { fill: var(--ink-2); }
-.gm-hist-t { fill: var(--ink-3); font-size: 7px; font-family: var(--font-mono); text-anchor: middle; }
+/* v1.3: the bins' labels in HTML, one column per bar, at the page's size (never under 13 px) */
+.gm-hist-axis { display: grid; grid-template-columns: repeat(var(--nb, 9), minmax(0, 1fr)); margin-top: 0.125rem; }
+.gm-hist-t { color: var(--ink-3); font-size: max(var(--fs-xs), 0.8125rem); font-family: var(--font-mono); text-align: center; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .gm-archive { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0; }
 .gm-startnow { list-style: none; padding: 0; margin: 0; columns: 2 12rem; }
 .gm-startnow li { padding: 0.1rem 0; }

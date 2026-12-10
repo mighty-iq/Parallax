@@ -407,26 +407,27 @@
 
   /* ---------- Progress ---------- */
 
+  // v1.3 (part 2): the bins' labels are an HTML row under the bars, one equal column per bar, so their size is
+  // the page's (13 px or more) on any screen; as SVG text they scaled with the chart (9.4 px on a 360 px phone,
+  // screens.py). The bars stay SVG; the picture's name carries every bin and count.
   function histogram(hist) {
     var NS = 'http://www.w3.org/2000/svg', bins = [], w = 220, hgt = 44, max = 0, top = E().config.daily2.max, nb = Math.max(1, Math.ceil(top / 4));
     // bins of 4 points; the last bin takes the maximum too (0–3, 4–7, …, 32–36 for a maximum of 36)
     for (var b = 0; b < nb; b++) { var s = 0; for (var k = b * 4; k < (b === nb - 1 ? top + 1 : b * 4 + 4); k++) s += hist[k] || 0; bins.push(s); if (s > max) max = s; }
     var svg = doc.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + (hgt + 12));
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + (hgt + 2));
     svg.setAttribute('class', 'gm-hist');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Daily points: ' + bins.map(function (n, i) { return (i * 4) + '–' + (i === nb - 1 ? top : i * 4 + 3) + ': ' + n; }).join(', '));
+    var axis = h('div.gm-hist-axis', { 'aria-hidden': 'true', style: '--nb:' + nb });
     bins.forEach(function (n, i) {
       var bw = w / nb - 4, bh = max ? Math.max(n ? 2 : 0, Math.round(hgt * n / max)) : 0, r = doc.createElementNS(NS, 'rect');
       r.setAttribute('x', String(i * (w / nb) + 2)); r.setAttribute('y', String(hgt - bh)); r.setAttribute('width', String(bw)); r.setAttribute('height', String(bh));
       r.setAttribute('class', 'gm-hist-bar');
       svg.appendChild(r);
-      var t = doc.createElementNS(NS, 'text');
-      t.setAttribute('x', String(i * (w / nb) + w / nb / 2)); t.setAttribute('y', String(hgt + 10)); t.setAttribute('class', 'gm-hist-t');
-      t.textContent = String(i * 4);
-      svg.appendChild(t);
+      axis.appendChild(h('span.gm-hist-t', String(i * 4)));
     });
-    return svg;
+    return h('div.gm-hist-wrap', svg, axis);
   }
 
   // Start versus now: per exercise tried, the first settled level and now (after the third session or the
