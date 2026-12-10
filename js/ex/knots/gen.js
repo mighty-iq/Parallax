@@ -6,7 +6,12 @@
      untie   a knotted rope with 4 marked crossings: which one, switched, lets it fall open?  choice
      tie     an unknotted rope with 4 marked crossings: which one, switched, ties a knot?   choice
      link    two loops: are they linked (can they not be pulled apart)?  yesno (key true = linked)
-   (R2's mirror variant with 3D tubes is not built yet; it can be appended to VARIANTS later.)
+   v1.3 (part 3, P3-K; docs/research/v1.3/R3-knots-3d.md), appended so that every older variant's params code and
+   items stay as they were:
+     ring    an open rope through a fixed ring (the link variant's ring): pull both ends: does the rope stay
+             caught on the ring?  yesno (key true = caught)
+     (rings, three rings: its generator is below, not registered yet)
+   New variants stay out of trainVariants (the four above), so the Daily's and the Climb's picks are 1.2's.
 
    Model (shared with view.js and the tests through def.lib):
    - An item's truth is its geometry: integer control points of a uniform cubic B-spline (an open
@@ -772,6 +777,9 @@
     var wS = opts.straight || 12, wT = opts.turn || 1, wX = opts.cross || 30, ray = opts.ray === undefined ? 3 : opts.ray;
     var side0 = opts.side === undefined ? 0.02 : opts.side, open = spec.open !== false;
     var needSelf = spec.self || 0, needInter = spec.inter || 0, nSelf = 0, nInter = 0;
+    // v1.3 (three rings): spec.interBy { owner: crossings } asks for so many crossings with each earlier loop; without
+    // it (every older caller) the walk draws exactly as before (the counts below take no random draws)
+    var interBy = spec.interBy || null, nBy = {};
     function edge(a, dir) { return dir === 0 ? a * 2 : dir === 1 ? a * 2 + 1 : dir === 2 ? (a - 1) * 2 : (a - L) * 2 + 1; }
     function step(a, dir) {
       var i = a % L, j = (a - i) / L, ni = i + DIRS[dir][0], nj = j + DIRS[dir][1];
@@ -808,7 +816,7 @@
     var path, cross, cur, d, must;
     function reset() {
       vis.set(base.vis); axis.set(base.axis); used.set(base.used); owner.set(base.owner);
-      path = [s0]; cross = []; cur = s0; d = d0; must = false; nSelf = 0; nInter = 0;
+      path = [s0]; cross = []; cur = s0; d = d0; must = false; nSelf = 0; nInter = 0; nBy = {};
       vis[s0] = 1; axis[s0] = 3; owner[s0] = me;
     }
     reset();
@@ -875,7 +883,7 @@
     function move(nd, q, kind) {
       if (vis[cur] === 1 && cur !== s0) axis[cur] = nd === d ? ((d & 1) ? 2 : 1) : 3;
       used[edge(cur, nd)] = 1;
-      if (kind) { vis[q] = 2; must = true; cross.push([q, kind === 2]); if (kind === 2) nInter++; else nSelf++; }
+      if (kind) { vis[q] = 2; must = true; cross.push([q, kind === 2]); if (kind === 2) { nInter++; nBy[owner[q]] = (nBy[owner[q]] || 0) + 1; } else nSelf++; }
       else { vis[q] = 1; owner[q] = me; must = false; }
       path.push(q); cur = q; d = nd;
     }
@@ -920,7 +928,8 @@
           w = (turn === 0 ? wS : wT) * (1 + ray * Math.min(ahead(q, nd), left)) * (alongside(q, nd) ? side0 : 1);
         } else if (vis[q] === 1 && axis[q] === ((nd & 1) ? 1 : 2)) {
           var inter = owner[q] !== me, q2 = step(q, nd);
-          if ((inter ? nInter < needInter : nSelf < needSelf) && q2 >= 0 && q2 !== s0 && vis[q2] === 0 && !(opts.sep && adjCross(q))) { w = wX; kind = inter ? 2 : 1; }
+          var room = inter ? (interBy ? (nBy[owner[q]] || 0) < (interBy[owner[q]] || 0) : nInter < needInter) : nSelf < needSelf;
+          if (room && q2 >= 0 && q2 !== s0 && vis[q2] === 0 && !(opts.sep && adjCross(q))) { w = wX; kind = inter ? 2 : 1; }
         }
         if (w > 0) { cand.push([nd, q, kind, w]); wsum += w; }
       }
@@ -1077,11 +1086,20 @@
 
   /* ---------- pull: "Pull both ends: does a knot remain?" ---------- */
 
-  var VARIANTS = ['pull', 'untie', 'tie', 'link'];
-  var ANSWER = { pull: 'yesno', untie: 'choice', tie: 'choice', link: 'yesno' };
+  var VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring'];
+  // v1.3: the variants automatic choices use (Train, Path, Today, the Daily, the Climb): 1.2's four, so the seeded
+  // games deal 1.2's items (docs/dev/ENGINE.md §24); the newer ones are explicit picks (Free play, the Library)
+  var TRAIN_VARIANTS = ['pull', 'untie', 'tie', 'link'];
+  var ANSWER = { pull: 'yesno', untie: 'choice', tie: 'choice', link: 'yesno', ring: 'yesno', rings: 'choice' };
+  var N_OPTIONS = { untie: 4, tie: 4, rings: 3 };
   // Variants share one rating; the harder formats sit higher on it (hand-set, refit from pooled
   // exports): one crossing's effect on the whole rope (untie, tie) and loops (link) are later skills.
-  var V_OFFSET = { pull: 0, untie: 0.6, tie: 0.6, link: 1.0 };
+  // v1.3 ring: the link variant's question with an open rope, whose ends can be pulled as in pull items, so
+  // hand-set between pull and link (R3 §3.1). Every new offset keeps the exercise's range (−1.75 … 3.35), so
+  // stored levels need no re-basing (js/engine/rebase.js) and the Daily's aims stay where they were.
+  // rings: three loops and a cut in the mind, the link variant's question asked of each pair: as link (the most the
+  // range allows: the top rung at tight spacing then sits at the range's top, 3.35).
+  var V_OFFSET = { pull: 0, untie: 0.6, tie: 0.6, link: 1.0, ring: 0.8, rings: 1.0 };
 
   function norm(params) {
     params = params || {};
@@ -1092,7 +1110,7 @@
   function itemBase(p) {
     var a = ANSWER[p.variant];
     return { ex: 'knots', v: 1, params: { rope: p.rope, spacing: p.spacing, variant: p.variant }, variant: p.variant,
-      answer: a, nOptions: a === 'choice' ? 4 : 2, spacing: SPACING[p.spacing].name };
+      answer: a, nOptions: a === 'choice' ? N_OPTIONS[p.variant] : 2, spacing: SPACING[p.spacing].name };
   }
 
   // One outline gives both a knot and an unknot with the same cheap features; a coin drawn from the
@@ -1282,6 +1300,8 @@
   function buildItem(rng, p) {
     if (p.variant === 'pull') return buildPull(rng, p);
     if (p.variant === 'untie' || p.variant === 'tie') return buildSwitch(rng, p);
+    if (p.variant === 'ring') return buildRing(rng, p);
+    if (p.variant === 'rings') return buildRings(rng, p);
     return buildLink(rng, p);
   }
   // Never throws: up to 8 forked attempts (each searches many outlines), then a fixed-seed search
@@ -1308,7 +1328,7 @@
       last = it;
       if (validate(it) === true) { it.fallback = true; FALLBACKS[key] = JSON.stringify(it); return it; }
     }
-    if (!last) { last = itemBase(p); last.key = p.variant === 'untie' || p.variant === 'tie' ? 0 : false; }
+    if (!last) { last = itemBase(p); last.key = ANSWER[p.variant] === 'choice' ? 0 : false; }
     last.fallback = 'unvalidated'; // unreachable in the tested params range
     return last;
   }
@@ -1452,6 +1472,289 @@
     var lk = linkKind(dg.D);
     if (!lk) return 'the loops are not settled (a loop is knotted, or no proof)';
     if (typeof item.key !== 'boolean' || item.key !== (lk.kind === 'L')) return 'the key is not what the loops are';
+    return true;
+  }
+
+  /* ---------- ring: "Pull both ends: does the rope stay caught on the ring?" (v1.3, R3 §3.1) ---------- */
+
+  // The link variant's ring (ringLoop, a rounded rectangle that stays put) and an open rope whose ends run off the
+  // plate with pull arrows, as in pull items. Curve 0 is the rope (legible() checks its ends; crossings are numbered
+  // along it first, so a flag that is true puts the rope on top of the ring), curve 1 the ring.
+  // Topology (R2 §3.1, §3.3): the rope is closed beyond the plate, where the ring never is, so the rope comes free
+  // exactly when this two-component link is split. The proofs are the link variant's (linkKind): "free" only by
+  // moves that leave no crossing between the rope and the ring (moves never use the outside arc, so the ends stay
+  // put); "caught" by a linking number ≠ 0 or a Jones polynomial unlike the unlink's, with the rope unknotted on
+  // its own (by moves) so that a knot left in the rope is never what decides. The cheap tells are bounded as the
+  // link variant's: the rope-over-ring count is even in every item (odd ⇒ caught is sound, R2 §3.3), never 0 or
+  // all of them (one strand wholly on top ⇒ free is sound), and a caught and a free picture come from one outline
+  // with the same counts (linkPair).
+  // n crossings in all, inter of them between the rope and the ring (even: the rope starts and ends outside the
+  // ring). Measured on this generator (docs/dev/progress/P3-K.md): a caught and a free picture with the same counts
+  // exist from 4 crossings with the ring and 3 of the rope with itself (7 in all; none of 20 outlines with 4, 5 or 6
+  // in all, or with 6 and 7 when 6 are with the ring), and every count up to 12 with 10 with the ring fits the
+  // three spacings. Each rung adds a crossing with the rope or two with the ring: more rope to trace (rope dim).
+  var RING_RUNGS = [
+    { n: 7, inter: 4 }, { n: 8, inter: 4 }, { n: 8, inter: 6 }, { n: 9, inter: 6 }, { n: 10, inter: 6 },
+    { n: 10, inter: 8 }, { n: 11, inter: 6 }, { n: 11, inter: 8 }, { n: 12, inter: 8 }, { n: 12, inter: 10 },
+  ];
+  // The rope and the ring for spacing level sp → the diagram (all flags true) with .rope and .ring, or null.
+  function ringShadow(rng, sp, RR) {
+    var L = sp.L, NN = L * L;
+    for (var t = 0; t < 30; t++) {
+      var st = { vis: new Uint8Array(NN), axis: new Uint8Array(NN), used: new Uint8Array(NN * 2), owner: new Int8Array(NN).fill(-1) };
+      var A = ringLoop(rng, L, st);
+      var B = walk(rng, L, st, 1, { open: true, self: RR.n - RR.inter, inter: RR.inter, minLen: RR.minLen || 8 }, { sep: sp.sep });
+      if (!B) continue;
+      var rope = ropePoints(rng, B, sp, sp.jitter), ring = loopPoints(A, sp, L), over = [];
+      for (var i = 0; i < RR.n; i++) over.push(true);
+      var dg = diagramOf([{ pts: rope, closed: false }, { pts: ring, closed: true }], over);
+      if (typeof dg === 'string') continue;
+      dg.rope = rope; dg.ring = ring;
+      return dg;
+    }
+    return null;
+  }
+  function buildRing(rng, p) {
+    var sp = SPACING[p.spacing], RR = RING_RUNGS[p.rope], caught = rng.fork('class').chance(0.5);
+    for (var s = 0; s < 12; s++) {
+      var dg = ringShadow(rng, sp, RR);
+      if (!dg) continue;
+      if (typeof legible(dg, { gap: sp.gap, open: true }) === 'string') continue;
+      var pair = linkPair(rng, dg, 200);
+      if (!pair) continue;
+      var it = itemBase(p);
+      it.n = RR.n; it.inter = RR.inter; it.pts = dg.rope; it.ring = dg.ring; it.over = (caught ? pair.linked : pair.unlinked).slice(); it.key = caught;
+      return it;
+    }
+    return null;
+  }
+  function checkRing(item) {
+    var p = item.params, RR = RING_RUNGS[p.rope], sp = SPACING[p.spacing];
+    if (!intPts(item.pts, false) || !intPts(item.ring, true)) return 'a ring item needs a rope and a ring of integer control points';
+    if (item.n !== RR.n || item.inter !== RR.inter || !flags(item.over, RR.n)) return 'n, inter or the flags do not match the rope level';
+    var dg = diagramOf(curvesOf(item), item.over);
+    if (typeof dg === 'string') return dg;
+    var inter = 0, a = 0, self1 = 0, k;
+    for (k = 0; k < dg.X.length; k++) {
+      var x = dg.X[k];
+      if (x.a[0] !== x.b[0]) { inter++; if (item.over[k]) a++; } else if (x.a[0] === 1) self1++;
+    }
+    if (self1) return 'the ring crosses itself';
+    if (inter !== RR.inter) return 'the rope crosses the ring ' + inter + ' times, the level asks ' + RR.inter;
+    if (a === 0 || a === inter) return 'the rope lies wholly on top of the ring or under it (that tells the answer at a glance)';
+    if (a % 2) return 'an odd rope-over-ring count proves the rope caught at a glance';
+    var L = legible(dg, { gap: sp.gap, open: true });
+    if (typeof L === 'string') return L;
+    var lk = linkKind(dg.D);
+    if (!lk) return 'the rope and the ring are not settled (the rope is knotted, or no proof)';
+    if (typeof item.key !== 'boolean' || item.key !== (lk.kind === 'L')) return 'the key is not what the rope does';
+    return true;
+  }
+
+  /* ---------- rings: "Which ring, cut, lets the other two fall apart?" (v1.3, R3 §3.2) ---------- */
+
+  // Three closed rings A, B, C, none crossing itself, each pair crossing PAIR times. In a chain (two pairs linked, the
+  // third pair not) exactly one ring frees the other two when it is cut: the one both linked pairs share. Every pair
+  // crosses equally often, so crossing counts and "the ring that crosses both others" tell nothing; each pair's
+  // over-count (how often its first ring lies on top) is even and neither 0 nor all, since an odd count proves that
+  // pair linked and one ring wholly on top of another proves them apart (R2 §3.3). With four crossings between two
+  // plain rings a linking number of ±2 is the (2, 4) torus link and 0 the unlink, but the validator proves every pair
+  // as the link variant does (pairKind: apart only by moves that leave no crossing between the two, linked by a
+  // linking number ≠ 0 or a Jones polynomial unlike the unlink's), never from the generator's choice. The Borromean
+  // rings (no pair linked, all three held) would give three answers, so they are never items here (R3 §3.2).
+  // Which pair comes apart, and so which drawn ring is the middle one, is a coin from the seed; the rings' letters
+  // follow a shuffle drawn before the outline, so neither the rectangle (ringLoop) nor the drawing order tells.
+  var RINGS_RUNGS = [
+    { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 },
+    { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 },
+  ];
+  var PAIRS = [[0, 1], [1, 2], [0, 2]];
+  // Three rings with twelve crossings rarely fit the open level's 8 × 8 lattice (1 build in 20, measured; 9 × 9 of
+  // 34 px: 3 in 20): at that level they use a 10 × 10 lattice of 31 px (20 in 20), which keeps the level's strand gap
+  // (≥ 30 px) and the plate's edge margin, with no two crossings on neighbouring lattice points (so ≥ 43 px apart).
+  // The close and tight levels are the shared ones.
+  var RINGS_SPACING = [{ name: 'open', pitch: 31, L: 10, sep: 1, gap: 30, jitter: 0 }, SPACING[1], SPACING[2]];
+  // The two-loop diagram of loops keep[0] and keep[1] alone: every crossing with another loop is dropped (the strands
+  // run straight through), and the dropped loops go. A kept loop with no crossing left counts as a plain loop.
+  function sublink(D0, keep) {
+    var D = cloneD(D0), drop = [], has = {}, x;
+    for (x = 0; x < D.n; x++) if (D.alive[x] && (keep.indexOf(D.cu[x]) < 0 || keep.indexOf(D.co[x]) < 0)) drop.push(x);
+    if (drop.length) removeX(D, drop);
+    for (x = 0; x < D.n; x++) if (D.alive[x]) { has[D.cu[x]] = 1; has[D.co[x]] = 1; }
+    D.free = keep.filter(function (k) { return !has[k]; }).length;
+    return D;
+  }
+  // Loops i and j on their own (the third one cut): 'U' apart (moves leave no crossing between them), 'L' linked
+  // (linking number ≠ 0, or a Jones polynomial unlike the unlink's with both loops unknotted), or null (not settled).
+  function pairKind(D0, i, j, noJones) {
+    var D = sublink(D0, [i, j]);
+    for (var q = 0; q < 2; q++) {
+      var C = component(D, q ? j : i);
+      if (C.live > 0) { var c = classify(C); if (c.knot || c.proof !== 'moves') return null; }
+    }
+    var lk = linking(D);
+    if (lk !== 0) return { kind: 'L', lk: lk };
+    var s = simplify(D, 2);
+    if (interCount(s.D) === 0) return { kind: 'U', moves: s.moves, lk: 0 };
+    if (!noJones && D.live <= 16 && !peq(jones(D), V_UNLINK2)) return { kind: 'L', lk: 0 };
+    return null;
+  }
+  // The crossings of each pair of loops (PAIRS order), and how often the pair's first loop lies on top.
+  function pairCounts(dg, over) {
+    var out = PAIRS.map(function () { return { xs: [], a: 0 }; });
+    dg.X.forEach(function (x, c) {
+      var i = x.a[0], j = x.b[0];
+      if (i === j) return;
+      var k = i === 0 ? (j === 1 ? 0 : 2) : 1;
+      out[k].xs.push(c);
+      if (over[c]) out[k].a++;
+    });
+    return out;
+  }
+  // Three rings for spacing level sp → the diagram (all flags true) with .loops (already in their item order), or null.
+  function ringsShadow(rng, sp, RR, order) {
+    var L = sp.L, NN = L * L, P = RR.pair;
+    for (var t = 0; t < 30; t++) {
+      var st = { vis: new Uint8Array(NN), axis: new Uint8Array(NN), used: new Uint8Array(NN * 2), owner: new Int8Array(NN).fill(-1) };
+      var A = ringLoop(rng, L, st);
+      var B = walk(rng, L, st, 1, { open: false, self: 0, inter: P, interBy: { 0: P }, minLen: 8 }, { sep: sp.sep });
+      if (!B) continue;
+      // the third ring, which must cross both of the others P times, is the hard part: tried a few times on one pair
+      var C = null;
+      for (var c3 = 0; c3 < 6 && !C; c3++) C = walk(rng, L, st, 2, { open: false, self: 0, inter: 2 * P, interBy: { 0: P, 1: P }, minLen: 8 }, { sep: sp.sep });
+      if (!C) continue;
+      var drawn = [loopPoints(A, sp, L), loopPoints(B, sp, L), loopPoints(C, sp, L)], loops = order.map(function (k) { return drawn[k]; }), over = [];
+      for (var i = 0; i < 3 * P; i++) over.push(true);
+      var dg = diagramOf(loops.map(function (pts) { return { pts: pts, closed: true }; }), over);
+      if (typeof dg === 'string' || dg.X.length !== 3 * P) continue;
+      dg.loops = loops;
+      return dg;
+    }
+    return null;
+  }
+  // Every flag set for the three pairs: the pair `apart` (a PAIRS index) with linking number 0, the others ±2, each
+  // pair's over-count even and neither 0 nor all (chosen among the pair's own crossings; a flag that is true puts the
+  // pair's first ring on top). → [over[]]. The validator decides whether one is a chain.
+  function ringsFlagSets(dg, apart) {
+    var D1 = dg.D, pc = pairCounts(dg, dg.X.map(function () { return true; })), per = [];
+    for (var k = 0; k < 3; k++) {
+      var xs = pc[k].xs, opts = [];
+      for (var m = 1; m < (1 << xs.length) - 1; m++) {
+        var bits = 0, lk2 = 0;
+        for (var b = 0; b < xs.length; b++) { var on = (m >> b) & 1; bits += on; lk2 += (on ? 1 : -1) * sgn(D1, xs[b]); }
+        if (bits % 2) continue;                        // an odd over-count proves the pair linked at a glance
+        if (k === apart ? lk2 === 0 : Math.abs(lk2) === 4) opts.push(m);
+      }
+      if (!opts.length) return [];
+      per.push({ xs: xs, opts: opts });
+    }
+    var out = [];
+    per[0].opts.forEach(function (m0) { per[1].opts.forEach(function (m1) { per[2].opts.forEach(function (m2) {
+      var over = dg.X.map(function () { return true; }), ms = [m0, m1, m2];
+      for (var q = 0; q < 3; q++) for (var b = 0; b < per[q].xs.length; b++) over[per[q].xs[b]] = ((ms[q] >> b) & 1) === 1;
+      out.push(over);
+    }); }); });
+    return out;
+  }
+  // The cheap facts of three rings drawn with flags `over` (R3 §3.2's shortcut list; the tests bound them): the
+  // over-under changes round each ring, and the rings outside a visible slide-off (a loop of one ring lying on top of
+  // another at both of its crossings, with nothing else inside: only a pair that comes apart can show one, so it
+  // tells the answer without the cut in the mind).
+  function ringsFacts(dg, over) {
+    var alts = dg.comps.map(function (cp) {
+      var a = 0;
+      for (var k = 0; k < cp.length; k++) {
+        var o1 = cp[k].first ? !!over[cp[k].c] : !over[cp[k].c], q = cp[(k + 1) % cp.length], o2 = q.first ? !!over[q.c] : !over[q.c];
+        if (o1 !== o2) a++;
+      }
+      return a;
+    });
+    var D = withOver(dg, over).D, F = faces(D), slide = [0, 0, 0];
+    for (var i = 0; i < F.length; i++) if (isR2(F[i], D)) { var c = F[i][0] >> 2; slide[3 - D.cu[c] - D.co[c]]++; }
+    return { alts: alts, slide: slide, slides: slide[0] + slide[1] + slide[2] };
+  }
+  // Where the key ring stands among the three by its over-under changes: 0 the most, 2 the fewest; rings with as many
+  // changes share their places at random (so a solver that takes the most, or the fewest, with ties split evenly is
+  // right as often as the key holds that place).
+  function altRank(alts, key, rng) {
+    var above = 0, same = 0;
+    for (var i = 0; i < 3; i++) if (i !== key) { if (alts[i] > alts[key]) above++; else if (alts[i] === alts[key]) same++; }
+    return above + (same ? rng.int(0, same) : 0);
+  }
+  // In a two-and-one split of the counts (two rings with as many changes, the third apart), is the key the odd one?
+  // → true, false, or null when the counts are all equal or all different.
+  function altSingle(alts, key) {
+    var o = [0, 1, 2].filter(function (i) { return i !== key; }), e01 = alts[o[0]] === alts[o[1]], k0 = alts[key] === alts[o[0]], k1 = alts[key] === alts[o[1]];
+    if (e01 && k0) return null;
+    if (e01) return true;
+    if (k0 || k1) return false;
+    return null;
+  }
+  // The area each ring encloses (its control polygon: the spline's own area differs from it by a small amount for every
+  // ring alike), in item order.
+  function ringAreas(loops) {
+    return loops.map(function (pts) {
+      var a = 0;
+      for (var i = 0; i < pts.length; i++) { var q = pts[(i + 1) % pts.length]; a += pts[i][0] * q[1] - q[0] * pts[i][1]; }
+      return Math.abs(a / 2);
+    });
+  }
+  function buildRings(rng, p) {
+    var sp = RINGS_SPACING[p.spacing], RR = RINGS_RUNGS[p.rope], cue = rng.fork('rings');
+    // Decided from the seed before any outline: the rings' order (their letters); the key ring's place by size (0 the
+    // largest), so that a large ring, which more easily passes between the other two (and hides their slide-off), is
+    // the key no more often than any ring; its place by over-under changes (0 the most) and, when those counts split
+    // two and one, whether it is the odd one (1 in 3, as any ring would be); and whether a visible slide-off is allowed
+    // (1 in 10). The key is then the ring of this outline at that size place, and the pair of the other two comes apart.
+    var order = cue.shuffle([0, 1, 2]), sizeRank = cue.int(0, 2), rank = cue.int(0, 2), showSlide = cue.next() < 0.1, single = cue.next() < 1 / 3;
+    for (var s = 0; s < 24; s++) {
+      var dg = ringsShadow(rng, sp, RR, order);
+      if (!dg) continue;
+      if (typeof legible(dg, { gap: sp.gap, open: false }) === 'string') continue;
+      var areas = ringAreas(dg.loops), bySize = rng.shuffle([0, 1, 2]).sort(function (u, v) { return areas[v] - areas[u]; });
+      var key = bySize[sizeRank], apart = key === 2 ? 0 : key === 0 ? 1 : 2;   // PAIRS index of the other two rings
+      var sets = rng.shuffle(ringsFlagSets(dg, apart)), tried = 0;
+      for (var a = 0; a < sets.length && tried < 6; a++) {
+        var f = ringsFacts(dg, sets[a]), sg = altSingle(f.alts, key);
+        if ((f.slides && !showSlide) || (sg !== null && sg !== single) || altRank(f.alts, key, rng) !== rank) continue;
+        tried++;
+        var g = withOver(dg, sets[a]), kinds = PAIRS.map(function (q) { return pairKind(g.D, q[0], q[1]); });
+        if (kinds.some(function (x) { return !x; })) continue;
+        var ups = kinds.map(function (x, i) { return x.kind === 'U' ? i : -1; }).filter(function (i) { return i >= 0; });
+        if (ups.length !== 1 || ups[0] !== apart) continue;
+        var it = itemBase(p);
+        it.n = 3 * RR.pair; it.pair = RR.pair; it.loops = dg.loops; it.over = sets[a];
+        it.options = [0, 1, 2];
+        it.key = key;                                  // the ring outside the pair that comes apart
+        return it;
+      }
+    }
+    return null;
+  }
+  function checkRings(item) {
+    var p = item.params, RR = RINGS_RUNGS[p.rope], sp = RINGS_SPACING[p.spacing], P = RR.pair;
+    if (!Array.isArray(item.loops) || item.loops.length !== 3 || !item.loops.every(function (q) { return intPts(q, true); })) return 'a rings item needs three rings of integer control points';
+    if (item.n !== 3 * P || item.pair !== P || !flags(item.over, 3 * P)) return 'n, pair or the flags do not match the level';
+    if (!Array.isArray(item.options) || item.options.join() !== '0,1,2') return 'the options are the three rings';
+    var dg = diagramOf(curvesOf(item), item.over);
+    if (typeof dg === 'string') return dg;
+    for (var c = 0; c < dg.X.length; c++) if (dg.X[c].a[0] === dg.X[c].b[0]) return 'a ring crosses itself';
+    var pc = pairCounts(dg, item.over);
+    for (var k = 0; k < 3; k++) {
+      var nm = 'ABC'[PAIRS[k][0]] + ' and ' + 'ABC'[PAIRS[k][1]];
+      if (pc[k].xs.length !== P) return 'rings ' + nm + ' cross ' + pc[k].xs.length + ' times, the level asks ' + P;
+      if (pc[k].a === 0 || pc[k].a === P) return 'ring ' + nm + ': one lies wholly on top of the other (that tells them apart at a glance)';
+      if (pc[k].a % 2) return 'rings ' + nm + ': an odd over-count proves them linked at a glance';
+    }
+    var L = legible(dg, { gap: sp.gap, open: false });
+    if (typeof L === 'string') return L;
+    var kinds = PAIRS.map(function (q) { return pairKind(dg.D, q[0], q[1]); }), ups = [];
+    for (k = 0; k < 3; k++) {
+      if (!kinds[k]) return 'rings ' + 'ABC'[PAIRS[k][0]] + ' and ' + 'ABC'[PAIRS[k][1]] + ' are not settled';
+      if (kinds[k].kind === 'U') ups.push(k);
+    }
+    if (ups.length !== 1) return ups.length + ' pairs come apart on their own (exactly one must: a chain of three)';
+    if (item.key !== 3 - PAIRS[ups[0]][0] - PAIRS[ups[0]][1]) return 'the key is not the ring that holds the other two';
     return true;
   }
 
@@ -2098,13 +2401,19 @@
     switchN: switchN, tagOrder: tagOrder, farApart: farApart, pattern: pattern, RUNG_LABELS: RUNG_LABELS, overLengths: overLengths,
     // links
     LINK_RUNGS: LINK_RUNGS, linkShadow: linkShadow, linkKind: linkKind, linkFacts: linkFacts, linkSig: linkSig, linkPair: linkPair, checkLink: checkLink,
+    // v1.3: the rope through a ring
+    TRAIN_VARIANTS: TRAIN_VARIANTS, RING_RUNGS: RING_RUNGS, ringShadow: ringShadow, checkRing: checkRing,
+    // v1.3: three rings
+    RINGS_RUNGS: RINGS_RUNGS, RINGS_SPACING: RINGS_SPACING, PAIRS: PAIRS, sublink: sublink, pairKind: pairKind, pairCounts: pairCounts, ringsShadow: ringsShadow,
+    ringsFlagSets: ringsFlagSets, ringsFacts: ringsFacts, checkRings: checkRings,
     // show me
     LIFT: LIFT, polyOf: polyOf, polyCrossings: polyCrossings, replay: replay, morph: morph, morphParts: morphParts, nextMove: nextMove, zRange: zRange,
     levelFree: levelFree, legalMotion: legalMotion, moveResult: moveResult, diagramCode: diagramCode, sameDiagram: sameDiagram,
     curvesOf: curvesOf,
   };
-  // The item's curves as the validator reads them.
+  // The item's curves as the validator reads them (ring: the rope, then the ring).
   function curvesOf(item) {
+    if (item.ring) return [{ pts: item.pts, closed: false }, { pts: item.ring, closed: true }];
     return item.loops ? item.loops.map(function (pts) { return { pts: pts, closed: true }; }) : [{ pts: item.pts, closed: false }];
   }
 
@@ -2177,8 +2486,10 @@
     if (!item || item.ex !== 'knots') return 'not a knots item';
     var p = item.params || {};
     if (!Number.isInteger(p.rope) || p.rope < 0 || p.rope >= RUNGS.length || !Number.isInteger(p.spacing) || p.spacing < 0 || p.spacing >= SPACING.length || VARIANTS.indexOf(p.variant) < 0) return 'params are not valid knots params';
-    if (item.variant !== p.variant || item.answer !== ANSWER[p.variant] || item.nOptions !== (ANSWER[p.variant] === 'choice' ? 4 : 2)) return 'the answer format does not match the variant';
+    if (item.variant !== p.variant || item.answer !== ANSWER[p.variant] || item.nOptions !== (ANSWER[p.variant] === 'choice' ? N_OPTIONS[p.variant] : 2)) return 'the answer format does not match the variant';
     if (p.variant === 'pull' || p.variant === 'untie' || p.variant === 'tie') return checkRope(item);
+    if (p.variant === 'ring') return checkRing(item);
+    if (p.variant === 'rings') return checkRings(item);
     return checkLink(item);
   }
   function validate(item) {
@@ -2203,7 +2514,8 @@
   PX.ex.define({
     id: 'knots', version: 1, code: 'EX-13', name: 'Knots', short: 'Knots',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train',
-    bet: 'compare', format: { pull: 'knots:pull-knot-remains', untie: 'knots:switch-to-untie', tie: 'knots:switch-to-tie', link: 'knots:loops-linked' }, // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
+    bet: 'compare', format: { pull: 'knots:pull-knot-remains', untie: 'knots:switch-to-untie', tie: 'knots:switch-to-tie', link: 'knots:loops-linked', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
+      ring: 'knots:rope-through-ring' }, // v1.3 (P3-K; R3 §4)
     // Variants answer differently (ARCHITECTURE §6): items carry answer and nOptions.
     answer: 'yesno', answers: ANSWER,
     // Hand-set starting design (R2 §7.2), to be refitted from pooled exports:
@@ -2224,8 +2536,8 @@
       var p = norm(params);
       return -1.75 + 0.40 * p.rope + 0.25 * p.spacing + V_OFFSET[p.variant];
     },
-    variants: VARIANTS.slice(),
-    chance: function (params) { var v = params && params.variant; return v === 'untie' || v === 'tie' ? 0.25 : 0.5; },
+    variants: VARIANTS.slice(), trainVariants: TRAIN_VARIANTS.slice(), // v1.3: the newer variants are explicit picks (header)
+    chance: function (params) { var v = params && params.variant; return v === 'untie' || v === 'tie' ? 0.25 : v === 'rings' ? 1 / 3 : 0.5; },
     generate: generate,
     validate: validate,
     score: score,

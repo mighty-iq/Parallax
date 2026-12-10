@@ -3,12 +3,14 @@
    spline as exact Bézier pieces; at every crossing the strand on top is drawn again over a casing
    in the plate's colour, which opens the gap in the strand underneath (the knot-diagram
    convention: shape, never colour alone). Open ropes run off the plate with a pull arrow at each
-   end; link items show loop B in a second tone and a thicker stroke. Untie/tie items carry
-   letter tags A–D beside four crossings; tapping a tag answers through the choice grid.
+   end; link items show loop B in a second tone and a thicker stroke, ring items (v1.3) the ring.
+   Untie/tie items carry letter tags A–D beside four crossings; tapping a tag answers through the
+   choice grid.
    - Show me replays the validator's simplifier on the drawn rope (def.lib.replay): each move is
      a local morph (a curl shrinks into its crossing; a loop slides off past the other strand; a
      strand slides over a crossing), redrawn every frame with the casings re-derived from the
-     moving rope. Untie/tie first switch the key crossing; links stop when no crossing joins them.
+     moving rope. Untie/tie first switch the key crossing; links (and a rope free of its ring) stop
+     when no crossing joins them, then the second loop (the ring) is lifted off.
    - Colours come from CSS tokens (css/ex/knots.css), so a theme change needs no redraw. */
 (function (PX) {
   'use strict';
@@ -180,6 +182,7 @@
   function describe(item) {
     var n = item.n + ' crossings';
     if (item.variant === 'link') return 'Two closed loops cross each other ' + item.inter + ' times and loop B crosses itself ' + (item.n - item.inter) + ' times. Are they linked, or could they be pulled apart?';
+    if (item.variant === 'ring') return 'A rope runs through a ring that stays put: it crosses the ring ' + item.inter + ' times and itself ' + (item.n - item.inter) + ' times; both ends run off the plate and are pulled apart. At each crossing a gap shows which strand is underneath. Does the rope stay caught on the ring?';
     var base = 'A rope with ' + n + '; both ends run off the plate and are pulled apart. At each crossing a gap shows which strand is underneath.';
     if (item.variant === 'pull') return base + ' Does a knot remain?';
     return base + ' Four crossings are marked A to D. Which one, switched, ' + (item.variant === 'untie' ? 'lets the rope fall open?' : 'ties a knot?');
@@ -219,6 +222,9 @@
     open: 'M2 10h36',
     linked: 'M6 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0M16 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
     apart: 'M2 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0M24 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
+    // v1.3 ring: a rope through a ring (it passes under the ring's near side), and a rope beside a ring
+    caught: 'M14 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0M2 13c6 0 9-1 11-2M27 9c2-1 5-2 11-2',
+    free: 'M4 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0M20 15h18',
   };
   function glyph(kind) {
     var svg = S.svg(40, 20, { width: 40, height: 20, class: 'ex-glyph ex-knots-glyph', 'aria-hidden': 'true' });
@@ -227,6 +233,7 @@
   }
   function answerWords(item, i) {
     if (item.variant === 'pull') return i === 0 ? ['knot', 'Knot'] : ['open', 'No knot'];
+    if (item.variant === 'ring') return i === 0 ? ['caught', 'Caught'] : ['free', 'Free'];
     return i === 0 ? ['linked', 'Linked'] : ['apart', 'Apart'];
   }
   function drawOption(el2, item, i, ctx) {
@@ -242,7 +249,10 @@
     st.opts[i] = { el: el2, tag: tag };
   }
   function optionLabel(item, i) {
-    if (item.answer === 'yesno') return item.variant === 'pull' ? (i === 0 ? 'A knot remains' : 'No knot: it falls open') : (i === 0 ? 'Linked' : 'They come apart');
+    if (item.answer === 'yesno') {
+      if (item.variant === 'ring') return i === 0 ? 'Caught on the ring' : 'Free: it comes off the ring';
+      return item.variant === 'pull' ? (i === 0 ? 'A knot remains' : 'No knot: it falls open') : (i === 0 ? 'Linked' : 'They come apart');
+    }
     return 'Crossing ' + LETTERS[i];
   }
   function gridCols(item) { return item.answer === 'yesno' ? 2 : 4; }
@@ -255,6 +265,7 @@
     var text;
     if (item.variant === 'pull') text = item.key ? '✓ Knot: it stays tied' : '✓ No knot: it falls open';
     else if (item.variant === 'link') text = item.key ? '✓ Linked: they cannot come apart' : '✓ Apart: they slide off each other';
+    else if (item.variant === 'ring') text = item.key ? '✓ Caught: it cannot come off the ring' : '✓ Free: it slides off the ring';
     else {
       text = '✓ ' + LETTERS[item.key] + (item.variant === 'untie' ? ' unties it' : ' ties a knot');
       st.tags.forEach(function (t, i) {
@@ -340,14 +351,16 @@
 
   function showSteps(item, response) {
     var curves = curvesOf(item), out = [];
-    if (item.variant === 'pull' || item.variant === 'link') {
-      var apart = !item.key, link = item.variant === 'link', R = replayOf(item, item.over, link && apart);
+    if (item.variant === 'pull' || item.variant === 'link' || item.variant === 'ring') {
+      // v1.3 ring: as link (the replay stops once no crossing joins the rope and the ring; the ring is lifted off)
+      var apart = !item.key, ringV = item.variant === 'ring', link = item.variant === 'link' || ringV, R = replayOf(item, item.over, link && apart);
+      var lkEnd = link && !apart ? lib.linking(R.end.D) : 0;
       out.push({ ms: 900, caption: '', enter: function () { still(curves, item.over); } });
       out = out.concat(moveSteps(R));
       out.push({
         ms: 2200,
-        caption: apart ? (R.reached ? cap(link ? 'apart' : 'none') : cap(link ? 'brokenLoops' : 'brokenRope'))
-          : link ? (lib.linking(R.end.D) ? cap('linked', { lk: times(Math.abs(lib.linking(R.end.D))) }) : cap('linkedZero'))
+        caption: apart ? (R.reached ? cap(ringV ? 'ringFree' : link ? 'apart' : 'none') : cap(ringV ? 'brokenRing' : link ? 'brokenLoops' : 'brokenRope'))
+          : link ? (lkEnd ? cap(ringV ? 'ringCaught' : 'linked', { lk: times(Math.abs(lkEnd)) }) : cap(ringV ? 'ringCaughtZero' : 'linkedZero'))
             : cap(alternatingCore(R) ? 'knot' : 'knotCore'),
         enter: function () { frame(R.polys, apart ? [] : endRings(R, link)); },
         update: link && apart && R.reached && R.polys.length === 2 ? function (k) { liftFrame(R.polys, k); } : null,
@@ -461,6 +474,7 @@
     }
     if (item.variant === 'untie' || item.variant === 'tie') steps.push({ ms: 2000, caption: cap('tagsIntro'), enter: function () { drawStill(item); } });
     if (item.variant === 'link') steps.push({ ms: 2000, caption: cap('loopsIntro'), enter: function () { drawStill(item); } });
+    if (item.variant === 'ring') steps.push({ ms: 2400, caption: cap('ringIntro'), enter: function () { drawStill(item); } });
     steps.push({ ms: 2600, caption: cap('moves'), enter: function () { setLabel(yours, false); drawStill(item); } });
     // then the item as it was, to answer
     return play(steps.concat(showSteps(item, null)), ctx, { name: 'demo', caption: caption || null })

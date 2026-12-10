@@ -22,13 +22,24 @@ export async function run(t) {
   if (!def) return;
   const H = def.lib;
   t.eq([def.id, def.version, def.code, def.abilities, def.cell, def.role, def.answer], ['knots', 1, 'EX-13', ['Vz'], 'intrinsic-dynamic', 'train', 'yesno'], 'id, version, code, abilities, cell, role, answer');
-  t.eq(def.variants, ['pull', 'untie', 'tie', 'link'], 'variants');
+  t.eq(def.variants, ALL_VARIANTS, 'variants (v1.3: the newer ones appended, so older params codes keep their meaning)');
+  // v1.3 (P3-K): automatic choices (Train, Path, Today, the Daily, the Climb) keep to 1.2's four variants, so the
+  // seeded games deal 1.2's Knots items (tests/node/daily.test.mjs compares them item by item)
+  t.eq(def.trainVariants, ['pull', 'untie', 'tie', 'link'], 'trainVariants: the four variants of 1.2');
   t.eq(def.dims.map((d) => [d.key, d.levels.length, d.step]), [['rope', 10, 0.40], ['spacing', 3, 0.25]], 'dims: rope (10 rungs, 0.40) × spacing (3 levels, 0.25)');
-  t.eq(def.variants.map((v) => def.chance({ variant: v })), [0.5, 0.25, 0.25, 0.5], 'chance by variant');
+  t.eq(def.variants.map((v) => def.chance({ variant: v })), CHANCES, 'chance by variant');
   const all = PX.ex.enumerate(def);
-  t.eq(all.length, 120, 'every combination is enumerated');
+  t.eq(all.length, 30 * ALL_VARIANTS.length, 'every combination is enumerated');
   const lo = PX.ex.minDifficulty(def), hi = PX.ex.maxDifficulty(def);
   t.ok(hi - lo >= 4, `difficulty spans at least 4 logits (${lo.toFixed(2)} … ${hi.toFixed(2)})`);
+  // the range of 1.1 and 1.2 (js/engine/rebase.js V11), so stored levels need no re-basing and the Daily's aims hold
+  t.ok(Math.abs(lo + 1.75) < 1e-9 && Math.abs(hi - 3.35) < 1e-9, `the range is still −1.75 … 3.35 (${lo.toFixed(2)} … ${hi.toFixed(2)})`);
+  // the items of 1.2's variants are 1.2's (an item's digest over every level, as tests/node/fixtures/seeded-1.2.mjs
+  // digests the Daily's): one seed per combination
+  {
+    const dig = PX.rng.hash('knots-12', JSON.stringify(all.filter((p) => def.trainVariants.includes(p.variant)).map((p, i) => def.generate(PX.rng(PX.rng.hash('k12', i)), p))));
+    t.eq(dig, ITEMS_12, 'the items of pull, untie, tie and link are those of 1.2 (one per combination)');
+  }
   const easiest = all.reduce((a, p) => (def.difficulty(p) < def.difficulty(a) ? p : a));
   const g = def.chance(easiest), pB = g + (1 - g - 0.03) / (1 + Math.exp(def.difficulty(easiest)));
   t.ok(pB > 0.87 && pB < 0.93, `the easiest item is about 90 % right at θ = 0 (${(100 * pB).toFixed(1)} %, ${easiest.variant})`);
@@ -46,8 +57,13 @@ export async function run(t) {
   testLearn(t, PX, def, H);
 }
 
-// O33: the variants whose items this file checks; knots-b.test.mjs checks the others (PART_B)
-export const PART_A = ['pull', 'untie'], PART_B = ['tie', 'link'];
+// O33: the variants whose items this file checks; knots-b.test.mjs checks PART_B, knots-c.test.mjs (v1.3) PART_C
+export const PART_A = ['pull', 'untie'], PART_B = ['tie', 'link'], PART_C = ['ring'];
+const ALL_VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring'];
+const CHANCES = [0.5, 0.25, 0.25, 0.5, 0.5];
+// v1.3 (P3-K): the digest of one item per combination of 1.2's variants, recorded from js/ex/knots/ as released in
+// 1.2.0 (8e5ef43; unchanged up to 91abf47), before the new variants were appended
+const ITEMS_12 = 2904924849;
 // The item checks, shortcut solvers and show-me replays of some variants, in a context of their own.
 export async function runPart(t, variants) {
   const PX = t.context({ files: FILES }).PX;
@@ -56,7 +72,7 @@ export async function runPart(t, variants) {
   t.ok(def, 'knots is registered');
   if (!def) return;
   t.ok(variants.every((v) => def.variants.indexOf(v) >= 0), `the variants exist (${variants.join(', ')})`);
-  t.eq([...PART_A, ...PART_B].sort(), [...def.variants].sort(), 'the two parts check every variant once');
+  t.eq([...PART_A, ...PART_B, ...PART_C].sort(), [...def.variants].sort(), 'the three parts check every variant once');
   const pools = itemChecks(t, PX, def, def.lib, PX.ex.enumerate(def), variants);
   shortcuts(t, def.lib, pools);
   replays(t, def.lib, pools);
@@ -241,9 +257,9 @@ function itemChecks(t, PX, def, H, all, only) {
     t.eq(malformedRight, 0, 'malformed responses score wrong and never throw');
     t.eq(nonJson, 0, 'items survive JSON round trips');
     t.ok(fallbacks <= Math.ceil(n / 1000), `fallbacks at most 1 in 1 000 (${fallbacks})`);
-    if (variant === 'pull' || variant === 'link') {
+    if (variant === 'pull' || variant === 'link' || variant === 'ring') {
       const r = yes / items.length, tol = Math.max(0.02, 3 * Math.sqrt(0.25 / items.length));
-      t.ok(Math.abs(r - 0.5) < tol, `${variant}: yes and no are balanced (${pct(r)} ${variant === 'pull' ? 'knots' : 'linked'})`);
+      t.ok(Math.abs(r - 0.5) < tol, `${variant}: yes and no are balanced (${pct(r)} ${variant === 'pull' ? 'knots' : variant === 'ring' ? 'caught' : 'linked'})`);
     } else {
       const tot = keys.reduce((a, b) => a + b, 0), worst = Math.max(...keys.map((k) => Math.abs(k / tot - 0.25)));
       t.ok(worst < Math.max(0.03, 4 * Math.sqrt(0.1875 / tot)), `${variant}: keys spread over the four tags (${keys.join(', ')})`);
@@ -265,12 +281,12 @@ function itemChecks(t, PX, def, H, all, only) {
       bad.over[c] = !bad.over[c];
       const dg = H.diagramOf(H.curvesOf(bad), bad.over);
       if (typeof dg === 'string') continue;
-      const truth = variant === 'link' ? (H.linkKind(dg.D) || {}).kind === 'L' : variant === 'pull' ? H.classify(dg.D).knot : null;
+      const truth = variant === 'link' || variant === 'ring' ? (H.linkKind(dg.D) || {}).kind === 'L' : variant === 'pull' ? H.classify(dg.D).knot : null;
       if (truth === null || truth === bad.key) continue;
       changed++;
       if (def.validate(bad) !== true) caught2++;
     }
-    if (variant === 'pull' || variant === 'link') t.eq(caught2, changed, `a switched crossing that changes the answer is always rejected (${changed} cases)`);
+    if (variant === 'pull' || variant === 'link' || variant === 'ring') t.eq(caught2, changed, `a switched crossing that changes the answer is always rejected (${changed} cases)`);
     // determinism, here and in a freshly loaded context
     let diff = 0, firstDiff = null;
     for (const x of items.filter((_, i) => i % 50 === 0)) {
@@ -462,7 +478,58 @@ function shortcuts(t, H, pools) {
     t.ok(accR <= 0.6, `link: visible slides ≤ 60 % (${pct(accR)})`);
     lines.push(`link: parity ${pct(parity / its.length)}, alternations ${pct(accA)}/${pct(accB)}, |writhe| ${pct(accW)}, slides ${pct(accR)}, signed count (a strategy, reported) ${pct(signed / its.length)}`);
   }
+  // v1.3 ring (R3 §3.1): the link variant's tells (parity of rope-over-ring crossings, the rope wholly on top or
+  // under, alternations, |writhe|, visible slides) and the rope's own (its length on the plate, the ring's size, the
+  // rope over the ring at its first meeting, the rope's own crossings descending from an end), each ≤ 60 % with the
+  // best threshold, overall and on every rope rung and spacing level (rule 5 per level: the new variants are explicit
+  // picks, outside tests/node/shortcut-levels.test.mjs, which deals trainVariants only)
+  if (pools.ring) {
+    const xs = pools.ring.items, keys = xs.map((x) => x.item.key);
+    let odd = 0, layered = 0, signed = 0;
+    const cues = {};
+    const put = (k, v) => { (cues[k] = cues[k] || []).push(v); };
+    for (const x of xs) {
+      const c = ringCues(H, x.item);
+      if (c.a % 2) odd++;
+      if (c.layered) layered++;
+      signed += (c.lk !== 0) === x.item.key ? 1 : 0;
+      for (const [k, v] of Object.entries(c.scores)) put(k, v);
+    }
+    t.eq(layered, 0, 'ring: no item has the rope wholly on top of the ring or under it');
+    t.eq(odd, 0, 'ring: no item has an odd rope-over-ring count (odd ⇒ caught is sound)');
+    const res = [];
+    for (const [k, v] of Object.entries(cues)) {
+      const acc = bestThreshold(v, keys);
+      t.ok(acc <= 0.6, `ring: "${k}" decides ≤ 60 % (${pct(acc)})`);
+      res.push(`${k} ${pct(acc)}`);
+      let worst = [0, ''];
+      for (const dim of ['rope', 'spacing']) {
+        const lv = {};
+        xs.forEach((x, i) => { const l = x.params[dim]; (lv[l] = lv[l] || { s: [], y: [] }).s.push(v[i]); lv[l].y.push(keys[i]); });
+        for (const [l, g] of Object.entries(lv)) { const a2 = bestThreshold(g.s, g.y); if (a2 > worst[0]) worst = [a2, `${dim} ${l} (${g.s.length} items)`]; }
+      }
+      t.ok(worst[0] <= 0.6, `ring: "${k}" ≤ 60 % at every rope rung and spacing level (worst ${worst[1]} ${pct(worst[0])})`);
+    }
+    lines.push('ring: ' + res.join(', ') + `, signed count (a strategy, reported) ${pct(signed / xs.length)}`);
+  }
   if (REPORT) lines.forEach((l) => console.log('       knots ' + l));
+}
+// The cheap counts of a ring item (v1.3): those of a link (linkSig) and the rope's own.
+function ringCues(H, it) {
+  const dg = H.diagramOf(H.curvesOf(it), it.over), fc = H.linkFacts(dg), sg = H.linkSig(fc, it.over), parts = sg.key.split('|');
+  const alts = parts[1].split(',').map(Number), inter = fc.inter.filter(Boolean).length, ps = plateStats(H, { pts: it.pts });
+  const xr = it.ring.map((q) => q[0]), yr = it.ring.map((q) => q[1]);
+  const first = dg.comps[0].find((p) => fc.inter[p.c]);
+  // the rope's own crossings, each at its first meeting along the rope: all over or all under is "descending"
+  const selfFirst = dg.comps[0].filter((p) => !fc.inter[p.c] && p.first), own = { mono: selfFirst.length > 0 && (selfFirst.every((p) => p.over) || selfFirst.every((p) => !p.over)) };
+  return {
+    a: sg.a, layered: sg.a === 0 || sg.a === inter, lk: H.linking(dg.D),
+    scores: {
+      'alternations along the rope': alts[0], 'alternations round the ring': alts[1], '|writhe|': Math.abs(+parts[2]), 'visible slides': +parts[3],
+      'rope length on the plate': ps.len, 'ring size': (Math.max(...xr) - Math.min(...xr)) * (Math.max(...yr) - Math.min(...yr)),
+      'rope over the ring at the first meeting': first && first.over ? 1 : 0, 'the rope\'s own crossings descend from an end': own.mono ? 1 : 0,
+    },
+  };
 }
 
 /* ---------- show me: the simplifier replayed on the drawn rope ---------- */
@@ -478,9 +545,9 @@ function replays(t, H, pools) {
   // 0.5137 and 0.7713: a strand that slides across a parallel one lies exactly along it for one
   // instant (k = ½ when it starts and ends as far on either side), where the drawing has no
   // well-defined crossings; that instant is a projection, not a pass-through, so it is not sampled.
-  for (const variant of ['pull', 'untie', 'tie', 'link'].filter((v) => pools[v])) {
+  for (const variant of ['pull', 'untie', 'tie', 'link', 'ring'].filter((v) => pools[v])) {
     const items = pools[variant].items, every = Math.max(1, Math.floor(items.length / 1000));
-    const link = variant === 'link';
+    const link = variant === 'link' || variant === 'ring'; // v1.3: a rope through a ring replays as a link
     const sig = (D) => H.tText(H.jones(D)) + (link ? ' lk ' + H.linking(D) : '');
     let n = 0, reached = 0, finished = 0, steps = 0, badStep = 0, badFrame = 0, firstFrame = 0, wrongEnd = 0, r3 = 0, under = 0, first = null;
     for (let i = 0; i < items.length; i += every) {
@@ -534,14 +601,15 @@ function testLearn(t, PX, def, H) {
   t.ok(Array.isArray(L.parts) && L.parts.length >= 3 && L.parts.every((p) => p.id && p.label && p.text && (!p.variant || def.variants.includes(p.variant))), 'labelled parts');
   const valid = (p) => PX.ex.validParams(def, p) === true;
   t.ok(Array.isArray(L.demo) && L.demo.length >= 2 && L.demo.every((d) => valid(d.params) && Number.isInteger(d.seed)), 'demo items with valid params');
-  const kindOf = (it) => it.fallback ? 'fallback' : it.variant === 'pull' ? (it.key ? 'knot' : 'no-knot') : it.variant === 'link' ? (it.key ? 'linked' : 'apart') : it.variant;
+  const kindOf = (it) => it.fallback ? 'fallback' : it.variant === 'pull' ? (it.key ? 'knot' : 'no-knot') : it.variant === 'link' ? (it.key ? 'linked' : 'apart')
+    : it.variant === 'ring' ? (it.key ? 'caught' : 'free') : it.variant;
   for (const d of L.demo) {
     const it = def.generate(PX.rng(d.seed), d.params);
     t.eq(kindOf(it), d.kind, `demo seed ${d.seed} gives a ${d.kind} item`);
     let over = it.over;
     if (it.tags) { over = it.over.slice(); over[it.tags[it.key]] = !over[it.tags[it.key]]; }
     const apart = it.variant === 'tie' ? false : it.variant === 'untie' ? true : !it.key;
-    const R = H.replay(H.curvesOf(it), over, { split: it.variant === 'link' && apart });
+    const R = H.replay(H.curvesOf(it), over, { split: (it.variant === 'link' || it.variant === 'ring') && apart });
     t.ok(R && !R.broken && (!apart || R.reached), `demo seed ${d.seed}: show me plays to the end`);
   }
   t.ok(def.variants.every((v) => L.demo.some((d) => d.params.variant === v)), 'a demo for every variant');
@@ -597,7 +665,8 @@ function testLearn(t, PX, def, H) {
   t.ok(/letter/.test((L.tips.find((x) => x.id === 'untie') || {}).text || ''), 'the untie tip says what the letters are');
   t.eq((L.strategies || []).map((s) => s.id), ['imagery', 'analytic', 'switch'], 'strategy cards: imagery, analytic, when to switch');
   t.ok(L.strategies.every((s) => s.title && s.text && Array.isArray(s.steps) && s.steps.length >= 2 && s.when), 'every card has a title, a text, steps and when to use it');
-  const caps = ['gap', 'pair', 'copyNone', 'backToRope', 'marks', 'labelYours', 'labelCopy', 'curl', 'slide', 'slideUnder', 'over', 'under', 'none', 'knot', 'knotCore', 'brokenRope', 'brokenLoops', 'switchKey', 'unties', 'ties', 'stays', 'apart', 'linked', 'linkedZero', 'moves'];
+  const caps = ['gap', 'pair', 'copyNone', 'backToRope', 'marks', 'labelYours', 'labelCopy', 'curl', 'slide', 'slideUnder', 'over', 'under', 'none', 'knot', 'knotCore', 'brokenRope', 'brokenLoops', 'switchKey', 'unties', 'ties', 'stays', 'apart', 'linked', 'linkedZero', 'moves',
+    'ringIntro', 'ringFree', 'ringCaught', 'ringCaughtZero', 'brokenRing']; // v1.3 ring
   t.ok(caps.every((k) => typeof (L.captions || {})[k] === 'string' && L.captions[k].length > 5), 'every caption the view plays is there');
   t.ok(typeof L.bridge === 'string' && /not been shown/.test(L.bridge), 'a "where it is used" text with its limitation line');
   const allText = JSON.stringify(L).toLowerCase();
@@ -637,6 +706,12 @@ export function shortcutScores(PX, def, it, params) {
       out['options: ' + name + ': odd one out'] = { hit: pickBest(v.map((x) => -n(x)), it.key), chance };
       out['options: ' + name + ': most like the others'] = { hit: pickBest(v.map((x) => n(x)), it.key), chance };
     }
+    return out;
+  }
+  if (p.variant === 'ring') { // v1.3 (P3-K): the cues the ring block of shortcuts() bounds
+    const c = ringCues(H, it), label = !!it.key;
+    out['ring: odd rope-over-ring count ⇒ caught'] = { hit: c.a % 2 ? (it.key ? 1 : 0) : 0.5, chance };
+    for (const [name, v] of Object.entries(c.scores)) out['ring: ' + name] = { score: v, label, chance };
     return out;
   }
   if (p.variant !== 'link') return out;

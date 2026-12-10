@@ -2,7 +2,7 @@
 Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_knots.py   (two browser slots per machine)
 
 1. desktop 1366 × 768 and phone 390 × 844 (DPR 2, touch), light and dark, every variant (pull,
-   untie, tie, link) at an easy and a hard setting: the plate is non-blank; the rope is drawn with
+   untie, tie, link; v1.3 ring) at an easy and a hard setting: the plate is non-blank; the rope is drawn with
    one top-strand casing per crossing of the item; untie and tie show four tags A–D, the others
    none; a right answer by keyboard and a wrong one by pointer (tap on the phone) score as
    expected; the truth is shown in words; show me runs to the end and ends on the validator's
@@ -31,6 +31,8 @@ SETS = [
     ('untie', 'easy', 'rope:0,spacing:0', 4), ('untie', 'hard', 'rope:7,spacing:2', 6),
     ('tie', 'easy', 'rope:2,spacing:0', 7), ('tie', 'hard', 'rope:9,spacing:1', 8),
     ('link', 'easy', 'rope:0,spacing:0', 2), ('link', 'hard', 'rope:9,spacing:2', 11),
+    # v1.3 (P3-K): the rope through a ring
+    ('ring', 'easy', 'rope:0,spacing:0', 3), ('ring', 'hard', 'rope:9,spacing:2', 5),
 ]
 
 # What show me should end on, from the validator's own simplifier (def.lib.replay): for untie and
@@ -39,7 +41,7 @@ END_JS = """() => {
     const it = __harness.item, L = PX.ex.get('knots').lib;
     let over = it.over;
     if (it.tags) { over = it.over.slice(); over[it.tags[it.key]] = !over[it.tags[it.key]]; }
-    const apart = it.variant === 'link' && !it.key;
+    const apart = (it.variant === 'link' || it.variant === 'ring') && !it.key;
     const R = L.replay(L.curvesOf(it), over, { split: apart });
     const steps = R.steps.map((s) => s.t);
     return { left: R.end.list.length, reached: R.reached, steps: steps, apart: apart,
