@@ -482,3 +482,25 @@
 - 2026-12-10 (P2-C): Other Way Round and Motion Graphs get a show-me of their own, in practice only: the stem's deciding parts, the pick and what is wrong with it, the key and why it fits, in captions that name the marks. Reason: replaying the worked example after a wrong answer explained a different item (PLAN-v1.3, 4 Dec); the Check stays without feedback.
 - 2026-12-10 (P2-C): Pattern Memory's tutorial items put the phase words in the plate's label, not in a heading line, and the worked example keeps a scored item's Look and marking screens. Reason: the fresh-player run of part 1 (a "Mark" heading over a showing pattern; Confirm 140 px lower in Try than in scored items); the goal line above a tutorial item already says what to do.
 - 2026-12-10 (P2-C): On sideways phones the stems of Other Way Round and Motion Graphs take the item's full height and flex their pictures, and some kinds widen the stem's column (where am I 2 : 1; Motion Graphs' graph answers 1.25 : 1). Reason: fit.py at 640 x 360 (part 1's review M3); the narrow column wrapped the questions and kind lines into 6–9 lines.
+- 2026-12-10 (P2-R, v1.3 part 2 item 1): Reckon version 4. The later rungs of note N1 §4.1–4.2 come as one new dim,
+  'rung' (none, a stop to point, two stops to point, curved legs), not two: PX.ex.enumerate samples 400 combinations
+  above 5 000, and two dims would take Reckon to 6 912 (one makes 4 608). Stops (after two legs or more, rated on the
+  final answer only, the rung-0 route of the seed) cost 0.2 per stop; curved legs (3- and 4-leg routes with small or
+  medium turns, radius ≥ 3.82 m, so ≤ 30°/s) cost 0.4; both hand-set, to refit from pooled exports. Curved legs never
+  on 2-leg routes ("back along the last leg" 43 % at ±40°) and never with the legs-decide construction (it rarely
+  fits); there the rung takes that level's place. Range −1.55…5.25 (stored levels re-based); trials index reckon@4.
+  Every no-integration answer stays within chance + 10 per cell, curved cells included (node test).
+- 2026-12-10 (P2-R, v1.3 part 2 item 1; the lead's choice B): Reckon's steering rung (N1 §4.3) is an exercise of its
+  own, Steer (EX-21), with its own rating per screen class, over Reckon's view (make('steer')). Flags 2–8 m within
+  ±30°, τ 0.25 / 0.2 / 0.15 / 0.1 (N1's 2–6 m and τ 0.5–0.25 let a fixed stop find up to 77 % of targets); a flag,
+  not a ground ring, marks the target (seen at 8 m on a phone); one control law (0.3 s lag, 10 % dead zone,
+  60°/s) with the top speed varied per item, 1.2–2.4 m/s (N1 §6 #9), so counting seconds fails; gentle motion
+  scales the top speeds by 2/3. Dims ground × tolerance, base −2.45, range 3.3 logits (no honest third dim).
+  Rule 5: the fixed stop is bounded; answers that use half the flag (straight ahead, one distance, seconds) are
+  reported, as Reckon's turn-only answers are. Out of the Daily and the Climb (perDisplay) and of the Check.
+- 2026-12-10 (P2-R, v1.3 part 2 item 2): Reckon's drift trend on Progress reads a longer log (record field
+  reckonLog, the last 600 routes; backups keep it, the pooled export does not); one length band (15–28 m) rather
+  than a length adjustment; weekly medians with quartiles, weeks under 15 routes merged forward; a change is named
+  only when the middle halves separate (N1 §4.4).
+- 2026-12-10 (P2-R, v1.3 part 2 item 3): Reckon and Homing fit sideways phones from 640 × 360: under 26rem of height
+  the kit's side column packs tighter and, where it is also narrow, the fine buttons flank the circle.
