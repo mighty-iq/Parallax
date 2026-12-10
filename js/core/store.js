@@ -77,7 +77,7 @@
   // with; column 19 (index 18) is the person-specific difficulty offset in milli-logits, only when
   // not 0. Rows that carry them always hold column 13 (value2), null when absent.
   var KINDS = ['', 'warmup', 'target', 'easy', 'stretch', 'stretch1', 'last', 'weak', 'recheck', 'lead', 'fluency', 'drill', 'fixed', 'timed', 'threshold', 'probe', 'daily', 'climb', 'set'];
-  var LAYERS = ['', 'compare-apply', 'produce', 'calib-detail', 'bridge'];
+  var LAYERS = ['', 'compare-apply', 'produce', 'calib-detail', 'bridge', 'look']; // v1.3: 'look' appended (codes keep their meaning)
   var AMODES = ['', 'option', 'drag', 'dial', 'fine', 'keys', 'place', 'draw'];
   var ORIENTS = ['', 'portrait', 'landscape'];
   var DEADLINES = ['', 'pace', 'speed', 'limit'];

@@ -337,7 +337,7 @@
   var DISPLAYS = ['', 'small', 'large'];
   var INPUTS = ['', 'mouse', 'touch', 'pen', 'key'];
   var KINDS = ['', 'warmup', 'target', 'easy', 'stretch', 'stretch1', 'last', 'weak', 'recheck', 'lead', 'fluency', 'drill', 'fixed', 'timed', 'threshold', 'probe', 'daily', 'climb', 'set'];
-  var LAYERS = ['', 'compare-apply', 'produce', 'calib-detail', 'bridge'];
+  var LAYERS = ['', 'compare-apply', 'produce', 'calib-detail', 'bridge', 'look']; // v1.3: 'look' (Orient's 3D board as a bet trial), appended
   var AMODES = ['', 'option', 'drag', 'dial', 'fine', 'keys', 'place', 'draw'];
   var ORIENTS = ['', 'portrait', 'landscape'];
   var DEADLINES = ['', 'pace', 'speed', 'limit'];
