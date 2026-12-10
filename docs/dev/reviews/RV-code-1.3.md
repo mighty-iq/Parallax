@@ -1,0 +1,32 @@
+# RV-code-1.3: independent code review of v1.3 parts 2 and 3
+
+Reviewer: an agent that built none of it. Range: 24b0881..664490f (the committed tree; the working tree held uncommitted edits to Pen in mind, Orient's view and Library that I did not read). Pen in mind seen at ccd16ec (view) and Orient's board view at 110b352. Read against CLAUDE.md's standing rules, PART2.md, PART3.md and the 10 Dec DECISIONS lines.
+
+Run: node daily, rebase, rebase-builds, record4, game, engine*, dims*, bets, overlap, plateau, pooled, practise, playtest, hooks, events (2,539 + 525 checks, all pass); `privacy_check.py --tree HEAD` clean. No browser tests.
+Outline: 0 high, 1 medium, 5 low. Nothing found that loses or corrupts a record, breaks the 1.2 upgrade, or breaks rule 6 or 7.
+
+## Medium
+
+M1. Epoch 1's Daily deals Orient's 3D board to every Orient item (js/engine/daily.js, epochs[0].variants `orient: null`, with variantsOf at line ~125 and nearestV1).
+- What goes wrong: `null` means "no variant, no draw", and nearestV1 then asks for candidates whose `params.variant === undefined`. In 1.3 every Orient candidate carries `variant: 'map'` or `'scene'`, so nothing matches and the fallback `M.nearest(def, aim)` runs unfiltered. Probe on this tree: for 1 to 26 Nov, 20 of 20 Orient items in the Daily are scene items (the epoch's frozen items were map items in 1.2). The same holds for nearestAt with a null list.
+- How it shows: the archive reaches 28 days back, so until about 24 Dec a player can open a November Daily (epoch 1, 13 to 26 Nov) and get board items where 1.2 dealt map items. Two players on 1.2 and 1.3 disagree about that day's items, which is the thing the epochs and the digests exist to prevent; a part-way attempt saved under 1.2 resumes by seed with different items. The seeded-1.2 test covers epoch 2 dates only, so nothing caught it.
+- Fix: when the frozen entry is null and the def has variants, filter to the def's first variant (the one items without a `variant` meant) without drawing from the rng, e.g. in variantsOf return a marker or in nearestV1/nearestAt use `x.params.variant === undefined || x.params.variant === def.variants[0]`. Add epoch 1 dates (and a 1.2 digest for one or two of them, recorded from 8e5ef43) to daily.test.mjs.
+
+## Low
+
+L1. js/engine/daily.js variantsOf: a frozen list whose names are all missing from `def.variants` filters to `[]` (not null); `vs[rng.int(0, -1)]` and `list[rng.int(0, list.length - 1)]` then give undefined and nearestAt can throw. Latent (it needs a later version to drop a variant that an epoch froze). Return null when the filtered list is empty.
+
+L2. js/ui/play.js kindKey/variantOf (line ~122): an item without `params.variant` now keys as its exercise's first variant ('map' for Orient) instead of '' . Stored `rec.ui.seen['kind:orient:']` from 1.2 no longer matches, so an Orient player sees the "new kind of item" line once more on a map item after upgrading. Harmless but untidy; also have kindSeen accept the old '' key for the first variant.
+
+L3. js/engine/bets.js pickHook/assignEvents: the look layer starts mid-period for players already in a 1.2 crossover period, and `assignEvents` only writes the 'assign' event when a period starts, so the arm of the first look period has no assign event in their export (the arm is still derivable from the seed and the period times). Either emit assign events for 'look' on load once, or say in the export note that look arms are derived.
+
+L4. js/engine/dims.js idleForAuto (via info(), cached in a WeakMap): it reads `E.modes._.autoFilter` when info() first runs. If anything calls info(def) before modes.js is loaded or `PX.ex.ignored` exists, the unfiltered answer is cached for good (Orient's 'view' stays "on"). In the app's load order this does not happen today; computing it lazily without caching a null filter would remove the dependency. Related, by design: scene items dealt by the look layer teach no offset on 'view', since the dimension is off for automatic choices (the DECISIONS line says so); worth one sentence in the guide's page for Orient.
+
+L5. js/ex/reckon/gen.js logRows dedupes entries by value (`e.join(',')`), so two different answers in the same second with the same numbers collapse into one on a two-tab merge. Negligible (a second apart at least in practice); mentioned for completeness. The reckonLog field itself is sound: repaired through fixLog, kept out of the pooled export (`pooled: false`), merged by value, and capped at 600 rows.
+
+## Checked and found sound
+- Record and upgrade: store LAYERS and model LAYERS both append 'look' (codes unchanged); the 1.2 Daily/Climb digests per item match for every exercise that did not change; epoch 3 `from: null` keeps it off and the release steps are in STATE and requests.md; a result stored under epoch 2 on an epoch 3 date is never scored on the new ramp (onRamp compares `res.ep`); Climb's use of E.daily.epoch(wk) falls back cleanly before the first epoch; rebase works from stamps so Reckon 4, Central Point 2 and Openings 4 need no extra hook (rebase and rebase-builds tests pass); per-dimension offsets are index-based with null for off dims, so Orient's appended 'view' dim and idleForAuto cannot shift stored offsets.
+- Engine: pace.js `scale` is validated (0.5 to 3, function or null) and only multiplies the deadline, so the staircase keeps one base; select.js carriesSets only fires for a step that opened a set on the first question, and closes a one-question set; the look share draws from its own rng stream and respects Path's stage filter.
+- Timing (rule 7): Glimpse and Pen in mind time exposure from the painted frame with timing.loop and nextPaint, set `exposure.stutter` (play.js voids on it), and Pen in mind's pause/resume hooks are called by the player and exclude paused time; Steer's look phase and steering loop use elapsed time (dt clamped to 0.1 s per step only in the steering physics), void on pause, turn and stutter, and save nothing while a stimulus runs; Knots' tube look is Free play only and logs layer 'look'.
+- Rule 6/13: no modules, fetch, workers or storage outside PX.core.store in the new exercise files; privacy check clean on the tree; the reckonLog field and the playtest-style fields stay out of the pooled export.
+- Rule 8: new controls (Steer's pad has key equivalents ArrowUp/Left/Right and Enter; Pen in mind's end point has arrows and Enter/Space; the Library's New row buttons have aria labels).
