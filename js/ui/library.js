@@ -173,6 +173,7 @@
     'reckon.flow': function (v) { return v === 'textured' || v === 'sparse' ? v + ' ground' : v + ' on the ground'; },
     'reckon.speed': function (v) { return v === 'steady' ? 'steady speed' : 'speed ' + String(v).replace(/^varied/, 'varies'); },
     'reckon.tolerance': function (v) { return 'right within ' + v; },
+    'reckon.rung': function (v) { return v === 'none' ? 'no stops or curves' : v === 'curved legs' ? 'curved legs (turns made while walking)' : String(v).replace(/^a stop/, 'one stop') + ' on the way'; },
     // Reckon version 2's legs dim (PLAN milestone 8): whether the legs' lengths decide the answer
     'reckon.legs': function (v) { return v === 'the legs decide' ? 'the legs’ lengths decide the answer' : v === 'the turns tell a lot' ? 'the turns tell much of the way' : String(v); },
     'track.time': function (v) { return v + ' s of tracking'; },
