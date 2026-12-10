@@ -281,8 +281,11 @@
     for (var i = 0; i < L.tips.length; i++) {
       var t = L.tips[i], w = t.when || {};
       if (H.shown[t.id]) continue;
-      if (w.variant && w.variant === item.params.variant) return t;
-      if (w.dim && (w.levels || []).indexOf(item.params[w.dim]) >= 0) return t;
+      // as the player's tipFor (js/ui/play.js): every condition in `when` holds (the variant, a name or a list, and the dim's levels)
+      var v = typeof item.params.variant === 'string' ? item.params.variant : (H.def && H.def.variants ? H.def.variants[0] : undefined);
+      var okV = !w.variant || (Array.isArray(w.variant) ? w.variant : [w.variant]).indexOf(v) >= 0;
+      var okD = !w.dim || (Array.isArray(w.levels) ? w.levels.indexOf(item.params[w.dim]) >= 0 : item.params[w.dim] !== undefined);
+      if ((w.variant || w.dim) && okV && okD) return t;
     }
     return null;
   }
