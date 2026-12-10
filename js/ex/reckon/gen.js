@@ -47,12 +47,41 @@
    lead's decision (a)). The trial log keeps the angle error (value) and, for walks back, the distance ratio
    (value2) apart, so the leg part stays measurable.
 
-   Item (JSON): { ex: 'reckon', seed, params: { variant, route, flow, speed, tolerance, legs }, task?, answer,
+   v1.3 part 2 (version 4; note N1 §4.1–4.3, §6 #12–14, addendum A3): the later rungs. One new dim, 'rung' (none, a
+   stop to point, two stops to point, curved legs; one dim because a sixth and a seventh would take the pool past the
+   5 000 combinations where PX.ex.enumerate samples):
+     stops   the walk halts at the end of a leg, before the turn after it, and the player points to the start from
+             there (the dial only, no feedback until the end; Stangl et al. 2020); only the final answer is rated, the
+             stops' errors go to score().detail. A stop comes after two legs or more (after one, the start is straight
+             behind or 180° − the turn), so 3-leg routes have room for one and 4-leg routes for two; the route is the
+             one the item's seed gives without stops (the stops have their own fork).
+     curves  the turns between legs are walked, not made on the spot: leg i (all but the last) is an arc of constant
+             curvature turning by turns[i] as it goes (Chrastil et al. 2017; Stangl 2020's smoothed paths), the last
+             leg straight, the turn on the spot at the end kept. Routes of 3 or 4 legs with small or medium turns
+             (sweeps 30–120°), radius ≥ R_MIN so the view turns at most 30°/s at any speed up to 2 m/s (§5.4: one
+             rotation axis, slower than the turns on the spot). Every shortcut counts the arcs' sweeps as turns (they
+             are in turns). Not on 2-leg routes: one arc and one straight leg leave the start within half the sweep of
+             straight back along the last leg. Never with the legs-decide construction (two answers rarely fit).
+   Steps hand-set (to refit from pooled exports): 0.2 per stop made, 0.4 for curved legs (one turn-size level; the
+   screen study found curved loops harder than translations or rotations alone). Where a level does nothing at the
+   route (stops on 2-leg routes, curves on large turns) it costs nothing, as the legs level does outside its cells.
+   extraParams.task 'steer' (v1.3): the active-steering rung (note N1 §4.3, §6 #14; Lakshminarasimhan et al. 2018,
+   Noel et al. 2020): a target ring shows for 1 s, then the player steers to it with a fixed velocity control law
+   (forward 0–2 m/s, turn ±60°/s, one 0.3 s time constant, a 10 % dead zone) and stops; right within τ × its distance.
+   It needs a rating of its own (the bias runs the other way: Lappe et al. 2007), which the engine keeps per exercise,
+   so for now it is a task item like the tutorial rungs: never chosen by the engine, never rated (lib.steer).
+
+   Item (JSON): { ex: 'reckon', seed, params: { variant, route, flow, speed, tolerance, legs, rung }, task?, answer,
      key (deg | { x, z }), keyDeg, tolerance (deg | share), tolDeg, frame: 'end', experimental: true,
      startHeading, legs, turns (rated routes: one per leg, the last on the spot), path, heading, distance,
      returnBearing, pathLength, alts?: [{ legs, key }, { legs, key }], alt? (0 | 1, the one shown),
-     speeds: [[m/s] or [m/s, m/s]] per leg, splits: [share | null] per leg, turnRates: [deg/s], ramp, blend,
-     duration (s), walkSpeed (m/s, the walk back), ground: { seed, kind, density, size, life? } }
+     stops?: [leg index], stopKeys?: [deg], stopDist?: [m] (v1.3: where the walk halts, the start's direction in the
+     body frame there and its distance), curved?: true (v1.3: legs 0 … n − 2 are arcs sweeping turns[i]),
+     speeds: [[m/s] or [m/s, m/s]] per leg, splits: [share | null] per leg, turnRates: [deg/s] (0 for a turn that is
+     walked), ramp, blend, duration (s), walkSpeed (m/s, the walk back), ground: { seed, kind, density, size, life? } }
+   A steering item (task 'steer'): frame 'start', answer 'position', key { x, z } (the target in the start's frame: x
+     right, z ahead), keyDeg, distance (m), tolerance (share), target: { b (deg, + right), d (m), r (ring, m), ms },
+     control: { v, w, tau, dead }, no legs or turns.
    The ground seed comes from its own fork of the item's stream, so the marks carry no route information. */
 (function (PX) {
   'use strict';
@@ -67,7 +96,7 @@
 
   /* ------------------------------------------------------------ levels and constants */
   var VARIANTS = ['point', 'return'];
-  var TASKS = ['heading', 'distance'];
+  var TASKS = ['heading', 'distance', 'steer']; // v1.3: 'steer', the active-steering rung (unrated until it has its own rating)
   var ROUTES = H.ROUTES, TURNS = H.TURNS;
   var FLOWS = [
     { name: 'textured', kind: 'blobs', density: 0.35, size: [0.3, 0.9] },
@@ -81,7 +110,8 @@
   // O16 refit should model path length, total turning and the largest single rotation instead (A3 #1). rot: the
   // final turn on the spot every rated route now ends with (a constant shift). legs: the 'legs decide' level,
   // only where it applies (legCell).
-  var MODEL = { base: -2.25, leg: 0.55, turn: 0.4, flow: 0.35, speed: 0.3, tolerance: 0.9, ret: 0.5, rot: 0.3, legs: 0.4 };
+  // v1.3 (version 4): stop, per stop made; curve, where the turns between legs are walked (hand-set, see the header)
+  var MODEL = { base: -2.25, leg: 0.55, turn: 0.4, flow: 0.35, speed: 0.3, tolerance: 0.9, ret: 0.5, rot: 0.3, legs: 0.4, stop: 0.2, curve: 0.4 };
   // v1.2 (O35; note N1 §3.3–3.4, §6 #6–8): every rated route ends with a turn on the spot of ROT (either way), so
   // the side of the net turn says nothing and a fixed answer stays near chance; on the 'legs decide' level the
   // route is built from its turns first and the legs then choose between two answers more than 2·w + SEP_PAD
@@ -119,6 +149,20 @@
   // first walk at TASK_SPEED ± JITTER (the second walk still ≥ 0.4 m/s apart from it). Never rated.
   var TASK_RATE = 30, TASK_SPEED = 1.2;
 
+  // v1.3 (version 4): the later rungs (see the header). RUNGS: the levels of the dim 'rung'. R_MIN: the radius of a
+  // walked turn, 2 m/s ÷ 30°/s (0.5236 rad/s), so no speed of any level turns the view faster than 30°/s on an arc.
+  var RUNGS = ['none', 'a stop to point', 'two stops to point', 'curved legs'];
+  var R_MIN = 3.82;
+  var CURVED_TRIES = 500; // candidates per attempt in a curved item's last-leg pre-pass (Homing's search tries 2 000)
+  var CURVE_HI = 120; // the largest sweep of a walked turn (deg): routes with small or medium turns
+  // The steering rung (task 'steer'; note N1 §4.3): a target ring at 2–8 m (log-uniform) within ±30° of straight
+  // ahead, shown STEER.ms; the control law of N1's table, fixed (Stavropoulos et al. 2022: biases follow the dynamics);
+  // the ground is always the short-lived dots, so no mark can be tracked to the target. The tolerances are tighter
+  // than a walk back's: with the targets in one sector, a fixed stop at 3–4 m ahead would find 30 % or more of them at
+  // τ 0.35 (my simulation; chance + 10 is 21 %); at τ 0.25 it finds about 15 % against 18 %.
+  var STEER = { d: [2, 8], b: 30, r: 0.4, ms: 1000, v: 2, w: 60, tau: 0.3, dead: 0.1 };
+  var STEER_TOL = [0.25, 0.2, 0.15, 0.1];
+
   function clampInt(x, n) { x = Number.isInteger(x) ? x : 0; return x < 0 ? 0 : x >= n ? n - 1 : x; }
   function normParams(params) {
     var p = params || {};
@@ -126,18 +170,30 @@
       variant: VARIANTS.indexOf(p.variant) >= 0 ? p.variant : VARIANTS[0],
       route: clampInt(p.route, ROUTES.length), flow: clampInt(p.flow, FLOWS.length),
       speed: clampInt(p.speed, SPEEDS.length), tolerance: clampInt(p.tolerance, TOL_POINT.length),
-      legs: clampInt(p.legs, LEGS_LEVELS.length),
+      legs: clampInt(p.legs, LEGS_LEVELS.length), rung: clampInt(p.rung, RUNGS.length),
     };
     if (TASKS.indexOf(p.task) >= 0) out.task = p.task;
     return out;
   }
   function routeCost(rt) { return MODEL.leg * (rt.legs - 2) + MODEL.turn * rt.turns; }
-  // The 'legs decide' construction applies to this cell (tutorial items never use it).
-  function legCell(p) { var t = LEG_CELLS[p.route]; return p.legs === 1 && !p.task && !!t && t.indexOf(p.tolerance) >= 0; }
+  // The 'legs decide' construction applies to this cell (tutorial items never use it). v1.3: nor curved items: with
+  // walked turns two answers more than 2·w + 8° apart are rarely reachable (6 in 6 items at ±40° fell back in a trial),
+  // so there the curved rung takes the level's place and the legs level costs nothing.
+  function legCell(p) { var t = LEG_CELLS[p.route]; return p.legs === 1 && !p.task && !!t && t.indexOf(p.tolerance) >= 0 && !curvedOf(p); }
+  // v1.3: the stops this item makes (after two legs or more: at most n − 2) and whether its turns between legs are walked
+  function stopsOf(p) { return p.task || p.rung < 1 || p.rung > 2 ? 0 : Math.min(p.rung, Math.max(0, ROUTES[p.route].legs - 2)); }
+  // Curved legs on routes of 3 or 4 legs with small or medium turns: on 2 legs one arc and one straight leg leave the
+  // start within half the arc's sweep of straight back along the last leg (43 % right at ±40° against 32 % in a trial).
+  function curvedOf(p) { return !p.task && p.rung === 3 && TURNS[ROUTES[p.route].turns].hi <= CURVE_HI && ROUTES[p.route].legs >= 3; }
   function difficulty(params) {
     var p = normParams(params);
     return MODEL.base + MODEL.rot + routeCost(ROUTES[p.route]) + MODEL.flow * p.flow + MODEL.speed * p.speed + MODEL.tolerance * p.tolerance
-      + (p.variant === 'return' ? MODEL.ret : 0) + (legCell(p) ? MODEL.legs : 0);
+      + (p.variant === 'return' ? MODEL.ret : 0) + (legCell(p) ? MODEL.legs : 0) + MODEL.stop * stopsOf(p) + (curvedOf(p) ? MODEL.curve : 0);
+  }
+  // The dims an item at these params does not use (texts leave them out: PX.ex.ignored): the rung where it does nothing.
+  function ignores(params) {
+    var p = normParams(params);
+    return stopsOf(p) || curvedOf(p) ? null : ['rung'];
   }
   // The half-width (deg) of the directions a right answer can take from the end: point items their tolerance; a
   // walk back's disk of radius τ·d round the start subtends asin(τ) either side. Two answers more than 2·w apart
@@ -178,6 +234,172 @@
   var LAST_PAD = 5, LAST_DRAWS = 50;
   function lastMiss(key, rot, tol, extra) { return adiff(key, norm360(180 - rot)) > tol + MARGIN + (extra || 0); }
 
+  /* ------------------------------------------------------------ v1.3: curved legs (deterministic geometry) */
+  // A walked turn: a leg of length L that turns by a degrees as it goes, at constant curvature (radius L ÷ |a| in
+  // radians). Its chord, from start to end, points a ÷ 2 off the heading at its start and is 2r·sin(|a| ÷ 2) long.
+  function radiusOf(L, a) { return L * 180 / (Math.PI * Math.abs(a)); }
+  function chordOf(L, a) { return 2 * radiusOf(L, a) * sincos(Math.abs(a) / 2)[0]; }
+  // The shortest leg that can walk a turn of a degrees within R_MIN, to 0.1 m above (legs are stored to 0.1 m).
+  function arcMin(a) { return Math.ceil(10 * R_MIN * Math.PI * Math.abs(a) / 180 - 1e-9) / 10; }
+  // The route of an item: Homing's route() when no turn is walked; with nArc > 0 (curved items: n − 1), legs 0 …
+  // nArc − 1 are arcs sweeping turns[i] and the turns after them follow as in route(). Also gives each leg's start
+  // pose (segs: { x, y, h, L, a }) for the near-start rule.
+  function routeOf(h0, legs, turns, nArc) {
+    if (!nArc) return H.route(h0, legs, turns);
+    var x = 0, y = 0, h = h0, path = [[0, 0]], segs = [], n = legs.length, i, sc;
+    for (i = 0; i < n; i++) {
+      if (i > 0 && i - 1 >= nArc) h += turns[i - 1]; // a turn on the spot before this leg (none while the turns are walked)
+      var a = i < nArc ? turns[i] : 0;
+      segs.push({ x: x, y: y, h: h, L: legs[i], a: a });
+      if (a) { var c = chordOf(legs[i], a); sc = sincos(h + a / 2); x += c * sc[0]; y += c * sc[1]; h += a; }
+      else { sc = sincos(h); x += legs[i] * sc[0]; y += legs[i] * sc[1]; }
+      path.push([x, y]);
+    }
+    for (var j = Math.max(nArc, n - 1); j < turns.length; j++) h += turns[j]; // turns after the last leg
+    var back = compass(-x, -y);
+    return { path: path, heading: norm360(h), returnBearing: back, key: norm360(back - h), distance: Math.sqrt(x * x + y * y), segs: segs };
+  }
+  function nArcOf(p) { return curvedOf(p) ? ROUTES[p.route].legs - 1 : 0; }
+  // The distance from the point (px, py) to a leg (seg: its start pose, length and sweep): a straight segment, or
+  // the arc round its centre (the radial gap where the point's direction from the centre lies within the sweep, else
+  // the nearer end).
+  function legDist(px, py, s) {
+    var sc = sincos(s.h);
+    if (!s.a) return H.segDist([px, py], [s.x, s.y], [s.x + s.L * sc[0], s.y + s.L * sc[1]]);
+    var r = radiusOf(s.L, s.a), sg = s.a > 0 ? 1 : -1, cx = s.x + sg * r * sc[1], cy = s.y - sg * r * sc[0];
+    var b0 = compass(s.x - cx, s.y - cy), bp = compass(px - cx, py - cy), dp = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+    if (norm360(sg * (bp - b0)) <= Math.abs(s.a)) return Math.abs(dp - r);
+    var c = chordOf(s.L, s.a), se = sincos(s.h + s.a / 2), ex = s.x + c * se[0], ey = s.y + c * se[1];
+    return Math.min(Math.sqrt((px - s.x) * (px - s.x) + (py - s.y) * (py - s.y)), Math.sqrt((px - ex) * (px - ex) + (py - ey) * (py - ey)));
+  }
+  // Homing's routeOk with the legs as walked: the key's gap from ahead and behind, the home distance, and every leg
+  // after the first at least NEAR_START from the start.
+  function routeOkR(g, spec) {
+    var gap = isNum(spec.gap) ? spec.gap : H.AXIS_GAP, dMin = isNum(spec.dMin) ? spec.dMin : H.END_MIN, dMax = isNum(spec.dMax) ? spec.dMax : Infinity;
+    if (adiff(g.key, 0) < gap || adiff(g.key, 180) < gap || g.distance < dMin || g.distance > dMax) return false;
+    for (var i = 1; i < g.segs.length; i++) if (legDist(0, 0, g.segs[i]) < H.NEAR_START) return false;
+    return true;
+  }
+  // Homing's search (the candidate loop) for curved routes: the turns first, then the first legs, each at least long
+  // enough for its walked turn (arcMin), then the last leg, straight, steered onto spec.target when a leg of allowed
+  // length can. Same spec and result ({ legs, turns, g, score }) as H.search.
+  function searchCurved(r, spec) {
+    var n = spec.n, band = spec.band, h0 = spec.h0, best = null, bestScore = -1, goodAt = -1, LG = H.LEG, PT = H.PATH;
+    var hiFirst = Math.min(LG[1], (PT[1] - LG[0]) / Math.max(1, n - 1)), tries = spec.tries || H.TRIES;
+    for (var i = 0; i < tries; i++) {
+      var legs = [], turns = [], j, ok = true;
+      for (j = 1; j < n; j++) turns.push(rnd((r.chance(0.5) ? 1 : -1) * r.float(band.lo, band.hi), 10));
+      for (j = 0; j < n - 1; j++) {
+        var lo = Math.max(LG[0], arcMin(turns[j]));
+        if (lo > hiFirst) { ok = false; break; }
+        legs.push(rnd(r.float(lo, hiFirst), 10));
+      }
+      if (!ok) continue;
+      var sofar = sum(legs), lo2 = Math.max(LG[0], PT[0] - sofar), hi2 = Math.min(LG[1], PT[1] - sofar);
+      if (hi2 < lo2) continue;
+      var head = routeOf(h0, legs, turns, n - 1), Ls = H.steer(head.path[n - 1], h0 + sum(turns), spec.target), last = rnd(r.float(lo2, hi2), 10);
+      if (Ls !== null && Ls >= lo2 + 0.05 && Ls <= hi2 - 0.05) last = rnd(Ls, 10);
+      legs.push(last);
+      var g = routeOf(h0, legs, turns, n - 1);
+      if (!routeOkR(g, spec)) continue;
+      var sc = spec.score(g, legs, turns);
+      if (sc >= spec.good && goodAt < 0) goodAt = i;
+      if (sc > bestScore) { bestScore = sc; best = { legs: legs, turns: turns, g: g, score: sc }; }
+      if (sc >= spec.full || (goodAt >= 0 && i - goodAt >= (spec.patience || 0))) break;
+    }
+    return best;
+  }
+
+  /* ------------------------------------------------------------ v1.3: the motion of curved legs */
+  // Homing's plan() and poseAt() with walked turns: a curved item's leg i (i < n − 1) is a 'walk' segment that also
+  // turns, by turns[i] in proportion to the distance walked (sweep: arc), with no turn on the spot after it. Every
+  // other item gets Homing's plan unchanged. The views play these (lib.plan, lib.poseAt); plan.poseAt is set so the
+  // kit's walker plays a curved plan too.
+  function piecesDur(ps) { var d = 0; for (var i = 0; i < ps.length; i++) d += ps[i].dur; return d; }
+  function planOf(item, leadSec) {
+    if (!item || !item.curved) return H.plan(item, leadSec);
+    var P = item.path, h = item.startHeading, x = P[0][0], y = P[0][1], n = item.legs.length, i, sc;
+    var segs = [{ kind: 'stand', dur: leadSec || 0, pieces: [], x: x, y: y, h: h, sign: 0 }];
+    for (i = 0; i < n; i++) {
+      var lp = H.legPieces(item, i), a = i < n - 1 ? item.turns[i] : 0;
+      segs.push({ kind: 'walk', dur: piecesDur(lp), pieces: lp, x: x, y: y, h: h, sign: 1, arc: a, L: item.legs[i] });
+      if (a) { var c = chordOf(item.legs[i], a); sc = sincos(h + a / 2); x += c * sc[0]; y += c * sc[1]; h += a; }
+      else { sc = sincos(h); x += item.legs[i] * sc[0]; y += item.legs[i] * sc[1]; }
+    }
+    for (i = n - 1; i < item.turns.length; i++) {
+      var tp = H.turnPieces(item, i);
+      segs.push({ kind: 'turn', dur: piecesDur(tp), pieces: tp, x: x, y: y, h: h, sign: item.turns[i] < 0 ? -1 : 1 });
+      h += item.turns[i];
+    }
+    var total = 0, motion = 0;
+    segs.forEach(function (s) { total += s.dur; if (s.kind !== 'stand') motion += s.dur; });
+    return { segs: segs, total: total, motion: motion, poseAt: poseAt };
+  }
+  // The pose t seconds into a plan (Homing's or a curved one): { x, y, h, seg, kind }.
+  function poseAt(pl, t) {
+    for (var i = 0; i < pl.segs.length; i++) {
+      var s = pl.segs[i];
+      if (t <= s.dur || i === pl.segs.length - 1) {
+        var tt = t < 0 ? 0 : t > s.dur ? s.dur : t, d = H.segAt(s, tt), s0;
+        if (s.kind === 'turn') return { x: s.x, y: s.y, h: s.h + s.sign * d, seg: i, kind: s.kind };
+        if (s.kind !== 'walk') return { x: s.x, y: s.y, h: s.h, seg: i, kind: s.kind };
+        var phi = s.arc && s.L > 0 ? s.arc * d / s.L : 0;
+        if (Math.abs(phi) < 1e-9) { s0 = sincos(s.h); return { x: s.x + d * s0[0], y: s.y + d * s0[1], h: s.h, seg: i, kind: 'walk' }; }
+        var c = 2 * radiusOf(s.L, s.arc) * sincos(Math.abs(phi) / 2)[0], sc = sincos(s.h + phi / 2);
+        return { x: s.x + c * sc[0], y: s.y + c * sc[1], h: s.h + phi, seg: i, kind: 'walk' };
+      }
+      t -= s.dur;
+    }
+    return null;
+  }
+  function motionSeconds(item) { return planOf(item, 0).motion; }
+  // Every piece of the motion lasts > 0 s within the comfort limits, each leg covers its length and each turn on the
+  // spot its angle, a walked turn turns the view at most 30°/s (its fastest speed ÷ its radius), and the duration
+  // matches. Straight items: Homing's checkMotion.
+  function checkMotion(item) {
+    if (!item.curved) return H.checkMotion(item);
+    var pl = planOf(item, 0), w = 0, k = item.legs.length - 1;
+    for (var i = 1; i < pl.segs.length; i++) {
+      var s = pl.segs[i], want = s.kind === 'walk' ? item.legs[w++] : Math.abs(item.turns[k++]), lim = s.kind === 'walk' ? H.V_MAX : H.W_MAX, d = 0, vTop = 0;
+      for (var j = 0; j < s.pieces.length; j++) {
+        var p = s.pieces[j];
+        if (!(p.dur > 1e-6) || !(p.v0 >= 0) || !(p.v1 >= 0) || p.v0 > lim + 1e-9 || p.v1 > lim + 1e-9) return 'segment ' + i + ' breaks the motion limits (≤ ' + H.V_MAX + ' m/s, ≤ ' + H.W_MAX + '°/s, every piece longer than 0 s)';
+        d += H.pieceDist(p); vTop = Math.max(vTop, p.v0, p.v1);
+      }
+      if (Math.abs(d - want) > 1e-6) return 'segment ' + i + ' covers ' + d + ' instead of ' + want;
+      if (s.kind === 'walk' && s.arc && vTop / radiusOf(s.L, s.arc) * 180 / Math.PI > ARC_RATE + 1e-6) return 'a walked turn turns the view faster than ' + ARC_RATE + '°/s';
+    }
+    if (!isNum(item.duration) || Math.abs(item.duration - pl.motion) > 0.006) return 'duration does not match the motion';
+    return true;
+  }
+  var ARC_RATE = 30; // °/s: the fastest a walked turn may turn the view (N1 §4.2)
+  // Homing's gentle profile (lib.gentle) for curved items too: the same transform, timed with this plan.
+  function gentle(item) {
+    if (!item || !item.curved || item.gentle === true) return H.gentle(item);
+    var g = {}, k, sc = H.GENTLE.SCALE, G = H.GENTLE;
+    for (k in item) if (Object.prototype.hasOwnProperty.call(item, k)) g[k] = item[k];
+    var legV = item.legs.map(function (L, i) { var v = item.speeds[i]; return v.length < 2 ? v[0] : L / (piecesDur(H.legPieces(item, i)) - (item.ramp || H.RAMP)); });
+    function set(f) {
+      g.speeds = legV.map(function (v) { return [Math.min(H.V_MAX, rnd(v * sc * f, 100))]; });
+      g.splits = legV.map(function () { return null; });
+      g.turnRates = item.turnRates.map(function (w) { return w ? Math.min(H.W_MAX, rnd(w * sc * f, 10)) : 0; });
+      return motionSeconds(g);
+    }
+    g.ramp = G.RAMP;
+    var f = 1, s = set(1);
+    if (s > G.MAX) {
+      var nP = item.legs.length + item.turns.filter(function (w, i) { return item.turnRates[i] > 0; }).length, cruise = s - nP * G.RAMP;
+      f = Math.min(G.FIT_MAX, cruise / Math.max(0.1, G.MAX - nP * G.RAMP));
+      s = set(f);
+      for (var i = 0; i < 40 && s > G.MAX && f < G.FIT_MAX; i++) { f = Math.min(G.FIT_MAX, f * 1.004); s = set(f); }
+    }
+    if (isNum(item.walkSpeed)) g.walkSpeed = rnd(item.walkSpeed * sc, 100);
+    g.duration = rnd(s, 100);
+    g.gentle = true;
+    g.fit = rnd(f, 1000);
+    return g;
+  }
+
   /* ------------------------------------------------------------ items */
   var stats = { fallbacks: 0, builds: 0, onTarget: 0, full: 0 };
   function spreads(p) { var rt = ROUTES[p.route]; return rt.legs >= 3 && rt.turns >= 1; }
@@ -208,8 +430,10 @@
     // routes that land on the target can miss it (steering for a key behind the last leg left the items off target,
     // and their keys piled up where routes end easily)
     for (var q = 0; free === false && q < 24 && adiff(norm360(target + R0), 180) <= tol + MARGIN + SAFE + LAST_PAD; q++) R0 = drawRot(rf);
-    var best = H.search(r, {
+    var nArc = nArcOf(p); // v1.3: curved items walk their turns between legs (searchCurved, routeOf)
+    var best = (nArc ? searchCurved : H.search)(r, {
       n: rt.legs, band: TURNS[rt.turns], h0: h0, target: norm360(target + R0), gap: 0, dMax: D_MAX, dMin: dMinOf(p), good: 12, full: ret ? 15 : 14, patience: H.EQUAL_TRIES,
+      tries: nArc && free === false ? CURVED_TRIES : undefined, // v1.3: a curved item's pre-pass gives up sooner (its attempts are costlier)
       score: function (g, legs, turns) {
         var R = rnd(norm180(g.key - target), 10);
         if (!(Math.abs(R) >= ROT[0] && Math.abs(R) <= ROT[1])) R = R0;
@@ -219,7 +443,7 @@
           && (free !== false || lastMiss(k, R, tol, SAFE)); // v1.3: free === false: the last-leg answer must miss
         var sc = (need ? 8 : 0) + (adiff(k, target) <= TARGET_WIN ? 4 : 0);
         if (sc >= 12) {
-          var eq = H.route(h0, legs.map(function () { return 1; }), all);
+          var eq = routeOf(h0, legs.map(function () { return 1; }), all, nArc);
           if (adiff(k, eq.key) > tol + MARGIN) sc += 2;
           if (ret && Math.abs(Math.log(g.distance / dStar)) <= 0.2) sc += 1;
         }
@@ -236,10 +460,11 @@
   // start, the axis gap, turn around, turns reversed, heading not updated, mirror, all on the final key) are
   // candidates; two whose keys lie more than keySep(p) apart become the item's alternatives, one of them shown.
   // Turn draws with no such pair are redrawn (TURN_DRAWS). Returns null when none is found.
-  function legSets(r, n) {
+  // v1.3: mins (curved items) the shortest leg each walked turn allows (arcMin), else none.
+  function legSets(r, n, mins) {
     var T = r.float(PATH2[0], PATH2[1]), w = [], sw = 0, i, legs = [];
     for (i = 0; i < n; i++) { w.push(r.float(0.2, 1)); sw += w[i]; }
-    for (i = 0; i < n; i++) { var L = rnd(T * w[i] / sw, 10); if (L < LEG2[0] || L > LEG2[1]) return null; legs.push(L); }
+    for (i = 0; i < n; i++) { var L = rnd(T * w[i] / sw, 10); if (L < LEG2[0] || L > LEG2[1] || (mins && L < mins[i] - 1e-9)) return null; legs.push(L); }
     var tot = sum(legs);
     return tot >= PATH2[0] - 1e-9 && tot <= PATH2[1] + 1e-9 ? legs : null;
   }
@@ -247,7 +472,7 @@
   // keys out of 180° ± (tol + 2°) would leave 228° at 40°, where an even spread still gives a fixed angle 35 %.
   function legOk(g, all, p, tol, gap, free) {
     if (g.distance < dMinOf(p) || g.distance > D_MAX) return false;
-    for (var i = 1; i < g.path.length - 1; i++) if (H.segDist([0, 0], g.path[i], g.path[i + 1]) < H.NEAR_START) return false;
+    for (var i = 1; i < g.path.length - 1; i++) if ((g.segs ? legDist(0, 0, g.segs[i]) : H.segDist([0, 0], g.path[i], g.path[i + 1])) < H.NEAR_START) return false;
     var k = g.key;
     return adiff(k, 0) >= gap + SAFE && adiff(k, 180) >= gap + SAFE && shortcutsMiss(k, all, tol, SAFE) && (free !== false || lastMiss(k, all[all.length - 1], tol, SAFE));
   }
@@ -263,7 +488,7 @@
     return legsSearch(r, p, draws);
   }
   function legsSearch(r, p, draws, free) {
-    var rt = ROUTES[p.route], n = rt.legs, band = TURNS[rt.turns], tol = tolDeg(p), gap = axisGap(tol), sep = keySep(p);
+    var rt = ROUTES[p.route], n = rt.legs, band = TURNS[rt.turns], tol = tolDeg(p), gap = axisGap(tol), sep = keySep(p), nArc = nArcOf(p);
     var target = H.drawTarget(r.fork('target'), gap), target2 = H.drawTarget(r.fork('target2'), gap);
     for (var t = 0; t < (draws || TURN_DRAWS); t++) {
       // a target the route type rarely reaches is redrawn after RETARGET turn draws (instead of a fallback item,
@@ -271,11 +496,11 @@
       if (t && t % RETARGET === 0) { target = H.drawTarget(r.fork('target' + t), gap); target2 = H.drawTarget(r.fork('target2.' + t), gap); }
       var rr = r.fork('turns' + t), h0 = rnd(rr.float(0, 360), 100), turns = [], j;
       for (j = 1; j < n; j++) turns.push(rnd((rr.chance(0.5) ? 1 : -1) * rr.float(band.lo, band.hi), 10));
-      var all = turns.concat([drawRot(rr)]), cands = [];
+      var all = turns.concat([drawRot(rr)]), cands = [], mins = nArc ? turns.map(arcMin).concat([0]) : undefined;
       for (var c = 0; c < LEG_TRIES; c++) {
-        var legs = legSets(rr, n);
+        var legs = legSets(rr, n, mins);
         if (!legs) continue;
-        var g = H.route(h0, legs, all);
+        var g = routeOf(h0, legs, all, nArc);
         if (legOk(g, all, p, tol, gap, free)) cands.push({ legs: legs, key: g.key });
       }
       if (!cands.length) continue;
@@ -283,15 +508,15 @@
       // (H.steer) so that the key lands on it
       var Rt = all[n - 1], Hb = h0 + sum(turns), near = cands.filter(function (x) { return adiff(x.key, target) <= TARGET_WIN; });
       for (var s2 = 0; s2 < STEER_TRIES && near.length < 4; s2++) {
-        var pre = legSets(rr, n);
+        var pre = legSets(rr, n, mins);
         if (!pre) continue;
-        var first = pre.slice(0, n - 1), head = H.route(h0, first, turns.slice(0, n - 2));
+        var first = pre.slice(0, n - 1), head = nArc ? routeOf(h0, first, turns, nArc) : H.route(h0, first, turns.slice(0, n - 2));
         var Ls = H.steer(head.path[n - 1], Hb, norm360(target + Rt));
         if (Ls === null) continue;
         Ls = rnd(Ls, 10);
         var tot = sum(first) + Ls;
         if (Ls < LEG2[0] || Ls > LEG2[1] || tot < PATH2[0] - 1e-9 || tot > PATH2[1] + 1e-9) continue;
-        var legsA = first.concat([Ls]), gA = H.route(h0, legsA, all);
+        var legsA = first.concat([Ls]), gA = routeOf(h0, legsA, all, nArc);
         if (legOk(gA, all, p, tol, gap, free) && adiff(gA.key, target) <= TARGET_WIN) near.push({ legs: legsA, key: gA.key });
       }
       if (!near.length) continue;
@@ -319,10 +544,13 @@
   // outbound time says little about the distance back), redrawn until the motion lasts at most
   // MAX_MOTION s (R1 §7.2: never over 30 s); after 30 draws the slowest plan is sped up to fit.
   var MAX_MOTION = 30;
-  function speedPlan(r, level, legs, turns) {
+  // v1.3: nArc (curved items) the turns walked as arcs: they have no turn on the spot, so their rate is 0.
+  function speedPlan(r, level, legs, turns, nArc) {
     var best = null;
     for (var k = 0; k < 30; k++) {
-      var sp = drawSpeeds(k ? r.fork('again' + k) : r, level, legs, turns.length), s = motionOf(legs, turns, sp);
+      var sp = drawSpeeds(k ? r.fork('again' + k) : r, level, legs, turns.length);
+      for (var a = 0; a < (nArc || 0); a++) sp.rates[a] = 0;
+      var s = motionOf(legs, turns, sp, nArc);
       if (s <= MAX_MOTION) return sp;
       if (!best || s < best.s) best = { sp: sp, s: s };
     }
@@ -335,13 +563,13 @@
         return w.map(function (x) { return rnd(over > 0 ? Math.max(V[0], x - over) : x, 100); }); // never under V[0] (a two-speed leg may then lose its gap: the item is redrawn)
       });
       sp.rates = sp.rates.map(function (w) { return Math.min(W[1], rnd(w * f, 10)); });
-      s = motionOf(legs, turns, sp);
+      s = motionOf(legs, turns, sp, nArc);
     }
     return sp;
   }
-  function motionOf(legs, turns, sp) {
-    return H.motionSeconds({ legs: legs, turns: turns, speeds: sp.speeds, splits: sp.splits, turnRates: sp.rates, ramp: H.RAMP, blend: BLEND,
-      startHeading: 0, path: [[0, 0]] });
+  function motionOf(legs, turns, sp, nArc) {
+    return motionSeconds({ legs: legs, turns: turns, speeds: sp.speeds, splits: sp.splits, turnRates: sp.rates, ramp: H.RAMP, blend: BLEND,
+      startHeading: 0, path: [[0, 0]], curved: nArc ? true : undefined });
   }
   function legMean(r, L) {
     var base = T0 * ((1 - KAPPA) + KAPPA * L / 7);
@@ -376,26 +604,47 @@
 
   function base(r, p, extra) {
     var it = {
-      ex: 'reckon', params: { variant: p.variant, route: p.route, flow: p.flow, speed: p.speed, tolerance: p.tolerance, legs: p.legs || 0 },
+      ex: 'reckon', params: { variant: p.variant, route: p.route, flow: p.flow, speed: p.speed, tolerance: p.tolerance, legs: p.legs || 0, rung: p.rung || 0 },
       answer: p.variant === 'point' ? 'angle' : 'position', experimental: true, frame: 'end',
     };
     for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) it[k] = extra[k];
     it.ramp = H.RAMP; it.blend = BLEND;
     it.walkSpeed = rnd(r.fork('walk').float(WALK[0], WALK[1]), 100);
     it.ground = groundFor(r.fork('ground'), p.flow);
-    it.duration = rnd(H.motionSeconds(it), 100);
+    it.duration = rnd(motionSeconds(it), 100);
     return it;
   }
   function assemble(r, p, h0, legs, turns) {
-    var g = H.route(h0, legs, turns), sp = speedPlan(r.fork('speeds'), p.speed, legs, turns), k = rnd(g.key, 100) % 360;
-    return base(r, p, {
+    var nArc = nArcOf(p), g = routeOf(h0, legs, turns, nArc), sp = speedPlan(r.fork('speeds'), p.speed, legs, turns, nArc), k = rnd(g.key, 100) % 360;
+    var extra = {
       key: p.variant === 'point' ? k : keyXZ(g.key, g.distance), keyDeg: k,
       tolerance: p.variant === 'point' ? TOL_POINT[p.tolerance] : TOL_RETURN[p.tolerance], tolDeg: rnd(tolDeg(p), 100),
       startHeading: h0, legs: legs, turns: turns,
       path: g.path.map(function (q) { return [rnd(q[0], 1000), rnd(q[1], 1000)]; }),
       heading: rnd(g.heading, 100) % 360, distance: rnd(g.distance, 1000), returnBearing: rnd(g.returnBearing, 100) % 360,
       pathLength: rnd(sum(legs), 100), speeds: sp.speeds, splits: sp.splits, turnRates: sp.rates,
-    });
+    };
+    if (nArc) extra.curved = true; // v1.3: legs 0 … n − 2 walk their turns (before the duration is timed)
+    var it = base(r, p, extra);
+    if (stopsOf(p)) addStops(it, r.fork('stops'), stopsOf(p), g.path); // v1.3: its own fork, so the route stays the rung-0 route
+    return it;
+  }
+  // v1.3: the stops (note N1 §4.1): the walk halts at the end of leg k (1 ≤ k ≤ n − 2), before the turn after it. One
+  // stop on a 4-leg route is at the end of leg 1 or 2 (a coin); otherwise every leg from 1 to n − 2 has one. stopKeys:
+  // the start's direction there, in degrees clockwise from the way the walker faces; stopDist: its distance.
+  function stopAt(item, k, path) {
+    var P = (path || item.path)[k + 1], h = item.startHeading;
+    for (var j = 0; j < k; j++) h += item.turns[j];
+    return { key: norm360(compass(-P[0], -P[1]) - h), dist: Math.sqrt(P[0] * P[0] + P[1] * P[1]) };
+  }
+  function addStops(item, r, nStops, path) {
+    var n = item.legs.length, ks = [];
+    for (var k = 1; k <= n - 2; k++) ks.push(k);
+    if (nStops < ks.length) ks = [ks[r.int(0, ks.length - 1)]];
+    item.stops = ks;
+    item.stopKeys = ks.map(function (k) { return rnd(stopAt(item, k, path).key, 100) % 360; });
+    item.stopDist = ks.map(function (k) { return rnd(stopAt(item, k, path).dist, 1000); });
+    return item;
   }
 
   // Tutorial items (extraParams.task; never rated). heading: stand in the ring, turn once on the spot,
@@ -424,11 +673,40 @@
     return it;
   }
 
+  // v1.3: the active-steering rung (task 'steer'; note N1 §4.3, §6 #14). The target ring lies STEER.d away
+  // (log-uniform) within ±STEER.b of straight ahead and shows for STEER.ms; the ground is always the short-lived dots
+  // (FLOWS[2], from its own fork); the control law is STEER's, the same for every item; the answer is where the player
+  // stops, { x, z } in the start's frame (x right, z ahead), right within τ × the target's distance (STEER_TOL).
+  function steerItem(r, p) {
+    var h0 = rnd(r.float(0, 360), 100), d = rnd(STEER.d[0] * Math.pow(STEER.d[1] / STEER.d[0], r.float(0, 1)), 100);
+    var b = rnd(r.float(-STEER.b, STEER.b), 10), sc = sincos(b), tau = STEER_TOL[p.tolerance];
+    return {
+      ex: 'reckon', params: { variant: 'return', route: p.route, flow: p.flow, speed: p.speed, tolerance: p.tolerance, legs: p.legs || 0, rung: p.rung || 0 },
+      task: 'steer', answer: 'position', experimental: true, frame: 'start',
+      key: { x: rnd(d * sc[0], 1000), z: rnd(d * sc[1], 1000) }, keyDeg: rnd(norm360(b), 100) % 360, distance: d,
+      tolerance: tau, tolDeg: rnd(2 * asind(tau / 2), 100), startHeading: h0,
+      target: { b: b, d: d, r: STEER.r, ms: STEER.ms }, control: { v: STEER.v, w: STEER.w, tau: STEER.tau, dead: STEER.dead },
+      legs: [], turns: [], path: [[0, 0]], heading: h0, pathLength: 0, speeds: [], splits: [], turnRates: [], ramp: H.RAMP, blend: BLEND, duration: 0,
+      ground: groundFor(r.fork('ground'), 2),
+    };
+  }
+  function checkSteer(item, p) {
+    var T = item.target, C = item.control, tau = STEER_TOL[p.tolerance];
+    if (item.answer !== 'position' || item.frame !== 'start') return 'a steering item answers a position in the start\'s frame';
+    if (!T || !within(T.d, STEER.d[0], STEER.d[1]) || !within(T.b, -STEER.b, STEER.b) || T.r !== STEER.r || T.ms !== STEER.ms) return 'the target lies ' + STEER.d.join('–') + ' m away within ±' + STEER.b + '°, a ring of ' + STEER.r + ' m shown ' + STEER.ms + ' ms';
+    var sc = sincos(T.b);
+    if (item.distance !== T.d || !item.key || Math.abs(item.key.x - T.d * sc[0]) > 0.003 || Math.abs(item.key.z - T.d * sc[1]) > 0.003 || adiff(item.keyDeg, T.b) > 0.02) return 'the steering key is the target';
+    if (!C || C.v !== STEER.v || C.w !== STEER.w || C.tau !== STEER.tau || C.dead !== STEER.dead) return 'the control law is the fixed one (' + STEER.v + ' m/s, ' + STEER.w + '°/s, ' + STEER.tau + ' s, ' + STEER.dead + ' dead zone)';
+    if (item.tolerance !== tau || Math.abs(item.tolDeg - 2 * asind(tau / 2)) > 0.006) return 'tolerance does not match the level';
+    if (item.legs.length || item.turns.length || !isNum(item.startHeading)) return 'a steering item has no route';
+    return checkGround(item, 2);
+  }
+
   function generate(rng, params) {
     var p = normParams(params), item = null;
     // a tutorial item keeps its task in params too (an extra param, as Painted Cubes keeps `ask`), so the
     // player's tips can be aimed at it (learn.js tips with when: { dim: 'task' }; v1.2 O39)
-    if (p.task) { item = taskItem(rng, p); item.params.task = p.task; item.seed = rng.seed; return item; }
+    if (p.task) { item = p.task === 'steer' ? steerItem(rng, p) : taskItem(rng, p); item.params.task = p.task; item.seed = rng.seed; return item; }
     if (legCell(p)) {
       item = buildLegs(rng, p, undefined, false); // v1.3: the last-leg answer misses where a pair allows it
       if (item && validate(item) !== true) item = null;
@@ -493,11 +771,12 @@
     }
     for (i = 0; i < m; i++) {
       var w = item.turnRates[i];
+      if (item.curved && i < n - 1) { if (w !== 0) return 'walked turn ' + i + ' has a rate on the spot'; continue; } // v1.3: its rate is the walk's
       if (level === 0 ? w !== W[1] : !within(w, W[0], W[1])) return 'turn ' + i + ' rate does not match the speed level';
     }
     if (item.ramp !== H.RAMP || item.blend !== BLEND) return 'ramp and blend must be the model\'s';
     if (!within(item.walkSpeed, WALK[0], WALK[1])) return 'walkSpeed outside ' + WALK.join('–') + ' m/s';
-    return H.checkMotion(item);
+    return checkMotion(item); // v1.3: curved items timed with their walked turns (Homing's checkMotion otherwise)
   }
   // Nothing in the item can be a fix: no objects, and ground marks of the level's kind from their own seed.
   function checkGround(item, flow) {
@@ -547,18 +826,21 @@
     var p = item.params;
     if (!p) return 'params missing';
     if (VARIANTS.indexOf(p.variant) < 0) return 'unknown variant';
-    var dims = [['route', ROUTES], ['flow', FLOWS], ['speed', SPEEDS], ['tolerance', TOL_POINT], ['legs', LEGS_LEVELS]];
+    var dims = [['route', ROUTES], ['flow', FLOWS], ['speed', SPEEDS], ['tolerance', TOL_POINT], ['legs', LEGS_LEVELS], ['rung', RUNGS]];
     for (var d = 0; d < dims.length; d++) {
       var v = p[dims[d][0]];
       if (!Number.isInteger(v) || v < 0 || v >= dims[d][1].length) return 'params.' + dims[d][0] + ' out of range';
     }
-    if (item.experimental !== true || item.frame !== 'end') return 'experimental and frame missing';
+    if (item.experimental !== true) return 'experimental missing';
+    if (item.task === 'steer') return checkSteer(item, p); // v1.3: its own frame (the start's) and no route
+    if (item.frame !== 'end') return 'frame missing';
     if (item.task !== undefined) return checkTask(item, p);
     if (item.answer !== (p.variant === 'point' ? 'angle' : 'position')) return 'the answer type does not match the variant';
     var tol = tolDeg(p);
     if (item.tolerance !== (p.variant === 'point' ? TOL_POINT : TOL_RETURN)[p.tolerance] || Math.abs(item.tolDeg - tol) > 0.006) return 'tolerance does not match the level';
-    var rt = ROUTES[p.route], lc = legCell(p), out = {};
-    var ok = H.checkRoute(item, rt.legs, TURNS[rt.turns], out, { rot: ROT, dMin: dMinOf(p), leg: lc ? LEG2 : undefined, path: lc ? PATH2 : undefined });
+    var rt = ROUTES[p.route], lc = legCell(p), out = {}, cv = curvedOf(p);
+    if (cv ? item.curved !== true : item.curved !== undefined) return cv ? 'a curved-legs item walks its turns (curved: true)' : 'only a curved-legs item walks its turns';
+    var ok = (cv ? checkRouteCurved : H.checkRoute)(item, rt.legs, TURNS[rt.turns], out, { rot: ROT, dMin: dMinOf(p), leg: lc ? LEG2 : undefined, path: lc ? PATH2 : undefined });
     if (ok !== true) return ok;
     if (out.dist > D_MAX + 1e-9) return 'the route ends more than ' + D_MAX + ' m from the start';
     // The key from the stored path: bearing of the start from the end, minus the final heading.
@@ -572,10 +854,61 @@
     if (!shortcutsMiss(key, item.turns, tol)) return 'a shortcut answer (turns reversed, heading not updated or mirror) lands within the tolerance';
     ok = lc ? checkAlts(item, p, key) : item.alts === undefined && item.alt === undefined ? true : 'only a legs-decide item has alternatives';
     if (ok !== true) return ok;
+    ok = checkStops(item, p, out.g);
+    if (ok !== true) return ok;
     ok = checkSpeeds(item, p.speed);
     if (ok !== true) return ok;
     if (item.duration > MAX_MOTION + 1e-9) return 'the route moves for more than ' + MAX_MOTION + ' s';
     return checkGround(item, p.flow);
+  }
+
+  // v1.3: H.checkRoute for curved items (legs 0 … n − 2 walk turns[i] as arcs, the last leg straight, then the turn
+  // on the spot): the legs and their lengths, the band of every walked turn, a radius of at least R_MIN for each, the
+  // turn on the spot, the path from them (closed-form arcs), the distances, every leg after the first at least
+  // NEAR_START from the start along its arc, the heading and the way back. Same result as H.checkRoute (out.g, back,
+  // dist).
+  function checkRouteCurved(item, n, band, out, opts) {
+    var o = opts || {}, leg = o.leg || H.LEG, pth = o.path || H.PATH, dMin = isNum(o.dMin) ? o.dMin : H.END_MIN, i;
+    if (!Array.isArray(item.legs) || item.legs.length !== n) return 'the route needs ' + n + ' legs';
+    if (!Array.isArray(item.turns) || item.turns.length !== n) return 'the route needs ' + n + ' turns';
+    for (i = 0; i < n; i++) if (!isNum(item.legs[i]) || item.legs[i] < leg[0] - 1e-9 || item.legs[i] > leg[1] + 1e-9) return 'leg ' + i + ' is too short to see or too long';
+    var total = sum(item.legs);
+    if (total < pth[0] - 1e-9 || total > pth[1] + 1e-9) return 'the route is shorter than ' + pth[0] + ' m or longer than ' + pth[1] + ' m';
+    if (!isNum(item.pathLength) || Math.abs(item.pathLength - total) > 0.006) return 'pathLength does not match the legs';
+    for (i = 0; i < n - 1; i++) {
+      var t = item.turns[i];
+      if (!isNum(t) || Math.abs(t) < band.lo - 1e-9 || Math.abs(t) > band.hi + 1e-9 || Math.abs(t) > CURVE_HI + 1e-9) return 'walked turn ' + i + ' is outside the ' + band.name + ' band';
+      if (radiusOf(item.legs[i], t) < R_MIN - 1e-9) return 'leg ' + i + ' turns on a radius under ' + R_MIN + ' m';
+    }
+    if (!(isNum(item.turns[n - 1]) && Math.abs(item.turns[n - 1]) >= ROT[0] - 1e-9 && Math.abs(item.turns[n - 1]) <= ROT[1] + 1e-9)) return 'the turn on the spot at the end is outside ' + ROT.join('–') + '°';
+    if (!isNum(item.startHeading)) return 'startHeading missing';
+    var g = routeOf(item.startHeading, item.legs, item.turns, n - 1);
+    if (!Array.isArray(item.path) || item.path.length !== n + 1) return 'path has the wrong length';
+    for (i = 0; i <= n; i++) {
+      var q = item.path[i];
+      if (!Array.isArray(q) || Math.abs(q[0] - g.path[i][0]) > 0.002 || Math.abs(q[1] - g.path[i][1]) > 0.002) return 'path point ' + i + ' does not follow from the legs and turns';
+    }
+    var E = item.path[n], back = compass(-E[0], -E[1]), dist = Math.sqrt(E[0] * E[0] + E[1] * E[1]);
+    if (dist < dMin - 1e-9) return 'the route ends too close to the start';
+    if (Math.abs(dist - item.distance) > 0.002) return 'distance does not match the route';
+    for (i = 1; i < n; i++) if (legDist(0, 0, g.segs[i]) < H.NEAR_START - 1e-6) return 'leg ' + i + ' passes within ' + H.NEAR_START + ' m of the start';
+    if (adiff(item.heading, item.startHeading + sum(item.turns)) > 0.02 || adiff(item.returnBearing, back) > 0.02) return 'heading or returnBearing does not match the route';
+    out.g = g; out.back = back; out.dist = dist;
+    return true;
+  }
+  // v1.3: the stops of an item at its params (stopsOf): which legs they end, and the start's direction and distance
+  // there, re-derived from the route. An item without stops has none of these fields.
+  function checkStops(item, p, g) {
+    var want = stopsOf(p), n = item.legs.length;
+    if (!want) return item.stops === undefined && item.stopKeys === undefined && item.stopDist === undefined ? true : 'only an item with stops has stops';
+    var S = item.stops, path = g && g.path ? g.path : item.path;
+    if (!Array.isArray(S) || S.length !== want || !Array.isArray(item.stopKeys) || item.stopKeys.length !== want || !Array.isArray(item.stopDist) || item.stopDist.length !== want) return 'the item needs ' + want + ' stop(s)';
+    for (var i = 0; i < want; i++) {
+      if (!Number.isInteger(S[i]) || S[i] < 1 || S[i] > n - 2 || (i && S[i] <= S[i - 1])) return 'a stop ends leg 1 to ' + (n - 2) + ', in order';
+      var st = stopAt(item, S[i], path);
+      if (!isNum(item.stopKeys[i]) || adiff(st.key, item.stopKeys[i]) > 0.02 || !isNum(item.stopDist[i]) || Math.abs(st.dist - item.stopDist[i]) > 0.002) return 'stop ' + i + ' does not match the route';
+    }
+    return true;
   }
 
   // The two alternatives of a legs-decide item (v1.2): each re-derived from its own legs and the shared turns, each
@@ -588,8 +921,9 @@
       if (!a || !Array.isArray(a.legs) || a.legs.length !== n || !a.legs.every(function (L) { return isNum(L) && L >= LEG2[0] - 1e-9 && L <= LEG2[1] + 1e-9; })) return 'alternative ' + i + ' needs ' + n + ' legs of ' + LEG2.join('–') + ' m';
       var tot = sum(a.legs);
       if (tot < PATH2[0] - 1e-9 || tot > PATH2[1] + 1e-9) return 'alternative ' + i + ' is shorter than ' + PATH2[0] + ' m or longer than ' + PATH2[1] + ' m';
-      var g = H.route(item.startHeading, a.legs, item.turns);
+      var g = routeOf(item.startHeading, a.legs, item.turns, nArcOf(p));
       if (!isNum(a.key) || adiff(g.key, a.key) > 0.02) return 'alternative ' + i + "'s key does not follow from its legs";
+      if (item.curved) for (var j = 0; j < n - 1; j++) if (radiusOf(a.legs[j], item.turns[j]) < R_MIN - 1e-9) return 'alternative ' + i + ' turns on a radius under ' + R_MIN + ' m';
       if (!legOk(g, item.turns, p, tol, gap - SAFE)) return 'alternative ' + i + ' breaks a route rule';
     }
     if (adiff(A[0].key, A[1].key) <= keySep(p)) return 'the alternatives lie within ' + rnd(keySep(p), 10) + '° of each other';
@@ -600,24 +934,45 @@
 
   /* ------------------------------------------------------------ scoring */
   // point: degrees clockwise from the final heading. return: { x, z } in the frame 'end' (x right, z ahead).
+  // v1.3: an item with stops takes { angle, stops: [deg | null] } (point) or { x, z, stops } (return); a plain angle
+  // or place still scores (no stop answered). The stops' errors go to detail.stops ([{ signed, error } | null]); they
+  // never change correct, value or value2. A steering item (task 'steer') scores like a walk back, in the start's
+  // frame, with the overshoot along the way to the target (radial, m) and the miss beside it (lateral, m, + right).
   function score(item, response) {
-    var bad = { correct: false, value: null, detail: { invalid: true } };
+    var bad = { correct: false, value: null, detail: { invalid: true } }, out;
     if (item.answer === 'angle') {
-      if (!isNum(response)) return bad;
-      var signed = norm180(response - item.key), error = Math.abs(signed);
+      var a = isNum(response) ? response : response && typeof response === 'object' && isNum(response.angle) ? response.angle : null;
+      if (a === null) return bad;
+      var signed = norm180(a - item.key), error = Math.abs(signed);
       // value: the signed angle error (degrees, + clockwise of the start); the trial log keeps it as is
-      return { correct: error <= item.tolerance + 1e-9, value: rnd(signed, 100), detail: { signed: rnd(signed, 100), error: rnd(error, 100) } };
+      out = { correct: error <= item.tolerance + 1e-9, value: rnd(signed, 100), detail: { signed: rnd(signed, 100), error: rnd(error, 100) } };
+    } else {
+      if (!response || typeof response !== 'object' || !isNum(response.x) || !isNum(response.z)) return bad;
+      var dx = response.x - item.key.x, dz = response.z - item.key.z, posErr = Math.sqrt(dx * dx + dz * dz), d = item.distance;
+      var r = Math.sqrt(response.x * response.x + response.z * response.z), dir = r > 1e-6 ? compass(response.x, response.z) : null;
+      // value: the signed angle error of the way walked (degrees; null without a walk); value2 (trial column
+      // 13): the distance ratio, walked ÷ true. The position error stays in the detail (posErr, rel).
+      var signedR = dir === null ? null : rnd(norm180(dir - item.keyDeg), 10);
+      out = {
+        correct: posErr <= item.tolerance * d + 1e-9, value: signedR, value2: rnd(r / d, 1000),
+        detail: { posErr: rnd(posErr, 100), rel: rnd(posErr / d, 1000), dist: rnd(r, 100), ratio: rnd(r / d, 1000), dir: dir === null ? null : rnd(dir, 10), signed: signedR },
+      };
+      if (item.task === 'steer') {
+        var u = sincos(item.keyDeg); // the way to the target: radial along it, lateral to its right
+        out.detail.radial = rnd(response.x * u[0] + response.z * u[1] - d, 100);
+        out.detail.lateral = rnd(response.x * u[1] - response.z * u[0], 100);
+      }
     }
-    if (!response || typeof response !== 'object' || !isNum(response.x) || !isNum(response.z)) return bad;
-    var dx = response.x - item.key.x, dz = response.z - item.key.z, posErr = Math.sqrt(dx * dx + dz * dz), d = item.distance;
-    var r = Math.sqrt(response.x * response.x + response.z * response.z), dir = r > 1e-6 ? compass(response.x, response.z) : null;
-    // value: the signed angle error of the way walked (degrees; null without a walk); value2 (trial column
-    // 13): the distance ratio, walked ÷ true. The position error stays in the detail (posErr, rel).
-    var signedR = dir === null ? null : rnd(norm180(dir - item.keyDeg), 10);
-    return {
-      correct: posErr <= item.tolerance * d + 1e-9, value: signedR, value2: rnd(r / d, 1000),
-      detail: { posErr: rnd(posErr, 100), rel: rnd(posErr / d, 1000), dist: rnd(r, 100), ratio: rnd(r / d, 1000), dir: dir === null ? null : rnd(dir, 10), signed: signedR },
-    };
+    if (Array.isArray(item.stops)) {
+      var given = response && typeof response === 'object' && Array.isArray(response.stops) ? response.stops : [];
+      out.detail.stops = item.stops.map(function (k, i) {
+        var q = given[i];
+        if (!isNum(q)) return null;
+        var sg = norm180(q - item.stopKeys[i]);
+        return { signed: rnd(sg, 100), error: rnd(Math.abs(sg), 100) };
+      });
+    }
+    return out;
   }
 
   /* ------------------------------------------------------------ the player's own errors (feedback) */
@@ -691,19 +1046,25 @@
   var MEAN_PATH = [15.6, 21.2, 16.2, 23.1, 24.4, 24.2, 25.1, 24.5], MEAN_D = [10.6, 16.9, 6.8, 8.2, 16.1, 6.8, 8.0, 7.1];
   var MEAN_ROT = [81, 80, 80, 88, 82, 92, 86, 71];
   var MEAN_PATH_L = { 2: 19.0, 3: 22.1, 5: 23.4, 6: 24.3, 7: 24.1 }, MEAN_D_L = { 2: 7.6, 3: 9.0, 5: 6.8, 6: 7.7, 7: 6.5 }, MEAN_ROT_L = { 2: 83, 3: 88, 5: 91, 6: 92, 7: 87 };
+  // v1.3 (version 4): curved items (_C: their own means, measured the same way) turn on the spot only at the end, and
+  // each stop adds a pointing answer (RESPONSE_MS).
+  var MEAN_PATH_C = { 1: 20.4, 3: 24.8, 4: 24.4, 6: 26.3 }, MEAN_D_C = { 1: 17.3, 3: 12.3, 4: 17.3, 6: 7.6 }, MEAN_ROT_C = { 1: 81, 3: 82, 4: 81, 6: 90 };
   function estMs(params) {
-    var p = normParams(params), rt = ROUTES[p.route], band = TURNS[rt.turns], lc = legCell(p);
+    var p = normParams(params), rt = ROUTES[p.route], band = TURNS[rt.turns], lc = legCell(p), cv = curvedOf(p);
+    if (p.task === 'steer') return Math.round(LEAD_MS + STEER.ms + 1000 * (STEER.d[0] + STEER.d[1]) / 2 / (STEER.v / 2) + STOP_MS);
     var v = p.speed === 0 ? STEADY : V_MEAN, w = p.speed === 0 ? W[1] : (W[1] - W[0]) / Math.log(W[1] / W[0]);
-    var path = lc ? MEAN_PATH_L[p.route] : MEAN_PATH[p.route], d = lc ? MEAN_D_L[p.route] : MEAN_D[p.route], rot = lc ? MEAN_ROT_L[p.route] : MEAN_ROT[p.route];
-    var motion = Math.min(MAX_MOTION, path / v + ((rt.legs - 1) * (band.lo + band.hi) / 2 + rot) / w + 2 * rt.legs * H.RAMP);
-    var answer = RESPONSE_MS + (p.variant === 'return' ? 1000 * d / ((WALK[0] + WALK[1]) / 2) + STOP_MS : 0);
+    var M = cv ? [MEAN_PATH_C, MEAN_D_C, MEAN_ROT_C] : lc ? [MEAN_PATH_L, MEAN_D_L, MEAN_ROT_L] : [MEAN_PATH, MEAN_D, MEAN_ROT];
+    var path = M[0][p.route], d = M[1][p.route], rot = M[2][p.route];
+    var motion = cv ? Math.min(MAX_MOTION, path / v + rot / w + (rt.legs + 1) * H.RAMP)
+      : Math.min(MAX_MOTION, path / v + ((rt.legs - 1) * (band.lo + band.hi) / 2 + rot) / w + 2 * rt.legs * H.RAMP);
+    var answer = RESPONSE_MS * (1 + stopsOf(p)) + (p.variant === 'return' ? 1000 * d / ((WALK[0] + WALK[1]) / 2) + STOP_MS : 0);
     return Math.round(LEAD_MS + 1000 * motion + answer);
   }
 
   function routeName(rt) { return rt.legs + ' legs, ' + TURNS[rt.turns].name + ' turns (' + TURNS[rt.turns].lo + '–' + TURNS[rt.turns].hi + '°)'; }
 
   PX.ex.define({
-    id: 'reckon', version: 3, code: 'EX-12', name: 'Reckon (experimental)', short: 'Reckon', experimental: true,
+    id: 'reckon', version: 4, code: 'EX-12', name: 'Reckon (experimental)', short: 'Reckon', experimental: true,
     abilities: ['NAV'], cell: 'extrinsic-dynamic', role: 'train', answer: 'angle', answers: { point: 'angle', return: 'position' },
     bet: 'calibrate', format: { point: 'reckon:walk-point-start', return: 'reckon:walk-back-start' }, // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     layers: { calib: true }, // v1.2 wave 2 (W2-bets' request of 22:10 UTC): the bias line and habit chart in view.js are the calibration-detail arm
@@ -716,8 +1077,11 @@
       { key: 'tolerance', label: 'Tolerance', levels: TOL_POINT.map(function (t, i) { return '±' + t + '° or ' + Math.round(100 * TOL_RETURN[i]) + ' % of the way back'; }), step: MODEL.tolerance },
       // v1.2: 'the legs decide' where the route has room (LEG_CELLS); its step is hand-set (note N1 §3.4 #1)
       { key: 'legs', label: 'Legs', levels: LEGS_LEVELS.slice(), step: MODEL.legs },
+      // v1.3 (version 4): the later rungs, one dim (stops, then curved legs); where a level does nothing it costs nothing
+      { key: 'rung', label: 'Later rung', levels: RUNGS.slice(), step: MODEL.stop },
     ],
-    base: difficulty({ variant: 'point', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0 }),
+    ignores: ignores,
+    base: difficulty({ variant: 'point', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0, rung: 0 }),
     difficulty: difficulty,
     chance: chance,
     estMs: estMs,
@@ -736,8 +1100,13 @@
       normParams: normParams, routeCost: routeCost, tolDeg: tolDeg, axisGap: axisGap, shortcuts: shortcuts, shortcutsMiss: shortcutsMiss, spreads: spreads,
       build: build, assemble: assemble, speedPlan: speedPlan, drawSpeeds: drawSpeeds, taskItem: taskItem, fallback: fallback, keyXZ: keyXZ,
       entry: entry, bias: bias, median: median,
-      // the gentle motion profile (Homing's lib; v1.2 O36) and the feedback numbers (v1.2 O40)
-      GENTLE: H.GENTLE, gentle: H.gentle, feedback: feedback,
+      // the gentle motion profile (Homing's, curved items too; v1.2 O36) and the feedback numbers (v1.2 O40)
+      GENTLE: H.GENTLE, gentle: gentle, feedback: feedback,
+      // v1.3 (version 4): the later rungs (stops, curved legs) and the steering rung, and the motion that plays them
+      RUNGS: RUNGS, R_MIN: R_MIN, CURVE_HI: CURVE_HI, ARC_RATE: ARC_RATE, STEER: STEER, STEER_TOL: STEER_TOL,
+      stopsOf: stopsOf, curvedOf: curvedOf, nArcOf: nArcOf, routeOf: routeOf, legDist: legDist, radiusOf: radiusOf, chordOf: chordOf, arcMin: arcMin,
+      searchCurved: searchCurved, stopAt: stopAt, steerItem: steerItem, checkSteer: checkSteer, ignores: ignores,
+      plan: planOf, poseAt: poseAt, motionSeconds: motionSeconds, checkMotion: checkMotion,
     },
   });
 })(window.PX);

@@ -15,6 +15,8 @@
       return: 'Watch a walk with nothing to steer by, then turn and walk back to where you started.',
       heading: 'Watch yourself turn on the spot, then turn back until you face the same way as at the start.',
       distance: 'Watch a straight walk, then walk the same distance again at another speed.',
+      // v1.3: the steering rung (task 'steer'; not in the tutorial or the engine's choices until it has its own rating)
+      steer: 'Look at the ring, then steer to it with nothing to steer by, and stop on it.',
     },
     parts: [
       { id: 'why', label: 'No landmarks', text: 'Navigators correct dead-reckoning errors with fixes: a landmark, a star, a satellite. Here there are none, so the errors of every turn and every metre add up. The skill is to keep them small.' },
@@ -24,6 +26,9 @@
       { id: 'turn', label: 'Turn', text: 'At the end, drag the view sideways, tap or drag the arrow circle, or use the ◀ ▶ buttons (keys: ← and →, Shift for 1°). The top of the circle is the way you face now.' },
       { id: 'walk', label: 'Walk back', text: 'On return items: turn first, then walk. Hold Walk (key ↑) and let go to stop, or tap it once to start and again to stop; Back (↓) steps back the same ways. Tap Here (Enter) where you think the start is.', variant: 'return' },
       { id: 'comfort', label: 'Comfort', text: 'The view moves on its own during the walk. Pause, or stop the session, if it makes you feel unwell. Gentle motion, in Settings, slows the walk and adds a still dot to look at.' },
+      // v1.3 (version 4): the later rungs (docs/research/v1.2/N1-reckon.md §4.1, §4.2)
+      { id: 'stops', label: 'Stops', text: 'On later levels some walks halt after a leg: turn the arrow to where the start is from there and tap Set, and the walk goes on. Only your last answer is scored; the stops show where your picture of the route drifted.' },
+      { id: 'curves', label: 'Curved legs', text: 'On the last level some legs curve: the view turns as you walk instead of on the spot. Count that turning as you go, as you would a turn on the spot.' },
     ],
     // v1.2 O36: the one-time notice before the first route outside Watch, Try, Go (the player shows it once,
     // rec.ui.seen.walkNotice; docs/research/v1.2/N1-reckon.md §5.4 #1)
@@ -32,13 +37,13 @@
     // the spot): seed 44 walks 8.6 m, turns 96° right, walks 8.1 m, turns 57.6° right on the spot; the start is
     // 72.5° to the right, 11.2 m away.
     demo: [
-      { params: { variant: 'point', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0 }, seed: 44, kind: 'right' },
+      { params: { variant: 'point', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0, rung: 0 }, seed: 44, kind: 'right' },
     ],
     practice: [
-      { variant: 'point', task: 'heading', route: 0, flow: 2, speed: 0, tolerance: 0, legs: 0 }, // short-lived dots: no ground pattern to match
-      { variant: 'return', task: 'distance', route: 0, flow: 0, speed: 0, tolerance: 1, legs: 0 },
-      { variant: 'point', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0 },
-      { variant: 'return', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0 },
+      { variant: 'point', task: 'heading', route: 0, flow: 2, speed: 0, tolerance: 0, legs: 0, rung: 0 }, // short-lived dots: no ground pattern to match
+      { variant: 'return', task: 'distance', route: 0, flow: 0, speed: 0, tolerance: 1, legs: 0, rung: 0 },
+      { variant: 'point', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0, rung: 0 },
+      { variant: 'return', route: 0, flow: 0, speed: 0, tolerance: 0, legs: 0, rung: 0 },
     ],
     // The player shows the first tip whose `when` fits the item. The two tutorial rungs come first (their items
     // carry params.task): a turn on the spot has no start to point at, and a straight walk no turn to keep
@@ -51,6 +56,9 @@
       { id: 'walkback', when: { variant: 'return' }, text: 'Turn first, then walk: hold Walk, or tap it once to start and again to stop. Your speed changes from item to item, so judge the distance by the ground, not by counting.' },
       // v1.2 (version 2): the legs level, where the same turns can end in places far apart (gen.js LEG_CELLS)
       { id: 'legsDecide', when: { dim: 'legs', levels: [1] }, text: 'Watch the length of every leg too: here the same turns can end in places far apart.' },
+      // v1.3 (version 4): the later rungs (a level applies to some routes only, so the tips say "some")
+      { id: 'stops', when: { dim: 'rung', levels: [1, 2] }, text: 'Some walks now halt on the way: turn the arrow to where the start is from there, then Set. Only your last answer is scored.' },
+      { id: 'curves', when: { dim: 'rung', levels: [3] }, text: 'Some legs now curve: the view turns while you walk. Count that turning as you go, as you would a turn on the spot.' },
       { id: 'update', when: { dim: 'route', levels: [0, 1, 2] }, text: 'After each turn, say to yourself where the start is now: behind, behind-left, left…' },
       { id: 'speeds', when: { dim: 'speed', levels: [1] }, text: 'Speeds change from leg to leg now: watch the ground flow, not the seconds.' },
       { id: 'speedsWithin', when: { dim: 'speed', levels: [2] }, text: 'Speeds may now change within a leg too: watch the ground flow, not the seconds.' },
@@ -211,6 +219,39 @@
       demoTurn: 'Turn {deg}° to the {side}: now you face the start.',
       demoTurnHeading: 'Turn {deg}° to the {side}: now you face the same way as at the start.',
       demoAnswer: 'The top of the circle is the way you face now. To answer, tap or drag the circle, drag the view, or use ◀ ▶ (keys ← →); then Confirm (Enter).',
+      // v1.3 (version 4): stops (note N1 §4.1): the dial only, no feedback until the end
+      set: 'Set',
+      phaseStop: 'The walk halts: where is the start now? Turn the arrow to it (the top is the way you face), then Set.',
+      phaseStopDone: 'Set. The walk goes on.',
+      describeStops: ' The walk halts {n} on the way: turn the arrow to where the start is from there with the left and right arrow keys and press Enter to go on.',
+      describeStopsOnce: 'once',
+      describeStopsTwice: 'twice',
+      stopsHead: 'At the stops:',
+      stopItem: 'after leg {k}, {err}° off',
+      stopNone: 'after leg {k}, not set',
+      mapStop: 'The stop after leg {k}: the start was {deg}° to your {side} there.',
+      mapStopYours: 'The stop after leg {k}: the start was {deg}° to your {side} there; you set {ydeg}° to the {yside} (the open arrow).',
+      // curved legs: the map's step for a leg that turns as it goes (an optional caption of the shared kit)
+      mapCurve: '{m} m, turning {deg}° to the {dir} as you go: everything round you turns the other way.',
+      // v1.3: the steering rung (task 'steer'; note N1 §4.3)
+      phaseSteerLook: 'Look: the ring marks where to go. It disappears in a moment.',
+      phaseSteer: 'Steer to where the ring was: drag on the pad (up walks, left and right turn), then Here.',
+      describeSteer: 'A first-person view of an empty plain: a ring on the ground shows for a second, then disappears. Steer to where it was with the up arrow (walk) and the left and right arrows (turn), and press Enter where you think it is.',
+      hintSteerKeys: '↑ walks, ← → turn, Enter: Here.',
+      pad: 'Steering pad',
+      padLabel: 'Steering pad: drag up to walk forward, left or right to turn; let go to slow down',
+      steerRight: '{err} m from the ring: within {pct} % of its distance ({lim} m)',
+      steerWrong: '{err} m from the ring: more than {pct} % of its distance ({lim} m)',
+      steerWas: 'The ring was {d} m away, {deg}° to your {side} at the start. You stopped {over} and {side2}.',
+      steerPast: '{m} m past it',
+      steerShort: '{m} m short of it',
+      steerOnLine: 'on the line to it',
+      steerLeft: '{m} m to its left',
+      steerRightOf: '{m} m to its right',
+      legendSteer: 'The rings round the ring: the inner one is the limit, each next one as far again.',
+      mapSteer: 'Your steering from above: the start, the ring, your path and where you stopped.',
+      mapSteerMiss: 'The circle round the ring is the limit: {lim} m.',
+      mapRing: 'ring',
     },
     bridge: 'Pilots and sailors use dead reckoning to stay oriented between fixes. Practising here improves this task; whether it helps real wayfinding has not been tested in any study we found, and walking adds body senses that a screen cannot give.',
   });
