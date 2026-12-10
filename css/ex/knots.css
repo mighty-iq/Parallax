@@ -47,6 +47,12 @@
 .ex-knots .ex-knots-tube-shade.ex-knots-rope--c, .ex-knots .ex-knots-tube-hi.ex-knots-rope--c { --tube: var(--knots-rope-c); }
 .ex-knots .ex-knots-tube-casing { fill: none; stroke: var(--knots-plate-bg); stroke-width: 15px; stroke-linecap: butt; stroke-linejoin: round; }
 .ex-knots .ex-knots-tube-piece { stroke-linecap: butt; }
+/* the Watch's pull-tight clips: the clip's own rope is twice as thick (tools/knots-clips.mjs keeps its strands that far apart) */
+.ex-knots .ex-knots-clip .ex-knots-tube-rim { stroke-width: 16px; }
+.ex-knots .ex-knots-clip .ex-knots-tube { stroke-width: 13px; }
+.ex-knots .ex-knots-clip .ex-knots-tube-shade { stroke-width: 4.4px; }
+.ex-knots .ex-knots-clip .ex-knots-tube-hi { stroke-width: 3.6px; }
+.ex-knots .ex-knots-clip .ex-knots-tube-casing { stroke-width: 24px; }
 /* show me: where a cut ring was (a faint dashed ghost, under everything) */
 .ex-knots .ex-knots-cutring { fill: none; stroke: var(--ink-3, #5D646C); stroke-width: 2px; stroke-dasharray: 3 5; opacity: 0.55; }
 .ex-knots .ex-knots-casing {

@@ -235,7 +235,9 @@ def normal_speed(b, cons):
          f'the copy is labelled on a dashed plate ({lab.get(learn["pair"])!r}, {lab.get(learn["copyNone"])!r})')
     C.ok(lab.get(learn['gap']) == learn['labelYours'] and lab.get(learn['backToRope']) == learn['labelYours'] and lab.get(caps[-1]) == learn['labelYours'],
          f'your rope is labelled before the copy, after it and at the end ({lab.get(learn["gap"])!r}, {lab.get(learn["backToRope"])!r}, {lab.get(caps[-1])!r})')
-    C.ok(caps[-1] in (learn['knot'], learn['knotCore']), f'the demo ends on the knot that remains ({caps[-1]!r})')
+    C.ok(caps[-1] == learn['pullKnot'] and caps[-2] in (learn['knot'], learn['knotCore']), f'the demo ends on the knot that remains, then the rope pulled tight in 3D ({caps[-2:]!r})')
+    C.ok(learn['pullCopy'] in caps and caps.index(learn['copyNone']) < caps.index(learn['pullCopy']) < caps.index(learn['backToRope']),
+         f'the copy is pulled straight in 3D after it falls open ({caps.index(learn["pullCopy"]) if learn["pullCopy"] in caps else -1})')
     d = page.evaluate(DRAWN_JS)
     after = page.evaluate("() => { const l = document.querySelector('.ex-knots-label'), st = document.querySelector('.ex-knots-stage'); return { label: l && !l.hidden ? l.textContent : '', dashed: st.classList.contains('is-copy'), demoTags: document.querySelectorAll('.ex-knots-tag[data-demo]').length }; }")
     C.ok(d['casings'] == d['crossings'] and page.evaluate('() => __harness.item.key') is True and not after['label'] and not after['dashed'] and after['demoTags'] == 0,

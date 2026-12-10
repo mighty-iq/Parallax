@@ -23,9 +23,14 @@ export async function run(t) {
   const H = def.lib;
   t.eq([def.id, def.version, def.code, def.abilities, def.cell, def.role, def.answer], ['knots', 1, 'EX-13', ['Vz'], 'intrinsic-dynamic', 'train', 'yesno'], 'id, version, code, abilities, cell, role, answer');
   t.eq(def.variants, ALL_VARIANTS, 'variants (v1.3: the newer ones appended, so older params codes keep their meaning)');
-  // v1.3 (P3-K): automatic choices (Train, Path, Today, the Daily, the Climb) keep to 1.2's four variants, so the
-  // seeded games deal 1.2's Knots items (tests/node/daily.test.mjs compares them item by item)
-  t.eq(def.trainVariants, ['pull', 'untie', 'tie', 'link'], 'trainVariants: the four variants of 1.2');
+  // v1.3 (P3-K): ring joins Train, Path and Today (three rings stays an explicit pick: its rope level changes nothing);
+  // the Daily and the Climb keep 1.2's four through their epochs' frozen lists (js/engine/daily.js;
+  // tests/node/daily.test.mjs compares their items with 1.2.0's item by item)
+  t.eq(def.trainVariants, ['pull', 'untie', 'tie', 'link', 'ring'], 'trainVariants: the four of 1.2 and ring');
+  const ep = PX.engine && PX.engine.config && PX.engine.config.daily2 ? PX.engine.config.daily2.epochs : null;
+  if (ep) t.ok(ep.every((e) => !e.pool || e.pool.indexOf('knots') < 0 || JSON.stringify((e.variants || {}).knots) === JSON.stringify(['pull', 'untie', 'tie', 'link'])), 'every Daily epoch freezes Knots\' automatic variants to 1.2\'s four');
+  // three rings are the same at every rope level, so their difficulty does not move with it
+  t.ok([0, 5, 9].every((r) => def.difficulty({ rope: r, spacing: 1, variant: 'rings' }) === def.difficulty({ rope: 0, spacing: 1, variant: 'rings' })), 'three rings: the same difficulty at every rope level');
   t.eq(def.dims.map((d) => [d.key, d.levels.length, d.step]), [['rope', 10, 0.40], ['spacing', 3, 0.25]], 'dims: rope (10 rungs, 0.40) × spacing (3 levels, 0.25)');
   t.eq(def.variants.map((v) => def.chance({ variant: v })), CHANCES, 'chance by variant');
   const all = PX.ex.enumerate(def);
@@ -37,7 +42,7 @@ export async function run(t) {
   // the items of 1.2's variants are 1.2's (an item's digest over every level, as tests/node/fixtures/seeded-1.2.mjs
   // digests the Daily's): one seed per combination
   {
-    const dig = PX.rng.hash('knots-12', JSON.stringify(all.filter((p) => def.trainVariants.includes(p.variant)).map((p, i) => def.generate(PX.rng(PX.rng.hash('k12', i)), p))));
+    const dig = PX.rng.hash('knots-12', JSON.stringify(all.filter((p) => ['pull', 'untie', 'tie', 'link'].includes(p.variant)).map((p, i) => def.generate(PX.rng(PX.rng.hash('k12', i)), p))));
     t.eq(dig, ITEMS_12, 'the items of pull, untie, tie and link are those of 1.2 (one per combination)');
   }
   const easiest = all.reduce((a, p) => (def.difficulty(p) < def.difficulty(a) ? p : a));
@@ -56,6 +61,67 @@ export async function run(t) {
   replays(t, H, pools);
   testLearn(t, PX, def, H);
   tubeChecks(t, PX, def, H);
+  clipChecks(t, PX, def, H);
+}
+
+/* ---------- v1.3 (P3-K): the pull-tight clips of the Watch (R3 §3.4; learn.js clips, tools/knots-clips.mjs) ---------- */
+
+// The smallest distance between segments of a bead chain that share no bead (|i − j| ≥ 2).
+function chainClearance(p) {
+  let m = Infinity;
+  const near = (p1, p2, q1, q2) => {
+    const d1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]], d2 = [q2[0] - q1[0], q2[1] - q1[1], q2[2] - q1[2]], r = [p1[0] - q1[0], p1[1] - q1[1], p1[2] - q1[2]];
+    const a = d1[0] * d1[0] + d1[1] * d1[1] + d1[2] * d1[2], e = d2[0] * d2[0] + d2[1] * d2[1] + d2[2] * d2[2], b = d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2];
+    const c = d1[0] * r[0] + d1[1] * r[1] + d1[2] * r[2], f = d2[0] * r[0] + d2[1] * r[1] + d2[2] * r[2], den = a * e - b * b;
+    let sp = den > 1e-12 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0, tp = (b * sp + f) / e;
+    if (tp < 0) { tp = 0; sp = Math.min(1, Math.max(0, -c / a)); } else if (tp > 1) { tp = 1; sp = Math.min(1, Math.max(0, (b - c) / a)); }
+    return Math.hypot(p1[0] + d1[0] * sp - q1[0] - d2[0] * tp, p1[1] + d1[1] * sp - q1[1] - d2[1] * tp, p1[2] + d1[2] * sp - q1[2] - d2[2] * tp);
+  };
+  for (let i = 0; i + 1 < p.length; i++) for (let j = i + 2; j + 1 < p.length; j++) m = Math.min(m, near(p[i], p[i + 1], p[j], p[j + 1]));
+  return m;
+}
+function clipChecks(t, PX, def, H) {
+  t.section('knots: pull-tight clips');
+  const L = PX.ex.learn('knots'), C = L.clips || {}, d = L.demo.find((x) => x.params.variant === 'pull');
+  t.ok(C.knot && C.copy, 'two clips: the Watch rope (a knot) and its minimal-pair copy');
+  if (!C.knot || !C.copy) return;
+  const it = def.generate(PX.rng(d.seed), d.params), cv = H.curvesOf(it), dg = H.diagramOf(cv, it.over);
+  const copyOver = it.over.slice(); copyOver[C.copy.crossing] = !copyOver[C.copy.crossing];
+  const want = { knot: H.jones(dg.D), copy: H.jones(H.diagramOf(cv, copyOver).D) };
+  t.ok(!H.pIsOne(want.knot) && H.pIsOne(want.copy), `the Watch rope is a knot (V = ${H.tText(want.knot)}) and the copy with crossing ${C.copy.crossing} switched is not`);
+  for (const name of ['knot', 'copy']) {
+    const c = C[name], F = c.frames, n = F.length;
+    t.ok(c.seed === d.seed && JSON.stringify(c.params) === JSON.stringify(d.params) && n >= 4 && F.every((f) => f.length === F[0].length), `${name}: made from the pull Watch demo (seed ${d.seed}); ${n} keyframes of ${F[0].length} beads`);
+    // the first keyframe, seen from straight above, is the demo's own drawing (the same diagram)
+    const P0 = H.project({ p: H.clipBeads(c, 0), closed: false }, { yaw: 0, pitch: 0 });
+    t.ok(H.sameDiagram(H.polyCrossings([P0]).D, H.diagramOf(cv, name === 'knot' ? it.over : copyOver).D), `${name}: it starts as the Watch's own rope${name === 'copy' ? ' with the crossing switched' : ''}`);
+    // the knot at every keyframe, as drawn (the clip's camera): the start's Jones polynomial
+    let bad = 0, firstBad = null;
+    for (let i = 0; i < n; i++) {
+      const D = H.polyCrossings([H.clipPoly(c, i / (n - 1))]).D;
+      if (D.live > 16 || !H.peq(H.jones(D), want[name])) { bad++; firstBad = firstBad || `keyframe ${i}`; }
+    }
+    t.eq(bad, 0, `${name}: every keyframe, as drawn, is still ${name === 'knot' ? 'the knot (its Jones polynomial)' : 'no knot (V = 1)'}` + (bad ? ` (${firstBad})` : ''));
+    // between keyframes the motion is linear: at 32 steps from one to the next, every bead moves less than half the
+    // clearance between segments that share no bead (R2 §4.6), which stays at least one plate unit: no strand passes
+    let worst = Infinity, broke = 0;
+    for (let i = 0; i + 1 < n; i++) {
+      for (let s2 = 0; s2 < 32; s2++) {
+        const A = H.clipBeads(c, (i + s2 / 32) / (n - 1)), B = H.clipBeads(c, (i + (s2 + 1) / 32) / (n - 1)), cl = chainClearance(A);
+        let mv = 0;
+        for (let j = 0; j < A.length; j++) mv = Math.max(mv, Math.hypot(B[j][0] - A[j][0], B[j][1] - A[j][1], B[j][2] - A[j][2]));
+        worst = Math.min(worst, cl);
+        if (!(mv < cl / 2) || cl < 1) broke++;
+      }
+    }
+    t.eq(broke, 0, `${name}: between keyframes no bead moves half the clearance in a step (${32 * (n - 1)} steps; smallest clearance ${worst.toFixed(2)})`);
+    const last = H.clipBeads(c, 1), span = Math.hypot(last[last.length - 1][0] - last[0][0], last[last.length - 1][1] - last[0][1], last[last.length - 1][2] - last[0][2]);
+    let len = 0;
+    for (let j = 1; j < last.length; j++) len += Math.hypot(last[j][0] - last[j - 1][0], last[j][1] - last[j - 1][1], last[j][2] - last[j - 1][2]);
+    const ends = H.polyCrossings([H.clipPoly(c, 1)]).list.length;
+    if (name === 'copy') t.ok(span > 0.7 * len && ends === 0, `copy: at the end the rope has fallen open, drawn taut (its ends ${(100 * span / len).toFixed(0)} % of its length apart, ${ends} crossings)`);
+    else t.ok(span < 0.9 * len && ends >= 3, `knot: at the end a tight knot remains (${ends} crossings; ends ${(100 * span / len).toFixed(0)} % of its length apart)`);
+  }
 }
 
 /* ---------- v1.3 (P3-K): tubes, the SVG renderer's model (R3 §3.3, §3.6) ---------- */
@@ -799,7 +865,8 @@ function testLearn(t, PX, def, H) {
   t.ok(L.strategies.every((s) => s.title && s.text && Array.isArray(s.steps) && s.steps.length >= 2 && s.when), 'every card has a title, a text, steps and when to use it');
   const caps = ['gap', 'pair', 'copyNone', 'backToRope', 'marks', 'labelYours', 'labelCopy', 'curl', 'slide', 'slideUnder', 'over', 'under', 'none', 'knot', 'knotCore', 'brokenRope', 'brokenLoops', 'switchKey', 'unties', 'ties', 'stays', 'apart', 'linked', 'linkedZero', 'moves',
     'ringIntro', 'ringFree', 'ringCaught', 'ringCaughtZero', 'brokenRing', // v1.3 ring
-    'ringsIntro', 'ringsCut', 'ringsApart', 'brokenRings', 'ringsHold', 'ringsHoldZero']; // v1.3 rings
+    'ringsIntro', 'ringsCut', 'ringsApart', 'brokenRings', 'ringsHold', 'ringsHoldZero', // v1.3 rings
+    'pullCopy', 'pullKnot']; // v1.3 the Watch's pull-tight clips
   t.ok(caps.every((k) => typeof (L.captions || {})[k] === 'string' && L.captions[k].length > 5), 'every caption the view plays is there');
   t.ok(typeof L.bridge === 'string' && /not been shown/.test(L.bridge), 'a "where it is used" text with its limitation line');
   const allText = JSON.stringify(L).toLowerCase();

@@ -11,7 +11,8 @@
      ring    an open rope through a fixed ring (the link variant's ring): pull both ends: does the rope stay
              caught on the ring?  yesno (key true = caught)
      rings   three rings A, B, C, a chain: which one, cut, lets the other two fall apart?  choice of 3 (key: the ring)
-   New variants stay out of trainVariants (the four above), so the Daily's and the Climb's picks are 1.2's.
+   ring joins Train, Path and Today (trainVariants); rings is an explicit pick (its rope level changes nothing). The
+   Daily and the Climb keep 1.2's four through their epochs' frozen variant lists, so their picks are 1.2's.
 
    Model (shared with view.js and the tests through def.lib):
    - An item's truth is its geometry: integer control points of a uniform cubic B-spline (an open
@@ -1087,9 +1088,10 @@
   /* ---------- pull: "Pull both ends: does a knot remain?" ---------- */
 
   var VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring', 'rings'];
-  // v1.3: the variants automatic choices use (Train, Path, Today, the Daily, the Climb): 1.2's four, so the seeded
-  // games deal 1.2's items (docs/dev/ENGINE.md §24); the newer ones are explicit picks (Free play, the Library)
-  var TRAIN_VARIANTS = ['pull', 'untie', 'tie', 'link'];
+  // v1.3: the variants automatic choices use (Train, Path, Today): ring joins 1.2's four (three rings stays an explicit
+  // pick: its rope level changes nothing, RINGS_RUNGS). The Daily and the Climb keep 1.2's four through their epochs'
+  // frozen lists (js/engine/daily.js, config daily2.epochs[k].variants), so they deal 1.2's items (ENGINE.md §24).
+  var TRAIN_VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring'];
   var ANSWER = { pull: 'yesno', untie: 'choice', tie: 'choice', link: 'yesno', ring: 'yesno', rings: 'choice' };
   var N_OPTIONS = { untie: 4, tie: 4, rings: 3 };
   // Variants share one rating; the harder formats sit higher on it (hand-set, refit from pooled
@@ -1097,9 +1099,11 @@
   // v1.3 ring: the link variant's question with an open rope, whose ends can be pulled as in pull items, so
   // hand-set between pull and link (R3 §3.1). Every new offset keeps the exercise's range (−1.75 … 3.35), so
   // stored levels need no re-basing (js/engine/rebase.js) and the Daily's aims stay where they were.
-  // rings: three loops and a cut in the mind, the link variant's question asked of each pair: as link (the most the
-  // range allows: the top rung at tight spacing then sits at the range's top, 3.35).
+  // rings: three loops and a cut in the mind, the link variant's question asked of each pair, on twelve crossings at
+  // every rung: its difficulty ignores the rope level (RINGS_RUNGS) and sits where link's 9-crossing rung does (rope 5),
+  // RINGS_B below; V_OFFSET.rings is kept for the record of that choice.
   var V_OFFSET = { pull: 0, untie: 0.6, tie: 0.6, link: 1.0, ring: 0.8, rings: 1.0 };
+  var RINGS_B = 0.40 * 5 + V_OFFSET.rings;   // −1.75 + 3.0 + 0.25 · spacing: 1.25 … 1.75
 
   function norm(params) {
     params = params || {};
@@ -1564,6 +1568,12 @@
   // rings (no pair linked, all three held) would give three answers, so they are never items here (R3 §3.2).
   // Which pair comes apart, and so which drawn ring is the middle one, is a coin from the seed; the rings' letters
   // follow a shuffle drawn before the outline, so neither the rectangle (ringLoop) nor the drawing order tells.
+  // The rope level does not change three rings: every rung is the same. Rope to trace could not be the level here:
+  // curls in the rings, longer rings and wigglier rings fit the open and close lattices too rarely (0–2 builds in 8,
+  // measured), and a rung-by-rung share of visible slide-offs made the largest ring the key 9 times in 100 at rung 0.
+  // So the variant's difficulty does not move with the rope level, and it stays an explicit pick (not in
+  // TRAIN_VARIANTS): an adaptive engine needs a level that changes the items. (def.ignores cannot name the rope dim:
+  // Knots' Atlas pair is rope × spacing, and the Atlas holds no dim an exercise ignores; tests/node/game.test.mjs.)
   var RINGS_RUNGS = [
     { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 },
     { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 }, { pair: 4 },
@@ -2484,6 +2494,16 @@
   function tubeFrame(polys) {
     return polys.map(function (P) { return { x: P.x, y: P.y, z: P.z.map(function (z) { return z * TUBE_LIFT; }), closed: P.closed }; });
   }
+  // The pull-tight clips (R3 §3.4; learn.js `clips`, made by tools/knots-clips.mjs): keyframes of beads in quarters of a
+  // plate unit. At k ∈ [0, 1] of a clip: the beads (plate units) linearly between its keyframes, and the camera, which
+  // tips the plate a little as the rope tightens, so the knot that remains is seen in 3D. The view draws these and the
+  // node test checks these (the knot at every keyframe, and no strand passing another between them).
+  function clipBeads(clip, k) {
+    var F = clip.frames, n = F.length - 1, u = Math.max(0, Math.min(1, k)) * n, i = Math.min(n - 1, Math.floor(u)), f = u - i, A = F[i], B = F[i + 1];
+    return A.map(function (q, j) { var r = B[j]; return [(q[0] + (r[0] - q[0]) * f) / 4, (q[1] + (r[1] - q[1]) * f) / 4, (q[2] + (r[2] - q[2]) * f) / 4]; });
+  }
+  function clipCamera(k) { var e = Math.max(0, Math.min(1, k)); e = e * e * (3 - 2 * e); return { yaw: 14 * e, pitch: -26 * e }; }
+  function clipPoly(clip, k) { return project({ p: clipBeads(clip, k), closed: false }, clipCamera(k)); }
 
   /* =====================================================================================
      6. THE SHARED MODEL (def.lib): the view draws and animates from it, the tests use it.
@@ -2519,6 +2539,7 @@
     curvesOf: curvesOf,
     // v1.3: tubes (the renderer's model and checks)
     TUBE_R: TUBE_R, TUBE_GAP: TUBE_GAP, TUBE_LIFT: TUBE_LIFT, camera: camera, project: project, tubeLegible: tubeLegible, tubesOf: tubesOf, tubeFrame: tubeFrame,
+    clipBeads: clipBeads, clipCamera: clipCamera, clipPoly: clipPoly,
   };
   // The item's curves as the validator reads them (ring: the rope, then the ring).
   function curvesOf(item) {
@@ -2643,9 +2664,10 @@
     base: -1.75,
     difficulty: function (params) {
       var p = norm(params);
+      if (p.variant === 'rings') return -1.75 + 0.25 * p.spacing + RINGS_B;   // v1.3: the rope level does not change it
       return -1.75 + 0.40 * p.rope + 0.25 * p.spacing + V_OFFSET[p.variant];
     },
-    variants: VARIANTS.slice(), trainVariants: TRAIN_VARIANTS.slice(), // v1.3: the newer variants are explicit picks (header)
+    variants: VARIANTS.slice(), trainVariants: TRAIN_VARIANTS.slice(), // v1.3: ring in Train; the seeded games keep 1.2's four (header)
     chance: function (params) { var v = params && params.variant; return v === 'untie' || v === 'tie' ? 0.25 : v === 'rings' ? 1 / 3 : 0.5; },
     generate: generate,
     validate: validate,

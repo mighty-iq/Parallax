@@ -65,28 +65,53 @@
      nearer strand's piece is drawn again over a casing in the plate's colour, nearest last: over and under by
      occlusion. The polylines come from lib (tubesOf: the item seen from straight above; tubeFrame: a show-me frame;
      project: a 3D clip), so the picture is the checked one. */
-  var TR = lib.TUBE_R;
-  // piece: a crossing's redrawn piece, with flat ends so that it joins the tube drawn under it without a seam
-  function tubePath(g, d, cls, piece) {
-    var pc = piece ? ' ex-knots-tube-piece' : '';
+  var TR = lib.TUBE_R, P_ = lib.PLATE;
+  // piece: a crossing's redrawn piece, with flat ends so that it joins the tube drawn under it without a seam;
+  // r: the tube's radius (the shade and highlight sit 0.38 r off the centre line)
+  function tubePath(g, d, cls, piece, r) {
+    var pc = piece ? ' ex-knots-tube-piece' : '', o = f1(0.38 * (r || TR));
     g.appendChild(el('path', { d: d, class: 'ex-knots-tube-rim ' + (cls || '') + pc }));
     g.appendChild(el('path', { d: d, class: 'ex-knots-tube ' + (cls || '') + pc }));
-    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-shade ' + (cls || '') + pc, transform: 'translate(' + f1(0.38 * TR) + ' ' + f1(0.38 * TR) + ')' }));
-    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-hi ' + (cls || '') + pc, transform: 'translate(' + f1(-0.38 * TR) + ' ' + f1(-0.38 * TR) + ')' }));
+    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-shade ' + (cls || '') + pc, transform: 'translate(' + o + ' ' + o + ')' }));
+    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-hi ' + (cls || '') + pc, transform: 'translate(' + (-o) + ' ' + (-o) + ')' }));
   }
-  // cls: a function k → the class of polyline k (its tone)
-  function drawTubes(g, polys, cls) {
-    var pc;
+  // cls: a function k → the class of polyline k (its tone); opts: { r (radius), piece (samples each side of a
+  // crossing that its piece covers: 6 on the spline's samples), arrows (false: none) }
+  function drawTubes(g, polys, cls, opts) {
+    var pc, o = opts || {}, n = o.piece || 6;
     try { pc = lib.polyCrossings(polys); } catch (e) { pc = { list: [] }; }
-    polys.forEach(function (Q, k) { tubePath(g, polyPath(Q.x, Q.y, Q.closed), cls(k)); });
+    polys.forEach(function (Q, k) { tubePath(g, polyPath(Q.x, Q.y, Q.closed), cls(k), false, o.r); });
     pc.list.map(function (x) { return x; }).sort(function (a, b) { return Math.max(a.za, a.zb) - Math.max(b.za, b.zb); }).forEach(function (x) {
       // the casing one sample shorter at each end than the piece, so its flat ends lie under the piece's body
       var top = x.za > x.zb ? { k: x.a[0], seg: x.sa } : { k: x.b[0], seg: x.sb }, Q = polys[top.k];
-      g.appendChild(el('path', { d: polyPath(Q.x, Q.y, Q.closed, top.seg - 5, top.seg + 6), class: 'ex-knots-tube-casing' }));
-      tubePath(g, polyPath(Q.x, Q.y, Q.closed, top.seg - 6, top.seg + 7), cls(top.k), true);
+      g.appendChild(el('path', { d: polyPath(Q.x, Q.y, Q.closed, top.seg - n + 1, top.seg + n), class: 'ex-knots-tube-casing' }));
+      tubePath(g, polyPath(Q.x, Q.y, Q.closed, top.seg - n, top.seg + n + 1), cls(top.k), true, o.r);
     });
-    polys.forEach(function (Q) { if (!Q.closed) arrows(g, { x: Q.x, y: Q.y, m: Q.x.length }); });
+    if (o.arrows !== false) polys.forEach(function (Q) { if (!Q.closed) arrows(g, { x: Q.x, y: Q.y, m: Q.x.length }); });
     return pc;
+  }
+  /* v1.3 (R3 §3.4): the pull-tight clips of the Watch: its rope (and its minimal-pair copy) pulled by both ends in 3D,
+     from learn.js `clips` (computed offline, checked in the node test; lib.clipPoly gives the tube polyline at k with
+     the clip's camera). Drawn as tubes twice the tube look's width (the clip's own rope), the view drawing in on the
+     rope's middle as it tightens. Only in the Watch's demo, never during an item (rule 7). */
+  function clipOf(item, name) {
+    var c = (learn().clips || {})[name];
+    return c && c.seed === item.seed && JSON.stringify(c.params) === JSON.stringify(item.params) ? c : null;
+  }
+  function clipFrame(clip, k) {
+    clearG(st.ropeG); clearG(st.markG);
+    st.tagG.style.display = 'none';
+    var P = lib.clipPoly(clip, k), m = P.x.length, a = Math.floor(m * 0.3), b = Math.ceil(m * 0.7), cx = 0, cy = 0, i;
+    for (i = a; i < b; i++) { cx += P.x[i]; cy += P.y[i]; }
+    cx /= b - a; cy /= b - a;
+    var e = ease(Math.max(0, Math.min(1, (k - 0.35) / 0.65))), sc = 1 + 0.45 * e, h0 = P_ / 2;
+    var g = el('g', { class: 'ex-knots-clip', transform: 'translate(' + h0 + ' ' + h0 + ') scale(' + f1(sc * 100) / 100 + ') translate(' + f1(-(cx * e + h0 * (1 - e))) + ' ' + f1(-(cy * e + h0 * (1 - e))) + ')' });
+    drawTubes(g, [P], function () { return ''; }, { r: 2 * TR, piece: 3, arrows: false });
+    st.ropeG.appendChild(g);
+  }
+  // label, copy: the plate's label during the clip ("Your rope", or the copy's label on its dashed plate)
+  function clipStep(clip, ms, caption, label, copy) {
+    return { ms: ms, caption: caption, enter: function () { setLabel(label || '', !!copy); clipFrame(clip, 0); }, update: function (k) { clipFrame(clip, k); }, exit: function () { clipFrame(clip, 1); } };
   }
   // The look the item is drawn in: 'diagram' (gaps), or 'tube' (a Free play look, R3 §3.6: the player sets
   // ctx.settings.ropeLook; setLook sets a default for the dev harness and the tests).
@@ -615,6 +640,8 @@
       steps.push({ ms: 2800, caption: cap('pair'), enter: function () { setLabel(cap('labelCopy'), true); still(curves, pair.over, [[pair.X.x, pair.X.y]]); markTag(dg, pair.c); } });
       steps = steps.concat(moveSteps(pair.R));
       steps.push({ ms: 2200, caption: cap('copyNone'), enter: function () { setLabel(cap('labelCopy'), true); frame(pair.R.polys, []); } });
+      var copyClip = clipOf(item, 'copy');
+      if (copyClip && copyClip.crossing === pair.c) steps.push(clipStep(copyClip, 3200, cap('pullCopy'), cap('labelCopy'), true));
       steps.push({ ms: 2400, caption: cap('backToRope'), enter: function () { setLabel(yours, false); drawStill(item); ring(st.markG, pair.X.x, pair.X.y); markTag(dg, pair.c); } });
       steps.push({ ms: 3000, caption: cap('marks'), enter: function () { setLabel(yours, false); drawStill(item); ring(st.markG, pair.X.x, pair.X.y); markTag(dg, pair.c); } });
     }
@@ -623,8 +650,11 @@
     if (item.variant === 'ring') steps.push({ ms: 2400, caption: cap('ringIntro'), enter: function () { drawStill(item); } });
     if (item.variant === 'rings') steps.push({ ms: 2600, caption: cap('ringsIntro'), enter: function () { drawStill(item); } });
     steps.push({ ms: 2600, caption: cap('moves'), enter: function () { setLabel(yours, false); drawStill(item); } });
-    // then the item as it was, to answer
-    return play(steps.concat(showSteps(item, null)), ctx, { name: 'demo', caption: caption || null })
+    // then the item's own solution; for the Watch's rope, last, the rope pulled tight in 3D (v1.3); then the item as
+    // it was, to answer
+    var tail = showSteps(item, null), knotClip = pair ? clipOf(item, 'knot') : null;
+    if (knotClip) tail.push(clipStep(knotClip, 3400, cap('pullKnot'), yours, false));
+    return play(steps.concat(tail), ctx, { name: 'demo', caption: caption || null })
       .then(function () { if (st && st.item === item) { setLabel('', false); drawStill(item); } });
   }
 
