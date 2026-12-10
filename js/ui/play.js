@@ -773,7 +773,8 @@
         theme: dark() ? 'dark' : 'light', fast: FAST, reducedMotion: rm, play: runner,
         // keyHints: the setting, and only with a keyboard (PX.core.keys.present(): a mouse-like pointer or a key
         // pressed); read when a view asks, so a key pressed on a tablet shows them from then on
-        settings: Object.defineProperty({ reducedMotion: rm ? 'on' : 'off' }, 'keyHints', { enumerable: true, get: keyHintsOn }),
+        // v1.3 (P3-K): opts.look, Knots' rope look in Free play ('tube'), reaches the view as settings.ropeLook
+        settings: Object.defineProperty(opts && opts.look ? { reducedMotion: rm ? 'on' : 'off', ropeLook: opts.look } : { reducedMotion: rm ? 'on' : 'off' }, 'keyHints', { enumerable: true, get: keyHintsOn }),
         voidTrial: function (reason) { voidNow(reason || 'void'); },
         seen: seenMap(), markSeen: markSeen,
         // v1.2 (CONTRACT-v1.2 D, F): the Try item's first step done by the app; motion the view has
@@ -2367,7 +2368,10 @@
     // and stops for the pause sheet, any modal or sheet, a hidden tab and idle time over 60 s.
     var CK = PX.core.clock;
     S.clock = CK.create({ idleMs: 60000, tickMs: 5000 });
-    P = createPlayer({ endLabel: mode === 'daily' ? 'End now' : 'End session', mode: mode, onState: function (st) {
+    // v1.3 (P3-K; R3 §3.6): Knots' tube look is a Free play look only (Free play is never rated: modes.js); its rows
+    // carry the layer 'look' (store LAYERS), so pooled data can tell them apart
+    var look = mode === 'free' && p.look === 'tube' && !S.challenge ? 'tube' : null;
+    P = createPlayer({ endLabel: mode === 'daily' ? 'End now' : 'End session', mode: mode, look: look, onState: function (st) {
       if (!S.clock) return;
       if (st === 'paused') S.clock.pause('sheet'); else S.clock.resume('sheet');
     }, onMotion: function (ms) { // the view's motion, for the comfort cards (never saved mid-stimulus: save() waits for release)
@@ -2593,6 +2597,7 @@
         try { var cs = PX.ui.share.challenge.seedAt(S.challenge, S.answered); if (isNum(cs)) step.seed = cs >>> 0; } catch (e) { /* the engine's seed stays */ }
       }
       S.step = step;
+      if (look && step.exId === 'knots' && !step.layer) step.layer = 'look';
       var def = PX.ex.get(step.exId), item = null;
       if (!def || !P.use(step.exId)) { skipStep(step); return; }
       try { item = def.generate(PX.rng(step.seed), step.params); } catch (e) { log('generate failed (' + step.exId + ')', e); }
@@ -3539,7 +3544,8 @@
     var defs = PX.ex.list('train').filter(function (d) { return canRun(d, true); });
     host.appendChild(screenHead(null, 'Free play', 'Choose an exercise and how it runs. Everything is logged; your levels do not change.'));
     if (!defs.length) { host.appendChild(h('p', 'No exercise can be shown on this device.')); return null; }
-    var st = { exId: defs.some(function (d) { return d.id === p.exId; }) ? String(p.exId) : defs[0].id, fixed: false, params: null, timer: 0, items: 20, range: null, rangeEx: null };
+    var st = { exId: defs.some(function (d) { return d.id === p.exId; }) ? String(p.exId) : defs[0].id, fixed: false, params: null, timer: 0, items: 20, range: null, rangeEx: null,
+      look: p.look === 'tube' ? 'tube' : 'diagram' }; // v1.3: Knots' rope look
     var form = h('div.pl-free');
     host.appendChild(form);
     // Human labels from the Library's wording (PX.ui.exinfo: '10 cubes', 'board turned 90°',
@@ -3623,6 +3629,12 @@
         });
         ps.body.appendChild(grid);
       }
+      if (st.exId === 'knots') { // v1.3 (P3-K; R3 §3.6): a Free play look only, logged with every answer
+        ps.body.appendChild(K.segmented({ key: 'free-look', legend: 'Rope look', value: st.look,
+          options: [{ value: 'diagram', label: 'Diagram' }, { value: 'tube', label: 'Tube' }],
+          hint: st.look === 'tube' ? 'The rope as 3D tubes: the strand in front is on top. Logged as a look of its own.' : 'Gaps show which strand is underneath, as everywhere else.',
+          onChange: function (v) { st.look = v === 'tube' ? 'tube' : 'diagram'; draw(); } }));
+      }
       ps.body.appendChild(K.segmented({ key: 'free-timer', legend: 'Timer', value: String(st.timer), num: true,
         options: [0, 5, 10, 20, 30].map(function (s) { return { value: String(s), label: s ? s + ' s' : 'Off', aria: s ? s + ' seconds per item' : 'No timer' }; }),
         hint: 'With a timer, an item ends when its time is up.', onChange: function (v) { st.timer = Number(v) || 0; } }));
@@ -3633,6 +3645,7 @@
         var prm = { mode: 'free', exId: st.exId, run: '1', trials: st.items };
         if (st.fixed) { var cp = {}; for (var k in st.params) if (hasOwn.call(st.params, k) && k !== '__ex') cp[k] = st.params[k]; prm.params = cp; }
         if (st.timer) prm.deadlineMs = st.timer * 1000;
+        if (st.exId === 'knots' && st.look === 'tube') prm.look = 'tube';
         if (def.testRange) { // remembered per exercise (rec.ex[id].tag; CONTRACT-v1.2 W3)
           var ent = E().est.exEntry(rec(), def.id);
           if (st.range === 'test') { ent.tag = 'test'; prm.range = 'test'; } else delete ent.tag;
