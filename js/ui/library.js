@@ -207,6 +207,7 @@
       if (ok && (vr === 'untie' || vr === 'tie') && L.switchN) return L.switchN(r) + ' crossings';
       if (ok && vr === 'link' && L.LINK_RUNGS) return L.LINK_RUNGS[r].n + ' crossings, ' + L.LINK_RUNGS[r].inter + ' between the loops';
       if (ok && vr === 'ring' && L.RING_RUNGS) return L.RING_RUNGS[r].n + ' crossings, ' + L.RING_RUNGS[r].inter + ' with the ring';
+      if (ok && vr === 'rings' && L.RINGS_RUNGS) return 3 * L.RINGS_RUNGS[r].pair + ' crossings, ' + L.RINGS_RUNGS[r].pair + ' between each pair of rings';
       return typeof r === 'number' ? 'rope level ' + (r + 1) + ' of 10' : m[1] + ' crossings';
     },
     'knots.spacing': function (v) { return v === 'open' ? 'strands far apart' : v === 'close' ? 'strands close together' : v === 'tight' ? 'strands tightly packed' : v + ' spacing'; },
