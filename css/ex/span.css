@@ -102,8 +102,10 @@
   }
   .pl-trial.ex-span .ex-span-stage { grid-column: 1; grid-row: 1 / -1; width: var(--pl-avail); }
   /* RC1 (fit.py at 844 x 390: the labels measured 12.9 px when the line for a kind met for the first time took its
-     height from the board): larger label glyphs, so they stay above 13 px on the smaller board */
-  .pl-trial.ex-span .ex-span-label { font-size: 52px; }
+     height from the board): larger label glyphs, so they stay above 13 px on the smaller board; v1.3 part 2 (fit.py at
+     640 x 360, where that line leaves the board about 250 px: 12.0 px at 52): 58 units, about 13.4 px there, a digit
+     still well inside its block (110 units) and clear of the tapped dot in its corner */
+  .pl-trial.ex-span .ex-span-label { font-size: 58px; }
   .pl-trial.ex-span .ex-span-stem > :not(.ex-span-stage) { grid-column: 2; }
   .pl-trial.ex-span .ex-span-phase { width: auto; }
   .pl-trial.ex-span .ex-span-actions { width: 100%; }

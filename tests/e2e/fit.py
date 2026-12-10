@@ -14,7 +14,8 @@ At each item's answer state the test checks that
      lies inside the viewport,
   3. the page itself cannot scroll (document height <= viewport height + 1 px).
 360 x 640 is the strict size (CONTRACT B2); 390 x 844, 412 x 915 and 844 x 390 (landscape) run
-fewer settings. A control case must fail: one item with a stage forced taller than the screen.
+fewer settings. A run without --sizes also plays the exercises of SIDEWAYS_SMALL_EX at 640 x 360 (v1.3 part 2:
+phones held sideways from 640 x 360). A control case must fail: one item with a stage forced taller than the screen.
 At 360 x 640 each training exercise's Watch, Try, Go is checked too: the demo's caption on the
 screen above the pinned controls with the stage in view, and the first Try item's stage in view
 as it plays. During items: no app header, overscroll none, body.px-item, touch-action manipulation.
@@ -35,6 +36,10 @@ from common import ROOT, OUT, launch, Checks
 READY = 'document.documentElement.getAttribute("data-px-ready") === "1"'
 SIZES = {'360x640': (360, 640), '390x844': (390, 844), '412x915': (412, 915), '844x390': (844, 390)}
 EXTRA = {'375x548': (375, 548), '640x360': (640, 360), '1366x768': (1366, 768)}  # an iPhone SE in Safari with its toolbars shown, and a desktop (on request: --sizes 375x548,640x360,1366x768)
+# v1.3 part 2: phones held sideways from 640 x 360 (docs/dev/v1.3/PART2.md; part 1's review M3): a run without --sizes
+# also plays these exercises at 640 x 360 (the others there on request)
+SIDEWAYS_SMALL = '640x360'
+SIDEWAYS_SMALL_EX = ['otherway', 'motiongraphs', 'span']
 DESKTOP = {'1366x768'}  # a desktop: the item and its controls on the screen; the page itself may scroll (header, footer), and the phone rules (13 px, chrome) do not apply
 STRICT = '360x640'
 PROBES = ['wordlinks', 'cubematch', 'viewmatch', 'mechanisms', 'patterns', 'level', 'otherway', 'motiongraphs']  # the Spatial Check's probes ('balance' is the Lab's)
@@ -53,6 +58,17 @@ ap.add_argument('--wtg-all', action='store_true', help='run the Watch, Try, Go c
 ap.add_argument('--scale', type=float, default=1.0, help='text size (Settings): at 1.5 only horizontal overflow is checked')
 ap.add_argument('--tag', default='fit')
 args = ap.parse_args()
+
+SIZES_GIVEN = args.sizes != ap.get_default('sizes')
+
+
+def only(size):
+    """The exercises a size plays: --ex, and at 640 x 360 in a run without --sizes the sideways set (None: every one)."""
+    names = [e for e in args.ex.split(',') if e] if args.ex else None
+    if size == SIDEWAYS_SMALL and not SIZES_GIVEN:
+        names = [e for e in SIDEWAYS_SMALL_EX if names is None or e in names]
+    return names
+
 
 APP = (pathlib.Path(args.root) / 'index.html').resolve().as_uri()
 SHOTS = OUT / args.tag
@@ -267,7 +283,7 @@ def run_check(page, size, rows, right):
         ex = page.evaluate('__play.exId')
         k = seen.get(ex, 0)
         seen[ex] = k + 1
-        if args.ex and ex not in args.ex.split(','):
+        if only(size) is not None and ex not in only(size):
             page.evaluate(f'__play.answer({str(right).lower()}).catch(() => 0)')
             page.wait_for_timeout(150)
             continue
@@ -426,13 +442,15 @@ def control_case(b):
 with sync_playwright() as p:
     b = launch(p)
     want = [s for s in args.sizes.split(',') if s]
+    if not SIZES_GIVEN and args.scale == 1 and SIDEWAYS_SMALL not in want and only(SIDEWAYS_SMALL):
+        want.append(SIDEWAYS_SMALL)
     for size in want:
         print(f'== {size}', flush=True)
         ctx, page, errs = phone(b, size)
         rows = []
         exs = page.evaluate("PX.ex.list('train').filter(d => PX.ui.play.canRun(d)).map(d => d.id)")
-        if args.ex:
-            exs = [e for e in exs if e in args.ex.split(',')]
+        if only(size) is not None:
+            exs = [e for e in exs if e in only(size)]
         for ex in exs:
             try:
                 if (size == STRICT or args.wtg_all) and not args.no_wtg and args.scale == 1:
@@ -442,7 +460,7 @@ with sync_playwright() as p:
                 rows.append({'ex': ex, 'item': 'run', 'ok': False, 'why': 'error: ' + str(e)[:200]})
                 print(f'  FAIL {size} {ex}: {str(e)[:200]}', flush=True)
                 page.evaluate('void __play.end()')
-        if not args.no_check and (not args.ex or any(x in PROBES for x in args.ex.split(','))):
+        if not args.no_check and (only(size) is None or any(x in PROBES for x in only(size))):
             ctx.close()
             ctx, page, errs2 = phone(b, size)
             n = run_check(page, size, rows, True)
