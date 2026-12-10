@@ -39,7 +39,7 @@ EXTRA = {'375x548': (375, 548), '640x360': (640, 360), '1366x768': (1366, 768)} 
 # v1.3 part 2: phones held sideways from 640 x 360 (docs/dev/v1.3/PART2.md; part 1's review M3): a run without --sizes
 # also plays these exercises at 640 x 360 (the others there on request)
 SIDEWAYS_SMALL = '640x360'
-SIDEWAYS_SMALL_EX = ['otherway', 'motiongraphs', 'span', 'reckon', 'homing', 'steer']  # P2-C's three; P2-R's: Reckon and Homing (75ff8bd), Steer (847d28d)
+SIDEWAYS_SMALL_EX = ['otherway', 'motiongraphs', 'span', 'reckon', 'homing', 'steer', 'orient']  # P2-C's three; P2-R's: Reckon and Homing (75ff8bd), Steer (847d28d); P3-O's Orient (its 3D board)
 DESKTOP = {'1366x768'}  # a desktop: the item and its controls on the screen; the page itself may scroll (header, footer), and the phone rules (13 px, chrome) do not apply
 STRICT = '360x640'
 PROBES = ['wordlinks', 'cubematch', 'viewmatch', 'mechanisms', 'patterns', 'level', 'otherway', 'motiongraphs']  # the Spatial Check's probes ('balance' is the Lab's)
