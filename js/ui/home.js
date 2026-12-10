@@ -51,6 +51,7 @@
     { id: 'form', code: 'EX-19', name: 'Form', kind: 'Pattern folding', abilities: ['Vz'], note: 'DAT-style', blurb: 'Fold a flat pattern in your mind and pick the solid it makes.' },
     // v1.2
     { id: 'centralpoint', code: 'EX-20', name: 'Central Point', kind: 'Central point', abilities: ['LE', 'Vz'], blurb: 'Find the spot with the shortest total distance to every marked dot, by eye.' },
+    { id: 'steer', code: 'EX-21', name: 'Steer', kind: 'Navigation', abilities: ['NAV'], note: 'experimental', blurb: 'A flag shows for a second: steer to where it stood, with nothing to steer by.' },
   ];
   // 'level 1 · starter items' or 'level 12' (CONTRACT-v1.2 C)
   function levelText(n) {

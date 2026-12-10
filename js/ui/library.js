@@ -51,7 +51,7 @@
     choose: 'choose from the options', mark: 'mark it yourself', draw: 'draw it yourself', // draw-the-answer (W2-bets)
   };
   // A few words after the name on cards and pages (R1 §8.1 d: Homing is the stage with landmarks).
-  var NAME_TAIL = { homing: 'with landmarks', reckon: 'no landmarks' };
+  var NAME_TAIL = { homing: 'with landmarks', reckon: 'no landmarks', steer: 'to a flag' };
   // A tag for exercises new in this version, shown until the player has rated answers on it (the
   // Library lists them by code, so a new one can sit away from where a player looks).
   var NEW_IN = { centralpoint: '1.2' };
@@ -64,8 +64,9 @@
     // far apart (turn-only answers at most 50 %, gen.js LEG_CELLS); tighter tolerances and walks back leave turn-only
     // answers less (DECISIONS 19 Nov, W1-fixes)
     reckon: 'Reckon is experimental: dead reckoning with no landmarks or fixes of any kind, and every route ends with one more turn on the spot. On the easier routes the turns alone tell you much of the way home; at the legs level the same turns can end in places far apart, so every leg\'s length counts, and tighter tolerances and walks back make distances count more. Angle and distance errors are logged separately. Hard at first? Practise Homing, where landmarks help, then come back.',
+    steer: 'Steer is experimental: a flag shows for one second, then you steer to where it stood across a plain of short-lived dots, under one fixed steering law whose top speed changes from item to item, so only the ground\'s flow tells you how far you have come. It has a rating of its own, apart from Reckon\'s: steering to a place you saw is a different task from finding your way back, and its errors tend to run the other way (past the target rather than short). The rings after each stop show your habit.',
   };
-  var CARD_NOTE = { reckon: 'Hard at first? Practise Homing, where landmarks help, then come back.' };
+  var CARD_NOTE = { reckon: 'Hard at first? Practise Homing, where landmarks help, then come back.', steer: 'New: Reckon\'s steering, with a rating of its own.' };
   var MODES = { train: 'Train', path: 'Path', speed: 'Speed', threshold: 'Threshold', free: 'Free play', daily: 'Daily Challenge', check: 'Spatial Check', section: 'Section practice',
     probe: 'Check-task practice' }; // v1.3: practice on a Spatial Check task (mode probe)
   // Which situations each mode suits (gap M3; docs/research/v1.2/P1-plateaus-progress.md §5): the
@@ -173,6 +174,8 @@
     'reckon.flow': function (v) { return v === 'textured' || v === 'sparse' ? v + ' ground' : v + ' on the ground'; },
     'reckon.speed': function (v) { return v === 'steady' ? 'steady speed' : 'speed ' + String(v).replace(/^varied/, 'varies'); },
     'reckon.tolerance': function (v) { return 'right within ' + v; },
+    'steer.ground': function (v) { return v + ' on the ground'; },
+    'steer.tolerance': function (v) { return 'right ' + v; },
     'reckon.rung': function (v) { return v === 'none' ? 'no stops or curves' : v === 'curved legs' ? 'curved legs (turns made while walking)' : String(v).replace(/^a stop/, 'one stop') + ' on the way'; },
     // Reckon version 2's legs dim (PLAN milestone 8): whether the legs' lengths decide the answer
     'reckon.legs': function (v) { return v === 'the legs decide' ? 'the legs’ lengths decide the answer' : v === 'the turns tell a lot' ? 'the turns tell much of the way' : String(v); },
