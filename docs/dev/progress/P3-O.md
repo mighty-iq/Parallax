@@ -148,8 +148,25 @@ small edits in js/ui/library.js (variant names, the view's words) and tests/e2e/
   whether a second look adds to perspective taking and whether it touches View Match).
 - CHANGELOG: Orient gains a 3D board (a variant of the same task) and a bet trial that brings it into Train and Path.
 
+## Commits (IDs after the lead's rewrite of 22:10 UTC)
+4475460 requests (the Daily digest, the automatic mix, the player's variant reads, per-variant Try); ec6e835 the scene
+variant (gen, learn, view, css, node test); cf30f37 progress; 13d8fa8 Library words; 172918f dev harness (Demo plays the
+item's own variant's Watch); 110b352 tags at corners, moving cameras, the sideways layout, browser tests; 944a360 the
+board's own Try; 6eba52c the look layer (bets.js, Orient's layers.js, bets.test.mjs); a87e350 its words on the bets
+screen and in the Lab; 0149960 requests (guide line, row code, Atlas); dcf84fd fit.py plays Orient at 640 × 360 in a
+default run; da79ace progress; aa35fc8 requests (E.dims and the view dim).
+
+## Last checks (22:29 UTC)
+- fit.py --ex orient at the five sizes after the last layout change: 19/19 (360 × 640: 30 items, map and board, and the
+  Watch, Try, Go checks); screenshots in tests/e2e/out/fit_p3o4/ looked at.
+- shortcut-levels for Orient (PX_SHORTCUT_IDS=orient): passes; it judges the automatic (map) combinations; the board's
+  cells are bounded in orient.test.mjs per view × shift × tolerance.
+- Orient's Library page in the app (desktop and phone): the board's parts, the formats "Map from above" and "3D board"
+  with their goals, the cards' new steps, the bridge; no console errors.
+
 ## Left / open
-- The lead: the guide's add-on line (bets.test.mjs's check), the rows' layer code (optional).
+- The lead: the guide's add-on line (bets.test.mjs's check), the rows' layer code (optional), the E.dims patch for the
+  view dim on map items (recommended: requests.md, 22:28 UTC; verified on a scratch copy).
 - Not built: the comparison principle `tilt` (note §4.7). The comparison rounds draw solved maps (layers-view.js), so
   a board principle would need a board drawing there and its own shortcut check; left for a later round.
 - A fresh-player run of the board's first items (rule 16) is the lead's round after part 3.
