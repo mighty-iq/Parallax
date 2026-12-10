@@ -205,3 +205,37 @@ faster but left 6–9 cubes four high at 32.5 %, so every N is held.
   cubes answered 2 on two in five of them), and forgetting that a top cube's top is painted no longer finds the answer
   more than three times in ten."
 - Guide: if a figure shows Painted Cubes' Try 4 or Try 5, reshoot it (seed 10).
+
+Commit: c5b967b (2026-12-10 20:54 UTC). Tests: node cubes 439/0 (46 s), shortcut-levels (cubes) 193/0; section,
+firstband, overlap, bets, rebase, rebase-builds, formats, dims-scoped, engine, wave3 1752/0; harness_cubes 281/0.
+
+## Item 4: Missing View's starter band, the chooser retune (P1-B3's option (b)): not kept
+
+Tried exactly as B3 measured it (js/ex/patviews/gen.js BAND_W: the middle in solid units and in filled area 6 instead
+of 3, the most symmetric drawing 3 instead of 1.5; the tutorial's items on the old weights, as AREA_END is gated), then
+timed band generation in Chromium: the dev harness page inlined with Missing View and Views (tests/e2e/patb_common.py
+page_url), CDP Emulation.setCPUThrottlingRate 4, 40 items for each of the band's 18 combinations (720), after warm-up,
+performance.now() around def.generate. Same page and machine, back to back (load average about 3 on two CPUs while the
+other builders ran, so both absolute figures are high):
+- 1.2 weights (committed): p50 14 ms, p90 158, p95 298, p99 565, max 852 ms (1×: p50 5, p95 70 ms).
+- the retune: p50 29 ms, p90 414, p95 618, p99 907, max 1,542 ms (1×: p50 6, p95 145 ms).
+The retune doubles the p95; even on a quiet machine it would stay well over 250 ms. By PART2's rule it is not kept:
+js/ex/patviews/gen.js is unchanged, and the band's seven scoped "middle" cells stay with their DECISIONS line (26 Nov)
+and per-cell caps in tests/node/patviews.test.mjs.
+What the retune did to the cells (1,000 items per foil-0 cell, seeds of my own): the middle in filled area 49.9 → 37.9 %
+with the front view missing, 47.3 → 30.1 % (end), 40.9 → 31.1 % (top); the middle in solid units 41.9 → 32.8 % (top),
+38.8 → under 29 % (front); but the extremes rose where the middle fell, since the band's drawings have filled areas of
+4, 5 or 6 only: the drawing most like a given view of any size 29.2 → 33.4 % (top), the fewest solid units 33.0 % (end,
+from about 13 %), the smallest area 32.7 % (end). With the middle at 9 instead of 6 the middle in filled area fell to
+30 % but the smallest area rose to 39–44 %. So even with the time, one scoped cell would have stayed and others would
+have hovered at the line.
+
+### Proposed DECISIONS line (item 4)
+- 2026-12-10 (P2-D, v1.3 part 2 item 4; P1-B3's option (b)): Missing View's starter band keeps its 1.2 chooser weights and
+  its seven scoped "middle" cells. Reason: the retune (the middle 6, symmetry 3) doubled band generation time in
+  Chromium at 4× CPU slowdown, the phone stand-in PART2 set (p95 618 ms against 298 ms on the same loaded machine, over
+  the 250 ms allowed), and the cells it fixed moved the key to the extremes instead (the band's filled areas are 4, 5
+  or 6): the middle in filled area with the front view missing still 37.9 %, the fewest solid units and the smallest
+  area with the end missing 33 %, the likeness to a given view of any size with the top missing 33 %.
+- Not done here (for a later plan): a band with more area values (5–8 cubes) is what would free those cells (P1-B3's
+  option (c)); it moves the band's difficulty, label and tutorial seeds.
