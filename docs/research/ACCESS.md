@@ -285,3 +285,13 @@ Same columns as the v1.2 tables. "Permission prompt not answered" means the fetc
 | Kozhevnikov et al. (2006), Applied Cognitive Psychology 20(3); Kozhevnikov & Hegarty (2001), Memory & Cognition 29(5) (grouped) | https://doi.org/10.1002/acp.1192 (2006); none given (2001) | Sample sizes; effect sizes; the error pattern past 90° | The abstracts | v1.3/R3-orient-3d.md §2.1 |
 | Wraga, Creem & Proffitt (2000), JEP: LMC 26(1), full text | https://doi.org/10.1037/0278-7393.26.1.151 | Whether arrays were tabletop or room-scale; the effect of rotation angle | The abstract (viewer rotations easier than array rotations) | v1.3/R3-orient-3d.md §2.1 |
 | A perspective-taking training study (PubMed record 31144028) | https://pubmed.ncbi.nlm.nih.gov/31144028/ | Whether training perspective taking transfers | None found; a browser check blocked the record | v1.3/R3-orient-3d.md §2.3 |
+
+### R3c Knots in 3D and R2's later ideas
+
+| Source | Link | What was needed | Assumption used meanwhile | Note |
+|---|---|---|---|---|
+| Stieff (2007), Learning and Instruction, mental rotation and diagrammatic reasoning in science | None given | How students and experts judged mirror images; the analytic heuristics they used | As reported by Vlacholia et al. (2017): experts used analytic rules, students rotation until instructed | v1.3/R3-knots-3d.md §2.3 |
+| Pieranski (1998), SONO knot tightening (also in v1.1 R2) | None given | Whether it guarantees no strand passage | Not assumed: the discrete isotopy rule and keyframe Jones checks are used instead | v1.3/R3-knots-3d.md §2.4, §3.4 |
+| Ridgerunner licence | None given | Only if code were borrowed | The proposal reimplements | v1.3/R3-knots-3d.md §2.4 |
+| Smallman & Cook (2011), Topics in Cognitive Science 3(3); Hegarty, Smallman & Stull (2012), JEP: Applied 18(1) (grouped) | https://doi.org/10.1037/a0026625 (2012); none given (2011) | Effect sizes for realism in displays | The abstracts' direction (realism preferred, often no better or worse) | v1.3/R3-knots-3d.md §2.1 |
+| A study of people judging links, rings or 3D knot renders | None found | Whether 3D renders help topological judgements; how people judge linking | None: the tube look stays unrated until pooled data exist | v1.3/R3-knots-3d.md §2.1, §3.6 |
