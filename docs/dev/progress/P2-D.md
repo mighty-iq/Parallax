@@ -323,3 +323,17 @@ Tests: node openings 375/0 (353.8 s wall under a load of about 2.3, 264 s CPU; t
 tests/node/run.mjs says 116 s); section, firstband, engine-v11, overlap, bets, rebase, rebase-builds, formats 1259/0;
 dims-scoped, dims, engine, engine-v12, engine-w2, wave3 1281/0; harness_openings 215/0 (a near-fits case added);
 phones.py holes dat zoom 128/0 (Hole Punch, Form and Painted Cubes, Openings' Enlarge).
+
+Commit: 03c950a (2026-12-10 21:39 UTC).
+
+## Status at the end of the round (2026-12-10 21:40 UTC)
+- Done: item 1 (9d5949a), item 2 (942d9c0), item 3 (c5b967b), item 4 measured and not kept (f37b1eb), item 5's phone
+  look (8c41680), near fits and the congruent-silhouette report (03c950a).
+- Left for the lead's call: Openings' too-large foil (built, SUPERSET off; needs a scoped exception to ship).
+- Left for a planned round: Openings' curved features; interaction outlines with the "face, not outline" foil
+  (item 5, 5b and 5c above).
+- Open requests (docs/dev/v1.3/requests.md): 20:46 UTC, js/engine/select.js carrying figure sets through the session
+  guard and `E.select.carriesSets = true` (until then a Painted Cubes figure above the band can come back within a
+  session); 21:28 UTC, js/ui/library.js's phrase for 'near fits'.
+- Shard weights (tests/node/run.mjs, the lead's): openings.test.mjs took 353.8 s wall here under a load of about 2.3
+  (264 s CPU) against its weight of 116; patfold.test.mjs about 112 s (already set).
