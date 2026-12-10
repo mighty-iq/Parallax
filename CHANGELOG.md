@@ -82,6 +82,12 @@ The first part of the third update, built by the Chimera community on Discord (h
   picture repeats. Settings: the share of the outline kept (70 % down to 24 %), the glimpse, stray lines cut from
   other objects, turned objects (up to 90°) and names of objects whose lines look alike. It is not in the Daily, the
   Climb or the Spatial Check, and the app's test-overlap notes name it (naming broken pictures).
+- **Routes (EX-23), new:** spatial scanning. At the first levels, follow a wire through a tangle (three, then five
+  wires, crossing at 35° or more); then, on a street map with barriers, find which of four letters the shortest route
+  from the dot to the flag passes, on maps from 5 × 5 to 9 × 9 blocks with longer detours, and near misses (a wrong
+  letter only two blocks longer). Show me grows the route from both ends. Its bet is named strategies; Progress's row
+  for spatial scanning says that its link to finding your way in real places is not yet known. It is not in the Daily,
+  the Climb or the Spatial Check, and the test-overlap notes name it.
 - **Orient's 3D board:** the same pointing question on a square board of landmarks seen from its near edge, from
   straight down to 32° above (a small figure stands where you stand on the first two views), in Free play; show me
   looks down on the board first, then turns it as on the map. The board shares Orient's level. For players in the bet

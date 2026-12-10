@@ -89,6 +89,7 @@ EXERCISES = [
     # guesses: look at the pictures and change them.
     ('steer', 'ex21', 21, 'ground:0,tolerance:1', None, ('fb', 0)),
     ('glimpse', 'ex22', 574, 'kept:1,glimpse:0,clutter:1,turn:0,options:0', None, ('sm', 2500)),
+    ('routes', 'ex23', 7, 'field:4,traps:1', None, ('sm', 2500)),
     ('cubematch', 'pr1', 7, 'rotation:1,change:0,glyphs:1', None, None),
     ('viewmatch', 'pr2', 7, 'angle:2,objects:1,foils:0', None, None),
     ('mechanisms', 'pr3', 7, 'gears:1,structure:2', None, None),            # version 2: no question dim
@@ -109,7 +110,7 @@ FAST = {'reckon'}                              # walks played at the harness's f
 LABEL = {'track': 'EX-01 · Track', 'rotate': 'EX-02 · Rotate', 'spin': 'EX-03 · Spin', 'fold': 'EX-04 · Fold',
          'nets': 'EX-05 · Nets', 'slice': 'EX-06 · Slice', 'views': 'EX-07 · Views', 'orient': 'EX-08 · Orient',
          'span': 'EX-09 · Span', 'hidden': 'EX-10 · Hidden', 'homing': 'EX-11 · Homing', 'reckon': 'EX-12 · Reckon',
-         'steer': 'EX-21 · Steer', 'glimpse': 'EX-22 · Glimpse',
+         'steer': 'EX-21 · Steer', 'glimpse': 'EX-22 · Glimpse', 'routes': 'EX-23 · Routes',
          'knots': 'EX-13 · Knots', 'openings': 'EX-14 · Openings', 'patviews': 'EX-15 · Missing View',
          'angles': 'EX-16 · Angles', 'patfold': 'EX-17 · Hole Punch', 'cubes': 'EX-18 · Painted Cubes',
          'form': 'EX-19 · Form', 'centralpoint': 'EX-20 · Central Point', 'cubematch': 'PR-1 · Cube Match',
