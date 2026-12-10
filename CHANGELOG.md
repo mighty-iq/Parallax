@@ -43,6 +43,32 @@ The first part of the third update, built by the Chimera community on Discord (h
 - **Record format 5:** a practised check task is stored as a permanent mark, kept in backups and carried in the
   pooled export without a local day. A 1.2 tab that meets a format 5 record runs from memory instead of dropping
   the marks.
+- **Steer (EX-21, experimental), new:** a flag shows for one second, 2 to 8 m ahead and up to 30° to either side;
+  then you steer to where it stood, across a plain of short-lived dots, with a pad or the arrow keys, and tap Here.
+  The steering stays the same throughout while the top speed changes from item to item (1.2 to 2.4 m/s), so the
+  ground's flow, not a count of seconds, tells you how far you have come. Steer has its own rating, apart from
+  Reckon's, and the rings after each stop show your habit: past the flag or short of it, left or right. It is not in
+  the Daily, the Climb or the Spatial Check.
+- **Reckon version 4:** later rungs. On some walks the route stops on the way and you point to the start from where
+  you stand; only the last answer is scored. On others the legs curve, and the view turns as you walk. Stored Reckon
+  levels are re-based once; each version is its own series in your trial log.
+- **Reckon's drift on Progress:** once you have routes, a panel shows week by week how far your walks back end from
+  the start per metre walked (routes of 15 to 28 m) and how far your pointing misses, as a middle value with the
+  middle half of your answers. A week with fewer than 15 routes joins the next, and a change is named only when the
+  latest week's middle half no longer overlaps the first.
+- **Central Point version 2:** at higher levels some rings carry a number: a ring marked 2 counts twice and pulls
+  twice as hard. In the Quick form those items get 1.25 times the deadline. Stored Central Point levels are re-based
+  once.
+- **Other Way Round and Motion Graphs:** after an answer in practice, a solution of their own that marks the parts
+  that decide it.
+- **Pattern Memory's tutorial:** the pattern shows on the Look screen; marking comes after.
+- **Progress:** the Daily points chart's numbers are larger on phones.
+- **Phones held sideways, from 640 × 360:** Reckon, Homing, Steer, Other Way Round, Motion Graphs and Span fit one
+  screen.
+- **Daily and Climb:** from the 1.3 release day the Daily starts a new epoch with the same exercises, because Central
+  Point's items now come from version 2, in the Climb and in past Dailies from the archive too. A Daily that
+  Parallax 1.2 saved on or after that day stays in your log but earns no points again; one left part-way starts
+  over.
 
 ## 1.2.0 · 2026-11-27
 
