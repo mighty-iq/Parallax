@@ -1,10 +1,16 @@
 /* EX-20 Central Point: definition, generator, independent validator, scorer, shortcut solvers, timing,
    tutorial items, the grading model's helpers and the learn data (ARCHITECTURE.md §5, §12;
    docs/research/v1.2/C1-central-point.md §3–§5; PLAN.md milestone 8).
-   Items per rated cell: PX_TEST_ITEMS (default 10 000) in the quick form, a tenth in the exact form.
+   Items per rated cell: PX_TEST_ITEMS (default 10 000) in the quick form, a tenth in the exact form; the
+   weighted cells (version 2, v1.3: weights levels 1 and 2) half as many (5 000 quick, 500 exact per cell:
+   165 000 weighted items in all).
    The shortcut table (C1 §4) is printed per cell: first-order picks (excluded by construction), the
    second-order guesses bounded at chance + 10 points, and partial skill reported, not bounded (PLAN.md
-   Defaults: "nudge the average towards the group" is a scoped exception, monitored per level). */
+   Defaults: "nudge the average towards the group" is a scoped exception, monitored per level). On weighted
+   cells the picks count each target as often as its number, the same picks without the numbers, the heaviest
+   ring and the best spot without the numbers are excluded too, and the table adds the guesses next to the
+   plain average and next to the best spot without the numbers (bounded), the no-numbers spot moved 1–3
+   half-steps towards the heaviest ring and an observer who ignores the numbers (reported). */
 import { performance } from 'node:perf_hooks';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -32,15 +38,28 @@ function cpuP95(fn, n) {
   cpu.sort((a, b) => a - b);
   return cpu[Math.floor(n * 0.95)];
 }
-// Guesses that read only the targets (C1 §4.1), each a single answer point.
-function meanOf(T) { return [T.reduce((s, t) => s + t[0], 0) / T.length, T.reduce((s, t) => s + t[1], 0) / T.length]; }
-function denseCentre(T, r) {
+// Guesses that read only the targets (C1 §4.1), each a single answer point. W: the targets' numbers (v1.3;
+// absent: every target once); every guess counts a target as often as its number.
+const wt = (W, j) => (W ? W[j] : 1);
+function meanOf(T, W) { let x = 0, z = 0, s = 0; T.forEach((t, j) => { x += wt(W, j) * t[0]; z += wt(W, j) * t[1]; s += wt(W, j); }); return [x / s, z / s]; }
+function denseCentre(T, r, W) {
   let best = null;
-  for (const t of T) {
-    const mem = T.filter((o) => hyp(t, o) <= r + 1e-9), s = mem.reduce((a, o) => a + hyp(t, o), 0);
-    if (!best || mem.length > best.n || (mem.length === best.n && s < best.s - 1e-9)) best = { n: mem.length, s, c: meanOf(mem) };
-  }
+  T.forEach((t) => {
+    const mem = [], ws = [];
+    T.forEach((o, j) => { if (hyp(t, o) <= r + 1e-9) { mem.push(o); ws.push(wt(W, j)); } });
+    const n = ws.reduce((a, c) => a + c, 0), s = mem.reduce((a, o, u) => a + ws[u] * hyp(t, o), 0);
+    if (!best || n > best.n || (n === best.n && s < best.s - 1e-9)) best = { n, s, c: meanOf(mem, ws) };
+  });
   return best.c;
+}
+// the best spot without the numbers: on a target when the others' pulls on it sum to at most 1, else Weiszfeld
+function plainSpot(L, T) {
+  for (let j = 0; j < T.length; j++) {
+    let px = 0, pz = 0;
+    T.forEach((o, i) => { if (i !== j) { const d = hyp(o, T[j]); px += (o[0] - T[j][0]) / d; pz += (o[1] - T[j][1]) / d; } });
+    if (Math.hypot(px, pz) <= 1 + 1e-9) return T[j].slice();
+  }
+  return L.weiszfeld(T, 50000, 1e-14);
 }
 // Four of the targets surround an empty dot (each one dot from it, the dot strictly inside their outline)
 // and the fifth lies at least 4 dots from that dot.
@@ -65,24 +84,24 @@ function crossOfOpposites(T) {
   const a = p1[0] * p2[1] - p1[1] * p2[0], b = p3[0] * p4[1] - p3[1] * p4[0];
   return [(a * (p3[0] - p4[0]) - (p1[0] - p2[0]) * b) / d, (a * (p3[1] - p4[1]) - (p1[1] - p2[1]) * b) / d];
 }
-function farthestFromMean(T) { const m = meanOf(T); let f = T[0]; for (const t of T) if (hyp(t, m) > hyp(f, m)) f = t; return f; }
+function farthestFromMean(T, W) { const m = meanOf(T, W); let f = T[0]; for (const t of T) if (hyp(t, m) > hyp(f, m)) f = t; return f; }
 // RV-items L3, partial skill (reported, not bounded): half-way between the most central target (the one
 // with the least total distance to the others) and the average; and the average with each target weighted
 // by 1/d² (d its distance from the average, at least half a dot), which shrugs off far targets.
-function medoidAverageMid(T) {
+function medoidAverageMid(T, W) {
   let best = T[0], bs = Infinity;
-  for (const t of T) { const s = T.reduce((a, o) => a + hyp(t, o), 0); if (s < bs - 1e-9) { bs = s; best = t; } }
-  const m = meanOf(T);
+  for (const t of T) { const s = T.reduce((a, o, j) => a + wt(W, j) * hyp(t, o), 0); if (s < bs - 1e-9) { bs = s; best = t; } }
+  const m = meanOf(T, W);
   return [(best[0] + m[0]) / 2, (best[1] + m[1]) / 2];
 }
-function invSquareAverage(T) {
-  const m = meanOf(T); let x = 0, z = 0, w = 0;
-  for (const t of T) { const d = Math.max(1, hyp(t, m)), k = 1 / (d * d); x += k * t[0]; z += k * t[1]; w += k; }
+function invSquareAverage(T, W) {
+  const m = meanOf(T, W); let x = 0, z = 0, w = 0;
+  T.forEach((t, j) => { const d = Math.max(1, hyp(t, m)), k = wt(W, j) / (d * d); x += k * t[0]; z += k * t[1]; w += k; });
   return [x / w, z / w];
 }
-function oneWeiszfeldStep(T) {
-  const m = meanOf(T); let x = 0, z = 0, w = 0;
-  for (const t of T) { const d = Math.max(1e-9, hyp(t, m)); x += t[0] / d; z += t[1] / d; w += 1 / d; }
+function oneWeiszfeldStep(T, W) {
+  const m = meanOf(T, W); let x = 0, z = 0, w = 0;
+  T.forEach((t, j) => { const d = Math.max(1e-9, hyp(t, m)); x += wt(W, j) * t[0] / d; z += wt(W, j) * t[1] / d; w += wt(W, j) / d; });
   return [x / w, z / w];
 }
 
@@ -94,37 +113,53 @@ export async function run(t) {
   t.eq(ctx.loadErrors, [], 'gen.js (and learn.js) load without errors');
   if (!t.ok(def, 'centralpoint is defined')) return;
   const L = def.lib;
-  t.eq([def.code, def.version, def.abilities, def.cell, def.role, def.answer, def.perDisplay, def.bet], ['EX-20', 1, ['LE', 'Vz'], 'extrinsic-static', 'train', 'point', false, 'calibrate'], 'code, version, abilities, cell, role, answer (point), perDisplay, bet');
+  t.eq([def.code, def.version, def.abilities, def.cell, def.role, def.answer, def.perDisplay, def.bet], ['EX-20', 2, ['LE', 'Vz'], 'extrinsic-static', 'train', 'point', false, 'calibrate'], 'code, version (2: weighted targets, v1.3), abilities, cell, role, answer (point), perDisplay, bet');
   t.eq([def.trainVariants, def.pace && def.pace.variants, typeof def.roundScore], [['quick'], ['quick'], 'function'], 'automatic choices use the quick form only; it carries the pace deadline and a round score (CONTRACT-v1.2 A, E)');
   t.ok(def.pace.minMs <= def.pace.startMs && def.pace.startMs <= def.pace.maxMs && def.pace.target === 0.85, `pace: start ${def.pace.startMs} ms, ${def.pace.minMs}–${def.pace.maxMs} ms, 85 % in time, step ${def.pace.step}`);
   t.eq([def.name, def.short, def.variants, def.extraParams], ['Central Point', 'Central Point', ['quick', 'exact'], ['task']], 'name, variants quick (first: the default) and exact, task as an extra param');
-  t.eq(def.dims.map((d) => [d.key, d.levels]), [['targets', [4, 5, 6, 7, 8]], ['band', [1, 0.5, 0.25]]], 'dims: targets 4–8 × band 1 / 0.5 / 0.25 % (15 cells)');
-  t.eq([L.DOTS, L.N, L.BANDS, L.TRAP], [7, 13, [0.01, 0.005, 0.0025], 1], 'a 7 × 7 dot board, 13 × 13 answers, the bands as shares, trap 1 dot');
+  t.eq(def.dims.map((d) => [d.key, d.levels]), [['targets', [4, 5, 6, 7, 8]], ['band', [1, 0.5, 0.25]], ['weights', ['each target once', 'two targets twice', 'one target twice and one three times']]],
+    'dims: targets 4–8 × band 1 / 0.5 / 0.25 % × counting (each once; two twice; one twice and one three times): 45 cells');
+  t.eq([L.DOTS, L.N, L.BANDS, L.TRAP, L.GAP, L.WEXTRA], [7, 13, [0.01, 0.005, 0.0025], 1, 1, [null, [2, 2], [2, 3]]], 'a 7 × 7 dot board, 13 × 13 answers, the bands as shares, trap 1 dot, the numbers move the best spot at least 1 dot');
   let modelOk = true;
   for (const p of X.enumerate(def)) {
-    const want = 0.25 * p.targets + 0.6 * p.band + (p.variant === 'exact' ? -0.6 : 0);
+    const want = 0.25 * p.targets + 0.6 * p.band + 0.6 * p.weights + (p.variant === 'exact' ? -0.6 : 0);
     if (Math.abs(def.difficulty(p) - want) > 1e-12) modelOk = false;
   }
-  t.ok(modelOk, 'difficulty: 0 + 0.25 per extra target + 0.6 per band level, exact 0.6 easier (provisional, C1 §3.2)');
-  t.ok(Math.abs(X.minDifficulty(def) + 0.6) < 1e-12 && Math.abs(X.maxDifficulty(def) - 2.2) < 1e-12, `range −0.6 to 2.2 (${X.minDifficulty(def)} to ${X.maxDifficulty(def)}); 2.2 logits per form, short of 4 (logged as provisional)`);
-  t.ok([0, 1, 2].every((b) => def.chance({ band: b, targets: 0 }) === L.CHANCE[b]), 'chance by band: ' + L.CHANCE.map((c) => pct(c, 2) + ' %').join(', '));
+  t.ok(modelOk, 'difficulty: 0 + 0.25 per extra target + 0.6 per band level + 0.6 per counting level, exact 0.6 easier (provisional, C1 §3.2; the counting step as the band\'s)');
+  t.ok(Math.abs(X.minDifficulty(def) + 0.6) < 1e-12 && Math.abs(X.maxDifficulty(def) - 3.4) < 1e-12, `range −0.6 to 3.4 (${X.minDifficulty(def)} to ${X.maxDifficulty(def)}); 3.4 logits per form (version 1: 2.2), short of 4 (logged as provisional)`);
+  t.ok([0, 1, 2].every((w) => [0, 1, 2].every((b) => def.chance({ band: b, targets: 0, weights: w }) === L.CHANCE_W[w][b])) && L.CHANCE_W[0] === L.CHANCE,
+    'chance by counting level and band: ' + L.CHANCE_W.map((r) => r.map((c) => pct(c, 2)).join(' / ')).join(' · ') + ' %');
+  t.ok(X.validParams(def, { variant: 'quick', targets: 0, band: 0, weights: 2 }) === true && typeof X.validParams(def, { variant: 'quick', targets: 0, band: 0, weights: 3 }) === 'string', 'the counting level is a dim (0–2)');
+  { // version 2's level 0 is version 1: the digest of 1,360 items (the 15 cells × 2 forms × 40 seeds, the tutorial tasks
+    // × 2 forms × 20 seeds), recorded from version 1's gen.js (commit 9ffe7b6) before the weights were added
+    let h = 0, n = 0;
+    for (const variant of ['quick', 'exact']) for (let ti = 0; ti < 5; ti++) for (let b = 0; b < 3; b++) for (let s = 0; s < 40; s++) {
+      h = PX.rng.hash('cp-digest', h, JSON.stringify(def.generate(PX.rng(PX.rng.hash('centralpoint-v1', variant, ti, b, s)), { variant, targets: ti, band: b }))); n++;
+    }
+    for (const task of ['watch', 'kite', 'group', 'loose']) for (const variant of ['quick', 'exact']) for (let s = 0; s < 20; s++) {
+      h = PX.rng.hash('cp-digest', h, JSON.stringify(def.generate(PX.rng(PX.rng.hash('centralpoint-v1-task', task, variant, s)), { variant, task }))); n++;
+    }
+    t.eq([n, h], [1360, 1302822887], 'items without numbers are bit-identical to version 1\'s for the same seed and settings (digest of 1,360 items)');
+  }
   t.ok(X.enumerate(def).every((p) => Number.isFinite(def.estMs(p)) && def.estMs(p) >= 5000) && def.timeLimit({}) === null, 'estMs for every cell; no params-based time limit (the quick deadline is per player)');
-  t.eq(X.validParams(def, { variant: 'quick', targets: 0, band: 0, task: 'watch' }), true, 'a tutorial task is a valid extra param');
+  t.eq(X.validParams(def, { variant: 'quick', targets: 0, band: 0, weights: 0, task: 'watch' }), true, 'a tutorial task is a valid extra param');
 
   /* ---------------------------------------------------------------- rated items */
   const ITEMS = Number(process.env.PX_TEST_ITEMS) > 0 ? Number(process.env.PX_TEST_ITEMS) : 10000;
-  t.section(`centralpoint: ${ITEMS} items per rated cell (quick), ${Math.ceil(ITEMS / 10)} (exact)`);
+  t.section(`centralpoint: ${ITEMS} items per rated cell (quick), ${Math.ceil(ITEMS / 10)} (exact); with numbers ${Math.ceil(ITEMS / 2)} and ${Math.ceil(ITEMS / 20)}`);
   const rows = [], timing = [];
   let thrown = 0, invalid = 0, firstInvalid = null, keyWrong = 0, jsonBad = 0, detBad = 0, fallbacks = 0, scoreDisagree = 0, outsideRight = 0;
-  let v2Missing = 0, v2KeyOff = 0, creditBad = 0, firstPickHits = 0, pickDisagree = 0, wrongForm = 0;
-  for (const variant of ['quick', 'exact']) for (let b = 0; b < 3; b++) for (let ti = 0; ti < 5; ti++) {
-    const p = { variant, targets: ti, band: b }, n = variant === 'quick' ? ITEMS : Math.ceil(ITEMS / 10), band = L.BANDS[b], k = L.TARGETS[ti];
+  let v2Missing = 0, v2KeyOff = 0, creditBad = 0, firstPickHits = 0, pickDisagree = 0, wrongForm = 0, wShape = 0, wGapLow = 0, nWeighted = 0;
+  for (const variant of ['quick', 'exact']) for (let w = 0; w < 3; w++) for (let b = 0; b < 3; b++) for (let ti = 0; ti < 5; ti++) {
+    const p = { variant, targets: ti, band: b, weights: w }, band = L.BANDS[b], k = L.TARGETS[ti];
+    const n = Math.ceil((variant === 'quick' ? ITEMS : ITEMS / 10) / (w ? 2 : 1));
     const z = { chance: 0, bandPts: 0, keyFreq: new Float64Array(NP), nbAvg: 0, ring2: 0, parity: 0, betweenKeys: 0, dense15: 0, dense2: 0,
-      w1: 0, mid: 0, isq: 0, toward: [0, 0, 0, 0], away: [0, 0, 0, 0], obs03: 0, obs05: 0, obs07: 0, avgUser: 0, crKey: [], fam: {} };
+      w1: 0, mid: 0, isq: 0, toward: [0, 0, 0, 0], away: [0, 0, 0, 0], obs03: 0, obs05: 0, obs07: 0, avgUser: 0, crKey: [], fam: {},
+      nbPlain: 0, nbNoNum: 0, toHeavy: [0, 0, 0], ign03: 0, ignCredit: 0, half03: 0, gap: [] };
     const cpu = [];
-    const obsRng = PX.rng(PX.rng.hash('centralpoint-observers', variant, b, ti));
+    const obsRng = PX.rng(PX.rng.hash('centralpoint-observers', variant, b, ti, w));
     for (let s = 0; s < n; s++) {
-      const seed = PX.rng.hash('centralpoint-test', variant, ti, b, s);
+      const seed = w ? PX.rng.hash('centralpoint-test-w', variant, ti, b, w, s) : PX.rng.hash('centralpoint-test', variant, ti, b, s);
       let it;
       const c0 = process.cpuUsage();
       try { it = def.generate(PX.rng(seed), p); } catch (e) { thrown++; continue; }
@@ -132,7 +167,11 @@ export async function run(t) {
       if (it.fallback) fallbacks++;
       if (it.form !== variant) wrongForm++;
       const v = def.validate(it);
-      if (v !== true) { invalid++; if (!firstInvalid) firstInvalid = `${variant}/${k}/${band}/${s}: ${v}`; continue; }
+      if (v !== true) { invalid++; if (!firstInvalid) firstInvalid = `${variant}/${k}/${band}/w${w}/${s}: ${v}`; continue; }
+      // the numbers: none at level 0; at levels 1 and 2 exactly the level's, in the params too
+      const W = w ? it.w : null;
+      if (w ? !(Array.isArray(it.w) && it.w.filter((x) => x > 1).sort().join() === L.WEXTRA[w].slice().sort().join() && it.params.weights === w) : (it.w !== undefined || it.params.weights !== undefined)) wShape++;
+      if (w) nWeighted++;
       const sk = def.score(it, it.key);
       if (!sk.correct) keyWrong++;
       const j = JSON.parse(JSON.stringify(it));
@@ -155,13 +194,26 @@ export async function run(t) {
       // the correction ratio is logged on every rated item; near 1 at the key
       if (!Number.isFinite(sk.value2)) v2Missing++;
       else { z.crKey.push(sk.value2); if (sk.value2 < 0.3 || sk.value2 > 1.7) v2KeyOff++; }
-      // shortcut picks: the validator's (by name) must all miss; the generator's agree with them
-      const P = L.picks(it.targets), fast = L.picksFast(it.targets, L.mean(it.targets));
+      // shortcut picks: the validator's (by name) must all miss; the generator's agree with them. With numbers:
+      // the picks counting them, the same picks without them, the heaviest ring and the best spot without them
+      const T = it.targets, P = L.picks(T, W), fast = L.picksFast(T, L.mean(T, W), W);
       const all = new Set(Object.values(P).flat());
-      if ([...all].some(inB)) firstPickHits++;
       if (fast.some((q) => !all.has(q)) || [...all].some((q) => fast.indexOf(q) < 0)) pickDisagree++;
+      let gU = null;
+      if (W) {
+        const PU = L.picks(T), fastU = L.picksFast(T, L.mean(T), null), allU = new Set(Object.values(PU).flat());
+        if (fastU.some((q) => !allU.has(q)) || [...allU].some((q) => fastU.indexOf(q) < 0)) pickDisagree++;
+        gU = plainSpot(L, T);
+        const hv = Math.max(...W);
+        T.forEach((tt, j) => { if (W[j] === hv) all.add(tt[1] * N + tt[0]); });
+        allU.forEach((q) => all.add(q));
+        [Math.floor(gU[0] + 0.5 - 1e-9), Math.ceil(gU[0] - 0.5 + 1e-9)].forEach((x) => [Math.floor(gU[1] + 0.5 - 1e-9), Math.ceil(gU[1] - 0.5 + 1e-9)].forEach((y) => all.add(idxOf(clampN(x), clampN(y)))));
+        z.gap.push(hyp(gU, it.gm) / F);
+        if (hyp(gU, it.gm) / F < L.GAP - 1e-6) wGapLow++;
+      }
+      if ([...all].some(inB)) firstPickHits++;
       // second-order and partial-skill guesses
-      const T = it.targets, m = meanOf(T), mPick = snap1(m[0], m[1]);
+      const m = meanOf(T, W), mPick = snap1(m[0], m[1]);
       z.bandPts += sol.band.length; z.chance += sol.band.length / NP;
       for (const q of sol.band) z.keyFreq[q]++;
       const r1 = ring(mPick, 1), r2 = ring(mPick, 2);
@@ -171,15 +223,30 @@ export async function run(t) {
       z.parity += between / 120;
       const [kx, kz] = [it.key.x, it.key.y];
       if (kx % 2 || kz % 2) z.betweenKeys++;
-      const d15 = denseCentre(T, 3), d2 = denseCentre(T, 4);
+      const d15 = denseCentre(T, 3, W), d2 = denseCentre(T, 4, W);
       if (inB(snap1(d15[0], d15[1]))) z.dense15++;
       if (inB(snap1(d2[0], d2[1]))) z.dense2++;
-      const w1 = oneWeiszfeldStep(T);
+      const w1 = oneWeiszfeldStep(T, W);
       if (inB(snap1(w1[0], w1[1]))) z.w1++;
-      const mid = medoidAverageMid(T), isq = invSquareAverage(T);
+      const mid = medoidAverageMid(T, W), isq = invSquareAverage(T, W);
       if (inB(snap1(mid[0], mid[1]))) z.mid++;
       if (inB(snap1(isq[0], isq[1]))) z.isq++;
-      const dc = denseCentre(T, 2), far = farthestFromMean(T), dd = hyp(dc, m), fd = hyp(far, m);
+      if (W) {
+        // next to the plain average, next to the best spot without the numbers (bounded); that spot moved 1–3
+        // half-steps towards the heaviest ring, an observer who ignores the numbers and one who counts them as
+        // √w (reported)
+        const m0 = meanOf(T), pr = ring(snap1(m0[0], m0[1]), 1), ur = ring(snap1(gU[0], gU[1]), 1);
+        z.nbPlain += pr.filter(inB).length / pr.length;
+        z.nbNoNum += ur.filter(inB).length / ur.length;
+        const hv = W.indexOf(Math.max(...W)), dh = hyp(T[hv], gU) || 1, ux = (T[hv][0] - gU[0]) / dh, uz = (T[hv][1] - gU[1]) / dh;
+        for (let sh = 1; sh <= 3; sh++) if (inB(snap1(gU[0] + sh * ux, gU[1] + sh * uz))) z.toHeavy[sh - 1]++;
+        const qi = snap1(gU[0] + 0.3 * F * obsRng.normal(), gU[1] + 0.3 * F * obsRng.normal());
+        if (inB(qi)) z.ign03++;
+        z.ignCredit += L.credit(Math.max(0, E[qi]), band);
+        const hs = L.weiszfeld(T, 50000, 1e-13, W.map(Math.sqrt));
+        if (inB(snap1(hs[0] + 0.3 * F * obsRng.normal(), hs[1] + 0.3 * F * obsRng.normal()))) z.half03++;
+      }
+      const dc = denseCentre(T, 2, W), far = farthestFromMean(T, W), dd = hyp(dc, m), fd = hyp(far, m);
       for (let sh = 1; sh <= 4; sh++) {
         const tw = dd < 1e-9 ? mPick : snap1(m[0] + sh * (dc[0] - m[0]) / dd, m[1] + sh * (dc[1] - m[1]) / dd);
         const aw = fd < 1e-9 ? mPick : snap1(m[0] - sh * (far[0] - m[0]) / fd, m[1] - sh * (far[1] - m[1]) / fd);
@@ -197,13 +264,16 @@ export async function run(t) {
     }
     cpu.sort((a, c) => a - c);
     const p95 = cpu[Math.floor(cpu.length * 0.95)], mean = cpu.reduce((a, c) => a + c, 0) / cpu.length;
-    timing.push({ variant, k, band, p95, mean, max: cpu[cpu.length - 1] });
+    timing.push({ variant, k, band, w, p95, mean, max: cpu[cpu.length - 1] });
     const ch = z.chance / n;
+    z.gap.sort((a, c) => a - c);
     rows.push({
-      variant, k, band, n, chance: ch, bandPts: z.bandPts / n, fixed: Math.max(...z.keyFreq) / n, nbAvg: z.nbAvg / n, ring2: z.ring2 / n,
+      variant, k, band, w, n, chance: ch, bandPts: z.bandPts / n, fixed: Math.max(...z.keyFreq) / n, nbAvg: z.nbAvg / n, ring2: z.ring2 / n,
       parity: z.parity / n, between: z.betweenKeys / n, dense15: z.dense15 / n, dense2: z.dense2 / n, w1: z.w1 / n, mid: z.mid / n, isq: z.isq / n,
       toward: z.toward.map((c) => c / n), away: z.away.map((c) => c / n), obs03: z.obs03 / n, obs05: z.obs05 / n, obs07: z.obs07 / n, avgUser: z.avgUser / n,
       crKey: z.crKey.sort((a, c) => a - c)[Math.floor(z.crKey.length / 2)], fam: z.fam,
+      nbPlain: z.nbPlain / n, nbNoNum: z.nbNoNum / n, toHeavy: z.toHeavy.map((c) => c / n), ign03: z.ign03 / n, ignCredit: z.ignCredit / n, half03: z.half03 / n,
+      gapMed: z.gap.length ? z.gap[Math.floor(z.gap.length / 2)] : 0,
     });
   }
   t.eq(thrown, 0, 'generate never throws');
@@ -216,30 +286,39 @@ export async function run(t) {
   t.eq(scoreDisagree, 0, 'score() agrees with the band on every band point and three other points per item');
   t.eq(outsideRight, 0, 'the nearest point outside the band scores wrong');
   t.eq(creditBad, 0, 'detail.credit = 1 in the band, falling to 0 at four times the band');
-  t.eq(firstPickHits, 0, 'none of the eleven shortcut picks (ties and half steps counted both ways) lies in the band');
-  t.eq(pickDisagree, 0, "the generator's picks and the validator's (other algorithms) are the same points");
+  t.eq(firstPickHits, 0, 'none of the eleven shortcut picks (ties and half steps counted both ways) lies in the band; with numbers, nor the same picks without them, the heaviest ring or the best spot without them');
+  t.eq(pickDisagree, 0, "the generator's picks and the validator's (other algorithms) are the same points, with and without the numbers");
   t.eq(v2Missing, 0, 'the correction ratio (value2) is logged on every rated item');
   t.eq(v2KeyOff, 0, 'value2 at the key lies within 0.3–1.7 (the key sits within a dot of the best spot, the trap is at least a dot)');
+  t.ok(nWeighted > 0 && wShape === 0, `${nWeighted} items with numbers carry exactly their level's numbers (two 2s; a 2 and a 3) and none without (${wShape} off)`);
+  if (ITEMS >= 10000) t.ok(nWeighted >= 10000, `at least 10 000 items with numbers (${nWeighted})`);
+  t.eq(wGapLow, 0, 'with numbers, the best spot without them lies at least 1 dot away (the test\'s own solver)');
 
   t.section('centralpoint: chance and the shortcut table (hit rates in %; bounds asserted from 2 000 items per cell)');
-  console.log('    cell (form targets band) | n | band pts | chance | fixed | next to avg | ring 2 | between dots | dense 1.5 / 2 dots | 1 Weiszfeld step | central target↔avg mid | 1/d² avg | avg→group 1–4 half-steps | avg away from far 1–4 | observer 0.3 / 0.5 / 0.7 | avg user | value2 at key (median) | keys between dots');
+  console.log('    cell (form targets band counting) | n | band pts | chance | fixed | next to avg | ring 2 | between dots | dense 1.5 / 2 dots | 1 Weiszfeld step | central target↔avg mid | 1/d² avg | avg→group 1–4 half-steps | avg away from far 1–4 | observer 0.3 / 0.5 / 0.7 | avg user | value2 at key (median) | keys between dots');
+  console.log('      with numbers, also: next to the plain average | next to the spot without numbers | that spot 1–3 half-steps towards the heaviest ring | ignoring the numbers (0.3 dots): right, mean credit | counting them as √w (0.3 dots) | gap (median dots)');
   for (const r of rows) {
-    console.log(`    ${r.variant} ${r.k} ${r.band * 100}% | ${r.n} | ${r.bandPts.toFixed(2)} | ${pct(r.chance, 2)} | ${pct(r.fixed)} | ${pct(r.nbAvg)} | ${pct(r.ring2)} | ${pct(r.parity, 2)} | ${pct(r.dense15)} / ${pct(r.dense2)} | ${pct(r.w1)} | ${pct(r.mid)} | ${pct(r.isq)} | ${r.toward.map((x) => pct(x, 0)).join('/')} | ${r.away.map((x) => pct(x, 0)).join('/')} | ${pct(r.obs03, 0)} / ${pct(r.obs05, 0)} / ${pct(r.obs07, 0)} | ${pct(r.avgUser)} | ${r.crKey.toFixed(2)} | ${pct(r.between, 0)}`);
+    console.log(`    ${r.variant} ${r.k} ${r.band * 100}% w${r.w} | ${r.n} | ${r.bandPts.toFixed(2)} | ${pct(r.chance, 2)} | ${pct(r.fixed)} | ${pct(r.nbAvg)} | ${pct(r.ring2)} | ${pct(r.parity, 2)} | ${pct(r.dense15)} / ${pct(r.dense2)} | ${pct(r.w1)} | ${pct(r.mid)} | ${pct(r.isq)} | ${r.toward.map((x) => pct(x, 0)).join('/')} | ${r.away.map((x) => pct(x, 0)).join('/')} | ${pct(r.obs03, 0)} / ${pct(r.obs05, 0)} / ${pct(r.obs07, 0)} | ${pct(r.avgUser)} | ${r.crKey.toFixed(2)} | ${pct(r.between, 0)}` +
+      (r.w ? ` || ${pct(r.nbPlain)} | ${pct(r.nbNoNum)} | ${r.toHeavy.map((x) => pct(x, 0)).join('/')} | ${pct(r.ign03)}, ${r.ignCredit.toFixed(2)} | ${pct(r.half03)} | ${r.gapMed.toFixed(2)}` : ''));
   }
   for (const r of rows.filter((x) => x.variant === 'quick')) {
-    const lim = r.chance + 0.10, cell = `${r.k} targets, ${r.band * 100} %`;
-    if (r.n >= 2000) t.ok(Math.abs(r.chance - L.CHANCE[L.BANDS.indexOf(r.band)]) <= 0.003, `${cell}: chance ${pct(r.chance, 2)} % is within 0.3 points of the stored ${pct(L.CHANCE[L.BANDS.indexOf(r.band)], 2)} %`);
+    const lim = r.chance + 0.10, cell = `${r.k} targets, ${r.band * 100} %, counting ${r.w}`, stored = L.CHANCE_W[r.w][L.BANDS.indexOf(r.band)];
+    if (r.n >= 2000) t.ok(Math.abs(r.chance - stored) <= 0.003, `${cell}: chance ${pct(r.chance, 2)} % is within 0.3 points of the stored ${pct(stored, 2)} %`);
     const bounded = { fixed: r.fixed, 'next to the average': r.nbAvg, 'ring 2 round the average': r.ring2, 'a point between dots': r.parity, 'dense group, 1.5 dots': r.dense15, 'dense group, 2 dots': r.dense2 };
+    if (r.w) { bounded['next to the plain average'] = r.nbPlain; bounded['next to the best spot without the numbers'] = r.nbNoNum; }
     const over = Object.entries(bounded).filter(([, v]) => v > lim);
     if (r.n >= 2000) t.ok(over.length === 0, `${cell}: second-order guesses within chance + 10 (${over.length ? over.map(([k2, v]) => k2 + ' ' + pct(v)).join(', ') : 'worst ' + pct(Math.max(...Object.values(bounded))) + ' %'})`);
+    // the numbers matter: an observer who ignores them (0.3 dots of scatter round the plain best spot) is right
+    // at most 5 % of the time and earns a mean credit under 0.15 (Quick's partial credit reads the weighted total)
+    if (r.w && r.n >= 2000) t.ok(r.ign03 <= 0.05 && r.ignCredit < 0.15, `${cell}: ignoring the numbers is right ${pct(r.ign03)} % of the time, mean credit ${r.ignCredit.toFixed(2)}`);
   }
   const fams = rows.filter((r) => r.variant === 'quick').map((r) => Object.keys(r.fam).length);
   t.ok(fams.every((c) => c === 3), 'every rated cell draws on all three layout families');
 
   t.section('centralpoint: generation time (CPU, ms per item)');
-  for (const r of timing.filter((x) => x.variant === 'quick')) console.log(`    ${r.k} targets, ${r.band * 100} %: mean ${r.mean.toFixed(2)}, p95 ${r.p95.toFixed(2)} (a phone at 4× slower: ${(4 * r.p95).toFixed(1)}), max ${r.max.toFixed(1)}`);
+  for (const r of timing.filter((x) => x.variant === 'quick')) console.log(`    ${r.k} targets, ${r.band * 100} %, counting ${r.w}: mean ${r.mean.toFixed(2)}, p95 ${r.p95.toFixed(2)} (a phone at 4× slower: ${(4 * r.p95).toFixed(1)}), max ${r.max.toFixed(1)}`);
   const worst = timing.filter((x) => x.variant === 'quick').reduce((a, c) => (c.p95 > a.p95 ? c : a));
-  t.ok(worst.p95 < 20, `p95 CPU time under 20 ms in every cell (slowest: ${worst.k} targets at ${worst.band * 100} %, ${worst.p95.toFixed(2)} ms; about ${(4 * worst.p95).toFixed(0)} ms on a phone 4× slower)`);
+  t.ok(worst.p95 < 20, `p95 CPU time under 20 ms in every cell (slowest: ${worst.k} targets at ${worst.band * 100} %, counting ${worst.w}, ${worst.p95.toFixed(2)} ms; about ${(4 * worst.p95).toFixed(0)} ms on a phone 4× slower)`);
 
   /* ---------------------------------------------------------------- tutorial items */
   t.section('centralpoint: tutorial tasks (2 % band, never rated)');
@@ -268,7 +347,9 @@ export async function run(t) {
   let fbBad = 0;
   for (const p of X.enumerate(def)) { const f = L.fallbackFor(p); if (f.fallback !== true || def.validate(f) !== true || !def.score(f, f.key).correct) fbBad++; }
   for (const task of ['watch', 'kite', 'group', 'loose']) { const f = L.fallbackFor({ task }); if (f.fallback !== true || def.validate(f) !== true) fbBad++; }
-  t.eq(fbBad, 0, 'a valid fallback item exists for every cell and task, marked fallback');
+  t.eq(fbBad, 0, 'a valid fallback item exists for every cell (' + X.enumerate(def).length + ', numbers included) and task, marked fallback');
+  t.ok(['watch', 'kite', 'group', 'loose'].every((task) => { const it = def.generate(PX.rng(9), { variant: 'quick', task, weights: 2 }); return it.w === undefined && it.params.weights === undefined && def.validate(it) === true; }),
+    'tutorial items never carry numbers, whatever the counting level asked');
 
   /* ---------------------------------------------------------------- the validator catches broken items */
   t.section('centralpoint: validator');
@@ -295,6 +376,36 @@ export async function run(t) {
   const flatTrap = { ...base, targets: [[2, 2], [10, 2], [2, 10], [10, 10], [4, 6], [8, 6]] };
   { const s2 = L.solve(flatTrap); flatTrap.key = { x: s2.key % N, y: Math.floor(s2.key / N) }; flatTrap.gm = L.weiszfeld(flatTrap.targets, 50000, 1e-13); }
   t.ok(/trap|band|shortcut/.test(String(def.validate(flatTrap))), 'validate rejects a symmetric layout (no trap; the grid centre and the average are the answer)');
+  // v1.3: the numbers
+  const wb = def.generate(PX.rng(77), { variant: 'quick', targets: 2, band: 0, weights: 2 });
+  t.ok(def.validate(wb) === true && Array.isArray(wb.w) && !wb.fallback, 'a weighted item validates');
+  const wmut = (fn) => { const c = JSON.parse(JSON.stringify(wb)); fn(c); return c; };
+  const wcases = {
+    'numbers on an item without them': mutate((c) => { c.w = c.targets.map(() => 1); }),
+    'an item without its numbers': wmut((c) => { delete c.w; }),
+    'the wrong numbers for the level': wmut((c) => { c.w = c.w.map((x) => (x === 3 ? 2 : x)); }),
+    'a number too few': wmut((c) => { c.w.pop(); }),
+    'numbers moved to other targets': wmut((c) => { c.w = c.w.slice().reverse(); }),
+    'a counting level on a tutorial item': mutate((c) => { c.params = { ...c.params, task: 'loose', weights: 1 }; }),
+  };
+  for (const [name, c] of Object.entries(wcases)) t.ok(typeof def.validate(c) === 'string', `validate rejects ${name} (${String(def.validate(c)).slice(0, 60)})`);
+  { // the gap: the same layout with numbers placed where they barely move the best spot is rejected
+    let caught = 0, tried = 0;
+    for (let s = 0; s < 400 && tried < 40; s++) {
+      const it = def.generate(PX.rng(PX.rng.hash('cp-gap', s)), { variant: 'quick', targets: 3, band: 0, weights: 1 });
+      for (let i = 0; i < it.targets.length; i++) for (let j = i + 1; j < it.targets.length; j++) {
+        const W2 = it.targets.map((_, u) => (u === i || u === j ? 2 : 1));
+        if (W2.join() === it.w.join()) continue;
+        const g2 = L.weiszfeld(it.targets, 50000, 1e-14, W2), gu = plainSpot(L, it.targets);
+        if (hyp(g2, gu) / F >= 0.95) continue;
+        const c = JSON.parse(JSON.stringify(it)), s2 = L.solve({ ...c, w: W2 });
+        c.w = W2; c.key = { x: s2.key % N, y: Math.floor(s2.key / N) }; c.gm = [Math.round(g2[0] * 1e6) / 1e6, Math.round(g2[1] * 1e6) / 1e6];
+        tried++;
+        if (/numbers move the best spot only|trap|band|shortcut|target/.test(String(def.validate(c)))) caught++;
+      }
+    }
+    t.ok(tried >= 20 && caught === tried, `numbers that move the best spot less than a dot are rejected (${caught} of ${tried})`);
+  }
 
   /* ---------------------------------------------------------------- scorer */
   t.section('centralpoint: scorer');
@@ -320,6 +431,26 @@ export async function run(t) {
   }
   t.eq(pullOff, 0, 'at the best spot the equal pulls cancel (|sum| < 1e-5), each a unit vector');
   t.eq(contourOff, 0, 'contour points lie on their level line');
+  { // v1.3: with numbers the pulls are as strong as the numbers and cancel at the weighted best spot, the unweighted
+    // pulls do not; the totals, contours, the score's totals and the correction ratio count each ring that often
+    let wOff = 0, plainCancel = 0, wContour = 0, wScore = 0, wCorr = 0, n = 0;
+    for (let s = 0; s < 300; s++) {
+      const it = def.generate(PX.rng(PX.rng.hash('centralpoint-helpers-w', s)), { targets: s % 5, band: s % 3, weights: 1 + (s % 2) });
+      if (it.fallback) continue;
+      n++;
+      const W = L.weightsOf(it), pu = L.pulls(it.targets, it.gm[0], it.gm[1], W), pp = L.pulls(it.targets, it.gm[0], it.gm[1]);
+      if (Math.hypot(pu.sum[0], pu.sum[1]) > 1e-5) wOff++;
+      if (Math.hypot(pp.sum[0], pp.sum[1]) < 0.05) plainCancel++;
+      const sol = L.solve(it), lvl = sol.best * (1 + it.band);
+      for (const pt of L.contour(it.targets, it.gm, lvl, 24, W)) if (Math.abs(L.total(it.targets, pt[0], pt[1], W) - lvl) > 1e-6) wContour++;
+      const want = it.targets.reduce((a, t2, j) => a + W[j] * Math.hypot(it.key.x - t2[0], it.key.y - t2[1]), 0) / F;
+      if (Math.abs(def.score(it, it.key).detail.total - want) > 1e-9) wScore++;
+      const wm = L.mean(it.targets, W);
+      if (Math.abs(L.correction(it, wm[0], wm[1])) > 1e-9 || Math.abs(L.correction(it, it.gm[0], it.gm[1]) - 1) > 1e-9) wCorr++;
+    }
+    t.ok(n >= 290 && wOff === 0 && plainCancel === 0, `with numbers: the weighted pulls cancel at the best spot on all ${n} items; the plain pulls never do (${plainCancel})`);
+    t.eq([wContour, wScore, wCorr], [0, 0, 0], 'with numbers: contours lie on the weighted level line, the score\'s totals count each ring as often as its number, and value2 runs from the weighted average (0) to the best spot (1)');
+  }
   { // the four-target tip ("join each one to the target across from it; the best spot is where the two
     // lines cross") holds on every rated 4-target item: no target lies in the band, so the four are in
     // convex position, and there the best spot is where the lines joining opposite corners cross
@@ -402,6 +533,16 @@ function checkLearnCP(t, PX, def) {
     const varOk = !tr.variant || def.variants.indexOf(tr.variant) >= 0;
     t.ok(tip.id && tip.text && dimOk && varOk && (tr.dim || tr.variant), `tip ${tip.id} has a valid trigger`);
   }
+  // v1.3: the numbers are explained the first time a ring carries one (the player shows the first unshown tip
+  // that fits, so their tips come first), in How to play and on the strategy cards; the four-target tip names
+  // plain rings, since the crossing holds only without numbers
+  const tipIds = (L.tips || []).map((x) => x.id);
+  t.ok(tipIds[0] === 'weights' && tipIds[1] === 'weights3' && L.tips[0].when.dim === 'weights' && L.tips[0].when.levels.join() === '1,2' && L.tips[1].when.levels.join() === '2',
+    'the numbers\' tips come first: weights (levels 1–2), weights3 (level 2)');
+  t.ok(/plain rings/.test((L.tips.find((x) => x.id === 'kite') || {}).text || ''), 'the four-target tip says "plain rings" (the crossing holds only without numbers)');
+  t.ok((L.parts || []).some((x) => x.id === 'numbers' && /counts that many times/.test(x.text)), 'How to play has a part on the numbers');
+  t.ok(/marked 2/.test(L.strategies[0].steps.join(' ')) && /marked 2 counts as two/.test(L.strategies[1].steps.join(' ')), 'Balance the pulls and Count the sides say how a ring marked 2 counts');
+  t.ok(['targetAtW', 'lenW', 'whyCountW', 'whyPullsW', 'whyBackW'].every((k) => typeof (L.captions || {})[k] === 'string' && L.captions[k].length), 'the captions for numbered rings exist (screen-reader text, the ×2 length, Why?)');
   t.eq((L.strategies || []).map((s) => [s.id, s.title]), [['imagery', 'Balance the pulls'], ['analytic', 'Count the sides'], ['switch', 'First count, then balance']], 'strategy cards: Balance the pulls, Count the sides, and when to use which');
   t.ok((L.strategies || []).every((s) => s.title && s.text && Array.isArray(s.steps) && s.steps.length >= 2 && s.when), 'every card has a title, a text, steps and when to use it');
   t.ok(/average/i.test(L.strategies[0].text + L.strategies[0].steps.join(' ')), 'the imagery card says in words that the average is not the answer');

@@ -22,7 +22,8 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_centralpoint.py   (two brows
    line of pulls, its gap and the step to the answer point pictured; the average once), the strategy
    card, Try 1 with the diagonals, three Try items answered by taps with a round score in the verdict;
    a quick item in Free play whose deadline passes with the marker placed (a late time-out, a quarter round)
-Screenshots: tests/e2e/out/centralpoint/cp_<viewport>_<theme>[_reveal|_map|_exact|_why|_assist].png """
+7. v1.3 (version 2): rings that count more than once (run_weighted; alone: harness_centralpoint.py weights)
+Screenshots: tests/e2e/out/centralpoint/cp_<viewport>_<theme>[_reveal|_map|_exact|_why|_assist].png, cp_w_*.png """
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -397,6 +398,128 @@ def run_slow_why(b):
     ctx.close()
 
 
+WNUM = """() => {
+  const nums = Array.from(document.querySelectorAll('.ex-cp-targets .ex-cp-wnum')).map((t) => {
+    const fs = parseFloat(getComputedStyle(t).fontSize), m = t.getScreenCTM(), r = t.getBoundingClientRect();
+    return { s: t.textContent, px: m ? fs * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 0, w: r.width, h: r.height };
+  });
+  const rings = Array.from(document.querySelectorAll('.ex-cp-targets .ex-cp-ring')).map((c) => +c.getAttribute('r'));
+  const ringPx = Array.from(document.querySelectorAll('.ex-cp-targets .ex-cp-ring.is-num')).map((c) => c.getBoundingClientRect().width);
+  return { nums, rings, ringPx, w: __harness.item.w || null, sr: (document.querySelector('.ex-cp .px-sr:not([aria-live])') || {}).textContent || '',
+    lens: Array.from(document.querySelectorAll('.ex-cp-labels .ex-cp-len')).map((t) => t.textContent) };
+}"""
+WSTEPS = """async (resp) => {
+    const v = PX.ex.view('centralpoint'), out = [];
+    const where = () => { const m = document.querySelector('.ex-cp-marker .ex-cp-mark'); if (!m) return null;
+      const t = /translate\\(([-\\d.e]+)[ ,]+([-\\d.e]+)\\)/.exec(m.getAttribute('transform') || ''); return t ? [+t[1], +t[2]] : null; };""" + PULLS + """
+    await v.showMe(__harness.item, resp, { play: (steps) => { steps.forEach((s) => {
+      if (s.enter) s.enter(); if (s.update) s.update(1);
+      out.push({ cap: s.caption || '', at: where(), ...look(), n: pulls().length, closed: document.querySelectorAll('.ex-cp-over .ex-cp-closed').length,
+        leftover: document.querySelectorAll('.ex-cp-over .ex-cp-leftover').length, nums: document.querySelectorAll('.ex-cp-targets .ex-cp-wnum').length });
+      if (s.exit) s.exit(); }); return Promise.resolve(); } });
+    return out; }"""
+
+
+def run_weighted(b):
+    """v1.3 (version 2): rings that count more than once. At 360 x 640 and 390 x 844 (touch) and 1366 x 768 (dark): the
+    numbers sit in rings of the plain rings' size, at 13 px or more on the screen; the screen-reader text names them;
+    a tap at the key answers right; the reveal's lengths say "×2" / "×3"; Map draws its level lines; Why? draws as many
+    pull arrows as the numbers add up to, all one length, closes the line and ends on the key; the exact form plays by
+    keys. Screenshots cp_w_<size>[_reveal|_map|_exact|_why].png"""
+    for (name, vp, touch, theme) in [('360x640', {'width': 360, 'height': 640}, True, 'light'), ('390x844', {'width': 390, 'height': 844}, True, 'light'),
+                                     ('1366x768', {'width': 1366, 'height': 768}, False, 'dark')]:
+        ctx = b.new_context(viewport=vp, device_scale_factor=2 if touch else 1, has_touch=touch, is_mobile=touch)
+        page = ctx.new_page()
+        con = Console(page)
+        page.goto(file_url('tests/dev/harness.html', ex='centralpoint', seed=11, p='targets:2,band:0,weights:2', v='quick', fast=1, theme=theme))
+        page.wait_for_function(READY, timeout=20000)
+        tag = f'weights {name} {theme}'
+        layout_ok(page, tag, touch)
+        m = page.evaluate(WNUM)
+        big = sorted(str(x) for x in (m['w'] or []) if x > 1)
+        C.ok(m['w'] and sorted(n['s'] for n in m['nums']) == big == ['2', '3'], f"{tag}: the numbered rings show their numbers ({[n['s'] for n in m['nums']]}; item {m['w']})")
+        C.ok(len(set(m['rings'])) == 1, f"{tag}: every ring has one size, numbered or not (r {sorted(set(m['rings']))})")
+        C.ok(all(n['px'] >= 12.95 for n in m['nums']) and all(n['w'] < r for n, r in zip(m['nums'], m['ringPx'])), f"{tag}: the numbers read at 13 px or more and sit inside their rings ({[round(n['px'], 1) for n in m['nums']]} px; rings {[round(r, 1) for r in m['ringPx']]} px)")
+        C.ok('counted 2 times' in m['sr'] and 'counted 3 times' in m['sr'], f"{tag}: the screen-reader text names the numbers ({m['sr'][:120]!r})")
+        shot(page, f'cp_w_{name}.png')
+        key = page.evaluate('() => __harness.key')
+        tap(page, touch, key['x'], key['y'])
+        tap(page, touch, key['x'] + 0.4, key['y'] - 0.3)
+        page.wait_for_function(STATE, arg='reveal', timeout=10000)
+        C.ok(page.evaluate('() => __harness.last.result.correct') is True, f'{tag}: a tap at the key answers right')
+        reveal_ok(page, tag + ' reveal', 6)
+        lens = page.evaluate(WNUM)['lens']
+        C.ok(sum(1 for s in lens if s.endswith('×2')) == 1 and sum(1 for s in lens if s.endswith('×3')) == 1, f'{tag}: the numbered rings\' lengths say ×2 and ×3 ({lens})')
+        shot(page, f'cp_w_{name}_reveal.png')
+        page.locator('.ex-cp-mapbtn').click()
+        mp = page.evaluate("() => ({ n: document.querySelectorAll('.ex-cp-map path').length, band: document.querySelectorAll('.ex-cp-map path.is-band').length })")
+        C.ok(mp['n'] >= 3 and mp['band'] == 1, f'{tag}: Map draws the level lines of the weighted total ({mp})')
+        shot(page, f'cp_w_{name}_map.png')
+        page.locator('.ex-cp-mapbtn').click()
+        # Why? from a wrong spot (a recording runner): the fan has one arrow per count, all one length; the line
+        # closes; the end is on the key
+        fp = far_point(key)
+        st = page.evaluate(WSTEPS, fp)
+        T = page.evaluate('() => __harness.item.targets')
+        wsum = sum(w for t, w in zip(T, m['w']) if t != [fp['x'], fp['y']])
+        fan = next((x for x in st if 'as hard as its number' in x['cap']), None)
+        C.ok(fan is not None and fan['n'] == wsum and max(fan['lens']) - min(fan['lens']) < 1e-6, f"{tag}: Why?'s fan draws one arrow per count ({fan and fan['n']} of {wsum}), all one length")
+        C.ok(any(x['closed'] for x in st) and any(x['leftover'] for x in st), f'{tag}: Why? shows the leftover pull and then the closed line of weighted pulls')
+        C.ok(all(x['nums'] == 2 for x in st), f'{tag}: the numbers stay in their rings through Why? (the slide too)')
+        between = abs(page.evaluate('() => __harness.item.gm[0]') - key['x']) + abs(page.evaluate('() => __harness.item.gm[1]') - key['y']) > 0.08
+        C.ok(st[-1]['at'] == [key['x'], key['y']] if between else True, f"{tag}: Why? ends on the best answer point ({st[-1]['at']} vs {key})")
+        before = page.evaluate('() => __harness.played.finished')
+        page.evaluate('() => __harness.showMe()')
+        page.wait_for_function('(n) => __harness.played.finished > n', arg=before, timeout=20000)
+        after = page.evaluate("() => ({ over: document.querySelectorAll('.ex-cp-over > *').length, nums: document.querySelectorAll('.ex-cp-wnum').length })")
+        C.ok(after['over'] == 0 and after['nums'] == 2, f'{tag}: Why? runs to the end and leaves the board as it was ({after})')
+        # the exact form with two rings marked 2
+        page.evaluate("() => __harness.next({ variant: 'exact', targets: 0, band: 1, weights: 1 }, 23)")
+        page.wait_for_function(READY, timeout=20000)
+        layout_ok(page, tag + ' exact', touch)
+        k2 = page.evaluate('() => __harness.key')
+        C.ok(page.evaluate("() => Array.from(document.querySelectorAll('.ex-cp-wnum')).map((t) => t.textContent).join()") == '2,2', f'{tag} exact: two rings marked 2')
+        page.keyboard.press('ArrowLeft')
+        for _ in range(abs(k2['x'] - 6)):
+            page.keyboard.press('ArrowRight' if k2['x'] > 6 else 'ArrowLeft')
+        for _ in range(abs(k2['y'] - 6)):
+            page.keyboard.press('ArrowDown' if k2['y'] > 6 else 'ArrowUp')
+        shot(page, f'cp_w_{name}_exact.png')
+        page.keyboard.press('Enter')
+        page.wait_for_function(STATE, arg='reveal', timeout=10000)
+        C.ok(page.evaluate('() => __harness.last.result.correct') is True, f'{tag} exact: arrow keys and Enter answer right at the key')
+        errs = con.errors()
+        C.ok(not errs, f'{tag}: no console errors ({errs[:3]})')
+        ctx.close()
+    # Why? at normal speed on a phone with numbered rings: a picture mid-way
+    ctx = b.new_context(viewport={'width': 360, 'height': 640}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    con = Console(page)
+    page.goto(file_url('tests/dev/harness.html', ex='centralpoint', seed=5, p='targets:1,band:0,weights:2', v='quick', theme='light'))
+    page.wait_for_function(READY, timeout=20000)
+    k = page.evaluate('() => __harness.key')
+    tap(page, True, 0 if k['x'] > 6 else 12, k['y'])
+    page.locator('.ex-cp-confirm').tap()
+    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+    before = page.evaluate('() => __harness.played.finished')
+    page.evaluate('() => { __harness.showMe(); }')
+    took = 0
+    for i in range(90):
+        page.wait_for_timeout(200)
+        s = page.evaluate("() => ({ pull: document.querySelectorAll('.ex-cp-pull').length, leftover: document.querySelectorAll('.ex-cp-leftover').length, done: __harness.played.finished })")
+        if s['pull'] and not s['leftover'] and took == 0 and i > 3:
+            shot(page, 'cp_w_360x640_why_fan.png')
+            took = 1
+        if s['leftover'] and took == 1 and i > 10:
+            shot(page, 'cp_w_360x640_why.png')
+            took = 2
+        if s['done'] > before:
+            break
+    C.ok(took == 2, f'360x640 weights Why?: pictures of the fan and the line with its gap ({took})')
+    C.ok(not con.errors(), f'360x640 weights Why?: no console errors ({con.errors()[:3]})')
+    ctx.close()
+
+
 def card(page, box, value, timeout=20000):
     sel = f'[data-card-box="{box}"] [data-card="{value}"]'
     page.wait_for_selector(sel, state='visible', timeout=timeout)
@@ -512,7 +635,7 @@ def run_app_deadline(b):
     page.evaluate("""() => { const r = PX.core.store.state; r.tour = r.tour || { seen: {} }; r.tour.seen = r.tour.seen || {};
         PX.ex.list().forEach(d => { r.tour.seen[d.id] = true; }); r.ex = r.ex || {}; r.ex.centralpoint = r.ex.centralpoint || {};
         r.ex.centralpoint.pace = { ms: PX.ex.get('centralpoint').pace.minMs, n: 0 }; }""")
-    page.evaluate("""void PX.core.router.go('play', { mode: 'free', exId: 'centralpoint', run: '1', trials: 3, params: { variant: 'quick', targets: 1, band: 0 } }, { force: true })""")
+    page.evaluate("""void PX.core.router.go('play', { mode: 'free', exId: 'centralpoint', run: '1', trials: 3, params: { variant: 'quick', targets: 1, band: 0, weights: 0 } }, { force: true })""")
     for _ in range(200):
         if page.evaluate("() => window.__play && __play.state === 'respond'"):
             break
@@ -559,15 +682,19 @@ def run_srcdoc(b):
     page.close()
 
 
+ONLY = sys.argv[1:]  # e.g. weights, or deadline srcdoc: run those parts only
+
 with sync_playwright() as p:
     b = launch(p)
-    run_viewport(b, 'desktop', {'width': 1366, 'height': 768}, False, ['light', 'dark'])
-    run_viewport(b, '360x640', {'width': 360, 'height': 640}, True, ['light', 'dark'])
-    run_viewport(b, '412x880', {'width': 412, 'height': 880}, True, ['light'])
-    run_labels(b)
-    run_slow_why(b)
-    run_app_wtg(b)
-    run_app_deadline(b)
-    run_srcdoc(b)
+    PARTS = {
+        'weights': lambda: run_weighted(b),
+        'desktop': lambda: run_viewport(b, 'desktop', {'width': 1366, 'height': 768}, False, ['light', 'dark']),
+        '360': lambda: run_viewport(b, '360x640', {'width': 360, 'height': 640}, True, ['light', 'dark']),
+        '412': lambda: run_viewport(b, '412x880', {'width': 412, 'height': 880}, True, ['light']),
+        'labels': lambda: run_labels(b), 'why': lambda: run_slow_why(b), 'wtg': lambda: run_app_wtg(b),
+        'deadline': lambda: run_app_deadline(b), 'srcdoc': lambda: run_srcdoc(b),
+    }
+    for name in (ONLY or list(PARTS)):
+        PARTS[name]()
     b.close()
 sys.exit(C.summary())

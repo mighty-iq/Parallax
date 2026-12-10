@@ -87,6 +87,20 @@ export async function run(t) {
   }
   t.eq(found, 40, 'crossing: a four-target item that shows it, every time');
   t.eq(B.applySeed(rec, ID, 'crossing', { variant: 'quick', targets: 2, band: 0 }, 5), null, 'crossing does not apply to six targets');
+  // v1.3 (Central Point version 2): neither principle holds with numbered rings, so a weighted step takes no round
+  t.eq([1, 2].map((w) => [B.applySeed(rec, ID, 'equal-pulls', { variant: 'quick', targets: 2, band: 1, weights: w }, 777), B.applySeed(rec, ID, 'crossing', { variant: 'quick', targets: 0, band: 1, weights: w }, 5)]),
+    [[null, null], [null, null]], 'with numbered rings (counting 1–2) neither principle applies: no apply item');
+  {
+    let eq = 0, cr = 0, n = 0;
+    for (let s = 0; s < 200; s++) {
+      const it = def.generate(PX.rng(PX.rng.hash('cp-layers-w', s)), { variant: 'quick', targets: s % 2 ? 0 : 2, band: s % 3, weights: 1 + (s % 2) });
+      if (it.fallback) continue;
+      n++;
+      if (stmt('equal-pulls').test(it)) eq++;
+      if (stmt('crossing').test(it)) cr++;
+    }
+    t.ok(n >= 190 && eq === 0 && cr === 0, `the statements read weighted items as they are: equal pulls ${eq} and crossing ${cr} of ${n} (both false with numbers)`);
+  }
 
   t.section('centralpoint layers: the bridge set "Meeting point" (10,000 items, solver-checked)');
   const BR = C.bridge.sets['cp-meet'];

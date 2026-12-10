@@ -9,7 +9,11 @@
    with one far target (seed 15), Try 3 a rated-style item (seed 14) → Go. The Watch item stays the same for
    every player (C1 §5.4; three or five targets there: five, so that counting has something to count).
    Wording rules (CLAUDE.md): about the task, never the person; no IQ or "mastered"; no promised gains; the
-   average position is named in words only (the strategy cards), never drawn outside the Watch. */
+   average position is named in words only (the strategy cards), never drawn outside the Watch.
+   v1.3 (version 2): rings with a number (the weights dim) arrive above the old range, after the tutorial: the
+   tip 'weights' at the first one ('weights3' at the first ring marked 3), the part 'numbers' in How to play,
+   one step on each strategy card, and the reveal's "×2" beside a numbered ring's length. The tutorial itself
+   stays without numbers. */
 (function (PX) {
   'use strict';
 
@@ -32,21 +36,29 @@
       { id: 'marker', label: 'Marker', text: 'Your spot. A tap places it on the nearest answer point; the board shows faint answer points round it.' },
       { id: 'quick', label: 'Quick answer', text: 'Tap the marker again, or Confirm, or press Enter. The bar under the board shows the time left.', variant: 'quick' },
       { id: 'nudge', label: 'Nudge', text: 'Drag the marker, or use the four arrow buttons (or the arrow keys) to move it half a dot. Then Confirm (Enter).', variant: 'exact' },
-      { id: 'reveal', label: 'After you answer', text: 'Lines from your spot to every target, with their lengths in dots, the best spot, and how much farther your total was. Map shows lines of equal total.' },
+      { id: 'numbers', label: 'Numbers', text: 'Higher levels put a number in some rings: that target counts that many times. Its line counts that many times in your total, and it pulls that many times as hard.' },
+      { id: 'reveal', label: 'After you answer', text: 'Lines from your spot to every target, with their lengths in dots (×2 beside a ring that counts twice), the best spot, and how much farther your total was. Map shows lines of equal total.' },
     ],
     demo: [
-      { params: { variant: 'quick', targets: 1, band: 0, task: 'watch' }, seed: 261, kind: 'watch' },
-      { params: { variant: 'exact', targets: 1, band: 0, task: 'watch' }, seed: 261, kind: 'watch' },
+      { params: { variant: 'quick', targets: 1, band: 0, weights: 0, task: 'watch' }, seed: 261, kind: 'watch' },
+      { params: { variant: 'exact', targets: 1, band: 0, weights: 0, task: 'watch' }, seed: 261, kind: 'watch' },
     ],
     practice: [
-      { params: { variant: 'quick', targets: 0, band: 0, task: 'kite' }, seed: 2, assist: 'diagonals', tip: 'kite' },
-      { params: { variant: 'quick', targets: 1, band: 0, task: 'group' }, seed: 15, tip: 'farTarget' },
-      { params: { variant: 'quick', targets: 1, band: 0, task: 'loose' }, seed: 14, tip: 'quickTap' },
+      { params: { variant: 'quick', targets: 0, band: 0, weights: 0, task: 'kite' }, seed: 2, assist: 'diagonals', tip: 'kite' },
+      { params: { variant: 'quick', targets: 1, band: 0, weights: 0, task: 'group' }, seed: 15, tip: 'farTarget' },
+      { params: { variant: 'quick', targets: 1, band: 0, weights: 0, task: 'loose' }, seed: 14, tip: 'quickTap' },
     ],
     strategyFirst: 'switch',
+    // The numbers' tips come first: the player shows the first unshown tip that fits an item, and a ring with a
+    // number must be explained the first time one appears. The four-target tip ("where the two lines cross")
+    // holds only without numbers, so it asks for weights level 0.
     tips: [
-      { id: 'kite', when: { dim: 'targets', levels: [0] }, text: 'Four targets: join each one to the target across from it. The best spot is where the two lines cross.' },
-      { id: 'farTarget', when: { dim: 'targets', levels: [1] }, text: 'A far target pulls no harder than a near one. Do not let it drag your spot towards it.' },
+      { id: 'weights', when: { dim: 'weights', levels: [1, 2] }, text: 'A number in a ring: that target counts that many times. A ring marked 2 pulls twice as hard, as if two targets sat on its dot, so the best spot moves towards it.' },
+      { id: 'weights3', when: { dim: 'weights', levels: [2] }, text: 'A ring marked 3 counts three times: it pulls three times as hard as a ring without a number, and still no harder for being far away.' },
+      // "plain rings": the crossing holds only when no ring carries a number (a tip's trigger names one dim, so the
+      // words say it; a beginner reads it simply as four rings)
+      { id: 'kite', when: { dim: 'targets', levels: [0] }, text: 'Four plain rings: join each one to the ring across from it. The best spot is where the two lines cross.' },
+      { id: 'farTarget', when: { dim: 'targets', levels: [1] }, text: 'Being far does not make a target pull harder. Do not let a far target drag your spot towards it.' },
       { id: 'quickTap', when: { variant: 'quick' }, text: 'Against the clock: count for a first guess, place the marker a little the way the pulls lean, then tap it again. A near miss still scores; a quick answer scores more.' },
       { id: 'exactNudge', when: { variant: 'exact' }, text: 'Place the marker, then move it half a dot at a time with the arrows. Confirm once the pulls balance.' },
       { id: 'many', when: { dim: 'targets', levels: [3, 4] }, text: 'Many targets: count the sides first, then mind the targets close to your spot. Their pulls swing most as you move.' },
@@ -63,6 +75,7 @@
           'Picture an equal pull from your spot towards every target.',
           'Move the spot the way the pulls add up, until they cancel out.',
           'A far target pulls no harder than a near one. The average position leans towards far targets: it is not the answer.',
+          'A ring marked 2 hangs two weights on its string: it pulls twice as hard, near or far.',
         ],
         when: 'To finish a first guess, and to check any spot.',
       },
@@ -70,9 +83,9 @@
         id: 'analytic', title: 'Count the sides',
         text: 'Lay a line through your spot. If clearly more targets lie on one side of it, move that way. Turn the line and check again.',
         steps: [
-          'Count the targets from the left and stop half-way: that is the middle column. Do the same from the top for the middle row. Where they cross is a first guess.',
+          'Count the targets from the left and stop half-way: that is the middle column. Do the same from the top for the middle row. Where they cross is a first guess. A ring marked 2 counts as two targets.',
           'Turn the line round your spot: wherever one side holds clearly more targets, move a little that way.',
-          'Four targets: join each one to the target across from it. The best spot is where the two lines cross.',
+          'Four plain rings: join each one to the ring across from it. The best spot is where the two lines cross.',
         ],
         when: 'Fast, and steady with many targets.',
       },
@@ -92,6 +105,8 @@
       // the board and the controls
       describe: 'A board of 7 by 7 dots with {n} targets: {list}. Answers lie on the dots and half-way between them. Move the marker with the arrow keys (it starts in the middle) and press Enter to answer.',
       targetAt: 'column {x}, row {y}',
+      targetAtW: 'column {x}, row {y}, counted {w} times',
+      lenW: '{len} ×{w}',
       boardLabel: 'Board: tap to place the marker',
       markerAt: 'Marker at column {x}, row {y}',
       markerNone: 'No marker yet',
@@ -125,7 +140,9 @@
       contourNote: 'Lines of equal total: inside the bold line counts as right; the others are {levels} farther.',
       // Why? (show me, from the same model as the score)
       whyCount: 'Start from a first guess: half-way through the targets from the left, and from the top.',
+      whyCountW: 'Start from a first guess: half-way through the targets from the left, and from the top, counting a numbered ring that many times.',
       whyPulls: 'Every target pulls on the spot with the same strength, however far away it is.',
+      whyPullsW: 'Every target pulls on the spot as hard as its number, however far away it is: a ring marked 2 pulls twice.',
       whyChainMove: 'Line the pulls up end to end, each one starting where the last one stops.',
       whyChain: 'They do not come back to the spot. The gap is the leftover pull: it points the way to a smaller total.',
       whyMove: 'Follow the leftover pull: the gap closes as the spot moves.',
@@ -133,6 +150,7 @@
       whyClosed: 'End to end, the pulls come back to the spot: they cancel here. This is the balance point.',
       whySlide: 'Slide the farthest target along its line: its pull keeps the same strength and direction, so the balance point stays put.',
       whyBack: 'Distance changes the total, not the pull: only the directions to the targets decide the balance point.',
+      whyBackW: 'Distance changes the total, not the pull: only the directions to the targets and their numbers decide the balance point.',
       whySnap: 'Answers sit on dots and half-way points: the best one is right beside the balance point.',
       // the Watch (demo); the Watch alone shows the average once
       demoTargets: 'Five targets: four round an empty dot, one far away. Find the spot with the least total distance to all five.',

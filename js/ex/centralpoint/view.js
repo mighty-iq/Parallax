@@ -24,7 +24,13 @@
      the runner's keyframes. A tap on the board steps on when the player offers ctx.playCmd.
    - The Watch (demo): count the column and the row, balance the pulls, step to the answer point beside
      the balance point, and, once, the average position dragged towards the far target: the only place
-     the average is drawn (the WATCH-ONLY block). */
+     the average is drawn (the WATCH-ONLY block).
+   - v1.3 (version 2, weighted targets): a ring that counts more than once carries its number in place of
+     the centre dot, in bold, at the size of every ring (never a bigger ring: size pulls the eye's mean,
+     C1 §2.2; never colour alone); the screen-reader text says "counted 2 times"; after the answer its
+     line's length reads "3.1 ×2"; the totals and Map count it that often; Why? counts it in the first
+     guess and draws its pull as many arrows as its number (side by side in the fan, end to end in the
+     line), so the line still closes where the weighted pulls cancel. */
 (function (PX) {
   'use strict';
 
@@ -40,6 +46,10 @@
   var uid = 0;
 
   function lib() { var d = PX.ex.get('centralpoint'); return (d && d.lib) || {}; }
+  // The targets' numbers (v1.3): the item's list, or null when every target counts once.
+  function wts(item) { return item && Array.isArray(item.w) && lib().weightsOf ? lib().weightsOf(item) : null; }
+  function wAt(W, j) { return W ? W[j] : 1; }
+  function wSum(T, W) { var s = 0; for (var j = 0; j < T.length; j++) s += wAt(W, j); return s; }
   function cap(key, vars) {
     var L = PX.ex.learn('centralpoint') || {}, s = String((L.captions || {})[key] || '');
     for (var k in vars || {}) if (Object.prototype.hasOwnProperty.call(vars, k)) s = s.split('{' + k + '}').join(vars[k]);
@@ -118,13 +128,16 @@
   }
 
   /* ---------- drawing the item ---------- */
-  function drawTargets(T, slide) {
+  // W (v1.3): the targets' numbers, or null; a ring with a number > 1 shows it in place of its centre dot,
+  // as text that undoes the plate's scale (so its size is plain pixels, like every label).
+  function drawTargets(T, slide, W) {
     clear(st.L.targets);
     T.forEach(function (t, i) {
-      var p = slide && slide.i === i ? slide.p : t;
-      st.L.targets.appendChild(E('g', { class: 'ex-cp-target', transform: 'translate(' + p[0] + ' ' + p[1] + ')' }, [
-        E('circle', { r: R_TGT, class: 'ex-cp-ring' }), E('circle', { r: 0.1, class: 'ex-cp-pip' }),
-      ]));
+      var p = slide && slide.i === i ? slide.p : t, w = wAt(W, i);
+      var kids = [E('circle', { r: R_TGT, class: 'ex-cp-ring' + (w > 1 ? ' is-num' : '') })];
+      if (w > 1) kids.push(E('text', { x: 0, y: 0, transform: 'scale(' + (1 / U) + ')', class: 'ex-cp-wnum', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, String(w)));
+      else kids.push(E('circle', { r: 0.1, class: 'ex-cp-pip' }));
+      st.L.targets.appendChild(E('g', { class: 'ex-cp-target', 'data-w': String(w), transform: 'translate(' + p[0] + ' ' + p[1] + ')' }, kids));
     });
   }
   // plain: the disc alone, while equal pulls are drawn (fresh-player test: the cross-hair's arms made the
@@ -251,7 +264,11 @@
     ['map', 'assist', 'lines', 'band', 'halfs', 'best', 'marker', 'over', 'labels'].forEach(function (n) { clear(st.L[n]); });
   }
   function describe(item) {
-    var list = item.targets.map(function (t) { return cap('targetAt', { x: dotWord(t[0]), y: dotWord(t[1]) }); }).join('; ');
+    var W = wts(item);
+    var list = item.targets.map(function (t, j) {
+      var w = wAt(W, j);
+      return w > 1 ? cap('targetAtW', { x: dotWord(t[0]), y: dotWord(t[1]), w: w }) : cap('targetAt', { x: dotWord(t[0]), y: dotWord(t[1]) });
+    }).join('; ');
     st.sr.textContent = cap('describe', { n: item.targets.length, list: list });
   }
 
@@ -261,7 +278,7 @@
     st.late = false; st.revealed = false; st.playing = false;
     if (st.popKeys) { st.popKeys(); st.popKeys = null; }
     resetOverlays();
-    drawTargets(item.targets);
+    drawTargets(item.targets, null, wts(item));
     drawAssist(item, ctx && ctx.assist);
     var exact = item.form === 'exact';
     // a show-me closed by Next ends after this item is drawn: its classes must not outlive it
@@ -410,7 +427,7 @@
   // names go first, so they stay by their marks; when that leaves a length nowhere to go (a crowded
   // corner: it would cover a mark or a label), the lengths go first and the names stand a little off.
   function labelReveal(item, from, spot) {
-    var T = item.targets, P0 = placer(), k = item.key, own = [];
+    var T = item.targets, P0 = placer(), k = item.key, own = [], W = wts(item);
     T.forEach(function (t, j) { P0.point(t[0], t[1], R_TGT + 0.12); own[j] = P0.seg([from.x, from.y], t); });
     P0.point(k.x, k.y, R_BEST + 0.06);
     if (spot) P0.point(spot.x, spot.y, 0.64);
@@ -422,7 +439,9 @@
       var P = P0.copy(), out = [], marks = [];
       function lengths() {
         order.forEach(function (o) {
-          var ux = (o.t[0] - from.x) / o.d, uy = (o.t[1] - from.y) / o.d, txt = oneDec(o.d / F), c = [], off = P.clear(own[o.j], txt);
+          // v1.3: a numbered ring's length says how often it counts in the total ("3.1 ×2")
+          var ux = (o.t[0] - from.x) / o.d, uy = (o.t[1] - from.y) / o.d, w = wAt(W, o.j);
+          var txt = w > 1 ? cap('lenW', { len: oneDec(o.d / F), w: w }) : oneDec(o.d / F), c = [], off = P.clear(own[o.j], txt);
           [off, off + 0.7].forEach(function (q) { // beside the line; a step farther out where lines fan close
             [0.5, 0.38, 0.62, 0.28, 0.72].forEach(function (f) {
               if (o.d * f < 1.0 || o.d * (1 - f) < 0.75) return; // never on the marker or the ring
@@ -485,9 +504,9 @@
     clear(st.L.map);
     drawBand(item, s);
     var L = lib(), levels = [item.band].concat([0.02, 0.05, 0.10].filter(function (x) { return x > item.band + 1e-12; }));
-    var P = st.place ? st.place.copy() : placer(), names = [];
+    var P = st.place ? st.place.copy() : placer(), names = [], W = wts(item);
     for (var i = levels.length - 1; i >= 0; i--) {
-      var pts = L.contour(item.targets, item.gm, s.best * (1 + levels[i]), 72), isBand = i === 0;
+      var pts = L.contour(item.targets, item.gm, s.best * (1 + levels[i]), 72, W), isBand = i === 0;
       st.L.map.appendChild(E('path', { d: S2.pathData(pts, true), class: 'ex-cp-contour' + (isBand ? ' is-band' : '') }));
       var txt = isBand ? (cap('bandLine') || 'band') : '+' + Math.round(levels[i] * 100) + ' %', c = [];
       for (var j = 0; j < 24; j++) { // on the line, or just outside it (a label beside its line reads as its own)
@@ -512,12 +531,18 @@
   /* ---------- equal pulls (Why? and the Watch) ---------- */
   // Unit pulls from p to every target (null on a target), in order of direction, so that laid end to
   // end they make a convex chain that closes exactly where they cancel.
-  function sortedPulls(T, p) {
-    var pu = lib().pulls(T, p.x, p.y), out = [];
-    pu.u.forEach(function (u, i) { if (u) out.push({ i: i, u: u, a: Math.atan2(u[1], u[0]) }); });
+  // v1.3: with numbers W, a ring marked w pulls w times: `list` keeps one entry per target (its number in w;
+  // the fan draws w arrows side by side), `chain` repeats it w times (the line lays w pulls end to end), and
+  // `sum` is the weighted sum, so the line closes exactly where the weighted pulls cancel.
+  function sortedPulls(T, p, W) {
+    var pu = lib().pulls(T, p.x, p.y, W), out = [], chain = [];
+    pu.u.forEach(function (u, i) { if (u) out.push({ i: i, u: u, a: Math.atan2(u[1], u[0]), w: wAt(W, i) }); });
     out.sort(function (a, b) { return a.a - b.a; });
-    return { list: out, sum: pu.sum };
+    out.forEach(function (o) { for (var c = 0; c < o.w; c++) chain.push({ i: o.i, u: o.u, a: o.a, w: o.w, c: c }); });
+    return { list: out, chain: chain, sum: pu.sum };
   }
+  // The side offsets (half-steps) of a ring's w arrows in the fan: one in the middle, two or three side by side.
+  function fanOffs(w) { return w === 2 ? [-0.15, 0.15] : w >= 3 ? [-0.28, 0, 0.28] : [0]; }
   function arrow(x1, y1, x2, y2, cls, scale) {
     var dx = x2 - x1, dy = y2 - y1, d = Math.sqrt(dx * dx + dy * dy);
     if (d < 1e-6) return null;
@@ -534,14 +559,14 @@
     T.forEach(function (t) { var d = Math.sqrt(Math.pow(t[0] - p.x, 2) + Math.pow(t[1] - p.y, 2)); if (d > 1e-9) m = Math.min(m, d); });
     return Math.max(0.55, Math.min(A, m - R0 - R_TGT - 0.1));
   }
-  function gapOf(T, p, A) { var s = lib().pulls(T, p.x, p.y).sum; return Math.sqrt(s[0] * s[0] + s[1] * s[1]) * A; }
+  function gapOf(T, p, A, W) { var s = lib().pulls(T, p.x, p.y, W).sum; return Math.sqrt(s[0] * s[0] + s[1] * s[1]) * A; }
   // The order in which the pulls are laid end to end: in turn round the compass (so the line bends one
   // way and never crosses itself), starting with the pull towards target `first`, turning clockwise
   // (dir 1) or anticlockwise (-1). Every start and turn lays the same pulls; chainPlan picks the one whose
   // line and gap keep clearest of the rings at every spot the step shows (fresh-player test: the line
   // covered a ring), and keeps it for the whole step, so the line never jumps.
   function ordered(sp, plan) {
-    var L = sp.list.slice();
+    var L = sp.chain.slice();
     if (!plan) return L;
     if (plan.dir < 0) L.reverse();
     for (var r = 0; r < L.length && L[0].i !== plan.first; r++) L.push(L.shift());
@@ -552,8 +577,8 @@
     t = Math.max(0, Math.min(1, t));
     return Math.sqrt(Math.pow(a[0] + t * dx - q[0], 2) + Math.pow(a[1] + t * dy - q[1], 2));
   }
-  function chainClear(T, p, A, plan) {
-    var sp = sortedPulls(T, p), L = ordered(sp, plan), x = p.x, y = p.y, segs = [], m = 9, i;
+  function chainClear(T, p, A, plan, W) {
+    var sp = sortedPulls(T, p, W), L = ordered(sp, plan), x = p.x, y = p.y, segs = [], m = 9, i;
     L.forEach(function (o) { var nx = x + o.u[0] * A, ny = y + o.u[1] * A; segs.push([[x, y], [nx, ny]]); x = nx; y = ny; });
     segs.push([[p.x, p.y], [x, y]]); // the gap
     segs.forEach(function (sg) { T.forEach(function (t) { if (Math.abs(t[0] - p.x) + Math.abs(t[1] - p.y) > 1e-9) m = Math.min(m, segGap(t, sg[0], sg[1]) - R_TGT); }); });
@@ -564,13 +589,13 @@
   }
   // ...and when no order keeps the line off every ring (many targets), a shorter line: the largest of
   // A, 0.8 A and 0.65 A that clears the rings by 0.06 half-steps, else the clearest of them.
-  function chainPlan(T, spots, A) {
-    var sp = sortedPulls(T, spots[0]), best = null, bs = -Infinity;
+  function chainPlan(T, spots, A, W) {
+    var sp = sortedPulls(T, spots[0], W), best = null, bs = -Infinity;
     [1, 0.8, 0.65].some(function (f) {
       [1, -1].forEach(function (dir) {
         sp.list.forEach(function (o) {
           var plan = { first: o.i, dir: dir, A: A * f }, v = Infinity;
-          spots.forEach(function (q) { v = Math.min(v, chainClear(T, q, plan.A, plan)); });
+          spots.forEach(function (q) { v = Math.min(v, chainClear(T, q, plan.A, plan, W)); });
           if (v > bs + 1e-6) { bs = v; best = plan; }
         });
       });
@@ -581,17 +606,20 @@
   // mode 'fan': arrows grow out from round p (k: 0 → 1); 'chain': they slide from the fan into a line
   // laid end to end from p in the plan's order (k: 0 → 1). gap: once the line is laid, the leftover pull
   // from p to the line's end (the gap), or a ring round p where the line closes.
-  function drawPulls(T, p, mode, k, A, gap, plan) {
+  function drawPulls(T, p, mode, k, A, gap, plan, W) {
     clear(st.L.over);
-    var sp = sortedPulls(T, p), cx = p.x, cy = p.y, af = fanLen(T, p, A);
+    var sp = sortedPulls(T, p, W), cx = p.x, cy = p.y, af = fanLen(T, p, A);
     if (plan && plan.A) A = plan.A; // the line's own length (the fan keeps the equal pulls' length)
-    (mode === 'chain' ? ordered(sp, plan) : sp.list).forEach(function (o) {
-      var fx = p.x + o.u[0] * R0, fy = p.y + o.u[1] * R0, sx = fx, sy = fy, len = af * k;
+    // one arrow per pull: in the fan a numbered ring's w pulls stand side by side, in the line end to end
+    function one(o, c) {
+      var off = fanOffs(o.w)[c] || 0, fx = p.x + o.u[0] * R0 - o.u[1] * off, fy = p.y + o.u[1] * R0 + o.u[0] * off, sx = fx, sy = fy, len = af * k;
       if (mode === 'chain') { sx = fx + (cx - fx) * k; sy = fy + (cy - fy) * k; len = af + (A - af) * k; }
       var a = arrow(sx, sy, sx + o.u[0] * len, sy + o.u[1] * len, 'ex-cp-pull');
       if (a) st.L.over.appendChild(a);
-      cx += o.u[0] * A; cy += o.u[1] * A;
-    });
+      if (mode === 'chain') { cx += o.u[0] * A; cy += o.u[1] * A; }
+    }
+    if (mode === 'chain') ordered(sp, plan).forEach(function (o) { one(o, o.c); });
+    else sp.list.forEach(function (o) { for (var c = 0; c < o.w; c++) one(o, c); });
     if (mode === 'chain' && gap && k >= 1) {
       if (Math.sqrt(sp.sum[0] * sp.sum[0] + sp.sum[1] * sp.sum[1]) * A > GAP_MIN) { var lo = arrow(p.x, p.y, p.x + sp.sum[0] * A, p.y + sp.sum[1] * A, 'ex-cp-leftover'); if (lo) st.L.over.appendChild(lo); }
       else st.L.over.appendChild(E('circle', { cx: p.x, cy: p.y, r: 0.5, class: 'ex-cp-closed' }));
@@ -601,7 +629,12 @@
   // from the top, the medians of their columns and rows. Always an answer point: a target's column or
   // row, or half-way between the two middle ones. The median is not the average.
   function median1(v) { var s = v.slice().sort(function (a, b) { return a - b; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
-  function firstGuess(T) { return { x: median1(T.map(function (t) { return t[0]; })), y: median1(T.map(function (t) { return t[1]; })) }; }
+  // v1.3: a ring marked w counts w times in the count (the card says so)
+  function firstGuess(T, W) {
+    var xs = [], ys = [];
+    T.forEach(function (t, j) { for (var c = 0; c < wAt(W, j); c++) { xs.push(t[0]); ys.push(t[1]); } });
+    return { x: median1(xs), y: median1(ys) };
+  }
   // The two count lines through c, grown to kc (the column) and kr (the row) of their length.
   function countLines(c, kc, kr) {
     clear(st.L.over);
@@ -623,12 +656,12 @@
     } };
   }
   // The way down: small steps along the leftover pull from p until near the best spot, then straight in.
-  function flowPath(T, p, g) {
+  function flowPath(T, p, g, W) {
     var pts = [[p.x, p.y]], x = p.x, y = p.y;
     for (var i = 0; i < 400; i++) {
       var dx = g[0] - x, dy = g[1] - y;
       if (dx * dx + dy * dy < 0.09) break;
-      var s = lib().pulls(T, x, y).sum, n = Math.sqrt(s[0] * s[0] + s[1] * s[1]);
+      var s = lib().pulls(T, x, y, W).sum, n = Math.sqrt(s[0] * s[0] + s[1] * s[1]);
       if (n < 1e-9) break;
       x += 0.1 * s[0] / n; y += 0.1 * s[1] / n;
       pts.push([x, y]);
@@ -682,34 +715,38 @@
   /* ---------- Why? (show me) ---------- */
   function showMe(item, response, ctx) {
     if (!st || st.item !== item) return Promise.resolve();
-    var T = item.targets, g = item.gm, A = Math.min(1.3, 7 / T.length);
+    // v1.3: with numbers W the pulls are as strong as the numbers (one unit arrow per count), so the unit
+    // shrinks with their sum and the line keeps its length on the plate
+    var T = item.targets, W = wts(item), g = item.gm, A = Math.min(1.3, 7 / wSum(T, W));
     // from the answer, or, with none (a time-out), from the counted first guess the tutorial teaches
-    var given = isLatticePt(response), start = given ? { x: response.x, y: response.y } : firstGuess(T);
-    var path = flowPath(T, start, g), plan = slidePlan(T, g), gp = { x: g[0], y: g[1] }, cp = chainPlan(T, spotsOf(path), A);
+    var given = isLatticePt(response), start = given ? { x: response.x, y: response.y } : firstGuess(T, W);
+    var path = flowPath(T, start, g, W), plan = slidePlan(T, g), gp = { x: g[0], y: g[1] }, cp = chainPlan(T, spotsOf(path), A, W);
     function mk(p) { drawMarker(p, null, undefined, true); } // the disc alone while pulls show
+    function tg(T2) { drawTargets(T2 || T, null, W); }
+    function pulls(T2, p, mode, k, gap, plan2) { drawPulls(T2, p, mode, k, A, gap, plan2, W); }
     st.root.classList.add('is-why');
     var steps = [];
-    if (!given) steps.push({ ms: 2600, caption: cap('whyCount'), enter: function () { drawTargets(T); drawMarker(null); }, update: function (k) {
+    if (!given) steps.push({ ms: 2600, caption: cap(W ? 'whyCountW' : 'whyCount'), enter: function () { tg(); drawMarker(null); }, update: function (k) {
       countLines(start, Math.min(1, k * 2), Math.max(0, k * 2 - 1));
       drawMarker(k >= 0.85 ? start : null);
     } });
     steps.push(
-      { ms: 2400, caption: cap('whyPulls'), enter: function () { drawTargets(T); mk(start); }, update: function (k) { drawPulls(T, start, 'fan', k, A); } },
-      { ms: 2400, caption: cap('whyChainMove'), enter: function () { drawTargets(T); mk(start); }, update: function (k) { drawPulls(T, start, 'chain', k, A, false, cp); } });
-    if (gapOf(T, start, cp.A) > GAP_MIN) steps.push(
-      { ms: 2400, caption: cap('whyChain'), enter: function () { drawTargets(T); mk(start); drawPulls(T, start, 'chain', 1, A, true, cp); } },
-      { ms: 3000, caption: cap('whyMove'), enter: function () { drawTargets(T); }, update: function (k) { var p = along(path, k); mk(p); drawPulls(T, p, 'chain', 1, A, true, cp); } },
-      { ms: 1800, caption: cap('whyBalanced'), enter: function () { drawTargets(T); mk(gp); drawPulls(T, gp, 'chain', 1, A, true, cp); } });
-    else steps.push({ ms: 2200, caption: cap('whyClosed'), enter: function () { drawTargets(T); mk(start); drawPulls(T, start, 'chain', 1, A, true, cp); } });
+      { ms: 2400, caption: cap(W ? 'whyPullsW' : 'whyPulls'), enter: function () { tg(); mk(start); }, update: function (k) { pulls(T, start, 'fan', k); } },
+      { ms: 2400, caption: cap('whyChainMove'), enter: function () { tg(); mk(start); }, update: function (k) { pulls(T, start, 'chain', k, false, cp); } });
+    if (gapOf(T, start, cp.A, W) > GAP_MIN) steps.push(
+      { ms: 2400, caption: cap('whyChain'), enter: function () { tg(); mk(start); pulls(T, start, 'chain', 1, true, cp); } },
+      { ms: 3000, caption: cap('whyMove'), enter: function () { tg(); }, update: function (k) { var p = along(path, k); mk(p); pulls(T, p, 'chain', 1, true, cp); } },
+      { ms: 1800, caption: cap('whyBalanced'), enter: function () { tg(); mk(gp); pulls(T, gp, 'chain', 1, true, cp); } });
+    else steps.push({ ms: 2200, caption: cap('whyClosed'), enter: function () { tg(); mk(start); pulls(T, start, 'chain', 1, true, cp); } });
     steps.push(
-      { ms: 2600, caption: cap('whySlide'), enter: function () { mk(gp); }, update: function (k) { var T2 = slidTargets(T, plan, k); drawTargets(T2); drawPulls(T2, gp, 'chain', 1, A, true, cp); } },
-      { ms: 1600, caption: cap('whyBack'), enter: function () { mk(gp); }, update: function (k) { var T2 = slidTargets(T, plan, 1 - k); drawTargets(T2); drawPulls(T2, gp, 'chain', 1, A, true, cp); } });
+      { ms: 2600, caption: cap('whySlide'), enter: function () { mk(gp); }, update: function (k) { var T2 = slidTargets(T, plan, k); tg(T2); pulls(T2, gp, 'chain', 1, true, cp); } },
+      { ms: 1600, caption: cap(W ? 'whyBackW' : 'whyBack'), enter: function () { mk(gp); }, update: function (k) { var T2 = slidTargets(T, plan, 1 - k); tg(T2); pulls(T2, gp, 'chain', 1, true, cp); } });
     if (between(item)) steps.push(snapStep(item, cap('whySnap'), 2200));
     return play(steps, ctx).then(function () {
       if (!st || st.item !== item) return;
       st.root.classList.remove('is-why');
       clear(st.L.over);
-      drawTargets(T);
+      tg();
       drawMarker(isLatticePt(response) ? response : null, null, false);
     });
   }

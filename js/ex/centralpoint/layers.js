@@ -219,13 +219,17 @@
     item: bridgeItem, validate: validateBridge, pickers: PICKERS, total: total,
   };
 
+  // v1.3 (Central Point version 2): both principles hold only when every target counts once, so a step with
+  // numbered rings (params.weights ≥ 1) takes no comparison round (applies), and the second item's settings
+  // (vary) never add numbers.
+  function plain(p) { return !p || !p.weights; }
   B.register('centralpoint', {
     compare: {
       principles: [
-        { id: 'equal-pulls', claim: 'equal-pulls', anyItem: true,
+        { id: 'equal-pulls', claim: 'equal-pulls', anyItem: true, applies: plain,
           text: 'At the best spot every target pulls equally hard, however far away it is, and the pulls cancel. A far target pulls no harder than a near one.',
           vary: function (p, r) { var q = { variant: p.variant, band: p.band, targets: r.int(0, 4) }; if (p.task !== undefined) q.task = p.task; return q; } },
-        { id: 'crossing', claim: 'crossing', applies: function (p) { return !p || p.targets === 0; },
+        { id: 'crossing', claim: 'crossing', applies: function (p) { return !p || (p.targets === 0 && plain(p)); },
           text: 'With four targets, join each target to the one across from it: the best spot is where the two lines cross.' },
       ],
       statements: STATEMENTS,

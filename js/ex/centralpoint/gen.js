@@ -68,9 +68,34 @@
    observers on small clusters in Morgan & Glennerster 1991, 0.7 about their median pooling noise at the
    largest (C1 §3.2, addendum A3–A4), so the guide's 90 % at θ = 0 cannot be set honestly.
 
-   Item (JSON): { ex: 'centralpoint', seed, params: { variant, targets, band, task? }, answer: 'point',
-     form, targets: [[x, y], …] (half-steps, even), band (share), trapMin (dots), key: { x, y },
-     gm: [x, y] (the continuous best spot, 6 decimals), fam, task?, deadlineMs?, fallback? } */
+   Weighted targets (version 2, v1.3 part 2; C1 §2.2, §3.1, §9 #8; the simulation in
+   docs/research/v1.3/spikes/cp-weights/, summarised in docs/dev/progress/P2-C.md). A third dim, `weights`
+   ("Counting"), adds levels above the old range: 1 = two targets count twice, 2 = one counts twice and one
+   three times (the rest once). A weight is shown as a numeral in its ring, never by the ring's size (a mark's
+   size pulls the perceived mean, Hong et al. 2021, C1 §2.2) and never by colour alone. The total is then
+   S_w(p) = Σ wᵢ |p − tᵢ|, the pulls are as strong as the numbers, and the rule becomes "a ring marked 2
+   pulls twice as hard". Rated weighted items keep the strict policy with the weights (the eleven picks
+   computed with them: the weighted average, column/row medians that count a ring marked 2 twice, the
+   weighted medoid and densest group, …) and add: the same eleven picks without the weights, the heaviest
+   ring(s), and the best spot without the weights ("ignore the numbers"), none of them inside the band; the
+   trap: the weighted average at least 1 dot from the best spot; the gap: the best spot without the weights
+   at least GAP (1 dot) from the best spot, so the numbers always matter. A layout tries up to PLACEMENTS
+   placements of the numbers, in a random order, and keeps the first that passes (no place is preferred).
+   In the simulation (spike, 500 items per cell) a player who ignores the numbers lands in the band 0–3 %
+   of the time and earns 0.00–0.07 of Quick's credit; one who under-weights them (weights √w) 3–23 %; the
+   ones simulated with them as with unweighted items (C1's 0.3-dot observer 32–60 %). Two single-ring
+   schemes were rejected there: one ring marked 2 or 3 makes "move the unweighted answer two or three
+   half-steps towards the heavy ring" win up to 79 % / 59 % (the gap fixes the shift's size and direction).
+   "The unweighted answer moved 1–3 half-steps towards the heaviest ring" (up to about 40 % at 1 %) and one
+   weighted Weiszfeld step from the weighted average (up to about 22 % at 4 targets, 1 %) are partial skill,
+   reported per cell by the node test, not bounded (the precedent of "nudge the average towards the group").
+   Level 0 items are bit-identical to version 1's for the same seed and params (the weighted code runs with
+   no weights exactly as before; the node test compares them).
+
+   Item (JSON): { ex: 'centralpoint', seed, params: { variant, targets, band, weights?, task? }, answer: 'point',
+     form, targets: [[x, y], …] (half-steps, even), w?: [weight per target] (weighted items only), band (share),
+     trapMin (dots), key: { x, y }, gm: [x, y] (the continuous best spot, 6 decimals), fam, task?, deadlineMs?,
+     fallback? } */
 (function (PX) {
   'use strict';
 
@@ -84,10 +109,20 @@
   var TARGETS = [4, 5, 6, 7, 8];
   var BANDS = [0.01, 0.005, 0.0025];                // right within this share of the best total
   var TRAP = 1;                                     // dots: the average lies at least this far from the best spot
-  var MODEL = { base: 0, target: 0.25, band: 0.6, exact: -0.6 };
+  // Weighted targets (version 2): per level, the numbers placed on targets (the rest count once).
+  var WEIGHTS = ['each target once', 'two targets twice', 'one target twice and one three times'];
+  var WEXTRA = [null, [2, 2], [2, 3]];
+  var GAP = 1;                                      // dots: the best spot without the numbers lies at least this far from the best spot
+  var PLACEMENTS = 8;                               // placements of the numbers tried per layout
+  // +0.6 logit per weights level, as per band level (hand-set, provisional: no human data; pooled exports refit
+  // it). The simulated observers who know the numbers do as on unweighted items, so the step is the work of
+  // counting the numbers in; a player who under-weights them (√w) is right 3–23 % of the time (spike).
+  var MODEL = { base: 0, target: 0.25, band: 0.6, exact: -0.6, weights: 0.6 };
   // chance(params): the mean share of answer points inside the band on generated items (the node test
   // re-measures it and checks these within 0.3 points); C1 §3.2 measured 1.3–1.8 / 0.9–1.2 / 0.7–0.9 %.
+  // Rows: weights levels 0, 1, 2; columns: the bands.
   var CHANCE = [0.0155, 0.0105, 0.0080];
+  var CHANCE_W = [CHANCE, [0.0140, 0.0092, 0.0074], [0.0160, 0.0099, 0.0078]];
   var MAX_TRIES = 4000;                             // candidates per item (acceptance 0.5–9 %)
   var MARGIN_GEN = 2e-9, MARGIN = 1e-9;             // band-edge margins: generator, validator
   var TIE = 1e-9;                                   // equal scores among the picks
@@ -114,26 +149,35 @@
   function clampInt(x, n) { x = isInt(x) ? x : 0; return x < 0 ? 0 : x >= n ? n - 1 : x; }
   function normParams(params) {
     var p = params || {};
-    var out = { variant: VARIANTS.indexOf(p.variant) >= 0 ? p.variant : VARIANTS[0], targets: clampInt(p.targets, TARGETS.length), band: clampInt(p.band, BANDS.length) };
-    if (TASK_NAMES.indexOf(p.task) >= 0) out.task = p.task;
+    var out = { variant: VARIANTS.indexOf(p.variant) >= 0 ? p.variant : VARIANTS[0], targets: clampInt(p.targets, TARGETS.length), band: clampInt(p.band, BANDS.length),
+      weights: clampInt(p.weights, WEIGHTS.length) };
+    if (TASK_NAMES.indexOf(p.task) >= 0) { out.task = p.task; out.weights = 0; } // tutorial items count every target once
     return out;
   }
   // The cell an item is built for: rated (dims) or a tutorial task.
   function cellOf(p) {
-    if (p.task) { var t = TASKS[p.task]; return { k: t.k, band: t.band, trap: t.trap, strict: t.strict, task: p.task, deadlineMs: t.deadlineMs }; }
-    return { k: TARGETS[p.targets], band: BANDS[p.band], trap: TRAP, strict: true, task: null, deadlineMs: null };
+    if (p.task) { var t = TASKS[p.task]; return { k: t.k, band: t.band, trap: t.trap, strict: t.strict, task: p.task, deadlineMs: t.deadlineMs, wx: null }; }
+    return { k: TARGETS[p.targets], band: BANDS[p.band], trap: TRAP, strict: true, task: null, deadlineMs: null, wx: WEXTRA[p.weights || 0] };
   }
   function difficulty(params) {
     var p = normParams(params);
-    return MODEL.base + MODEL.target * p.targets + MODEL.band * p.band + (p.variant === 'exact' ? MODEL.exact : 0);
+    return MODEL.base + MODEL.target * p.targets + MODEL.band * p.band + MODEL.weights * p.weights + (p.variant === 'exact' ? MODEL.exact : 0);
   }
-  function chance(params) { var p = normParams(params); return p.task ? 0.03 : CHANCE[p.band]; }
+  function chance(params) { var p = normParams(params); return p.task ? 0.03 : CHANCE_W[p.weights][p.band]; }
   // Expected time from the first paint to the answer (schedule.js): quick about a gut estimate's
-  // pace, exact longer (nudges and a check). Hand-set; trialTimes() adds the measured extra.
+  // pace, exact longer (nudges and a check); counting the numbers in takes a little longer. Hand-set;
+  // trialTimes() adds the measured extra.
   function estMs(params) {
     var p = normParams(params), k = TARGETS[p.targets];
-    return p.variant === 'exact' ? 12000 + 1500 * (k - 4) : 6000 + 750 * (k - 4);
+    return p.variant === 'exact' ? 12000 + 1500 * (k - 4) + 2500 * p.weights : 6000 + 750 * (k - 4) + 1500 * p.weights;
   }
+  // The weight of every target (all 1 without numbers): an item's own list or ones.
+  function weightsOf(item) {
+    var n = item && isArray(item.targets) ? item.targets.length : 0, out = [];
+    for (var j = 0; j < n; j++) out.push(item && isArray(item.w) && isInt(item.w[j]) && item.w[j] > 0 ? item.w[j] : 1);
+    return out;
+  }
+  function wOf(W, j) { return W ? W[j] : 1; }
 
   /* ------------------------------------------------------------ the generator's fast path */
   // Square roots of a² + b² for a, b in 0..12, so a lattice total is 169 × k look-ups. Math.sqrt is
@@ -142,16 +186,18 @@
   (function () { for (var a = 0; a < N; a++) for (var b = 0; b < N; b++) DT[a * N + b] = sqrt(a * a + b * b); })();
   var SB = new Float64Array(NP);
   function dtab(dx, dz) { return DT[(dx < 0 ? -dx : dx) * N + (dz < 0 ? -dz : dz)]; }
-  function totalsFast(T, S) {
+  // W: the targets' weights, or null (every target once). A weight of 1 multiplies exactly and a sum of ones
+  // is exact, so with W null or all ones every number below is the double version 1 computed.
+  function totalsFast(T, S, W) {
     var k = T.length, x, z, j, s;
     for (z = 0; z < N; z++) for (x = 0; x < N; x++) {
       s = 0;
-      for (j = 0; j < k; j++) s += dtab(x - T[j][0], z - T[j][1]);
+      for (j = 0; j < k; j++) s += wOf(W, j) * dtab(x - T[j][0], z - T[j][1]);
       S[z * N + x] = s;
     }
   }
-  function totalAt(T, x, z) { var s = 0; for (var j = 0; j < T.length; j++) { var dx = x - T[j][0], dz = z - T[j][1]; s += sqrt(dx * dx + dz * dz); } return s; }
-  function meanOf(T) { var x = 0, z = 0; for (var j = 0; j < T.length; j++) { x += T[j][0]; z += T[j][1]; } return [x / T.length, z / T.length]; }
+  function totalAt(T, x, z, W) { var s = 0; for (var j = 0; j < T.length; j++) { var dx = x - T[j][0], dz = z - T[j][1]; s += wOf(W, j) * sqrt(dx * dx + dz * dz); } return s; }
+  function meanOf(T, W) { var x = 0, z = 0, s = 0; for (var j = 0; j < T.length; j++) { var w = wOf(W, j); x += w * T[j][0]; z += w * T[j][1]; s += w; } return [x / s, z / s]; }
   function collinear(T) {
     for (var j = 2; j < T.length; j++) {
       if ((T[1][0] - T[0][0]) * (T[j][1] - T[0][1]) - (T[1][1] - T[0][1]) * (T[j][0] - T[0][0]) !== 0) return false;
@@ -169,14 +215,17 @@
     var xs = rounds(x), zs = rounds(z);
     for (var a = 0; a < xs.length; a++) for (var b = 0; b < zs.length; b++) out.push(zs[b] * N + xs[a]);
   }
-  // The eleven picks (C1 §4.1), as answer-point indices; ties and half steps give several.
-  function picksFast(T, mean) {
+  // The eleven picks (C1 §4.1), as answer-point indices; ties and half steps give several. With weights W
+  // (v1.3) each pick counts a target as often as its number: the weighted average (mean is the caller's), the
+  // column/row medians of the targets counted that often, the weighted medoid, the target nearest the weighted
+  // average, the densest group by weight and the weighted average without the farthest target.
+  function picksFast(T, mean, W) {
     var k = T.length, out = [], i, j, d, best, xs = [], zs = [];
     out.push(MID * N + MID);                                            // grid centre
     snapAll(mean[0], mean[1], out);                                     // average
     var x0 = 99, x1 = -1, z0 = 99, z1 = -1;
     for (j = 0; j < k; j++) {
-      xs.push(T[j][0]); zs.push(T[j][1]);
+      for (var c0 = 0; c0 < wOf(W, j); c0++) { xs.push(T[j][0]); zs.push(T[j][1]); } // a ring marked 2 counts twice
       if (T[j][0] < x0) x0 = T[j][0]; if (T[j][0] > x1) x1 = T[j][0];
       if (T[j][1] < z0) z0 = T[j][1]; if (T[j][1] > z1) z1 = T[j][1];
     }
@@ -185,7 +234,7 @@
     var c = circleBrute(T); snapAll(c[0], c[1], out);                   // smallest circle's centre
     var hc = hullCentroidChain(T); snapAll(hc[0], hc[1], out);          // hull centroid
     var tot = [];                                                       // medoid
-    for (i = 0; i < k; i++) { d = 0; for (j = 0; j < k; j++) d += dtab(T[i][0] - T[j][0], T[i][1] - T[j][1]); tot.push(d); }
+    for (i = 0; i < k; i++) { d = 0; for (j = 0; j < k; j++) d += wOf(W, j) * dtab(T[i][0] - T[j][0], T[i][1] - T[j][1]); tot.push(d); }
     pushArgmin(T, tot, out);
     var dc = [], dm = [];                                               // nearest the centre, nearest the average
     for (i = 0; i < k; i++) {
@@ -195,18 +244,27 @@
     }
     pushArgmin(T, dc, out);
     pushArgmin(T, dm, out);
-    denseFast(T, out);                                                  // densest group
+    denseFast(T, out, W);                                               // densest group
     if (k < 4) snapAll(mean[0], mean[1], out);                          // average without the farthest
     else {
       best = -1;
       for (i = 0; i < k; i++) if (dm[i] > best) best = dm[i];
       for (i = 0; i < k; i++) {
         if (dm[i] < best - TIE) continue;
-        var sx = 0, sz = 0;
-        for (j = 0; j < k; j++) if (j !== i) { sx += T[j][0]; sz += T[j][1]; }
-        snapAll(sx / (k - 1), sz / (k - 1), out);
+        var sx = 0, sz = 0, sw = 0;
+        for (j = 0; j < k; j++) if (j !== i) { sx += wOf(W, j) * T[j][0]; sz += wOf(W, j) * T[j][1]; sw += wOf(W, j); }
+        snapAll(sx / sw, sz / sw, out);
       }
     }
+    return out;
+  }
+  // A weighted item's further picks (v1.3): the heaviest ring(s), and the best spot without the numbers
+  // ("ignore the numbers"), rounded both ways at a half step.
+  function extraFast(T, W, gmU, out) {
+    var hi = 0, j;
+    for (j = 0; j < T.length; j++) if (W[j] > hi) hi = W[j];
+    for (j = 0; j < T.length; j++) if (W[j] === hi) out.push(T[j][1] * N + T[j][0]);
+    snapAll(gmU[0], gmU[1], out);
     return out;
   }
   function pushArgmin(T, v, out) {
@@ -218,18 +276,18 @@
     var s = a.slice().sort(function (p, q) { return p - q; }), n = s.length;
     return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
   }
-  function denseFast(T, out) {
+  function denseFast(T, out, W) {
     var k = T.length, cnt = [], sum = [], i, j, d, bc = -1, bs = Infinity;
     for (i = 0; i < k; i++) {
       var c = 0, s = 0;
-      for (j = 0; j < k; j++) { d = dtab(T[i][0] - T[j][0], T[i][1] - T[j][1]); if (d <= DENSE_R + 1e-9) { c++; s += d; } }
+      for (j = 0; j < k; j++) { d = dtab(T[i][0] - T[j][0], T[i][1] - T[j][1]); if (d <= DENSE_R + 1e-9) { c += wOf(W, j); s += wOf(W, j) * d; } }
       cnt.push(c); sum.push(s);
       if (c > bc) { bc = c; bs = s; } else if (c === bc && s < bs) bs = s;
     }
     for (i = 0; i < k; i++) {
       if (cnt[i] !== bc || sum[i] > bs + TIE) continue;
       var x = 0, z = 0, n = 0;
-      for (j = 0; j < k; j++) if (dtab(T[i][0] - T[j][0], T[i][1] - T[j][1]) <= DENSE_R + 1e-9) { x += T[j][0]; z += T[j][1]; n++; }
+      for (j = 0; j < k; j++) if (dtab(T[i][0] - T[j][0], T[i][1] - T[j][1]) <= DENSE_R + 1e-9) { x += wOf(W, j) * T[j][0]; z += wOf(W, j) * T[j][1]; n += wOf(W, j); }
       snapAll(x / n, z / n, out);
     }
   }
@@ -272,31 +330,31 @@
   }
   // The continuous best spot: Newton with backtracking from a nearby answer point (fast when the best
   // spot lies between targets, which the policy guarantees), else Weiszfeld (Vardi–Zhang).
-  function bestSpot(T, x0, z0) {
+  function bestSpot(T, x0, z0, W) {
     var x = x0, z = z0, k = T.length, it, j, ok = true;
     for (it = 0; it < 40; it++) {
       var gx = 0, gz = 0, hxx = 0, hxz = 0, hzz = 0, s0 = 0;
       for (j = 0; j < k; j++) {
         var dx = T[j][0] - x, dz = T[j][1] - z, d = sqrt(dx * dx + dz * dz);
         if (d < 1e-9) { ok = false; break; }
-        var ux = dx / d, uz = dz / d;
-        gx -= ux; gz -= uz; hxx += (1 - ux * ux) / d; hxz -= ux * uz / d; hzz += (1 - uz * uz) / d; s0 += d;
+        var ux = dx / d, uz = dz / d, w = wOf(W, j);
+        gx -= w * ux; gz -= w * uz; hxx += w * (1 - ux * ux) / d; hxz -= w * ux * uz / d; hzz += w * (1 - uz * uz) / d; s0 += w * d;
       }
       if (!ok) break;
       var det = hxx * hzz - hxz * hxz;
       if (!(det > 1e-18)) { ok = false; break; }
       var sx = -(hzz * gx - hxz * gz) / det, sz = -(hxx * gz - hxz * gx) / det, t = 1;
-      while (t > 1e-9 && totalAt(T, x + t * sx, z + t * sz) > s0) t /= 2;
+      while (t > 1e-9 && totalAt(T, x + t * sx, z + t * sz, W) > s0) t /= 2;
       if (t <= 1e-9) break;
       x += t * sx; z += t * sz;
       if (abs(t * sx) + abs(t * sz) < 1e-13) break;
     }
-    if (ok && resid(T, x, z) < 1e-8) return [x, z];
-    return weiszfeld(T, 20000, 1e-13);
+    if (ok && resid(T, x, z, W) < 1e-8) return [x, z];
+    return weiszfeld(T, 20000, 1e-13, W);
   }
-  function resid(T, x, z) {
+  function resid(T, x, z, W) {
     var rx = 0, rz = 0;
-    for (var j = 0; j < T.length; j++) { var dx = T[j][0] - x, dz = T[j][1] - z, d = sqrt(dx * dx + dz * dz); if (d < 1e-12) return Infinity; rx += dx / d; rz += dz / d; }
+    for (var j = 0; j < T.length; j++) { var dx = T[j][0] - x, dz = T[j][1] - z, d = sqrt(dx * dx + dz * dz); if (d < 1e-12) return Infinity; rx += wOf(W, j) * dx / d; rz += wOf(W, j) * dz / d; }
     return sqrt(rx * rx + rz * rz);
   }
 
@@ -366,22 +424,25 @@
   }
 
   /* ------------------------------------------------------------ acceptance (the generator's checks) */
-  var stats = { tried: 0, accepted: 0, fallbacks: 0, rescued: 0, fail: { collinear: 0, target: 0, trap: 0, pick: 0, margin: 0, far: 0, split: 0 } };
+  var stats = { tried: 0, accepted: 0, fallbacks: 0, rescued: 0, fail: { collinear: 0, target: 0, trap: 0, gap: 0, pick: 0, margin: 0, far: 0, split: 0 } };
   function bump(why) { stats.fail[why]++; return null; }
-  // The best spot sits on target j when the other targets' pulls on j sum to at most 1 (C1 §3.1);
-  // such a layout always has a target in the band, so it is dropped before any solving.
-  function vertexMedian(T) {
+  // The best spot sits on target j when the other targets' pulls on j sum to at most its own weight (1
+  // without numbers; C1 §3.1); such a layout always has a target in the band, so it is dropped before any
+  // solving.
+  function vertexMedian(T, W) { return vertexOf(T, W) >= 0; }
+  // The target the best spot sits on, or −1 (then it lies between targets).
+  function vertexOf(T, W) {
     var k = T.length, i, j;
     for (j = 0; j < k; j++) {
-      var rx = 0, rz = 0;
+      var rx = 0, rz = 0, wj = wOf(W, j);
       for (i = 0; i < k; i++) {
         if (i === j) continue;
         var dx = T[i][0] - T[j][0], dz = T[i][1] - T[j][1], d = dtab(dx, dz);
-        rx += dx / d; rz += dz / d;
+        rx += wOf(W, i) * dx / d; rz += wOf(W, i) * dz / d;
       }
-      if (rx * rx + rz * rz <= 1 + 1e-9) return true;
+      if (rx * rx + rz * rz <= wj * wj + 1e-9) return j;
     }
-    return false;
+    return -1;
   }
   // The band as one region of answer points (8-neighbours), holding the best point.
   function bandJoined(S, Sb, band, b) {
@@ -401,35 +462,34 @@
   }
   // Newton with backtracking from the average (one or two dots from the best spot on rated items);
   // null when it does not settle (a best spot hugging a target: that layout fails anyway).
-  function spotFromMean(T, mean) {
+  function spotFromMean(T, mean, W) {
     var x = mean[0], z = mean[1], k = T.length, it, j;
     for (it = 0; it < 60; it++) {
       var gx = 0, gz = 0, hxx = 0, hxz = 0, hzz = 0, s0 = 0;
       for (j = 0; j < k; j++) {
         var dx = T[j][0] - x, dz = T[j][1] - z, d = sqrt(dx * dx + dz * dz);
         if (d < 1e-9) return null;
-        var ux = dx / d, uz = dz / d;
-        gx -= ux; gz -= uz; hxx += (1 - ux * ux) / d; hxz -= ux * uz / d; hzz += (1 - uz * uz) / d; s0 += d;
+        var ux = dx / d, uz = dz / d, w = wOf(W, j);
+        gx -= w * ux; gz -= w * uz; hxx += w * (1 - ux * ux) / d; hxz -= w * ux * uz / d; hzz += w * (1 - uz * uz) / d; s0 += w * d;
       }
       var det = hxx * hzz - hxz * hxz;
       if (!(det > 1e-18)) return null;
       var sx = -(hzz * gx - hxz * gz) / det, sz = -(hxx * gz - hxz * gx) / det, t = 1;
-      while (t > 1e-9 && totalAt(T, x + t * sx, z + t * sz) > s0) t /= 2;
+      while (t > 1e-9 && totalAt(T, x + t * sx, z + t * sz, W) > s0) t /= 2;
       if (t <= 1e-9) break;
       x += t * sx; z += t * sz;
       if (abs(t * sx) + abs(t * sz) < 1e-13) break;
     }
-    return resid(T, x, z) < 1e-8 ? [x, z] : null;
+    return resid(T, x, z, W) < 1e-8 ? [x, z] : null;
   }
-  function accept(lay, cell, p) {
-    var D = lay.D, k = D.length, T = [], j, e, band = cell.band;
-    D.sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; }); // reading order: the order says nothing
-    for (j = 0; j < k; j++) T.push([D[j][0] * F, D[j][1] * F]);
+  // T: the targets (half-steps, reading order); W: their weights or null (every target once).
+  function accept(lay, cell, p, T, W) {
+    var k = T.length, j, e, band = cell.band;
     if (collinear(T)) return bump('collinear');
-    if (vertexMedian(T)) return bump('target');
-    var mean = meanOf(T), gm = spotFromMean(T, mean), b = -1, Sb = Infinity;
+    if (vertexMedian(T, W)) return bump('target');
+    var mean = meanOf(T, W), gm = spotFromMean(T, mean, W), b = -1, Sb = Infinity, gmU = null;
     function lattice() {
-      totalsFast(T, SB);
+      totalsFast(T, SB, W);
       b = 0; Sb = SB[0];
       for (var q = 1; q < NP; q++) if (SB[q] < Sb) { Sb = SB[q]; b = q; }
       for (var u = 0; u < k; u++) if (SB[T[u][1] * N + T[u][0]] / Sb - 1 <= band) return false;
@@ -440,13 +500,22 @@
       // lattice first, then the best spot from the best answer point (Weiszfeld if need be).
       stats.rescued++;
       if (!lattice()) return bump('target');
-      gm = bestSpot(T, b % N, (b - b % N) / N);
+      gm = bestSpot(T, b % N, (b - b % N) / N, W);
     }
     var tx = mean[0] - gm[0], tz = mean[1] - gm[1], trap = sqrt(tx * tx + tz * tz) / F;
     if (cell.trap > 0 && trap < cell.trap + TRAP_EPS) return bump('trap');
+    if (W) {
+      // the numbers must matter: the best spot without them lies at least GAP dots away (on a target, when
+      // the pulls test puts it there; else Newton from the average, Weiszfeld if need be)
+      var vu = vertexOf(T, null);
+      gmU = vu >= 0 ? T[vu].slice() : spotFromMean(T, meanOf(T, null), null) || weiszfeld(T, 20000, 1e-13, null);
+      var ux = gmU[0] - gm[0], uz = gmU[1] - gm[1];
+      if (sqrt(ux * ux + uz * uz) / F < GAP + TRAP_EPS) return bump('gap');
+    }
     if (b < 0 && !lattice()) return bump('target');
     if (cell.strict) {
-      var picks = picksFast(T, mean);
+      var picks = picksFast(T, mean, W);
+      if (W) { picksFast(T, meanOf(T, null), null).forEach(function (q) { picks.push(q); }); extraFast(T, W, gmU, picks); }
       for (j = 0; j < picks.length; j++) if (SB[picks[j]] / Sb - 1 <= band) return bump('pick');
     }
     for (j = 0; j < NP; j++) { e = SB[j] / Sb - 1; if (abs(e - band) < MARGIN_GEN) return bump('margin'); }
@@ -459,14 +528,37 @@
       targets: T, band: band, trapMin: cell.trap, key: { x: bx, y: bz },
       gm: [round(gm[0] * 1e6) / 1e6, round(gm[1] * 1e6) / 1e6], fam: lay.fam,
     };
+    if (W) item.w = W.slice();
     if (cell.task) { item.task = cell.task; if (cell.deadlineMs && p.variant === 'quick') item.deadlineMs = cell.deadlineMs; }
     return item;
   }
-  function copyParams(p) { var o = { variant: p.variant, targets: p.targets, band: p.band }; if (p.task) o.task = p.task; return o; }
+  function copyParams(p) { var o = { variant: p.variant, targets: p.targets, band: p.band }; if (p.weights) o.weights = p.weights; if (p.task) o.task = p.task; return o; }
+  // The placements of a level's numbers on k targets, in a random order, at most PLACEMENTS: two 2s go on
+  // any two targets, a 2 and a 3 on any ordered pair.
+  function placements(r, k, wx) {
+    var list = [], i, j;
+    for (i = 0; i < k; i++) for (j = 0; j < k; j++) {
+      if (i === j || (wx[0] === wx[1] && j < i)) continue;
+      var W = [];
+      for (var q = 0; q < k; q++) W.push(q === i ? wx[0] : q === j ? wx[1] : 1);
+      list.push(W);
+    }
+    return r.shuffle(list).slice(0, PLACEMENTS);
+  }
   function build(r, cell, p) {
-    stats.tried++;
     var lay = cell.task ? tutorialLayout(r, cell.task) : mixture(r, cell.k);
-    return lay ? accept(lay, cell, p) : null;
+    if (!lay) { stats.tried++; return null; }
+    var D = lay.D, T = [], j;
+    D.sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; }); // reading order: the order says nothing
+    for (j = 0; j < D.length; j++) T.push([D[j][0] * F, D[j][1] * F]);
+    if (!cell.wx) { stats.tried++; return accept(lay, cell, p, T, null); }
+    var list = placements(r, T.length, cell.wx);
+    for (j = 0; j < list.length; j++) {
+      stats.tried++;
+      var it = accept(lay, cell, p, T, list[j]);
+      if (it) return it;
+    }
+    return null;
   }
   function generate(rng, params) {
     var p = normParams(params), cell = cellOf(p), item = null;
@@ -492,13 +584,14 @@
   }
 
   /* ------------------------------------------------------------ the grading model (lib: score, view, tests) */
-  // Totals at every answer point (Math.sqrt, targets in their stored order: the generator's table gives
-  // the same doubles), the best total S*, the first best point and the band (indices z·13 + x).
+  // Totals at every answer point (Math.sqrt, targets in their stored order, each counted as often as its
+  // number: the generator's table gives the same doubles), the best total S*, the first best point and the
+  // band (indices z·13 + x).
   function solve(item) {
-    var T = item.targets, S = new Array(NP), best = Infinity, key = 0, p, x, z, j, s, dx, dz;
+    var T = item.targets, W = isArray(item.w) ? weightsOf(item) : null, S = new Array(NP), best = Infinity, key = 0, p, x, z, j, s, dx, dz;
     for (p = 0; p < NP; p++) {
       x = p % N; z = (p - x) / N; s = 0;
-      for (j = 0; j < T.length; j++) { dx = x - T[j][0]; dz = z - T[j][1]; s += sqrt(dx * dx + dz * dz); }
+      for (j = 0; j < T.length; j++) { dx = x - T[j][0]; dz = z - T[j][1]; s += wOf(W, j) * sqrt(dx * dx + dz * dz); }
       S[p] = s;
       if (s < best) { best = s; key = p; }
     }
@@ -508,14 +601,14 @@
   }
   // The continuous best spot from the average, Weiszfeld with the Vardi–Zhang step (converges from any
   // start, handles a best spot on a target): the model the view draws from (item.gm is its stored copy).
-  function weiszfeld(T, maxIter, tol) {
-    var m = meanOf(T), x = m[0], z = m[1], it, j;
+  function weiszfeld(T, maxIter, tol, W) {
+    var m = meanOf(T, W), x = m[0], z = m[1], it, j;
     for (it = 0; it < (maxIter || 20000); it++) {
       var nx = 0, nz = 0, den = 0, rx = 0, rz = 0, eta = 0;
       for (j = 0; j < T.length; j++) {
-        var dx = T[j][0] - x, dz = T[j][1] - z, d = sqrt(dx * dx + dz * dz);
-        if (d < 1e-12) { eta += 1; continue; }
-        nx += T[j][0] / d; nz += T[j][1] / d; den += 1 / d; rx += dx / d; rz += dz / d;
+        var dx = T[j][0] - x, dz = T[j][1] - z, d = sqrt(dx * dx + dz * dz), w = wOf(W, j);
+        if (d < 1e-12) { eta += w; continue; }
+        nx += w * T[j][0] / d; nz += w * T[j][1] / d; den += w / d; rx += w * dx / d; rz += w * dz / d;
       }
       var tx = nx / den, tz = nz / den;
       if (eta > 0) {
@@ -531,21 +624,23 @@
     return [x, z];
   }
   // Equal pulls: the unit vector from (x, z) to every target (null on a target) and their sum, whose
-  // direction is the way the total falls fastest (C1 §3.1); the sum is zero at the best spot.
-  function pulls(T, x, z) {
+  // direction is the way the total falls fastest (C1 §3.1); the sum is zero at the best spot. With weights W
+  // (v1.3) each pull is as strong as its target's number: u stays the unit direction, sum adds w × u.
+  function pulls(T, x, z, W) {
     var u = [], sx = 0, sz = 0;
     for (var j = 0; j < T.length; j++) {
       var dx = T[j][0] - x, dz = T[j][1] - z, d = sqrt(dx * dx + dz * dz);
       if (d < 1e-9) { u.push(null); continue; }
-      u.push([dx / d, dz / d]); sx += dx / d; sz += dz / d;
+      u.push([dx / d, dz / d]); sx += wOf(W, j) * dx / d; sz += wOf(W, j) * dz / d;
     }
     return { u: u, sum: [sx, sz] };
   }
   function credit(e, band) { return e <= band ? 1 : Math.max(0, 1 - (e - band) / (3 * band)); }
   // The share of the way from the average to the best spot that (x, z) covered (projection on that
-  // line); null when the two are closer than a quarter of a dot (no trap to correct: Watch, kites).
+  // line); null when the two are closer than a quarter of a dot (no trap to correct: Watch, kites). On a
+  // weighted item the average counts each target as often as its number (the trap the numbers set).
   function correction(item, x, z) {
-    var m = meanOf(item.targets), vx = item.gm[0] - m[0], vz = item.gm[1] - m[1], L2 = vx * vx + vz * vz;
+    var m = meanOf(item.targets, isArray(item.w) ? weightsOf(item) : null), vx = item.gm[0] - m[0], vz = item.gm[1] - m[1], L2 = vx * vx + vz * vz;
     if (L2 < 0.25) return null;
     return ((x - m[0]) * vx + (z - m[1]) * vz) / L2;
   }
@@ -566,13 +661,13 @@
   // A level line of the total, S = level, as a closed polygon round the best spot: S grows along every
   // ray from its minimum (convex), so each ray is cut by bisection. Points may lie off the board (the
   // view clips them).
-  function contour(T, gm, level, n) {
+  function contour(T, gm, level, n, W) {
     var out = [], i, k;
     n = n || 72;
     for (i = 0; i < n; i++) {
       var a = 2 * Math.PI * i / n, ux = Math.cos(a), uz = Math.sin(a), lo = 0, hi = 1;
-      while (totalAt(T, gm[0] + hi * ux, gm[1] + hi * uz) < level && hi < 64) hi *= 2;
-      for (k = 0; k < 40; k++) { var mid = (lo + hi) / 2; if (totalAt(T, gm[0] + mid * ux, gm[1] + mid * uz) < level) lo = mid; else hi = mid; }
+      while (totalAt(T, gm[0] + hi * ux, gm[1] + hi * uz, W) < level && hi < 64) hi *= 2;
+      for (k = 0; k < 40; k++) { var mid = (lo + hi) / 2; if (totalAt(T, gm[0] + mid * ux, gm[1] + mid * uz, W) < level) lo = mid; else hi = mid; }
       out.push([gm[0] + hi * ux, gm[1] + hi * uz]);
     }
     return out;
@@ -591,7 +686,9 @@
     if (!item || item.ex !== 'centralpoint') return 'not a centralpoint item';
     var p = item.params;
     if (!p || VARIANTS.indexOf(p.variant) < 0 || !isInt(p.targets) || p.targets < 0 || p.targets >= TARGETS.length || !isInt(p.band) || p.band < 0 || p.band >= BANDS.length) return 'bad params';
+    if (p.weights !== undefined && (!isInt(p.weights) || p.weights < 1 || p.weights >= WEIGHTS.length)) return 'bad weights level';
     if (p.task !== undefined && TASK_NAMES.indexOf(p.task) < 0) return 'unknown task';
+    if (p.task !== undefined && p.weights !== undefined) return 'a tutorial item has no numbers';
     var cell = cellOf(normParams(p));
     if (item.answer !== 'point' || item.form !== p.variant) return 'the answer type or form does not match';
     if (item.band !== cell.band || item.trapMin !== cell.trap) return 'the band or trap does not match the level';
@@ -605,6 +702,16 @@
       if (seen[t[0] + ',' + t[1]]) return 'two targets on one dot';
       seen[t[0] + ',' + t[1]] = 1;
     }
+    // the numbers: none at level 0; else exactly the level's (a 2 and a 2, or a 2 and a 3) and ones
+    var W = null, wx = WEXTRA[p.weights || 0];
+    if (!wx) { if (item.w !== undefined) return 'numbers on an item without them'; }
+    else {
+      if (!isArray(item.w) || item.w.length !== k || !item.w.every(function (w) { return isInt(w) && w >= 1 && w <= 3; })) return 'expected a number per target';
+      var big = item.w.filter(function (w) { return w > 1; }).sort(), want = wx.slice().sort();
+      if (big.length !== want.length || big.some(function (w, u) { return w !== want[u]; })) return 'the numbers do not match the level';
+      W = item.w.slice();
+    }
+    function vw(u) { return W ? W[u] : 1; }
     var flat = true;
     for (i = 0; i < k && flat; i++) for (j = i + 1; j < k && flat; j++) for (l = j + 1; l < k && flat; l++) {
       if ((T[j][0] - T[i][0]) * (T[l][1] - T[i][1]) - (T[j][1] - T[i][1]) * (T[l][0] - T[i][0]) !== 0) flat = false;
@@ -613,7 +720,7 @@
     var S = [], best = Infinity, x, z, s;
     for (z = 0; z < N; z++) for (x = 0; x < N; x++) {
       s = 0;
-      for (j = k - 1; j >= 0; j--) s += vDist([x, z], T[j]);
+      for (j = k - 1; j >= 0; j--) s += vw(j) * vDist([x, z], T[j]);
       S.push(s);
       if (s < best) best = s;
     }
@@ -639,33 +746,59 @@
     }
     if (got !== nb) return 'the band falls apart';
     // the continuous best spot (its own Weiszfeld from the key) and the cross-checks
-    var g = vWeiszfeld(T, [kq.x, kq.y]);
+    var g = vWeiszfeld(T, [kq.x, kq.y], W);
     if (!g) return 'Weiszfeld did not settle';
     var Sg = 0;
-    for (j = 0; j < k; j++) Sg += vDist(g, T[j]);
+    for (j = 0; j < k; j++) Sg += vw(j) * vDist(g, T[j]);
     if (Sg > best * (1 + 1e-9)) return 'the continuous best spot is worse than the best answer point';
     if (!isArray(item.gm) || !(abs(item.gm[0] - g[0]) <= 1e-5) || !(abs(item.gm[1] - g[1]) <= 1e-5)) return 'the stored best spot is off';
     if (vDist(g, [kq.x, kq.y]) > F) return 'the best answer point lies more than a dot from the best spot';
-    var m = [0, 0];
-    for (j = 0; j < k; j++) { m[0] += T[j][0] / k; m[1] += T[j][1] / k; }
+    var m = [0, 0], tw = 0;
+    for (j = 0; j < k; j++) tw += vw(j);
+    for (j = 0; j < k; j++) { m[0] += vw(j) * T[j][0] / tw; m[1] += vw(j) * T[j][1] / tw; }
     if (cell.trap > 0 && vDist(m, g) / F < cell.trap) return 'the trap is ' + (vDist(m, g) / F).toFixed(3) + ' dots, under ' + cell.trap;
+    var gU = null;
+    if (W) {
+      // the best spot without the numbers: on a target when the others' pulls on it sum to at most 1 (the
+      // subgradient test, its own loop), else Weiszfeld from the plain average
+      for (j = 0; j < k && !gU; j++) {
+        var px = 0, pz = 0;
+        for (i = 0; i < k; i++) if (i !== j) { var dd = vDist(T[i], T[j]); px += (T[i][0] - T[j][0]) / dd; pz += (T[i][1] - T[j][1]) / dd; }
+        if (Math.sqrt(px * px + pz * pz) <= 1 + 1e-9) gU = T[j].slice();
+      }
+      if (!gU) {
+        var m0 = [0, 0];
+        for (j = 0; j < k; j++) { m0[0] += T[j][0] / k; m0[1] += T[j][1] / k; }
+        gU = vWeiszfeld(T, m0, null);
+      }
+      if (!gU) return 'Weiszfeld (no numbers) did not settle';
+      if (vDist(gU, g) / F < GAP) return 'the numbers move the best spot only ' + (vDist(gU, g) / F).toFixed(3) + ' dots, under ' + GAP;
+    }
     if (cell.strict) {
-      var P = vPicks(T);
-      for (var name in P) for (q = 0; q < P[name].length; q++) if (ex(P[name][q]) <= band) return 'the shortcut "' + name + '" lands in the band';
+      var P = vPicks(T, W), name;
+      for (name in P) for (q = 0; q < P[name].length; q++) if (ex(P[name][q]) <= band) return 'the shortcut "' + name + '" lands in the band';
+      if (W) {
+        var PU = vPicks(T, null), hv = Math.max.apply(null, W);
+        PU.heaviest = [];
+        for (j = 0; j < k; j++) if (W[j] === hv) PU.heaviest.push(T[j][1] * N + T[j][0]);
+        PU.ignoreNumbers = vSnap(gU[0], gU[1]);
+        for (name in PU) for (q = 0; q < PU[name].length; q++) if (ex(PU[name][q]) <= band) return 'the shortcut "' + name + '" (without the numbers) lands in the band';
+      }
     }
     var wantDl = cell.deadlineMs && p.variant === 'quick' ? cell.deadlineMs : undefined;
     if (item.deadlineMs !== wantDl) return 'the deadline does not match';
     return true;
   }
-  // Vardi–Zhang Weiszfeld from a given start; null if it has not settled.
-  function vWeiszfeld(T, start) {
+  // Vardi–Zhang Weiszfeld from a given start, each target counted W[j] times (null: once); null if it has
+  // not settled.
+  function vWeiszfeld(T, start, W) {
     var x = start[0], z = start[1], k = T.length;
     for (var it = 0; it < 200000; it++) {
       var wx = 0, wz = 0, w = 0, rx = 0, rz = 0, at = 0;
       for (var j = 0; j < k; j++) {
-        var d = vDist([x, z], T[j]);
-        if (d < 1e-12) { at++; continue; }
-        wx += T[j][0] / d; wz += T[j][1] / d; w += 1 / d; rx += (T[j][0] - x) / d; rz += (T[j][1] - z) / d;
+        var d = vDist([x, z], T[j]), c = W ? W[j] : 1;
+        if (d < 1e-12) { at += c; continue; }
+        wx += c * T[j][0] / d; wz += c * T[j][1] / d; w += c / d; rx += c * (T[j][0] - x) / d; rz += c * (T[j][1] - z) / d;
       }
       var nx = wx / w, nz = wz / w;
       if (at) {
@@ -741,11 +874,13 @@
     }
     return [cx / A, cz / A];
   }
-  // The eleven picks by name, each a list of answer points (lib.picks for the tests and the reports).
-  function vPicks(T) {
-    var k = T.length, m = [0, 0], i, j, out = {};
-    for (j = 0; j < k; j++) { m[0] += T[j][0]; m[1] += T[j][1]; }
-    m = [m[0] / k, m[1] / k];
+  // The eleven picks by name, each a list of answer points (lib.picks for the tests and the reports). W: the
+  // targets' numbers (null or absent: each once); with them every pick counts a target as often as its number.
+  function vPicks(T, W) {
+    var k = T.length, m = [0, 0], i, j, out = {}, tw = 0;
+    function cw(u) { return W ? W[u] : 1; }
+    for (j = 0; j < k; j++) { m[0] += cw(j) * T[j][0]; m[1] += cw(j) * T[j][1]; tw += cw(j); }
+    m = [m[0] / tw, m[1] / tw];
     function nearest(score) { // every target within TIE of the least score
       var v = T.map(score), lo = Math.min.apply(null, v), res = [];
       v.forEach(function (s, u) { if (s <= lo + TIE) res.push(T[u][1] * N + T[u][0]); });
@@ -753,20 +888,21 @@
     }
     out.gridCentre = [MID * N + MID];
     out.average = vSnap(m[0], m[1]);
-    var xs = T.map(function (t) { return t[0]; }), zs = T.map(function (t) { return t[1]; });
+    var xs = T.map(function (t) { return t[0]; }), zs = T.map(function (t) { return t[1]; }), xw = [], zw = [];
+    T.forEach(function (t, u) { for (var c = 0; c < cw(u); c++) { xw.push(t[0]); zw.push(t[1]); } }); // a ring marked 2 counts twice
     out.box = vSnap((Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, (Math.min.apply(null, zs) + Math.max.apply(null, zs)) / 2);
-    out.colRowMedian = vSnap(vSelectMedian(xs), vSelectMedian(zs));
+    out.colRowMedian = vSnap(vSelectMedian(xw), vSelectMedian(zw));
     var c = vCircle(T);
     out.circle = vSnap(c[0], c[1]);
     var h = vHullCentroid(T);
     out.hull = vSnap(h[0], h[1]);
-    out.medoid = nearest(function (t) { var s = 0; T.forEach(function (o) { s += vDist(t, o); }); return s; });
+    out.medoid = nearest(function (t) { var s = 0; T.forEach(function (o, u) { s += cw(u) * vDist(t, o); }); return s; });
     out.nearCentre = nearest(function (t) { return vDist(t, [MID, MID]); });
     out.nearAverage = nearest(function (t) { return vDist(t, m); });
     var groups = T.map(function (t) {
-      var mem = T.filter(function (o) { return vDist(t, o) <= DENSE_R + 1e-9; }), s = 0;
-      mem.forEach(function (o) { s += vDist(t, o); });
-      return { n: mem.length, s: s, mem: mem };
+      var mem = [], n = 0, s = 0;
+      T.forEach(function (o, u) { if (vDist(t, o) <= DENSE_R + 1e-9) { mem.push(u); n += cw(u); s += cw(u) * vDist(t, o); } });
+      return { n: n, s: s, mem: mem };
     });
     var top = Math.max.apply(null, groups.map(function (g2) { return g2.n; }));
     var low = Math.min.apply(null, groups.filter(function (g2) { return g2.n === top; }).map(function (g2) { return g2.s; }));
@@ -774,7 +910,7 @@
     groups.forEach(function (g2) {
       if (g2.n !== top || g2.s > low + TIE) return;
       var gx = 0, gz = 0;
-      g2.mem.forEach(function (o) { gx += o[0]; gz += o[1]; });
+      g2.mem.forEach(function (u) { gx += cw(u) * T[u][0]; gz += cw(u) * T[u][1]; });
       out.dense = out.dense.concat(vSnap(gx / g2.n, gz / g2.n));
     });
     if (k < 4) out.trimmed = out.average.slice();
@@ -783,9 +919,9 @@
       out.trimmed = [];
       for (i = 0; i < k; i++) {
         if (far[i] < hi - TIE) continue;
-        var tx = 0, tz = 0;
-        for (j = 0; j < k; j++) if (j !== i) { tx += T[j][0]; tz += T[j][1]; }
-        out.trimmed = out.trimmed.concat(vSnap(tx / (k - 1), tz / (k - 1)));
+        var tx = 0, tz = 0, ts = 0;
+        for (j = 0; j < k; j++) if (j !== i) { tx += cw(j) * T[j][0]; tz += cw(j) * T[j][1]; ts += cw(j); }
+        out.trimmed = out.trimmed.concat(vSnap(tx / ts, tz / ts));
       }
     }
     return out;
@@ -813,7 +949,8 @@
 
   /* ------------------------------------------------------------ definition */
   PX.ex.define({
-    id: 'centralpoint', version: 1, code: 'EX-20', name: 'Central Point', short: 'Central Point',
+    // version 2 (v1.3 part 2): the weights dim above version 1's range (levels 0 are version 1's items)
+    id: 'centralpoint', version: 2, code: 'EX-20', name: 'Central Point', short: 'Central Point',
     // LE: judging distances by eye (the nearest CHC narrow ability), then Vz: weighing a layout's pulls.
     // Extrinsic-static: a place relative to several others, nothing moves.
     abilities: ['LE', 'Vz'], cell: 'extrinsic-static', role: 'train', answer: 'point',
@@ -827,16 +964,21 @@
       { key: 'targets', label: 'Targets', levels: TARGETS.slice(), step: MODEL.target },
       // +0.6 logit per level: the simulated observers lost 0.3–0.5 per level; heavier human tails assumed.
       { key: 'band', label: 'Precision', levels: [1, 0.5, 0.25], step: MODEL.band, unit: '%' },
+      // version 2: targets that count more than once, shown as a number in their ring (C1 §9 #8; the spike in
+      // docs/research/v1.3/spikes/cp-weights/); the label and values read as the Library's settings line
+      // ("counting two targets twice")
+      { key: 'weights', label: 'Counting', levels: WEIGHTS.slice(), step: MODEL.weights },
     ],
     base: MODEL.base, difficulty: difficulty, chance: chance, estMs: estMs,
     generate: generate, validate: validate, score: score,
     lib: {
       DOTS: DOTS, F: F, N: N, NP: NP, MID: MID, TARGETS: TARGETS, BANDS: BANDS, TRAP: TRAP, TASKS: TASKS, PACE: PACE, LATE: LATE,
-      MODEL: MODEL, CHANCE: CHANCE, MAX_TRIES: MAX_TRIES, DENSE_R: DENSE_R, VARIANTS: VARIANTS,
+      MODEL: MODEL, CHANCE: CHANCE, CHANCE_W: CHANCE_W, MAX_TRIES: MAX_TRIES, DENSE_R: DENSE_R, VARIANTS: VARIANTS,
+      WEIGHTS: WEIGHTS, WEXTRA: WEXTRA, GAP: GAP, PLACEMENTS: PLACEMENTS,
       normParams: normParams, cellOf: cellOf, solve: solve, weiszfeld: weiszfeld, pulls: pulls, total: totalAt,
-      mean: meanOf, credit: credit, correction: correction, roundScore: roundScore,
+      mean: meanOf, credit: credit, correction: correction, roundScore: roundScore, weightsOf: weightsOf,
       contour: contour,
-      picks: vPicks, picksFast: picksFast, bestSpot: bestSpot, fallbackFor: fallbackFor, stats: stats,
+      picks: vPicks, picksFast: picksFast, extraPicks: extraFast, bestSpot: bestSpot, fallbackFor: fallbackFor, stats: stats,
     },
   });
 })(window.PX);
