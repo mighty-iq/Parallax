@@ -15,6 +15,9 @@ gen/learn/view.js and their stylesheets (written to out/steer/).
 4. a pause while the flag shows (the player's pause()) voids the item
 5. fit: the view, the pad and Here inside 360 × 640, 390 × 844, 640 × 360 and 844 × 390 (no sideways scroll); Here ≥ 44 px
 6. a sandboxed srcdoc page plays by keyboard; no console errors
+7. fix round after fresh-player runs g7 and g8 (`python3 tests/e2e/harness_steer.py g8` runs only this): Try 1's
+   assist keeps the flag in view while you steer and says so; the line under Here shows until you have walked; the
+   Watch's captions sit over the sky; a 2 m flag's ring is drawn inside the view's bottom edge
 Screenshots: tests/e2e/out/steer/steer_<case>.png """
 import sys
 
@@ -92,6 +95,8 @@ def keys_play(b, cons):
         C.ok(flag and not st(page)['flag'] and page.locator('.ex-steer-pad').is_visible() and page.locator('.ex-reckon-here').is_disabled()
              and not page.locator('.ex-fp-turnrow').is_visible() and not page.locator('.ex-reckon-walk').is_visible(),
              f'{theme}: the flag shows, then goes; the pad takes the turn row\'s place and Here waits for a walk ({tg})')
+        note = page.locator('.ex-steer-herenote')
+        C.ok(note.is_visible() and 'Steer first' in note.inner_text(), f'{theme}: a line under Here says why it waits ({note.inner_text()!r})')
         ok, s = non_blank(page.locator('.ex-fp-stage').screenshot(), min_distinct=6, max_top=0.92)
         C.ok(ok, f'{theme}: the 3D view shows the plain and its dots ({s})')
         k = 'ArrowRight' if tg['b'] > 0 else 'ArrowLeft'
@@ -107,6 +112,7 @@ def keys_play(b, cons):
         s1 = st(page)['steer']
         C.ok(s1['walked'] > 0.5 * tg['d'] and abs(norm180(s1['h'] - h0)) > 0.3 * abs(tg['b']) and s1['v'] < 0.05,
              f'{theme}: ← → turn and ↑ walks under the lag, which slows you to a stop after the key ({s1})')
+        C.ok(not page.locator('.ex-steer-herenote').is_visible() and page.locator('.ex-reckon-here').is_enabled(), f'{theme}: after a walk Here is live and the line is gone')
         page.keyboard.press('Enter')
         page.wait_for_function(STATE, arg='reveal', timeout=10000)
         page.wait_for_timeout(800)
@@ -165,6 +171,10 @@ def demo_pause(b, cons):
     page.goto(url('demo', seed=47, p='ground:0,tolerance:0', fast=True))
     page.wait_for_function(READY, timeout=90000)
     page.evaluate(DEMO_STEPS, 'steer')
+    page.evaluate('''() => { const v = PX.ex.view('steer'), d = v.demo; window.__sky = [];
+        v.demo = function (item, ctx) { const pl = ctx.play; ctx.play = function (list) { list.forEach((x) => { const e = x.enter;
+            x.enter = function () { if (e) e.apply(this, arguments); window.__sky.push(document.querySelector('.ex-fp-stage').classList.contains('is-skycap')); }; });
+            return pl.apply(this, arguments); }; return d.apply(this, arguments); }; }''')
     before = page.evaluate('() => __harness.played.finished')
     page.evaluate('() => { __harness.demo(); }')
     page.wait_for_timeout(150)
@@ -173,13 +183,17 @@ def demo_pause(b, cons):
     page.wait_for_timeout(200)
     r = page.evaluate("() => ({ steps: window.__steps, during: window.__phaseDuring, after: document.querySelector('.ex-fp-phase').textContent })")
     short = [x for x in (r['steps'] or []) if x[1] and x[0] < 3000]
-    C.ok(r['steps'] and len(r['steps']) >= 7 and not short, f'the Watch: every caption step lasts at least 3 s ({len(r["steps"] or [])} steps; shorter: {short[:3]})')
+    C.ok(r['steps'] and len(r['steps']) >= 6 and not short, f'the Watch: every caption step lasts at least 3 s ({len(r["steps"] or [])} steps; shorter: {short[:3]})')
+    walk = [x[1] for x in (r['steps'] or []) if 'faster the faster you go' in (x[1] or '')]
+    sky = page.evaluate('() => window.__sky')
+    C.ok(len(walk) == 1 and '4.2 m' in walk[0] and sky and all(sky[:-1]) and not sky[-1],
+         f'the Watch walks in a step of its own that names the cue and the distance ({walk[:1]}); its captions sit over the sky in the 3D steps, at the bottom over the map ({sky})')
     C.ok(r['during'] and r['during'].startswith('Watch the demo') and r['after'].startswith('Steer to where the flag stood'),
          f'the phase line says the demo plays, then asks for the answer ({r["during"]!r} → {r["after"]!r})')
     d = page.evaluate("""() => { const s = PX.ex.view('steer').state(), it = __harness.item;
         return { flag: s.flag, map: s.map, steer: s.steer, h0: it.startHeading, here: document.querySelector('.ex-reckon-here').disabled, sub: document.querySelector('.ex-fp-sub').textContent,
           maps: document.querySelectorAll('svg.ex-steer-map').length }; }""")
-    C.ok(during['steer'] is not None and not d['flag'] and not d['map'] and d['steer'] and d['steer']['walked'] == 0 and d['steer']['x'] == 0 and d['steer']['y'] == 0
+    C.ok(not d['flag'] and not d['map'] and d['steer'] and d['steer']['walked'] == 0 and d['steer']['x'] == 0 and d['steer']['y'] == 0
          and abs(norm180(d['steer']['h'] - d['h0'])) < 1e-6 and d['here'] and d['sub'] == '' and d['maps'] == 0,
          f'the demo plays to the end and leaves the item at its start, ready to steer ({d})')
     page.keyboard.down('ArrowUp')
@@ -206,6 +220,47 @@ def demo_pause(b, cons):
     page.keyboard.press('Enter')
     page.wait_for_function(STATE, arg='reveal', timeout=10000)
     C.ok(v == 'paused' and page.evaluate('() => __harness.last.void') is True, f'a pause while the flag shows voids the item ({v})')
+    ctx.close()
+
+
+def g8(b, cons):
+    """Fresh-player runs g7 and g8: Try 1's assist, the line under Here, a near flag's ring."""
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, **PHONE)
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(url('assist', seed=7, p='ground:0,tolerance:0', fast=True, assist={'flag': True}))
+    page.wait_for_function(READY, timeout=90000)
+    s = st(page)
+    ph = page.locator('.ex-fp-phase').inner_text()
+    C.ok(s['flag'] and ph.startswith('Practice: the flag stays in view') and page.locator('.ex-steer-herenote').is_visible(),
+         f'Try 1 (assist flag): the flag stays in view while you steer, and the phase line says so ({ph!r})')
+    page.keyboard.down('ArrowUp')
+    page.wait_for_timeout(900)
+    page.keyboard.up('ArrowUp')
+    page.wait_for_timeout(1200)
+    C.ok(st(page)['flag'] and not page.locator('.ex-steer-herenote').is_visible(), 'the flag is still there after a walk; the line under Here is gone')
+    shot(page, 'g8_assist')
+    page.keyboard.press('Enter')
+    page.wait_for_function(STATE, arg='reveal', timeout=10000)
+    # the next item without the assist hides the flag again
+    page.evaluate("() => __harness.setAssist(null)")
+    page.evaluate("() => __harness.next({ ground: 0, tolerance: 0 }, 9)")
+    page.wait_for_function(READY, timeout=10000)
+    C.ok(not st(page)['flag'] and page.locator('.ex-fp-phase').inner_text().startswith('Steer to where'), 'without the assist the flag goes after its second')
+    # a near flag (about 2 m): its ring inside the bottom edge of the view
+    seed = page.evaluate("() => { const d = PX.ex.get('steer'); for (let s = 1; s < 4000; s++) { const it = d.generate(PX.rng(s), { ground: 0, tolerance: 0 }); if (it.target.d <= 2.05 && Math.abs(it.target.b) < 5) return s; } return null; }")
+    page.evaluate("() => { __harness.config.fast = false; PX.debug.fast(false); }")
+    page.evaluate("(s) => { __harness.next({ ground: 0, tolerance: 0 }, s); return 0; }", seed)
+    page.wait_for_function("(s) => __harness.item && __harness.item.seed === s && PX.ex.view('steer').state().flag", arg=seed, timeout=10000)
+    d = page.evaluate('() => __harness.item.target.d')
+    png = page.locator('.ex-fp-stage').screenshot(path=str(DIR / 'steer_g8_near_flag_stage.png'))
+    shot(page, 'g8_near_flag')
+    from io import BytesIO
+    from PIL import Image
+    im = Image.open(BytesIO(png)).convert('RGB')
+    w, h = im.size
+    rows = [y for y in range(int(h * 0.6), h - 3) if sum(1 for x in range(0, w, 2) if (lambda p: p[2] > p[0] + 50 and p[1] > p[0] + 30)(im.getpixel((x, y)))) >= 3]
+    C.ok(seed and rows and max(rows) < h - 3 and max(rows) > h * 0.8, f'a {d} m flag: its ring is drawn near the bottom of the view and inside it (lowest ring row {max(rows) if rows else None} of {h})')
     ctx.close()
 
 
@@ -264,7 +319,7 @@ def main():
     only = set(sys.argv[1:])
     with sync_playwright() as p:
         b = launch(p)
-        for name, fn in (('keys', keys_play), ('touch', touch_play), ('demo', demo_pause), ('fit', fit), ('srcdoc', srcdoc)):
+        for name, fn in (('keys', keys_play), ('touch', touch_play), ('demo', demo_pause), ('g8', g8), ('fit', fit), ('srcdoc', srcdoc)):
             if not only or name in only:
                 fn(b, cons)
         b.close()

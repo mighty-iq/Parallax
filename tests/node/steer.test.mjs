@@ -173,10 +173,14 @@ export async function run(t) {
       t.ok(Array.isArray(Ln.parts) && Ln.parts.length >= 2 && Ln.parts.every((p) => p.id && p.label && p.text) && Ln.parts.some((p) => p.id === 'comfort'), 'labelled parts, a comfort card among them');
       t.ok(typeof Ln.motionNotice === 'string' && /Gentle motion/.test(Ln.motionNotice), 'a motion notice that names Gentle motion');
       const valid = (p) => X.validParams(def, p) === true;
+      const paramsOf = (e) => (e && e.params ? e.params : e);
       t.ok(Array.isArray(Ln.demo) && Ln.demo.length === 1 && Ln.demo.every((d) => valid(d.params) && Number.isInteger(d.seed) && d.kind === 'right' && X.difficulty(def, d.params) === rg.min), 'one demo at the easiest cell');
       const di = def.generate(PX.rng(Ln.demo[0].seed), Ln.demo[0].params);
       t.ok(def.validate(di) === true && di.target.d === 4.18 && di.target.b === 20, `the demo's flag: ${di.target.d} m, ${di.target.b}° (the comment in learn.js says 4.18 m, 20° right)`);
-      t.ok(Array.isArray(Ln.practice) && Ln.practice.length >= 3 && Ln.practice.length <= 5 && Ln.practice.every(valid) && X.difficulty(def, Ln.practice[0]) === rg.min, '3–5 practice params, the first at the easiest');
+      t.ok(Array.isArray(Ln.practice) && Ln.practice.length >= 3 && Ln.practice.length <= 5 && Ln.practice.every((e) => valid(paramsOf(e))) && X.difficulty(def, paramsOf(Ln.practice[0])) === rg.min, '3–5 practice params, the first at the easiest');
+      const p0 = Ln.practice[0];
+      t.ok(p0.assist && p0.assist.flag === true && p0.tip === 'calibrate' && Ln.tips.some((x) => x.id === 'calibrate') && Ln.practice.slice(1).every((e) => !(e && e.assist)),
+        'Try 1 keeps the flag in view (assist { flag: true }, its own tip); the items after it hide the flag as scored items do (fresh-player run g8)');
       const tipOk = (tip) => tip.id && tip.text && tip.when && def.dims.some((d) => d.key === tip.when.dim && tip.when.levels.every((l) => l >= 0 && l < d.levels.length));
       t.ok(Array.isArray(Ln.tips) && Ln.tips.length >= 3 && Ln.tips.every(tipOk), 'tips with valid triggers');
       t.ok(/a fifth/.test(Ln.tips.find((x) => x.id === 'fifth').text) && TOL[1] === 0.2 && /15 %, then 10 %/.test(Ln.tips.find((x) => x.id === 'tight').text), 'the tips\' numbers are the code\'s');
@@ -189,11 +193,28 @@ export async function run(t) {
       const has = (k) => (Ln.captions && typeof Ln.captions[k] === 'string') || (Lr.captions && typeof Lr.captions[k] === 'string');
       const missing = keys.filter((k) => !has(k));
       t.ok(keys.length > 50 && missing.length === 0, `every caption key of the view and the kit resolves (${keys.length} keys${missing.length ? '; missing ' + missing.join(', ') : ''})`);
-      const steerKeys = ['describeSteer', 'phaseSteerLook', 'phaseSteer', 'phaseRevealSteer', 'padLabel', 'steerRight', 'steerWrong', 'steerWas', 'mapSteer', 'mapSteerMiss', 'demoSteerLook', 'demoSteerGone', 'demoSteerTurn', 'demoSteerWalk', 'demoSteerHere', 'demoSteerMap'];
+      const steerKeys = ['describeSteer', 'describeSteerAssist', 'phaseSteerLook', 'phaseSteer', 'phaseSteerAssist', 'phaseRevealSteer', 'padLabel', 'hereFirst', 'steerRight', 'steerWrong', 'steerWas', 'mapSteerAll', 'demoSteerLook', 'demoSteerGone', 'demoSteerTurn', 'demoSteerWalk', 'demoSteerHere', 'demoSteerMap'];
       t.ok(steerKeys.every((k) => Ln.captions && Ln.captions[k]) && steerKeys.every((k) => !(Lr.captions && k in Lr.captions)), 'the steering captions are Steer\'s alone (Reckon\'s learn.js has none)');
       const scapKeys = [...new Set([...vsrc.matchAll(/\bscap\((?:[^'()]*\? )?'(\w+)'/g), ...vsrc.matchAll(/\bscap\([^()]*: '(\w+)'/g)].map((m) => m[1]))];
       t.ok(scapKeys.length >= 20 && scapKeys.every((k) => Ln.captions && typeof Ln.captions[k] === 'string'), `the view's Steer-only captions (scap, ${scapKeys.length} keys) are all in Steer's learn.js`);
       t.ok(/function makeView\(ID\)/.test(vsrc) && /view\.make = makeView/.test(vsrc) && /ID === 'reckon' && !st\.voided[^\n]*remember\(/.test(vsrc), 'Reckon\'s view is a factory (make); a Steer answer never enters Reckon\'s own-error record');
+      // the Watch (fresh-player run g8): the turn waits for a tap, so the walk is a step of its own whose caption names
+      // the cue; the map after an answer is one step (one tap ends it)
+      const demo = vsrc.slice(vsrc.indexOf('function demoSteer('), vsrc.indexOf('/* ---------- v1.3: stops'));
+      const maps = vsrc.slice(vsrc.indexOf('function steerMapSteps('), vsrc.indexOf('function skyCaption('));
+      t.ok(/ms: turnMs, motion: false/.test(demo) && /scap\('demoSteerWalk', \{ d: /.test(demo) && /faster the faster you go/.test(Ln.captions.demoSteerWalk) && /skyCaption\(true\)/.test(demo),
+        'the Watch waits after the turn, walks in a step of its own naming the cue, and puts its captions over the sky');
+      t.ok((maps.match(/\bms: /g) || []).length === 1, 'show me is one step (one tap ends it after an answer)');
+      // a near flag's ring and a far flag's cloth both stay in view (fresh-player run g8: a 2.1 m flag's ring was cut)
+      const m = /var STEER_STAGE = \{ pitch: (-?[\d.]+), vfovMin: ([\d.]+), flag: \{ scale: ([\d.]+), foot: \[([\d.]+), ([\d.]+)\] \} \}/.exec(vsrc);
+      if (t.ok(!!m, 'the view names Steer\'s stage: pitch, vertical field, flag')) {
+        const [pitch, vf, k, , foot] = m.slice(1).map(Number), half = vf / 2, eye = 1.6, deg = (r) => r * 180 / Math.PI;
+        const nearRing = deg(Math.atan(eye / (2 - foot))), farCloth = deg(Math.atan(((2.9 + 0.475) * k - eye) / 8));
+        t.ok(nearRing <= -pitch + half && farCloth <= half + pitch && Math.abs(L.STEER.b) <= 35,
+          `a 2 m flag's ring ${nearRing.toFixed(1)}° below eye level, inside the view's ${(-pitch + half).toFixed(1)}°; an 8 m flag's cloth ${farCloth.toFixed(1)}° above it, inside ${(half + pitch).toFixed(1)}°`);
+      }
+      const ksrc2 = readFileSync(new URL('../../js/ex/homing/view.js', import.meta.url), 'utf8');
+      t.ok(/Math\.max\(o\.vfovMin \|\| 0, vf\)/.test(ksrc2) && /function flagGroup\(mat, f\)/.test(ksrc2), 'the kit keeps a vertical field floor (o.vfovMin) and takes the flag\'s size (o.flag)');
       const ssrc = readFileSync(new URL('../../js/ex/steer/view.js', import.meta.url), 'utf8');
       t.ok(/PX\.ex\.view\('steer', R\.make\('steer'\)\)/.test(ssrc), 'Steer\'s view is Reckon\'s, made for Steer');
     }
