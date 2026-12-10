@@ -375,8 +375,17 @@ function checkLearn(t, PX, def, id, kindOf) {
     t.eq(kindOf(item), d.kind, `demo seed ${d.seed} gives a ${d.kind} item`);
     t.ok(!item.fallback && def.validate(item) === true, `demo seed ${d.seed} is a regular, valid item`);
   }
-  t.ok(Array.isArray(L.practice) && L.practice.length >= 3 && L.practice.length <= 5 && L.practice.every(valid), '3–5 practice params');
-  t.ok(PX.ex.difficulty(def, L.practice[0]) <= PX.ex.minDifficulty(def) + 1e-9, 'practice starts at the easiest level');
+  // v1.3: entries { params, forVariant } make a variant's own Try (play.js practiceFor); the rest make every other Try
+  const entries = (L.practice || []).map((x) => (x && x.params ? x : { params: x })), common = entries.filter((x) => typeof x.forVariant !== 'string');
+  t.ok(common.length >= 3 && common.length <= 5 && common.every((x) => valid(x.params)), '3–5 practice params');
+  t.ok(PX.ex.difficulty(def, common[0].params) <= PX.ex.minDifficulty(def) + 1e-9, 'practice starts at the easiest level');
+  for (const v of def.variants || []) {
+    const own = entries.filter((x) => x.forVariant === v);
+    if (!own.length) continue;
+    const tipIds = (L.tips || []).map((x) => x.id);
+    t.ok(own.length >= 3 && own.length <= 5 && own.every((x) => valid(x.params) && x.params.variant === v && (!x.tip || tipIds.includes(x.tip))), `${v}: 3–5 Try entries of its own, its variant, with known tips`);
+    t.ok(own.every((x, i) => i === 0 || PX.ex.difficulty(def, x.params) >= PX.ex.difficulty(def, own[i - 1].params)), `${v}: its Try goes from easier to harder`);
+  }
   t.ok(Array.isArray(L.tips) && L.tips.length >= 3, 'just-in-time tips');
   for (const tip of L.tips || []) {
     const tr = tip.when || {};

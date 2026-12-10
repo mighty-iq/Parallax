@@ -35,6 +35,11 @@
       { shift: 1, objects: 0, tolerance: 0, view: 0 },
       { shift: 2, objects: 0, tolerance: 0, view: 0 },
       { shift: 1, objects: 1, tolerance: 1, view: 0 },
+      // v1.3 (P3-O): the board's own Try, after its Watch (play.js practiceFor; note R3-orient-3d §4.6): straight down
+      // with the figure, 60° with the figure, then 45° without it, each with its view's tip
+      { params: { shift: 0, objects: 0, tolerance: 0, view: 0, variant: 'scene' }, forVariant: 'scene', tip: 'board' },
+      { params: { shift: 0, objects: 0, tolerance: 0, view: 1, variant: 'scene' }, forVariant: 'scene', tip: 'tilted' },
+      { params: { shift: 1, objects: 0, tolerance: 0, view: 2, variant: 'scene' }, forVariant: 'scene', tip: 'nofigure' },
     ],
     tips: [
       // the shift tips show on either look (a map item carries no variant to tell them apart), so they name both
