@@ -1,4 +1,4 @@
-/* EX-21 Glimpse: closure speed (pure; ARCHITECTURE.md §5, docs/dev/EXERCISE-GUIDE.md; design: docs/research/v1.3/
+/* EX-22 Glimpse: closure speed (pure; ARCHITECTURE.md §5, docs/dev/EXERCISE-GUIDE.md; design: docs/research/v1.3/
    R3-new-exercises.md §2.5; scope: docs/dev/v1.3/PART3.md, P3-G; notes: docs/dev/progress/P3-G.md).
 
    A familiar object, drawn by Parallax as a line icon with most of its outline missing, shows for a moment (or until
@@ -29,8 +29,9 @@
    same kept share and turn level, so they share the curvature and length of the object's own fragments), moved to
    random places at least 9 units from the object's fragments. Names: four groups' members at the `options` level 0
    (one each from the key's group and three others), the key's whole group at level 1; the key's place is shuffled.
-   The key's category is the seed's first draw (lib.sigOf: the session guard keeps a category from coming back in a
-   session, js/engine/select.js).
+   The key's category is the seed's first draw (lib.catOfSeed). No session guard: a category may come back (never the
+   same picture), because a guard that kept each category to one appearance per session would let a player rule out
+   every name already answered (DECISIONS).
 
    The ideal observer (validate, and the generator's own check). Each category has a bank of 16 exemplars from fixed
    seeds with a distance grid of their outlines. A reading is one bank exemplar at one turn the item's level allows (5°
@@ -1165,7 +1166,11 @@
     }
     return null;
   }
-  // The key's category is the seed's first draw, so the session guard reads it without building the item.
+  // The key's category is the seed's first draw (catOfSeed reads it without building the item). There is no
+  // session guard (no lib.sigOf, js/engine/select.js): a category may come back, never the same picture. A guard
+  // that kept every category to one appearance per session would make the answer the one name not yet answered
+  // in the session, a shortcut that grows with every item (DECISIONS; tests/node/glimpse.test.mjs measures the
+  // recency solvers).
   function catOf(rng) { return rng.int(0, NCAT - 1); }
   function generate(rng, params) {
     var P = norm(params), seed = rng.seed, ci = catOf(rng);
@@ -1185,7 +1190,7 @@
     }
     return null;
   }
-  function sigOf(seed, params) { void params; return CATS[catOf(PX.rng(seed))]; }
+  function catOfSeed(seed) { return CATS[catOf(PX.rng(seed))]; }
 
   /* ---------- validate (from the stored item alone) ---------- */
 
@@ -1386,7 +1391,7 @@
   function catIndex(id) { return BY_ID[id]; }
 
   PX.ex.define({
-    id: 'glimpse', version: 1, code: 'EX-21', name: 'Glimpse', short: 'Glimpse',
+    id: 'glimpse', version: 1, code: 'EX-22', name: 'Glimpse', short: 'Glimpse',
     abilities: ['CS'], cell: 'intrinsic-static', role: 'train', answer: 'choice', nOptions: 4,
     bet: 'variety', format: 'glimpse:fragments-to-name',
     dims: [
@@ -1415,7 +1420,7 @@
       Reader: Reader, Pen: Pen, sinD: sinD, cosD: cosD, drawRaw: drawRaw, normalized: normalized, posed: posed, resample: resample,
       outlineOf: outlineOf, outline: outline, bankU: bankU, bankOf: bankOf, bankShape: bankShape, bestFit: bestFit, samplePts: samplePts, fragGrid: fragGrid, seen: seen,
       observe: observe, mask: mask, features: features, typical: typical, solvers: solvers, groupOf: groupOf, groupIds: groupIds,
-      nameOf: nameOf, aOf: aOf, catIndex: catIndex, sigOf: sigOf, fallback: fallbackItem, attempt: attempt, norm: norm,
+      nameOf: nameOf, aOf: aOf, catIndex: catIndex, catOfSeed: catOfSeed, fallback: fallbackItem, attempt: attempt, norm: norm,
     }),
   });
 })(window.PX);
