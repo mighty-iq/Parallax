@@ -177,6 +177,10 @@ tests/e2e/fit.py for Reckon and Homing (fit.py itself needed no change: `--sizes
   Steer shot yet). CLAUDE.md map: js/ex/steer/ (a thin exercise over Reckon's view; js/ex/reckon/view.js make()).
 
 ## Open
+- BLOCKING, not mine to fix (requests.md 21:20 UTC; the lead told by message): P3-G's Glimpse also took EX-21
+  (4c1453a, 21:15 UTC, ten minutes after Steer's 847d28d). PX.ex.define refuses a second exercise with the same code:
+  in node's pureFiles Glimpse loads first, so Steer fails to load in every all-exercise context (the load test and
+  steer.test's engine section fail since 21:15; Steer's own sections pass). Proposed: Glimpse takes EX-22.
 - Steer: a fresh-player run (the lead's, later); Today's catalog line and the Library's phrases (requests.md);
   the guide page, figure and tables; the counts above.
 - The Daily test's 1.2.0 digests fail on Central Point version 2 (not Steer: perDisplay exercises are in no pool).
