@@ -359,7 +359,7 @@
 
   var ABILITY = {
     Vz: 'Visualization', SR: 'Speeded rotation', CS: 'Closure speed', CF: 'Flexibility of closure', MV: 'Visual memory',
-    SS: 'Spatial scanning', LE: 'Length estimation', AT: 'Attentional tracking', WM: 'Working memory', PT: 'Perspective taking', NAV: 'Navigation',
+    SS: 'Spatial scanning', LE: 'Length estimation', IM: 'Imagery', AT: 'Attentional tracking', WM: 'Working memory', PT: 'Perspective taking', NAV: 'Navigation',
   };
   var NOT_GV = { AT: 1, WM: 1, PT: 1, NAV: 1 };
 
