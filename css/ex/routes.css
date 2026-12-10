@@ -74,9 +74,15 @@
 /* held sideways: the plate fills the left column's height, the letters sit on the right */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .pl-trial.ex-routes .ex-routes-box { width: min(var(--pl-col, 50vw), calc(var(--pl-avail, 100vh) - 2px)); }
-  /* the plate shrinks to the height (about 195 px at 640 x 360): letters and numbers grow in plate units so they stay
-     13 px or more */
-  .pl-trial.ex-routes .ex-routes-letter, .pl-trial.ex-routes .ex-routes-numtext, .pl-trial.ex-routes .ex-routes-numtext.is-asked { font-size: 23px; }
-  .pl-trial.ex-routes .ex-routes-disc, .pl-trial.ex-routes .ex-routes-num { r: 14px; }
-  .pl-trial.ex-routes .ex-routes-num.is-asked { r: 16px; }
 }
+
+/* The plate's letters and numbers are set in plate units; as the plate shrinks (a Try screen's extra rows, a phone
+   held sideways: about 195 px at 640 x 360) they grow in plate units, so they stay 13 px or more on the screen. */
+.ex-routes .ex-routes-box { container: rtplate / inline-size; }
+@container rtplate (max-width: 330px) { .ex-routes .ex-routes-letter, .ex-routes .ex-routes-numtext, .ex-routes .ex-routes-numtext.is-asked { font-size: 14px; } .ex-routes .ex-routes-disc, .ex-routes .ex-routes-num { r: 11px; } .ex-routes .ex-routes-num.is-asked { r: 13px; } }
+@container rtplate (max-width: 300px) { .ex-routes .ex-routes-letter, .ex-routes .ex-routes-numtext, .ex-routes .ex-routes-numtext.is-asked { font-size: 15.5px; } .ex-routes .ex-routes-disc, .ex-routes .ex-routes-num { r: 12px; } .ex-routes .ex-routes-num.is-asked { r: 14px; } }
+@container rtplate (max-width: 270px) { .ex-routes .ex-routes-letter, .ex-routes .ex-routes-numtext, .ex-routes .ex-routes-numtext.is-asked { font-size: 17px; } .ex-routes .ex-routes-disc, .ex-routes .ex-routes-num { r: 12.5px; } .ex-routes .ex-routes-num.is-asked { r: 14.5px; } }
+@container rtplate (max-width: 240px) { .ex-routes .ex-routes-letter, .ex-routes .ex-routes-numtext, .ex-routes .ex-routes-numtext.is-asked { font-size: 19px; } .ex-routes .ex-routes-disc, .ex-routes .ex-routes-num { r: 13.5px; } .ex-routes .ex-routes-num.is-asked { r: 15.5px; } }
+@container rtplate (max-width: 215px) { .ex-routes .ex-routes-letter, .ex-routes .ex-routes-numtext, .ex-routes .ex-routes-numtext.is-asked { font-size: 21px; } .ex-routes .ex-routes-disc, .ex-routes .ex-routes-num { r: 14.5px; } .ex-routes .ex-routes-num.is-asked { r: 16.5px; } }
+@container rtplate (max-width: 195px) { .ex-routes .ex-routes-letter, .ex-routes .ex-routes-numtext, .ex-routes .ex-routes-numtext.is-asked { font-size: 23px; } .ex-routes .ex-routes-disc, .ex-routes .ex-routes-num { r: 15.5px; } .ex-routes .ex-routes-num.is-asked { r: 17.5px; } }
+@container rtplate (max-width: 175px) { .ex-routes .ex-routes-letter, .ex-routes .ex-routes-numtext, .ex-routes .ex-routes-numtext.is-asked { font-size: 25px; } .ex-routes .ex-routes-disc, .ex-routes .ex-routes-num { r: 17px; } .ex-routes .ex-routes-num.is-asked { r: 19px; } }
