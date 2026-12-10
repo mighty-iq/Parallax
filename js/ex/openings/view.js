@@ -22,6 +22,11 @@
   var def = PX.ex.get('openings'), lib = def.lib;
   var st = null;
   var DEG = Math.PI / 180, CAM_D = 60, MARGIN = 1.12, BAR = 0.085, PAD = 0.3;
+  // v1.3 (part 2 item 5; fresh-player run of part 1 at 390 px): solid and openings share one scale, so on a phone the solid
+  // is drawn at 9–14 px a step, where the format's white faces and 1 px edges read as a wire frame. Below SMALL_K px a
+  // step the plain look shades its faces lightly by their direction (TONE, lit as the band's faces are), and every edge is
+  // drawn at least MIN_EDGE px wide on screen; larger drawings keep the white line drawing.
+  var SMALL_K = 16, MIN_EDGE = 1.6, TONE = '#EEF0F2';
   var VIEW0 = { az: 35, el: 28 };
   var FACE = { x: 'side', y: 'top', z: 'front' };
 
@@ -84,7 +89,7 @@
   var PLATE = '#FFFFFF', PLATE_INK = '#16191C';
   function makeMaterials() {
     var face = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
-    return { face: new T.MeshLambertMaterial(face), plain: new T.MeshBasicMaterial(Object.assign({ color: PLATE }, face)), edge: new T.MeshBasicMaterial() };
+    return { face: new T.MeshLambertMaterial(face), plain: new T.MeshBasicMaterial(Object.assign({ color: PLATE }, face)), tone: new T.MeshLambertMaterial(Object.assign({ color: TONE }, face)), edge: new T.MeshBasicMaterial() };
   }
   function tint() {
     var c = S3.colors();
@@ -103,13 +108,13 @@
     var geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3));
-    var grp = new T.Group(), mesh = new T.Mesh(geo, st.plain ? st.mats.plain : st.mats.face);
+    var grp = new T.Group(), mesh = new T.Mesh(geo, st.plain ? (st.small ? st.mats.tone : st.mats.plain) : st.mats.face), bw = st.barW || BAR;
     var bars = new T.InstancedMesh(st.unit, st.mats.edge, Math.max(1, E.length)), M = new T.Matrix4(), q = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
     E.forEach(function (e, i) {
       var a = new T.Vector3(e[0][0] - ox, e[0][1] - oy, e[0][2] - oz), b = new T.Vector3(e[1][0] - ox, e[1][1] - oy, e[1][2] - oz);
       var d = b.clone().sub(a), len = d.length();
       q.setFromUnitVectors(X, d.normalize());
-      M.compose(a.clone().add(b).multiplyScalar(0.5), q, new T.Vector3(len + BAR, BAR, BAR));
+      M.compose(a.clone().add(b).multiplyScalar(0.5), q, new T.Vector3(len + bw, bw, bw));
       bars.setMatrixAt(i, M);
     });
     bars.count = E.length;
@@ -169,6 +174,16 @@
     st.k = k; st.kCap = k;
     if (kOpt && k < kOpt - 0.01) st.opts.forEach(function (o) { if (o) o.svg.style.maxWidth = (size * k).toFixed(1) + 'px'; });
     st.root.setAttribute('data-k-open', k.toFixed(2)); // px per step (tests)
+    // small drawings: toned faces in the plain look, edges at least MIN_EDGE px (the solid is rebuilt when either changes)
+    var small = !!st.plain && k > 0 && k < SMALL_K, bw = k > 0 ? Math.max(BAR, MIN_EDGE / k) : BAR;
+    if (st.v3 && st.solid && (small !== !!st.small || Math.abs(bw - (st.barW || BAR)) > 1e-3)) {
+      st.small = small; st.barW = bw;
+      dropSolid();
+      st.solid = buildSolid(st.item);
+      st.scene.add(st.solid);
+    }
+    st.root.setAttribute('data-look', !st.plain ? 'band' : st.small ? 'toned' : 'plain');
+    st.root.setAttribute('data-edge-px', ((st.barW || BAR) * k).toFixed(2)); // an edge's width on screen (tests)
   }
 
   /* ---------- openings (SVG) ---------- */
@@ -237,6 +252,7 @@
     st.k = 0; st.kCap = 0;
     st.item = item;
     st.plain = lib.cleanParams(item.params).features >= 1;
+    st.small = false; st.barW = BAR; // fitScale sets both for the drawn size
     if (st.v3) {
       tint();
       dropSolid();
@@ -580,7 +596,7 @@
     if (st.v3) {
       dropSolid();
       st.unit.dispose();
-      st.mats.face.dispose(); st.mats.plain.dispose(); st.mats.edge.dispose();
+      st.mats.face.dispose(); st.mats.plain.dispose(); st.mats.tone.dispose(); st.mats.edge.dispose();
       st.v3.detach();
     }
     if (st.root.parentNode) st.root.parentNode.removeChild(st.root);

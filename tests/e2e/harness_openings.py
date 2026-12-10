@@ -57,6 +57,11 @@ def opts_ok(page, tag, min_px=0):
           return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom; }).length;
         return { fill, hit }; }""")
     C.ok(f['fill'] >= 0.6 and f['hit'] == 0, f'{tag}: the solid fills its stage ({f["fill"]:.2f} of its height) and no option letter overlaps an opening ({f["hit"]})')
+    # v1.3 (part 2 item 5): the solid reads when it is drawn small (a phone): every edge at least 1.6 px on screen, and
+    # below 16 px a step the plain look shades its faces lightly (no white wire frame); larger drawings stay white.
+    lk = page.evaluate("() => { const r = document.querySelector('.op-stem'); return { look: r.getAttribute('data-look'), edge: +r.getAttribute('data-edge-px'), k: +r.getAttribute('data-k-open') }; }")
+    want = 'band' if lk['look'] == 'band' else ('toned' if lk['k'] < 16 else 'plain')
+    C.ok(lk['edge'] >= 1.55 and lk['look'] == want, f'{tag}: edges {lk["edge"]:.2f} px on screen, look {lk["look"]} at {lk["k"]:.1f} px a step')
 
 
 def desktop_and_phone(b, cons):

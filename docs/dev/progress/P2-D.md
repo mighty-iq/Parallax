@@ -239,3 +239,21 @@ have hovered at the line.
   area with the end missing 33 %, the likeness to a given view of any size with the top missing 33 %.
 - Not done here (for a later plan): a band with more area values (5–8 cubes) is what would free those cells (P1-B3's
   option (c)); it moves the band's difficulty, label and tutorial seeds.
+
+Commit: f37b1eb (2026-12-10 21:09 UTC; progress only).
+
+## Item 5: Openings
+
+### 5a. The solid reads on a phone (fresh-player run of part 1: small and wireframe-only at 390 px)
+Solid and openings share one scale (the format's rule; fitScale), so in the player the solid is drawn at the openings'
+9–15 px a step (measured in the app: 9.1–11.8 at 360 × 640, 11.7–15.4 at 390 × 844), where the plain look's white faces
+and 0.085-step edges (0.8–1.3 px) read as a wire frame. js/ex/openings/view.js: below SMALL_K (16 px a step) the plain
+look shades its faces lightly by direction (a light grey Lambert material, TONE, lit as the band's faces are), and every
+edge is drawn at least MIN_EDGE (1.6 px) wide on screen at any size (the solid is rebuilt when the scale changes the
+width or the look); larger drawings (desktop, 17.7 px a step in the harness) keep the white line drawing, and the band
+keeps its own look. The stem reports data-look and data-edge-px; tests/e2e/harness_openings.py checks both on every
+case (desktop, 390 and 360 px). Screenshots of the app at 360 × 640 and 390 × 844 (three test-look items each, before
+and after) looked at: the toned solid reads as a solid at both sizes. The Enlarge sheet's solid is the same scene,
+so it is toned too when the item's drawing is small.
+Tests: harness_openings 174/0 (the first run failed six desktop checks at 1.50 px: a rebuild threshold left the edge a
+little under 1.6 px; fixed by rebuilding on any change).
