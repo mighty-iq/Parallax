@@ -350,7 +350,17 @@ function testVoidGuard(t) {
 // (tests/node/fixtures/seeded-1.2.mjs). When this fails because another exercise of the pool changed on purpose, list it
 // in CHANGED with its new version and begin an epoch from the release day (js/engine/daily.js, ENGINE.md §24).
 const CHANGED = { centralpoint: 2 }; // exercises of the pool whose items changed since 1.2.0: id → their version now
-const itemDigest = (PX, x) => PX.rng.hash('px-seeded-item', JSON.stringify([x.exId, x.params, x.seed, PX.ex.get(x.exId).generate(PX.rng(x.seed), x.params)]));
+// v1.3: dims and variant names a version appends (at their first, 1.2.0 meaning) are left out of the params hashed, so
+// an item 1.2.0 dealt with fewer keys still matches; a dealt item at another value keeps its keys and differs
+const ADDED = { orient: { view: 0, variant: 'map' } };
+function params12(exId, p) {
+  const add = ADDED[exId];
+  if (!add || !Object.keys(add).every((k) => p[k] === add[k])) return p;
+  const out = {};
+  Object.keys(p).forEach((k) => { if (!(k in add)) out[k] = p[k]; });
+  return out;
+}
+const itemDigest = (PX, x) => PX.rng.hash('px-seeded-item', JSON.stringify([x.exId, params12(x.exId, x.params), x.seed, PX.ex.get(x.exId).generate(PX.rng(x.seed), x.params)]));
 function testSameAs12(t) {
   t.section('daily: the Daily and the Climb deal 1.2.0\'s items for every exercise that did not change');
   const PX = t.context().PX, E = PX.engine;

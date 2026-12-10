@@ -66,13 +66,18 @@
   // quarter of the items; DECISIONS, 19 Nov).
   E.defaults('daily2', {
     epochs: [
-      { n: 1, from: '2026-11-01', ramp: false, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots'] },
+      // variants (v1.3): an epoch's own list of automatic variants for an exercise whose list grew later (null: none,
+      // no draw), so a variant added to trainVariants never changes a begun epoch's items (variantsOf below)
+      { n: 1, from: '2026-11-01', ramp: false, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots'],
+        variants: { orient: null, knots: ['pull', 'untie', 'tie', 'link'] } },
       // from: the release day of v1.2 ('YYYY-MM-DD'), set at release (a line of the release checklist);
       // null keeps the epoch off
-      { n: 2, from: '2026-11-27', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'] },
+      { n: 2, from: '2026-11-27', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
+        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
       // v1.3: Central Point version 2 changes its items in this pool, so the rule and pool begin again from the release
       // day of v1.3 ('YYYY-MM-DD', set at release as epoch 2's was); null keeps the epoch off (test builds)
-      { n: 3, from: null, ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'] },
+      { n: 3, from: null, ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
+        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
     ],
     max: 36,     // 1 + 2 + … + 8
     archiveDays: 28,
@@ -116,15 +121,22 @@
   }
 
   // Epoch 1 (v1.1's rule): a variant drawn from the automatic ones, then its combination nearest the aim.
-  function variantsOf(def) { return def.variants ? (isArray(def.trainVariants) && def.trainVariants.length ? def.trainVariants : def.variants) : null; } // v1.2: trainVariants
-  function nearestV1(def, aim, rng) {
-    var vs = variantsOf(def), v = vs ? vs[rng.int(0, vs.length - 1)] : undefined;
+  // v1.2: trainVariants; v1.3: an epoch's frozen list where it names the exercise (config daily2.epochs[k].variants)
+  function variantsOf(def, ep) {
+    if (ep && isObj(ep.variants) && Object.prototype.hasOwnProperty.call(ep.variants, def.id)) {
+      var f = ep.variants[def.id];
+      return isArray(f) && f.length && def.variants ? f.filter(function (v) { return def.variants.indexOf(v) >= 0; }) : null;
+    }
+    return def.variants ? (isArray(def.trainVariants) && def.trainVariants.length ? def.trainVariants : def.variants) : null;
+  }
+  function nearestV1(def, aim, rng, ep) {
+    var vs = variantsOf(def, ep), v = vs ? vs[rng.int(0, vs.length - 1)] : undefined;
     return M.nearest(def, aim, v === undefined ? null : function (x) { return x.params.variant === v; }) || M.nearest(def, aim);
   }
   // Ramps (epoch 2, the Climb): the variant is drawn among those whose combinations come within a twentieth
   // of the range of the aim, so a variant with a lower ceiling never flattens the top of a ramp.
-  function nearestAt(def, aim, rng) {
-    var vs = variantsOf(def), r = M.range(def), tol = (r.max - r.min) / 20 + 1e-9;
+  function nearestAt(def, aim, rng, ep) {
+    var vs = variantsOf(def, ep), r = M.range(def), tol = (r.max - r.min) / 20 + 1e-9;
     if (!vs) { rng.int(0, 0); return M.nearest(def, aim); }
     var fits = vs.filter(function (v) { var c = M.nearest(def, aim, function (x) { return x.params.variant === v; }); return c && Math.abs(c.b - aim) <= tol; });
     var list = fits.length ? fits : vs, v = list[rng.int(0, list.length - 1)];
@@ -153,7 +165,7 @@
     for (var i = 0; i < n; i++) {
       var def = order[i % order.length], r = M.range(def);
       var aim = ep.ramp ? r.min + ((i + 0.5) / n) * (r.max - r.min) : (r.min + r.max) / 2;
-      var c = ep.ramp ? nearestAt(def, aim, rng) : nearestV1(def, aim, rng);
+      var c = ep.ramp ? nearestAt(def, aim, rng, ep) : nearestV1(def, aim, rng, ep);
       out.push({ exId: def.id, params: JSON.parse(JSON.stringify(c.params)), seed: seeds[i], index: i, points: ep.ramp ? i + 1 : 0 });
     }
     return out;

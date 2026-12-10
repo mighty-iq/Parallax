@@ -580,3 +580,17 @@
   browser suites, fresh players for every new exercise and variant, one independent review, the item review where
   1.2's stopped, the texts, then a test build), instead of a round after each part: the builders ran their own
   exercise's node and browser tests, two browser slots are shared by four builders, and one round costs less usage.
+- 2026-12-10 (lead, from P3-O's requests): each Daily epoch may freeze the automatic variants of an exercise whose list
+  grew later (config daily2.epochs[k].variants; js/engine/daily.js variantsOf(def, ep), the Climb with its Monday's
+  epoch): epoch 1 has none for Orient (1.2 made no draw there, so its archive dates stay 1.2's), epochs 2 and 3 have
+  Orient's map and Knots' four 1.2 variants. A variant that joins trainVariants later never changes a begun epoch's
+  items. tests/node/daily.test.mjs hashes the params 1.2.0 wrote (dims and variant names appended at their first
+  meaning are left out), so Orient's map items, identical to 1.2.0's, match.
+- 2026-12-10 (lead, on P3-O's question): Orient's scene variant enters Train and Path through the bet trials, not for
+  everyone: a layer that deals a share of Orient's target items as scene items, on or off per player period like the
+  other layers (assign events, the pooled export), so its effect on View Match in the Spatial Check is randomised within
+  players (note R3-orient-3d §6.1, the note's main risk). Until that layer is built it stays an explicit pick (Free
+  play). It never reaches the Daily, the Climb or the Check.
+- 2026-12-10 (lead, from P3-O's requests): the player reads an item without params.variant as its exercise's first
+  variant (kindKey, tipFor), as the log does; practice entries may carry forVariant, which makes them the Try after that
+  variant's Watch (the others make every other Try; exercises without it keep one list).

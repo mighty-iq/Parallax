@@ -55,7 +55,7 @@
     if (j >= list.length) return null;
     var def = list[(at + j) % list.length], rg = M.range(def);
     var aim = rg.min + ((rung - 0.5) / R) * (rg.max - rg.min);
-    var c = E.daily.nearestAt(def, aim, PX.rng(PX.rng.hash('px-climb-variant', wk, attempt, rung)));
+    var c = E.daily.nearestAt(def, aim, PX.rng(PX.rng.hash('px-climb-variant', wk, attempt, rung)), E.daily.epoch(wk));
     var seed = E.select.sharedSeed(PX.rng.hash('px-climb-seed', wk, attempt, rung, misses || 0));
     return { exId: def.id, params: JSON.parse(JSON.stringify(c.params)), seed: seed, rung: rung, b: c.b, swapped: j > 0 };
   }

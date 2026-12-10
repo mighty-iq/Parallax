@@ -119,8 +119,14 @@
   function seenMap() { var u = uiRec(); if (!isObj(u.seen)) u.seen = {}; return u.seen; }
   // A kind of item, for the new-kind line (round 9): its variant (a draw-the-answer item, pick two…) and whether it
   // is part of a figure set. markKind keeps it in rec.ui.seen (no save of its own: the answer's save carries it).
-  function kindKey(item, cfg) {
-    return (item && item.params && typeof item.params.variant === 'string' ? item.params.variant : '') + (cfg && isObj(cfg.set) ? ':set' : '');
+  // v1.3: an item without params.variant (Orient's map items, 1.2.0's items) is its exercise's first variant, as the
+  // log decodes its rows
+  function variantOf(item, def) {
+    if (item && item.params && typeof item.params.variant === 'string') return item.params.variant;
+    return def && Array.isArray(def.variants) && def.variants.length ? def.variants[0] : '';
+  }
+  function kindKey(item, cfg, def) {
+    return variantOf(item, def) + (cfg && isObj(cfg.set) ? ':set' : '');
   }
   function markKind(exId, key) { if (exId) seenMap()['kind:' + exId + ':' + key] = now(); }
   function isSeen(k) { return !!seenMap()[k]; }
@@ -255,7 +261,7 @@
       var t = learn.tips[i], w = t.when || {};
       if (!always && shown.indexOf(t.id) >= 0) continue;
       // Every condition in `when` holds: the variant (a name or a list of names) and the levels of the dim.
-      var okV = !w.variant || (Array.isArray(w.variant) ? w.variant : [w.variant]).indexOf(item.params.variant) >= 0;
+      var okV = !w.variant || (Array.isArray(w.variant) ? w.variant : [w.variant]).indexOf(variantOf(item, PX.ex.get(exId))) >= 0;
       var okD = !w.dim || (Array.isArray(w.levels) ? w.levels.indexOf(item.params[w.dim]) >= 0 : item.params[w.dim] !== undefined);
       if ((w.variant || w.dim) && okV && okD) {
         if (shown.indexOf(t.id) < 0) shown.push(t.id);
@@ -957,7 +963,7 @@
         // round 9 (fresh-player batch: Fold's draw-the-answer item came as scored item 4 with no word): practice items
         // (Watch, Try) show their kind of item; a scored item of a kind the player has not met carries cfg.newKind (the
         // session's newKindLine), one line under the question (above an item with its own input), set before it paints
-        if (cfg.practice) markKind(P.exId, kindKey(item, cfg));
+        if (cfg.practice) markKind(P.exId, kindKey(item, cfg, PX.ex.get(P.exId)));
         setNewKind(cfg.newKind || null);
         el.confirmRow.hidden = type !== 'multi' || P.layout !== 'stem+options'; // an item with its own input confirms there
         el.confirm.disabled = true;
@@ -1792,10 +1798,17 @@
   // A tutorial's length (O6; fresh-player round 4: the tour's "3 min" hid three demos and a dozen Try
   // items): learn.minutes where the exercise measured it, else from its content: about 30 s for the demo,
   // 20 s for each Try item (at most 5 play), 20 s for a rules card and 15 s for a strategy card.
+  // Practice entries (v1.3): entries with forVariant make the Try after that variant's Watch (Orient's scene); the
+  // others make every other Try, so an exercise without forVariant keeps one list for every variant, as before
+  function practiceFor(learn, variant) {
+    var all = (learn && Array.isArray(learn.practice) ? learn.practice : []).map(function (x) { return isObj(x) && isObj(x.params) ? x : { params: x }; });
+    var own = typeof variant === 'string' ? all.filter(function (x) { return x.forVariant === variant; }) : [];
+    return (own.length ? own : all.filter(function (x) { return typeof x.forVariant !== 'string'; })).slice(0, 5);
+  }
   function wtgSeconds(learn) {
     if (learn && isNum(learn.minutes) && learn.minutes > 0) return learn.minutes * 60;
     var L = learn || {}, rules = Array.isArray(L.rules) && L.rules.length > 0;
-    var tries = Array.isArray(L.practice) ? Math.min(5, L.practice.length) : 0;
+    var tries = practiceFor(L, null).length;
     return 30 + 20 * tries + (rules ? 20 : 0) + (rules || typeof L.strategyFirst === 'string' ? 15 : 0);
   }
   function minutesWords(sec) {
@@ -2034,8 +2047,8 @@
     // learn.demo may hold one demo per variant (Views has three): the item's own, else the first.
     var demos = Array.isArray(learn.demo) ? learn.demo.filter(isObj) : [];
     var demoSpec = P.view.demo ? demos.filter(function (d) { return o.variant && d.params && d.params.variant === o.variant; })[0] || demos[0] || null : null;
-    // Practice entries: plain params, or { params, assist, tip, seed } (v1.2)
-    var practice = (Array.isArray(learn.practice) ? learn.practice : []).slice(0, 5).map(function (x) { return isObj(x) && isObj(x.params) ? x : { params: x }; });
+    // Practice entries: plain params, or { params, assist, tip, seed } (v1.2), with forVariant (v1.3: below)
+    var practice = practiceFor(learn, o.variant);
     var rules = (Array.isArray(learn.rules) ? learn.rules : []).map(function (r) {
       return typeof r === 'string' ? { text: r } : isObj(r) && typeof r.text === 'string' ? r : null;
     }).filter(Boolean);
@@ -2623,7 +2636,7 @@
     // a Try, the Check or earlier practice) carries that kind's one line (learn.kinds), shown by the view as in the Check
     function probeKind(def, item, cfg) {
       if (mode !== 'probe' || def.cycle !== 'variant' || !item || !item.params) return null;
-      var L = PX.ex.learn(def.id) || {}, v = item.params.variant, key = kindKey(item, cfg);
+      var L = PX.ex.learn(def.id) || {}, v = item.params.variant, key = kindKey(item, cfg, def);
       var text = typeof v === 'string' && isObj(L.kinds) && typeof L.kinds[v] === 'string' ? L.kinds[v] : null;
       if (!text || kindSeen(def, key)) return null;
       markKind(def.id, key);
@@ -2635,7 +2648,7 @@
     // Every mode with feedback (Train, Path, Speed, Threshold, Free play, the Daily); never a check or a challenge code.
     function newKindLine(step, def, item, cfg) {
       if (mode === 'check' || step.feedback === false || S.challenge) return null;
-      var key = kindKey(item, cfg);
+      var key = kindKey(item, cfg, def);
       if (kindSeen(def, key)) return null;
       markKind(def.id, key);
       if (S.kinds[def.id]) S.kinds[def.id][key] = 1;
