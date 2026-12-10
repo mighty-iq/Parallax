@@ -42,17 +42,8 @@ tests/e2e/fit.py for Reckon and Homing (fit.py itself needed no change: `--sizes
   (searchCurved), route check (checkRouteCurved, closed-form arcs, the near-start rule along the arc), plan and pose
   (lib.plan, lib.poseAt), motion check (arc yaw ≤ 30°/s) and gentle profile; the kit's walker plays a plan's own
   poseAt and the kit's map draws arcs. Step 0.4 (hand-set; one turn-size level).
-- Steering (N1 §4.3): task 'steer' items: a flag 2–8 m away (log-uniform) within ±30°, shown 1 s, steady; the ground
-  always the short-lived dots; the fixed control law (forward 0–2 m/s, turn ±60°/s, a 0.3 s first-order lag, a
-  10 % dead zone; gentle motion: 2/3 of the top speeds); a pad (drag up to walk, sideways to turn) and ↑ ← →; Here
-  answers where you stopped, in the start's frame; right within τ × the distance, τ 0.25 / 0.2 / 0.15 / 0.1. N1's
-  2–6 m and τ 0.5 / 0.35 / 0.25 would let one fixed stop find 77 % / 36 % / 19 % of targets (chance + 10: 27 / 21
-  / 18 %); with 2–8 m and these τ the cross-validated fixed stop finds 15 / 8 / 8 / 2 % (node test). Reveal: the
-  flag back with rings at τ·d, 2τ·d and 3τ·d (Noel 2020's bull's-eye), the miss in words (past or short, left or
-  right); show me: your path from above.
-  Unrated for now: the engine keeps ratings per exercise and screen class, not per variant (lead's choice in
-  requests.md: an engine slot per variant, or its own exercise id; a third Reckon variant would take the pool past
-  5 000).
+- Steering (N1 §4.3): first built as Reckon task items ('steer', unrated); since the lead's choice (B) of 10 Dec it
+  is an exercise of its own, Steer (EX-21), below.
 
 ### Item 2: the drift trend (view, gen, progress.js)
 - The view keeps a longer log beside the last 40 routes: the record field `reckonLog` ({ v: 1, rows }, the last 600
@@ -67,16 +58,77 @@ tests/e2e/fit.py for Reckon and Homing (fit.py itself needed no change: `--sizes
   Reckon has routes: per screen class, a chart (median dot, middle-half bar per week) and one line each for walks
   back and pointing, the change line only when the ranges separate; worded as a tendency with a range.
 
+### Steer (EX-21), the lead's choice (B): its own exercise over Reckon's view (847d28d)
+- js/ex/steer/gen.js owns the model; it reads only Homing's maths, and only when an item is made, so nothing has
+  to load before it (def.requires: ['reckon'], for the view; tests/dev/harness.js needs no PRELOAD). A flag 2–8 m
+  away (log-uniform) within ±30° (inside the 70° view), shown 1 s, steady; then the pad (drag up to walk, sideways
+  to turn) or ↑ ← →, under one velocity law: a 0.3 s first-order lag, a 10 % dead zone, 60°/s; Here answers where
+  you stopped, in the start's frame; right within τ × the distance.
+- New against the unrated rung: the top forward speed changes per item (1.2–2.4 m/s, log-uniform; N1 §6 #9: vary
+  the gain, keep the dynamics; Lakshminarasimhan 2018: doubling the speed limits changed nothing), so counting
+  seconds cannot replace the ground's flow; log-uniform draws use a series exp (only + − × ÷), so a seed gives the
+  same item in every engine.
+- dims: ground (dense, medium, sparse short-lived dots: 0.6, 0.3, 0.15 per m²; step 0.3) × tolerance (τ 0.25,
+  0.2, 0.15, 0.1; step 0.9, Reckon's); 12 combinations; base −2.45 (≈ 90 % at θ = 0 against chance 8 %); range 3.3
+  logits (the guide's 4 is a guideline: distance bands would let fixed stops pay, the bearing must stay in view,
+  and the control law stays fixed). perDisplay, bet calibrate, format steer:flag-steer-stop, no layers, no
+  variants; estMs about 6.3 s (hand-set: check it against the fresh-player run and the trial log).
+- Shortcuts (rule 5): one fixed stop for every flag (cross-validated over a grid) finds 14 / 8 / 4 / 2 % against
+  chance + 10 of 18 / 16 / 15 / 13 %; stops 3, 4 and 5 m ahead are bounded per ground × tolerance cell (and exported
+  per item to shortcut-levels). Reported, not bounded (half the flag used, the way still walked): straight ahead to
+  the true distance 48 / 39 / 28 / 18 %, the true bearing to one distance 36 / 29 / 22 / 14 %, counting seconds
+  with the distance known 74 / 59 / 44 / 29 %.
+- The view: js/ex/reckon/view.js is now a factory, make(id): Reckon's view registers make('reckon') and exposes
+  make; js/ex/steer/view.js registers make('steer'). Per-instance state and captions (id's learn.js first, then
+  Reckon's for the shared words); Steer-only captions go through scap() so that Reckon's caption scan
+  (homing.test.mjs viewCaptionKeys) reads Reckon's keys only; a Steer answer never enters Reckon's record fields
+  ('reckon', 'reckonLog'). New: a Watch demo (the flag, gone, a turn towards it, a straight walk, Here, the way from
+  above; the steering then starts again from the start) and the verdict's two decimals when the miss and the limit
+  round alike. css/ex/steer.css holds the pad (moved from reckon.css); on upright phones the pad and Here share a
+  row so the view keeps its height under a Try's goal and tip.
+- Reckon loses its 'steer' task (TASKS heading, distance), the steering captions and tip (to Steer's learn.js)
+  and its steering tests (to tests/node/steer.test.mjs and tests/e2e/harness_steer.py).
+- Shared lists (small edits, committed with Steer): index.html loads css/ex/steer.css and js/ex/steer/{gen,learn,
+  view}.js after Reckon's; js/engine/model.js puts Steer with Homing and Reckon in the similar-looking group and
+  after Reckon in the beginner order; js/engine/assess.js adds it to the new exercises' learning curves (Lab);
+  tests/node/bets.test.mjs names it among the calibrate bets. Kept out of the Daily and the Climb (perDisplay: the
+  Daily's eligible() drops it, and the Climb uses the Daily's pool) and of the Spatial Check (a training exercise);
+  steer.test checks all three. In Train like Reckon (experimental exercises are in the default mix).
+
+### Texts that name the exercise count (for the lead or the texts agent)
+- CLAUDE.md line 3: "20 procedurally generated exercises" → 21.
+- README.md line 17: "Fourteen training exercises:" and its list → fifteen, with Steer.
+- docs/guide/guide.html line ~1562 (Reach): "the 14 training exercises outside the DAT-style focus, 0 to 1,400" →
+  15 and 0 to 1,500 (game.js reach(): max = 100 × the non-PAT training exercises, now 15).
+- docs/guide/guide.html line ~1759: "nineteen of the twenty exercises" (shortcut solvers level by level) → twenty
+  of the twenty-one (Steer exports per-item scores to shortcut-levels).
+- Not counts but lists that need Steer: the guide's exercise table (EX-21 row, NAV, extrinsic-dynamic) and an
+  exercise page; the guide's bets table (calibrate: Reckon, Homing, Central Point, Steer); js/ui/home.js CATALOG
+  and js/ui/library.js (requests.md, 21:06 UTC). No app text states the count (About, welcome, tour checked).
+
 ## Commits
 - 75ff8bd Reckon and Homing fit sideways phones from 640 x 360 (item 3)
 - 8a7d17a Reckon version 4: the later rungs in the generator (item 1)
-- (pending) the view: stops, curved legs, steering; the drift trend; tests
+- 39c06e7 the view: stops, curved legs, steering; the drift trend on Progress; tests (items 1 and 2)
+- 847d28d Steer (EX-21): the steering rung as an exercise of its own (with index.html and the engine's lists)
+- 6b9fbf3 requests: Steer in Today's catalog and the Library's phrases
+- (pending) fit.py's sideways list (+ reckon, homing, steer; P2-C's request) and Steer's upright phone row
 
 ## Tests run (UTC)
 - 19:40 fit.py 640x360 before: Homing 0/1, Reckon 0/2. After the CSS: fit.py 640x360 and 844x390 12/0.
 - 20:10 node reckon 378/0 (23 040 main items over 4 608 combinations, plus curved cells of 240–1 200 items and
   4 000 steering items); homing 297/0.
 - 20:20 harness_homing 173/0 (with the kit's changes).
+- 20:34 node reckon 392/0; harness_reckon v13 28/0 (before the move of steering to Steer).
+- 20:37 fit.py 360x640, 390x844, 640x360, 844x390, 1366x768 for reckon and homing: 29/0.
+- 20:35–20:55 harness_reckon full: every section passed up to v13's steering part, which failed when Reckon lost its
+  'steer' task mid-run (expected; the part moved to harness_steer).
+- 20:59 node steer 49/0 (12 000 items); node bets, chimera, engine (4 files), formats, game, homing, hooks,
+  layers-offscreen, pooled, practise, rebase (2), record4, shards, wave3 all pass; daily 96/2: the 1.2.0 digests of
+  the Daily and the Climb (Central Point version 2 is in the Daily's pool: P2-C's and the lead's epoch 3, not Steer).
+- 21:03 harness_steer 31/0 (keys light and dark, touch, demo, pause, fit at four sizes, srcdoc).
+- 21:05 fit.py steer, reckon, homing at the five sizes: 39/0 (Steer's Watch, Try and items at 360 x 640 included).
+- 21:08 node reckon 387/0 (the steering section moved to steer.test).
 
 ## Proposed DECISIONS lines
 - 2026-12-10 (P2-R, v1.3 part 2 item 1): Reckon version 4. The later rungs of note N1 §4.1–4.2 come as one new dim,
@@ -87,11 +139,14 @@ tests/e2e/fit.py for Reckon and Homing (fit.py itself needed no change: `--sizes
   on 2-leg routes ("back along the last leg" 43 % at ±40°) and never with the legs-decide construction (it rarely
   fits); there the rung takes that level's place. Range −1.55…5.25 (stored levels re-based); trials index reckon@4.
   Every no-integration answer stays within chance + 10 per cell, curved cells included (node test).
-- 2026-12-10 (P2-R, v1.3 part 2 item 1): Reckon's steering rung (N1 §4.3) is built as task items ('steer'), never
-  chosen by the engine and never rated, until the lead decides how it gets a rating of its own (an engine slot per
-  variant, or its own exercise id; requests.md). Targets 2–8 m within ±30°, τ 0.25 / 0.2 / 0.15 / 0.1 (N1's 2–6 m
-  and τ 0.5–0.25 let a fixed stop find up to 77 % of targets); a flag, not a ground ring, marks the target (seen at
-  8 m on a phone); the control law is N1's, fixed; gentle motion scales its top speeds by 2/3.
+- 2026-12-10 (P2-R, v1.3 part 2 item 1; the lead's choice B): Reckon's steering rung (N1 §4.3) is an exercise of its
+  own, Steer (EX-21), with its own rating per screen class, over Reckon's view (make('steer')). Flags 2–8 m within
+  ±30°, τ 0.25 / 0.2 / 0.15 / 0.1 (N1's 2–6 m and τ 0.5–0.25 let a fixed stop find up to 77 % of targets); a flag,
+  not a ground ring, marks the target (seen at 8 m on a phone); one control law (0.3 s lag, 10 % dead zone,
+  60°/s) with the top speed varied per item, 1.2–2.4 m/s (N1 §6 #9), so counting seconds fails; gentle motion
+  scales the top speeds by 2/3. Dims ground × tolerance, base −2.45, range 3.3 logits (no honest third dim).
+  Rule 5: the fixed stop is bounded; answers that use half the flag (straight ahead, one distance, seconds) are
+  reported, as Reckon's turn-only answers are. Out of the Daily and the Climb (perDisplay) and of the Check.
 - 2026-12-10 (P2-R, v1.3 part 2 item 2): Reckon's drift trend on Progress reads a longer log (record field
   reckonLog, the last 600 routes; backups keep it, the pooled export does not); one length band (15–28 m) rather
   than a length adjustment; weekly medians with quartiles, weeks under 15 routes merged forward; a change is named
@@ -107,9 +162,18 @@ tests/e2e/fit.py for Reckon and Homing (fit.py itself needed no change: `--sizes
   band, a tendency with a range). Reckon's level scale grew (stored levels are converted).
 - Library How to play: the two new parts (stops, curved legs) are in learn.js; the dim's words need library.js's
   PHRASE (requests.md).
+- CHANGELOG: Steer (EX-21, experimental), new: a flag shows for a second, then steer to where it stood (a pad, or
+  the arrow keys) across a plain of short-lived dots; its own rating, apart from Reckon's; the rings after each stop
+  show the habit (past or short, left or right); not in the Daily, the Climb or the Spatial Check.
+- Guide: a Steer page (what it trains, the bet: calibrate; the research: Lakshminarasimhan et al. 2018, Noel et al.
+  2020, Stavropoulos et al. 2022, Lappe et al. 2007; the numbers: 2–8 m, ±30°, 1 s, 1.2–2.4 m/s, 60°/s, 0.3 s lag,
+  τ 25/20/15/10 %; the comfort note), the exercise table row and the bets table; a figure (tools/shots.py has no
+  Steer shot yet). CLAUDE.md map: js/ex/steer/ (a thin exercise over Reckon's view; js/ex/reckon/view.js make()).
 
 ## Open
-- The steering rung's rating (lead's choice, requests.md).
+- Steer: a fresh-player run (the lead's, later); Today's catalog line and the Library's phrases (requests.md);
+  the guide page, figure and tables; the counts above.
+- The Daily test's 1.2.0 digests fail on Central Point version 2 (not Steer: perDisplay exercises are in no pool).
 - Pre-existing, reported: version 3's last-leg pre-pass makes generation slow on routes 0 and 1 at ±40° and ±30°
   (p95 30–80 ms CPU on a desktop; the hardest level stays under 20 ms). Curved items cap the pre-pass at 500
   candidates (p95 15–17 ms there).

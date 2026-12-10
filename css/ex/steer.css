@@ -23,6 +23,16 @@
 .ex-steer .ex-steer-lim { fill: var(--right-wash, #E3EFE5); stroke: var(--right, #2A7239); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .ex-steer .ex-steer-path { fill: none; }
 
+/* phones upright: the pad and Here share one row (Here on the left, the pad under the right thumb), so the view keeps
+   its height when a Try's goal and tip stand above the item; the controls need about 13rem under the view */
+@media (max-width: 42rem) and (orientation: portrait) {
+  .ex-steer .ex-fp.is-steer .ex-fp-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-flow: row dense; align-items: center; column-gap: var(--s3, 0.75rem); }
+  .ex-steer .ex-fp.is-steer .ex-fp-side > * { grid-column: 1 / -1; }
+  .ex-steer .ex-fp.is-steer .ex-fp-side > .ex-steer-pad { grid-column: 2; width: min(8.5rem, 24vh, 42vw); margin: 0; }
+  .ex-steer .ex-fp.is-steer .ex-fp-side > .ex-fp-actions { grid-column: 1; }
+  .ex-steer .ex-fp.is-steer .ex-fp-stage { max-height: min(42svh, calc(var(--pl-avail, 100vh) - 13rem)); }
+}
+
 /* phones on their side under 26rem tall: a smaller pad and a 44 px Here, so the pad, Here and the hint fit beside
    the view */
 @media (orientation: landscape) and (max-height: 26rem) {
