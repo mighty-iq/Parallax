@@ -66,26 +66,56 @@
      occlusion. The polylines come from lib (tubesOf: the item seen from straight above; tubeFrame: a show-me frame;
      project: a 3D clip), so the picture is the checked one. */
   var TR = lib.TUBE_R, P_ = lib.PLATE;
-  // piece: a crossing's redrawn piece, with flat ends so that it joins the tube drawn under it without a seam;
-  // r: the tube's radius (the shade and highlight sit 0.38 r off the centre line)
-  function tubePath(g, d, cls, piece, r) {
-    var pc = piece ? ' ex-knots-tube-piece' : '', o = f1(0.38 * (r || TR));
-    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-rim ' + (cls || '') + pc }));
-    g.appendChild(el('path', { d: d, class: 'ex-knots-tube ' + (cls || '') + pc }));
-    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-shade ' + (cls || '') + pc, transform: 'translate(' + o + ' ' + o + ')' }));
-    g.appendChild(el('path', { d: d, class: 'ex-knots-tube-hi ' + (cls || '') + pc, transform: 'translate(' + (-o) + ' ' + (-o) + ')' }));
+  // The shade and the highlight lie 0.38 r off the centre line towards the lower right and the upper left, moved
+  // across the tube only (along its normal: the part of that offset that crosses the tube), so a crossing's redrawn
+  // piece lines up with the stripes of the tube drawn under it (v1.3 mirror: a shift along the tube left notches).
+  function stripes(Q, r) {
+    var m = Q.x.length, o = 0.38 * (r || TR), S = { sx: [], sy: [], hx: [], hy: [] };
+    for (var i = 0; i < m; i++) {
+      var a = Q.closed ? (i - 1 + m) % m : Math.max(0, i - 1), b = Q.closed ? (i + 1) % m : Math.min(m - 1, i + 1);
+      var tx = Q.x[b] - Q.x[a], ty = Q.y[b] - Q.y[a], L = Math.hypot(tx, ty) || 1, nx = -ty / L, ny = tx / L, k = o * (nx + ny);
+      S.sx.push(Q.x[i] + k * nx); S.sy.push(Q.y[i] + k * ny); S.hx.push(Q.x[i] - k * nx); S.hy.push(Q.y[i] - k * ny);
+    }
+    return S;
+  }
+  // Polyline Q from sample a to b (all of it when a is undefined) as a tube: rim, body, shade, highlight. piece: a
+  // crossing's redrawn piece (flat ends); its rim stops one sample short of its body at each end, so no two edges of
+  // different tones end on the same line (an antialiased seam).
+  function tubePath(g, Q, S, a, b, cls, piece) {
+    var pc = piece ? ' ex-knots-tube-piece' : '', c = cls || '', all = a === undefined;
+    var d = all ? polyPath(Q.x, Q.y, Q.closed) : polyPath(Q.x, Q.y, Q.closed, a, b);
+    g.appendChild(el('path', { d: all ? d : polyPath(Q.x, Q.y, Q.closed, a + 1, b - 1), class: 'ex-knots-tube-rim ' + c + pc }));
+    g.appendChild(el('path', { d: d, class: 'ex-knots-tube ' + c + pc }));
+    g.appendChild(el('path', { d: all ? polyPath(S.sx, S.sy, Q.closed) : polyPath(S.sx, S.sy, Q.closed, a, b), class: 'ex-knots-tube-shade ' + c + pc }));
+    g.appendChild(el('path', { d: all ? polyPath(S.hx, S.hy, Q.closed) : polyPath(S.hx, S.hy, Q.closed, a, b), class: 'ex-knots-tube-hi ' + c + pc }));
   }
   // cls: a function k → the class of polyline k (its tone); opts: { r (radius), piece (samples each side of a
-  // crossing that its piece covers: 6 on the spline's samples), arrows (false: none) }
+  // crossing that its piece covers: 7 on the spline's samples), arrows (false: none) }. A piece never reaches past
+  // half the way to the next crossing along its strand, so it cannot cover the gap of a crossing where that strand
+  // runs underneath (crossings are at least CROSS_GAP apart).
   function drawTubes(g, polys, cls, opts) {
-    var pc, o = opts || {}, n = o.piece || 6;
+    var pc, o = opts || {}, n = o.piece || 7, SS = polys.map(function (Q) { return stripes(Q, o.r); });
     try { pc = lib.polyCrossings(polys); } catch (e) { pc = { list: [] }; }
-    polys.forEach(function (Q, k) { tubePath(g, polyPath(Q.x, Q.y, Q.closed), cls(k), false, o.r); });
+    polys.forEach(function (Q, k) { tubePath(g, Q, SS[k], undefined, undefined, cls(k), false); });
+    var at = polys.map(function () { return []; });            // the samples of each polyline where it crosses
+    pc.list.forEach(function (x) { at[x.a[0]].push(x.sa); at[x.b[0]].push(x.sb); });
+    function reach(k, t, dir) {                                  // samples to the half-way point, at most n
+      var Q = polys[k], m = Q.x.length, best = n;
+      at[k].forEach(function (u) {
+        if (u === t) return;
+        var d = dir > 0 ? u - t : t - u;
+        if (Q.closed) d = ((d % m) + m) % m;
+        if (d > 0) best = Math.min(best, Math.floor(d / 2));
+      });
+      return best;
+    }
     pc.list.map(function (x) { return x; }).sort(function (a, b) { return Math.max(a.za, a.zb) - Math.max(b.za, b.zb); }).forEach(function (x) {
-      // the casing one sample shorter at each end than the piece, so its flat ends lie under the piece's body
+      // the casing two samples shorter at each end than the piece's body (one shorter than its rim), so its flat
+      // ends lie under the piece
       var top = x.za > x.zb ? { k: x.a[0], seg: x.sa } : { k: x.b[0], seg: x.sb }, Q = polys[top.k];
-      g.appendChild(el('path', { d: polyPath(Q.x, Q.y, Q.closed, top.seg - n + 1, top.seg + n), class: 'ex-knots-tube-casing' }));
-      tubePath(g, polyPath(Q.x, Q.y, Q.closed, top.seg - n, top.seg + n + 1), cls(top.k), true, o.r);
+      var lo = reach(top.k, top.seg, -1), hi = reach(top.k, top.seg, 1);
+      g.appendChild(el('path', { d: polyPath(Q.x, Q.y, Q.closed, top.seg - lo + 2, top.seg + hi - 1), class: 'ex-knots-tube-casing' }));
+      tubePath(g, Q, SS[top.k], top.seg - lo, top.seg + hi + 1, cls(top.k), true);
     });
     if (o.arrows !== false) polys.forEach(function (Q) { if (!Q.closed) arrows(g, { x: Q.x, y: Q.y, m: Q.x.length }); });
     return pc;
@@ -106,7 +136,7 @@
     cx /= b - a; cy /= b - a;
     var e = ease(Math.max(0, Math.min(1, (k - 0.35) / 0.65))), sc = 1 + 0.45 * e, h0 = P_ / 2;
     var g = el('g', { class: 'ex-knots-clip', transform: 'translate(' + h0 + ' ' + h0 + ') scale(' + f1(sc * 100) / 100 + ') translate(' + f1(-(cx * e + h0 * (1 - e))) + ' ' + f1(-(cy * e + h0 * (1 - e))) + ')' });
-    drawTubes(g, [P], function () { return ''; }, { r: 2 * TR, piece: 3, arrows: false });
+    drawTubes(g, [P], function () { return ''; }, { r: 2 * TR, piece: 4, arrows: false });
     st.ropeG.appendChild(g);
   }
   // label, copy: the plate's label during the clip ("Your rope", or the copy's label on its dashed plate)
@@ -292,6 +322,7 @@
   function curvesOf(item) { return lib.curvesOf(item); }
 
   function describe(item) {
+    if (item.variant === 'mirror') return 'A knot drawn as a tube in 3D, and four pictures, A to D, each the knot turned and bent a little. Two are this knot; two are its mirror image, which no turn can make into it. Which two are this knot?';
     var n = item.n + ' crossings';
     if (item.variant === 'link') return 'Two closed loops cross each other ' + item.inter + ' times and loop B crosses itself ' + (item.n - item.inter) + ' times. Are they linked, or could they be pulled apart?';
     if (item.variant === 'rings') return 'Three closed rings, A, B and C, each pair crossing ' + item.pair + ' times. Which ring, cut, lets the other two fall apart?';
@@ -304,6 +335,7 @@
   function drawStill(item) {
     st.polyCls = null; st.cutShown = false;
     clearG(st.ropeG); clearG(st.markG); clearG(st.tagG);
+    if (item.variant === 'mirror') { drawPic(st.ropeG, item.ref, item); st.dg = null; st.tags = []; st.tagG.style.display = ''; return; }
     st.dg = drawItem(st.ropeG, curvesOf(item), item.over);
     st.tags = !st.dg ? [] : item.tags ? drawTags(st.tagG, item, st.dg) : item.variant === 'rings' ? drawRingTags(st.tagG, st.dg) : [];
     st.tagG.style.display = '';
@@ -329,6 +361,7 @@
   function newItem(item) {
     if (st.optItem === item) return;
     st.optItem = item;
+    st.root.setAttribute('data-variant', item.variant); // before the answers are drawn: the layout may depend on it (mirror)
     st.opts = [];
   }
   var GLYPHS = {
@@ -357,6 +390,12 @@
     if (item.answer === 'yesno') {
       var w = answerWords(item, i);
       el2.appendChild(h('span.ex-answer.ex-knots-answer', glyph(w[0]), h('span.ex-answer-text', w[1]), tag));
+    } else if (item.variant === 'mirror') {
+      // v1.3 mirror: the picture itself on a small plate, its letter under it
+      var svg = S.svg(P, P, { class: 'ex-knots-optsvg', 'aria-hidden': 'true' }), g = el('g');
+      svg.appendChild(g);
+      drawPic(g, item.options[i], item);
+      el2.appendChild(h('span.ex-answer.ex-knots-pic', svg, h('span.ex-knots-pic-letter', LETTERS[i]), tag));
     } else {
       el2.appendChild(h('span.ex-answer.ex-knots-letter', h('span.ex-knots-letter-text', LETTERS[i]), tag));
     }
@@ -367,9 +406,41 @@
       if (item.variant === 'ring') return i === 0 ? 'Caught on the ring' : 'Free: it comes off the ring';
       return item.variant === 'pull' ? (i === 0 ? 'A knot remains' : 'No knot: it falls open') : (i === 0 ? 'Linked' : 'They come apart');
     }
-    return (item.variant === 'rings' ? 'Ring ' : 'Crossing ') + LETTERS[i];
+    return (item.variant === 'rings' ? 'Ring ' : item.variant === 'mirror' ? 'Picture ' : 'Crossing ') + LETTERS[i];
   }
   function gridCols(item) { return item.answer === 'yesno' ? 2 : item.nOptions === 3 ? 3 : 4; }
+
+  /* ---------- v1.3 mirror (experimental; R3 §3.5): every picture is lib.mirrorPoly's tube polyline, the checked one,
+     drawn by drawTubes from the same curve at three times the points (the node test checks it draws the same knot), at
+     the plate's own tube width on the answers' small plates too (the legibility rules hold for that width) ---------- */
+  function drawPic(g, pic, item, r) { return drawPoly(g, lib.mirrorPoly(item.q, pic, true), r); }
+  function drawPoly(g, Q, r) { return drawTubes(g, [Q], function () { return ''; }, { arrows: false, r: r }); }
+  function picFrame(Q, sx) {
+    clearG(st.ropeG); clearG(st.markG);
+    var g = el('g', sx === undefined || sx === 1 ? {} : { transform: 'translate(' + P / 2 + ' 0) scale(' + f1(sx * 100) / 100 + ' 1) translate(' + (-P / 2) + ' 0)' });
+    st.ropeG.appendChild(g);
+    drawPoly(g, Q);
+  }
+  // The key's two pictures: the knot turns (and its bend changes) into each; then a mirror (the first one picked, else
+  // the first): flipped left to right, it turns into the knot, which no turn alone does.
+  function mirrorSteps(item, response) {
+    var out = [], ref = item.ref, q = item.q;
+    out.push({ ms: 900, caption: '', enter: function () { setLabel('', false); picFrame(lib.mirrorPoly(q, ref)); } });
+    item.key.forEach(function (i) {
+      var o = item.options[i];
+      out.push({ ms: 2600, caption: cap('mirrorTurn', { p: LETTERS[i] }), enter: function () { picFrame(lib.mirrorMorph(q, ref, o, 0)); },
+        update: function (k) { picFrame(lib.mirrorMorph(q, ref, o, k)); }, exit: function () { picFrame(lib.mirrorPoly(q, o)); } });
+    });
+    var picked = Array.isArray(response) ? response.filter(function (i) { return item.key.indexOf(i) < 0; }) : [];
+    var m = picked.length ? picked[0] : [0, 1, 2, 3].filter(function (i) { return item.key.indexOf(i) < 0; })[0], mo = item.options[m];
+    var flipped = { turn: mo.turn, bend: mo.bend, flip: ref.flip };
+    out.push({ ms: 1800, caption: cap(picked.length ? 'mirrorPicked' : 'mirrorFlip', { p: LETTERS[m] }), enter: function () { picFrame(lib.mirrorPoly(q, mo)); },
+      update: function (k) { var e = ease(Math.max(0, Math.min(1, (k - 0.3) / 0.7))); picFrame(e < 0.5 ? lib.mirrorPoly(q, mo) : lib.mirrorPoly(q, flipped), Math.abs(1 - 2 * e)); },
+      exit: function () { picFrame(lib.mirrorPoly(q, flipped)); } });
+    out.push({ ms: 2600, caption: cap('mirrorFlipTurn', { p: LETTERS[m] }), enter: function () { picFrame(lib.mirrorMorph(q, flipped, ref, 0)); },
+      update: function (k) { picFrame(lib.mirrorMorph(q, flipped, ref, k)); }, exit: function () { picFrame(lib.mirrorPoly(q, ref)); } });
+    return out;
+  }
 
   /* ---------- reveal: the truth in place, ≤ 700 ms ---------- */
 
@@ -380,6 +451,7 @@
     if (item.variant === 'pull') text = item.key ? '✓ Knot: it stays tied' : '✓ No knot: it falls open';
     else if (item.variant === 'link') text = item.key ? '✓ Linked: they cannot come apart' : '✓ Apart: they slide off each other';
     else if (item.variant === 'ring') text = item.key ? '✓ Caught: it cannot come off the ring' : '✓ Free: it slides off the ring';
+    else if (item.variant === 'mirror') text = '✓ ' + LETTERS[item.key[0]] + ' and ' + LETTERS[item.key[1]] + ' are this knot; the other two are its mirror image';
     else if (item.variant === 'rings') {
       text = '✓ ' + LETTERS[item.key] + ' holds the other two together';
       st.tags.forEach(function (t, i) {
@@ -521,6 +593,7 @@
 
   function showSteps(item, response) {
     if (item.variant === 'rings') return ringsSteps(item, response);
+    if (item.variant === 'mirror') return mirrorSteps(item, response);
     var curves = curvesOf(item), out = [];
     if (item.variant === 'pull' || item.variant === 'link' || item.variant === 'ring') {
       // v1.3 ring: as link (the replay stops once no crossing joins the rope and the ring; the ring is lifted off)
@@ -623,6 +696,18 @@
   // what "which crossing unties it" items ask for), the three moves, then the item's own solution.
   function demo(item, ctx, caption) {
     if (!st || st.item !== item) return Promise.resolve();
+    if (item.variant === 'mirror') {
+      // v1.3 mirror: the knot, what a mirror image is (the knot flipped left to right: no turn undoes it), the solution
+      var mf = { turn: item.ref.turn, bend: item.ref.bend, flip: 1 - item.ref.flip };
+      var intro = [
+        { ms: 3000, caption: cap('mirrorIntro'), enter: function () { setLabel('', false); drawStill(item); } },
+        { ms: 2600, caption: cap('mirrorWhat'), enter: function () { picFrame(lib.mirrorPoly(item.q, item.ref)); },
+          update: function (k) { var e = ease(Math.max(0, Math.min(1, (k - 0.25) / 0.6))); picFrame(e < 0.5 ? lib.mirrorPoly(item.q, item.ref) : lib.mirrorPoly(item.q, mf), Math.abs(1 - 2 * e)); },
+          exit: function () { picFrame(lib.mirrorPoly(item.q, mf)); } },
+      ];
+      return play(intro.concat(mirrorSteps(item, null)), ctx, { name: 'demo', caption: caption || null })
+        .then(function () { if (st && st.item === item) { setLabel('', false); drawStill(item); } });
+    }
     var curves = curvesOf(item), dg = lib.diagramOf(curves, item.over), steps = [], X0 = dg.X[0], pair = null;
     if (item.variant === 'pull' && item.key) {
       for (var c = 0; c < dg.X.length && !pair; c++) {

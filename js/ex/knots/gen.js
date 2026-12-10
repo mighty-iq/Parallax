@@ -11,6 +11,8 @@
      ring    an open rope through a fixed ring (the link variant's ring): pull both ends: does the rope stay
              caught on the ring?  yesno (key true = caught)
      rings   three rings A, B, C, a chain: which one, cut, lets the other two fall apart?  choice of 3 (key: the ring)
+     mirror  experimental: a knot in 3D and four pictures: which two are it, turned? (two are its mirror image)  multi
+             (pick 2 of 4; key: the two, sorted)
    ring joins Train, Path and Today (trainVariants); rings is an explicit pick (its rope level changes nothing). The
    Daily and the Climb keep 1.2's four through their epochs' frozen variant lists, so their picks are 1.2's.
 
@@ -1087,13 +1089,13 @@
 
   /* ---------- pull: "Pull both ends: does a knot remain?" ---------- */
 
-  var VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring', 'rings'];
+  var VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring', 'rings', 'mirror'];
   // v1.3: the variants automatic choices use (Train, Path, Today): ring joins 1.2's four (three rings stays an explicit
   // pick: its rope level changes nothing, RINGS_RUNGS). The Daily and the Climb keep 1.2's four through their epochs'
   // frozen lists (js/engine/daily.js, config daily2.epochs[k].variants), so they deal 1.2's items (ENGINE.md §24).
   var TRAIN_VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring'];
-  var ANSWER = { pull: 'yesno', untie: 'choice', tie: 'choice', link: 'yesno', ring: 'yesno', rings: 'choice' };
-  var N_OPTIONS = { untie: 4, tie: 4, rings: 3 };
+  var ANSWER = { pull: 'yesno', untie: 'choice', tie: 'choice', link: 'yesno', ring: 'yesno', rings: 'choice', mirror: 'multi' };
+  var N_OPTIONS = { untie: 4, tie: 4, rings: 3, mirror: 4 };
   // Variants share one rating; the harder formats sit higher on it (hand-set, refit from pooled
   // exports): one crossing's effect on the whole rope (untie, tie) and loops (link) are later skills.
   // v1.3 ring: the link variant's question with an open rope, whose ends can be pulled as in pull items, so
@@ -1102,7 +1104,8 @@
   // rings: three loops and a cut in the mind, the link variant's question asked of each pair, on twelve crossings at
   // every rung: its difficulty ignores the rope level (RINGS_RUNGS) and sits where link's 9-crossing rung does (rope 5),
   // RINGS_B below; V_OFFSET.rings is kept for the record of that choice.
-  var V_OFFSET = { pull: 0, untie: 0.6, tie: 0.6, link: 1.0, ring: 0.8, rings: 1.0 };
+  // mirror (experimental): a 3D knot turned and its mirror image; hand-set as link (the most the range allows)
+  var V_OFFSET = { pull: 0, untie: 0.6, tie: 0.6, link: 1.0, ring: 0.8, rings: 1.0, mirror: 1.0 };
   var RINGS_B = 0.40 * 5 + V_OFFSET.rings;   // −1.75 + 3.0 + 0.25 · spacing: 1.25 … 1.75
 
   function norm(params) {
@@ -1114,7 +1117,7 @@
   function itemBase(p) {
     var a = ANSWER[p.variant];
     return { ex: 'knots', v: 1, params: { rope: p.rope, spacing: p.spacing, variant: p.variant }, variant: p.variant,
-      answer: a, nOptions: a === 'choice' ? N_OPTIONS[p.variant] : 2, spacing: SPACING[p.spacing].name };
+      answer: a, nOptions: a === 'choice' || a === 'multi' ? N_OPTIONS[p.variant] : 2, spacing: SPACING[p.spacing].name };
   }
 
   // One outline gives both a knot and an unknot with the same cheap features; a coin drawn from the
@@ -1306,6 +1309,7 @@
     if (p.variant === 'untie' || p.variant === 'tie') return buildSwitch(rng, p);
     if (p.variant === 'ring') return buildRing(rng, p);
     if (p.variant === 'rings') return buildRings(rng, p);
+    if (p.variant === 'mirror') return buildMirror(rng, p);
     return buildLink(rng, p);
   }
   // Never throws: up to 8 forked attempts (each searches many outlines), then a fixed-seed search
@@ -1332,7 +1336,7 @@
       last = it;
       if (validate(it) === true) { it.fallback = true; FALLBACKS[key] = JSON.stringify(it); return it; }
     }
-    if (!last) { last = itemBase(p); last.key = ANSWER[p.variant] === 'choice' ? 0 : false; }
+    if (!last) { last = itemBase(p); last.key = ANSWER[p.variant] === 'choice' ? 0 : ANSWER[p.variant] === 'multi' ? [0, 1] : false; }
     last.fallback = 'unvalidated'; // unreachable in the tested params range
     return last;
   }
@@ -2505,6 +2509,234 @@
   function clipCamera(k) { var e = Math.max(0, Math.min(1, k)); e = e * e * (3 - 2 * e); return { yaw: 14 * e, pitch: -26 * e }; }
   function clipPoly(clip, k) { return project({ p: clipBeads(clip, k), closed: false }, clipCamera(k)); }
 
+  /* ---------- mirror: "Which two are this knot, turned? The other two are its mirror image." (v1.3, R3 §3.5) ----------
+     Experimental, an explicit pick. A torus knot T(2, q) (q 3: the trefoil, q 5: the cinquefoil; both chiral) as a 3D
+     tube, in either handedness (a coin): the reference and four options, each the knot bent a little (a smooth
+     displacement) and turned; two options
+     are the knot itself, two its mirror image, each a mirror being the left–right flip of a correctly turned copy (as
+     Rotate's mirrors are), so silhouettes have the same distribution in both roles. Two same and two mirrors, so that
+     no option is the odd one out by handedness (R3 §3.5). Every picture is rebuilt from its stored numbers with
+     + − × ÷ and square roots only (dsin below), so every engine draws the same tubes.
+     Proof (the validator): each picture's drawing (over and under from depth) has a Jones polynomial; the reference's
+     is chiral (V(t) ≠ V(1/t)); exactly two options have the reference's and the other two its mirror's (so those two
+     are not this knot); and each of the two is a turn of the knot under a bend that moves no point half as far as the
+     smallest distance between its parts (R2 §4.6: a straight-line bend that small passes no strand through another),
+     so they are this knot. */
+
+  var PI = 3.141592653589793, TWO_PI = 6.283185307179586, HALF_PI = 1.5707963267948966;
+  // sin and cos from + − × ÷ alone (|error| < 1e-11): the same bits on every engine
+  function dsin(x) {
+    x = x - TWO_PI * Math.floor((x + PI) / TWO_PI);
+    if (x > HALF_PI) x = PI - x; else if (x < -HALF_PI) x = -PI - x;
+    var x2 = x * x;
+    return x * (1 - x2 / 6 * (1 - x2 / 20 * (1 - x2 / 42 * (1 - x2 / 72 * (1 - x2 / 110 * (1 - x2 / 156 * (1 - x2 / 210 * (1 - x2 / 272))))))));
+  }
+  function dcos(x) { return dsin(x + HALF_PI); }
+  // Levels: rope → the knot and how much it is bent (bend: plate units, the most a point moves); spacing → how the
+  // pictures are turned: about the line of sight only (flat: each drawing is the diagram turned on the page), then
+  // tipped up to 35° out of the page, then also turned over (seen from behind, a coin per picture). A knot seen from
+  // behind draws as the mirror of its front view with every crossing switched, so its outline says nothing about
+  // which knot it is, and turned further over it draws with hairpins (MIRROR_BEND_R).
+  var MIRROR_RUNGS = [
+    { q: 3, bend: 0 }, { q: 3, bend: 4 }, { q: 3, bend: 8 }, { q: 3, bend: 12 }, { q: 3, bend: 16 },
+    { q: 5, bend: 0 }, { q: 5, bend: 4 }, { q: 5, bend: 8 }, { q: 5, bend: 12 }, { q: 5, bend: 16 },
+  ];
+  var MIRROR_TURNS = ['flat', 'tipped', 'over'], MIRROR_TIP = 35;
+  var MIRROR_N = 120;                                  // points of a knot's centre line
+  // T(2, q) on a torus pressed flat: radii R and r in the plane, and h, the height (plate units). The strands at each
+  // crossing of the face-on drawing are 2h apart in depth; a flat knot stays legible tipped further than a round one,
+  // whose steep stretches point at the viewer and draw as hairpins (measured: /tmp notes in docs/dev/progress/P3-K.md).
+  var KNOT_R = { 3: [78, 40, 16], 5: [90, 30, 16] };
+  // The centre line of T(2, q) bent by `bend` ([[a, phase] ×3 axes × 3 frequencies], a in plate units), in the knot's
+  // own frame (origin at its middle): x = (R + r cos qt) cos 2t, y = (R + r cos qt) sin 2t, z = h sin qt.
+  // n: the number of points (default MIRROR_N, the checked polyline; the view draws 3 × as many of the same curve).
+  function knotPoints(q, bend, n) {
+    var R = KNOT_R[q][0], r = KNOT_R[q][1], hz = KNOT_R[q][2], out = [], N = n || MIRROR_N;
+    for (var k = 0; k < N; k++) { // half a step in: the unbent knot's crossings fall between points, never on one
+      var t = TWO_PI * (k + 0.5) / N, rr = R + r * dcos(q * t), p = [rr * dcos(2 * t), rr * dsin(2 * t), hz * dsin(q * t)];
+      if (bend) for (var a = 0; a < 3; a++) for (var f = 0; f < 3; f++) { var b = bend[3 * a + f]; if (b[0]) p[a] += b[0] * dcos((f + 1) * t + b[1]); }
+      out.push(p);
+    }
+    return out;
+  }
+  // A unit quaternion [w, x, y, z] as a turn of a point.
+  function qturn(qq, p) {
+    var w = qq[0], x = qq[1], y = qq[2], z = qq[3];
+    var tx = 2 * (y * p[2] - z * p[1]), ty = 2 * (z * p[0] - x * p[2]), tz = 2 * (x * p[1] - y * p[0]);
+    return [p[0] + w * tx + (y * tz - z * ty), p[1] + w * ty + (z * tx - x * tz), p[2] + w * tz + (x * ty - y * tx)];
+  }
+  function qnorm(qq) { var l = Math.sqrt(qq[0] * qq[0] + qq[1] * qq[1] + qq[2] * qq[2] + qq[3] * qq[3]); return qq.map(function (v) { return v / l; }); }
+  function qmul(a, b) {
+    return [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+      a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+  }
+  // A turn for a picture: about the line of sight by any angle; 'over' may then turn it over (half a turn about the
+  // page's horizontal axis: seen from behind); 'tipped' and 'over' then tip it about an axis in the page by up to
+  // MIRROR_TIP degrees. Stored as integers (× 10000) and normalised again when read.
+  function mirrorTurn(rng, turns) {
+    var a = rng.next() * PI, qq = [dcos(a), 0, 0, dsin(a)];        // a: half the angle about the line of sight
+    if (turns === 'over' && rng.next() < 0.5) qq = qmul([0, 1, 0, 0], qq);
+    if (turns !== 'flat') {
+      var b = (rng.next() * MIRROR_TIP) * PI / 360, c = rng.next() * PI; // half the tip; the tip axis's direction
+      qq = qmul([dcos(b), dsin(b) * dcos(c), dsin(b) * dsin(c), 0], qq);
+    }
+    return qnorm(qq).map(function (v) { return Math.round(v * 10000); });
+  }
+  function mirrorBend(rng, amp) {
+    var out = [];
+    for (var i = 0; i < 9; i++) out.push(amp ? [Math.round(amp * (0.15 + 0.2 * rng.next()) * 4) / 4, Math.round(rng.next() * 6283) / 1000] : [0, 0]);
+    return out;
+  }
+  // The smallest distance between segments of a closed polyline that share no point (its parts' clearance).
+  function closedClearance(p) {
+    var n = p.length, m = Infinity;
+    for (var i = 0; i < n; i++) for (var j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      m = Math.min(m, segSeg(p[i], p[(i + 1) % n], p[j], p[(j + 1) % n]));
+    }
+    return m;
+  }
+  function segSeg(p1, p2, q1, q2) {
+    var d1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]], d2 = [q2[0] - q1[0], q2[1] - q1[1], q2[2] - q1[2]], r = [p1[0] - q1[0], p1[1] - q1[1], p1[2] - q1[2]];
+    var a = d1[0] * d1[0] + d1[1] * d1[1] + d1[2] * d1[2], e = d2[0] * d2[0] + d2[1] * d2[1] + d2[2] * d2[2], b = d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2];
+    var c = d1[0] * r[0] + d1[1] * r[1] + d1[2] * r[2], f = d2[0] * r[0] + d2[1] * r[1] + d2[2] * r[2], den = a * e - b * b;
+    var sp = den > 1e-12 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0, tp = (b * sp + f) / e;
+    if (tp < 0) { tp = 0; sp = Math.min(1, Math.max(0, -c / a)); } else if (tp > 1) { tp = 1; sp = Math.min(1, Math.max(0, (b - c) / a)); }
+    var dx = p1[0] + d1[0] * sp - q1[0] - d2[0] * tp, dy = p1[1] + d1[1] * sp - q1[1] - d2[1] * tp, dz = p1[2] + d1[2] * sp - q1[2] - d2[2] * tp;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+  var CLEAR = {};                                      // the unbent knot's clearance, per q (computed once)
+  function clearanceOf(q) { if (CLEAR[q] === undefined) CLEAR[q] = closedClearance(knotPoints(q, null)); return CLEAR[q]; }
+  // A picture { turn, bend, flip } → its tube polyline on the plate (centred; flip: the left–right mirror image).
+  // fine: the same curve at three times the points, for drawing (the node test checks that it draws the same knot).
+  function mirrorPoly(q, pic, fine) {
+    var qq = qnorm(pic.turn.map(function (v) { return v / 10000; })), pts = knotPoints(q, pic.bend, fine ? 3 * MIRROR_N : 0), P = { x: [], y: [], z: [], closed: true };
+    for (var i = 0; i < pts.length; i++) {
+      var w = qturn(qq, pts[i]);
+      P.x.push(PLATE / 2 + (pic.flip ? -w[0] : w[0])); P.y.push(PLATE / 2 + w[1]); P.z.push(w[2]);
+    }
+    return P;
+  }
+  // The proof that a bent knot is still the knot: the bend grows from nothing in K equal steps (the points move in
+  // straight lines, so each step is the straight-line move between two polylines), and in each step no point moves half
+  // as far as the smallest distance between two segments of the polyline that share no point (R2 §4.6), so no strand
+  // passes through another. A turn moves the whole knot rigidly. → true or false.
+  function bendOk(q, bend) {
+    var a = knotPoints(q, null), b = knotPoints(q, bend), D = [], reach = 0, i;
+    for (i = 0; i < a.length; i++) {
+      var d = [b[i][0] - a[i][0], b[i][1] - a[i][1], b[i][2] - a[i][2]];
+      D.push(d); reach = Math.max(reach, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
+    }
+    if (!reach) return true;
+    var K = Math.max(1, Math.ceil(reach / (0.4 * clearanceOf(q))));
+    for (var s = 0; s < K; s++) {
+      var P = a.map(function (p, j) { return [p[0] + D[j][0] * s / K, p[1] + D[j][1] * s / K, p[2] + D[j][2] * s / K]; });
+      if (reach / K >= closedClearance(P) / 2) return false;
+    }
+    return true;
+  }
+  // How far a bend moves any point of the knot (it is applied before the turn, which moves nothing relative to it).
+  function bendReach(q, bend) {
+    var a = knotPoints(q, null), b = knotPoints(q, bend), m = 0;
+    for (var i = 0; i < a.length; i++) m = Math.max(m, Math.sqrt((a[i][0] - b[i][0]) * (a[i][0] - b[i][0]) + (a[i][1] - b[i][1]) * (a[i][1] - b[i][1]) + (a[i][2] - b[i][2]) * (a[i][2] - b[i][2])));
+    return m;
+  }
+  // A picture's drawing as a diagram, with its legibility (tubeLegible) and its crossing count kept small enough for an
+  // option's cell (MIRROR_MAX_X). → { D, n } or a reason.
+  // MIRROR_BEND_R: the drawn centre line bends nowhere tighter than this radius (two tube radii: the tube's inner edge
+  // keeps a radius of its own), so no stretch of tube that points at the viewer reads as a hairpin or a loose end.
+  var MIRROR_MAX_X = 9, MIRROR_BEND_R = 2 * TUBE_R;
+  function mirrorDiagram(q, pic) {
+    var P = mirrorPoly(q, pic), n = P.x.length, i;
+    for (i = 0; i < n; i++) { // the turning angle at a point over the mean length of its two segments
+      var a = (i - 1 + n) % n, b = (i + 1) % n, ux = P.x[i] - P.x[a], uy = P.y[i] - P.y[a], vx = P.x[b] - P.x[i], vy = P.y[b] - P.y[i];
+      var lu = Math.sqrt(ux * ux + uy * uy), lv = Math.sqrt(vx * vx + vy * vy);
+      if (lu < 1e-9 || lv < 1e-9) return 'the tube points straight at the viewer at point ' + i;
+      var cs = Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (lu * lv))), turn = Math.acos(cs);
+      if (turn > 1e-9 && (lu + lv) / 2 / turn < MIRROR_BEND_R) return 'the drawn tube bends too tightly at point ' + i;
+    }
+    var L = tubeLegible([P]);
+    if (typeof L === 'string') return L;
+    if (L.crossings < q || L.crossings > MIRROR_MAX_X) return 'the drawing has ' + L.crossings + ' crossings (' + q + ' to ' + MIRROR_MAX_X + ')';
+    return { D: L.D, n: L.crossings };
+  }
+  function buildMirror(rng, p) {
+    var MR = MIRROR_RUNGS[p.rope], turns = MIRROR_TURNS[p.spacing], cue = rng.fork('mirror');
+    var roles = cue.shuffle([0, 0, 1, 1]);              // 1: a mirror image (decided before any picture)
+    var hand = cue.next() < 0.5 ? 0 : 1;                // the knot's own handedness: the curve as given, or its mirror
+    var pics = [], ref = null, Vref = null;
+    // a picture: a bend with its proof, then turns of it until one draws legibly (the proof does not depend on the turn)
+    function picture(how, flip, want) {
+      for (var u = 0; u < 6; u++) {
+        var bend = mirrorBend(rng, MR.bend);
+        if (!bendOk(MR.q, bend)) continue;
+        for (var v = 0; v < 30; v++) {
+          var c = { turn: mirrorTurn(rng, how), bend: bend, flip: flip }, d = mirrorDiagram(MR.q, c);
+          if (typeof d === 'string') continue;
+          var V = jones(d.D);
+          if (want ? !peq(V, want) : peq(V, pmirror(V))) continue;
+          return { pic: c, V: V };
+        }
+      }
+      return null;
+    }
+    var r0 = picture(turns === 'over' ? 'tipped' : turns, hand, null);   // the reference: always seen from the front
+    if (!r0) return null;
+    ref = r0.pic; Vref = r0.V;
+    for (var i = 0; i < 4; i++) {
+      var o = picture(turns, hand ^ roles[i], roles[i] ? pmirror(Vref) : Vref);
+      if (!o) return null;
+      pics.push(o.pic);
+    }
+    var it = itemBase(p);
+    it.q = MR.q; it.turns = turns; it.ref = ref; it.options = pics; it.nCorrect = 2;
+    it.key = [0, 1, 2, 3].filter(function (k) { return !roles[k]; });
+    return it;
+  }
+  // Show me (view.js): the knot turning from picture a into picture b (same handedness) at k ∈ [0, 1]: a's bend undone
+  // in the first half and b's grown in the second, along the validator's own straight-line steps (bendOk), while the
+  // turn follows the shortest arc between the two (a rigid turn), so no strand passes another on the way. Drawing only.
+  function mirrorMorph(q, a, b, k) {
+    var qa = qnorm(a.turn.map(function (v) { return v / 10000; })), qb = qnorm(b.turn.map(function (v) { return v / 10000; }));
+    var dot = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+    if (dot < 0) { qb = qb.map(function (v) { return -v; }); dot = -dot; }
+    var e = Math.max(0, Math.min(1, k)), th = Math.acos(Math.min(1, dot)), sn = Math.sin(th), qq;
+    e = e * e * (3 - 2 * e);
+    qq = sn < 1e-6 ? qa : qa.map(function (v, i) { return (Math.sin((1 - e) * th) * v + Math.sin(e * th) * qb[i]) / sn; });
+    var u = Math.max(0, Math.min(1, k)), s = u < 0.5 ? 1 - 2 * u : 2 * u - 1, from = u < 0.5 ? a.bend : b.bend;
+    var bend = from.map(function (x) { return [x[0] * s, x[1]]; });
+    return mirrorPoly(q, { turn: qq.map(function (v) { return v * 10000; }), bend: bend, flip: a.flip }, true);
+  }
+  function picOk(pic) {
+    return pic && Array.isArray(pic.turn) && pic.turn.length === 4 && pic.turn.every(Number.isInteger) && (pic.flip === 0 || pic.flip === 1) &&
+      Array.isArray(pic.bend) && pic.bend.length === 9 && pic.bend.every(function (b) { return Array.isArray(b) && b.length === 2 && isFinite(b[0]) && isFinite(b[1]) && b[0] >= 0 && b[0] <= 40; });
+  }
+  function checkMirror(item) {
+    var p = item.params, MR = MIRROR_RUNGS[p.rope];
+    if (item.q !== MR.q || item.turns !== MIRROR_TURNS[p.spacing] || item.nCorrect !== 2) return 'q, turns or nCorrect do not match the level';
+    if (!picOk(item.ref) || !Array.isArray(item.options) || item.options.length !== 4 || !item.options.every(picOk)) return 'a mirror item needs a reference and four pictures';
+    var d0 = mirrorDiagram(item.q, item.ref);
+    if (typeof d0 === 'string') return 'the reference: ' + d0;
+    var V = jones(d0.D), Vm = pmirror(V);
+    if (peq(V, Vm)) return 'the knot as drawn cannot tell itself from its mirror image (V(t) = V(1/t))';
+    var same = [], mirror = [];
+    if (!bendOk(item.q, item.ref.bend)) return 'the reference is bent too far for its bend to be a proof';
+    for (var i = 0; i < 4; i++) {
+      var d = mirrorDiagram(item.q, item.options[i]);
+      if (typeof d === 'string') return 'picture ' + 'ABCD'[i] + ': ' + d;
+      var Vi = jones(d.D);
+      if (peq(Vi, V)) same.push(i); else if (peq(Vi, Vm)) mirror.push(i); else return 'picture ' + 'ABCD'[i] + ' is another knot';
+    }
+    if (same.length !== 2 || mirror.length !== 2) return same.length + ' pictures are the knot, ' + mirror.length + ' its mirror image (two each are needed)';
+    // the two that are the knot: a turn of the knot under a bend too small to pass a strand through another
+    for (i = 0; i < 2; i++) {
+      var o = item.options[same[i]];
+      if (o.flip !== item.ref.flip || !bendOk(item.q, o.bend)) return 'picture ' + 'ABCD'[same[i]] + ' has the knot\'s polynomial but no proof that it is the knot';
+    }
+    if (!Array.isArray(item.key) || item.key.length !== 2 || item.key[0] !== same[0] || item.key[1] !== same[1]) return 'the key is not the two pictures of the knot';
+    return true;
+  }
+
   /* =====================================================================================
      6. THE SHARED MODEL (def.lib): the view draws and animates from it, the tests use it.
      ===================================================================================== */
@@ -2540,6 +2772,9 @@
     // v1.3: tubes (the renderer's model and checks)
     TUBE_R: TUBE_R, TUBE_GAP: TUBE_GAP, TUBE_LIFT: TUBE_LIFT, camera: camera, project: project, tubeLegible: tubeLegible, tubesOf: tubesOf, tubeFrame: tubeFrame,
     clipBeads: clipBeads, clipCamera: clipCamera, clipPoly: clipPoly,
+    // v1.3: the mirror variant (experimental)
+    MIRROR_RUNGS: MIRROR_RUNGS, MIRROR_TURNS: MIRROR_TURNS, MIRROR_MAX_X: MIRROR_MAX_X, MIRROR_BEND_R: MIRROR_BEND_R, dsin: dsin, dcos: dcos, knotPoints: knotPoints, qturn: qturn, mirrorPoly: mirrorPoly,
+    mirrorDiagram: mirrorDiagram, bendReach: bendReach, bendOk: bendOk, mirrorMorph: mirrorMorph, clearanceOf: clearanceOf, closedClearance: closedClearance, checkMirror: checkMirror,
   };
   // The item's curves as the validator reads them (ring: the rope, then the ring).
   function curvesOf(item) {
@@ -2616,10 +2851,11 @@
     if (!item || item.ex !== 'knots') return 'not a knots item';
     var p = item.params || {};
     if (!Number.isInteger(p.rope) || p.rope < 0 || p.rope >= RUNGS.length || !Number.isInteger(p.spacing) || p.spacing < 0 || p.spacing >= SPACING.length || VARIANTS.indexOf(p.variant) < 0) return 'params are not valid knots params';
-    if (item.variant !== p.variant || item.answer !== ANSWER[p.variant] || item.nOptions !== (ANSWER[p.variant] === 'choice' ? N_OPTIONS[p.variant] : 2)) return 'the answer format does not match the variant';
+    if (item.variant !== p.variant || item.answer !== ANSWER[p.variant] || item.nOptions !== (ANSWER[p.variant] === 'choice' || ANSWER[p.variant] === 'multi' ? N_OPTIONS[p.variant] : 2)) return 'the answer format does not match the variant';
     if (p.variant === 'pull' || p.variant === 'untie' || p.variant === 'tie') return checkRope(item);
     if (p.variant === 'ring') return checkRing(item);
     if (p.variant === 'rings') return checkRings(item);
+    if (p.variant === 'mirror') return checkMirror(item);
     return checkLink(item);
   }
   function validate(item) {
@@ -2631,6 +2867,11 @@
   // yesno (pull: a knot remains; link: the loops are linked) → boolean; choice → the
   // tag's index. Malformed responses are wrong, never a throw.
   function score(item, response) {
+    if (item.answer === 'multi') { // v1.3 mirror: the two pictures of the knot, in any order
+      var r = Array.isArray(response) && response.length === 2 && response.every(Number.isInteger) ? response.slice().sort(function (u, v) { return u - v; }) : null;
+      var okM = !!r && r[0] !== r[1] && r[0] === item.key[0] && r[1] === item.key[1];
+      return { correct: okM, detail: { response: r, key: item.key } };
+    }
     if (item.answer === 'yesno') {
       var ok = typeof response === 'boolean' && response === item.key;
       return { correct: ok, detail: { response: typeof response === 'boolean' ? response : null, key: item.key } };
@@ -2645,7 +2886,7 @@
     id: 'knots', version: 1, code: 'EX-13', name: 'Knots', short: 'Knots',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train',
     bet: 'compare', format: { pull: 'knots:pull-knot-remains', untie: 'knots:switch-to-untie', tie: 'knots:switch-to-tie', link: 'knots:loops-linked', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
-      ring: 'knots:rope-through-ring', rings: 'knots:which-ring-holds' }, // v1.3 (P3-K; R3 §4)
+      ring: 'knots:rope-through-ring', rings: 'knots:which-ring-holds', mirror: 'knots:same-or-mirror' }, // v1.3 (P3-K; R3 §4)
     // Variants answer differently (ARCHITECTURE §6): items carry answer and nOptions.
     answer: 'yesno', answers: ANSWER,
     // Hand-set starting design (R2 §7.2), to be refitted from pooled exports:
@@ -2668,7 +2909,7 @@
       return -1.75 + 0.40 * p.rope + 0.25 * p.spacing + V_OFFSET[p.variant];
     },
     variants: VARIANTS.slice(), trainVariants: TRAIN_VARIANTS.slice(), // v1.3: ring in Train; the seeded games keep 1.2's four (header)
-    chance: function (params) { var v = params && params.variant; return v === 'untie' || v === 'tie' ? 0.25 : v === 'rings' ? 1 / 3 : 0.5; },
+    chance: function (params) { var v = params && params.variant; return v === 'untie' || v === 'tie' ? 0.25 : v === 'rings' ? 1 / 3 : v === 'mirror' ? 1 / 6 : 0.5; },
     generate: generate,
     validate: validate,
     score: score,

@@ -138,7 +138,7 @@ function tubeChecks(t, PX, def, H) {
   // every variant's items lifted to tubes (the tube look): the drawing gives back the item's own diagram, and it
   // passes the tube checks (crossings at 35° or more, a depth gap of three radii, no third strand near a crossing)
   let n = 0, same = 0, legible = 0, first = null;
-  for (const v of def.variants) {
+  for (const v of def.variants.filter((x) => x !== 'mirror')) { // mirror's pictures are tubes by construction (mirrorChecks)
     for (let s = 0; s < 100; s++) {
       const p = { rope: s % 10, spacing: s % 3, variant: v }, it = def.generate(PX.rng(PX.rng.hash('knots-tubes', v, s)), p);
       const cv = H.curvesOf(it), T = H.tubesOf(cv, it.over), dg = H.diagramOf(cv, it.over);
@@ -148,7 +148,7 @@ function tubeChecks(t, PX, def, H) {
       if (typeof L !== 'string') legible++; else first = first || `${v} seed ${s}: ${L}`;
     }
   }
-  t.eq(same, n, `the tube look draws every item's own diagram (${n} items, every variant)` + (same < n ? ` (${first})` : ''));
+  t.eq(same, n, `the tube look draws every item's own diagram (${n} items, every variant but mirror)` + (same < n ? ` (${first})` : ''));
   t.eq(legible, n, `the tube look passes the tube checks on every item (${n})` + (legible < n ? ` (${first})` : ''));
   // the checks themselves: strands level in depth, a flat crossing and a third strand are each refused
   const it = def.generate(PX.rng(5), { rope: 2, spacing: 0, variant: 'pull' }), T = H.tubesOf(H.curvesOf(it), it.over);
@@ -161,9 +161,9 @@ function tubeChecks(t, PX, def, H) {
 }
 
 // O33: the variants whose items this file checks; knots-b.test.mjs checks PART_B, knots-c.test.mjs (v1.3) PART_C
-export const PART_A = ['pull', 'untie'], PART_B = ['tie', 'link'], PART_C = ['ring', 'rings'];
-const ALL_VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring', 'rings'];
-const CHANCES = [0.5, 0.25, 0.25, 0.5, 0.5, 1 / 3];
+export const PART_A = ['pull', 'untie'], PART_B = ['tie', 'link'], PART_C = ['ring', 'rings'], PART_D = ['mirror'];
+const ALL_VARIANTS = ['pull', 'untie', 'tie', 'link', 'ring', 'rings', 'mirror'];
+const CHANCES = [0.5, 0.25, 0.25, 0.5, 0.5, 1 / 3, 1 / 6];
 // v1.3 (P3-K): the digest of one item per combination of 1.2's variants, recorded from js/ex/knots/ as released in
 // 1.2.0 (8e5ef43; unchanged up to 91abf47), before the new variants were appended
 const ITEMS_12 = 2904924849;
@@ -175,10 +175,11 @@ export async function runPart(t, variants) {
   t.ok(def, 'knots is registered');
   if (!def) return;
   t.ok(variants.every((v) => def.variants.indexOf(v) >= 0), `the variants exist (${variants.join(', ')})`);
-  t.eq([...PART_A, ...PART_B, ...PART_C].sort(), [...def.variants].sort(), 'the three parts check every variant once');
+  t.eq([...PART_A, ...PART_B, ...PART_C, ...PART_D].sort(), [...def.variants].sort(), 'the four parts check every variant once');
   const pools = itemChecks(t, PX, def, def.lib, PX.ex.enumerate(def), variants);
   shortcuts(t, def.lib, pools);
   replays(t, def.lib, pools);
+  if (pools.mirror) mirrorChecks(t, PX, def, def.lib, pools.mirror.items);
 }
 
 /* ---------- knot mathematics against published values ---------- */
@@ -326,7 +327,7 @@ function itemChecks(t, PX, def, H, all, only) {
     t.section(`knots: ${variant} items`);
     const combos = all.filter((p) => p.variant === variant), per = Math.max(1, Math.ceil(PER_VARIANT / combos.length));
     let threw = 0, invalid = 0, keyWrong = 0, otherRight = 0, malformedRight = 0, nonJson = 0, fallbacks = 0, n = 0, firstBad = null;
-    const items = [], cpu = [], keys = [0, 0, 0, 0];  // choice keys by place (untie, tie: 4; rings: 3)
+    const items = [], cpu = [], keys = [0, 0, 0, 0, 0, 0];  // choice keys by place (untie, tie: 4; rings: 3); mirror: the six pairs
     let yes = 0;
     for (let ci = 0; ci < combos.length; ci++) {
       for (let s = 0; s < per; s++) {
@@ -340,9 +341,13 @@ function itemChecks(t, PX, def, H, all, only) {
         if (v !== true) { invalid++; firstBad = firstBad || `${JSON.stringify(combos[ci])} seed ${seed}: ${v}`; continue; }
         if (!def.score(item, item.key).correct) keyWrong++;
         if (item.answer === 'yesno') { if (def.score(item, !item.key).correct) otherRight++; yes += item.key ? 1 : 0; }
-        else { for (let i = 0; i < item.nOptions; i++) if (i !== item.key && def.score(item, i).correct) otherRight++; keys[item.key]++; }
+        else if (item.answer === 'multi') { // v1.3 mirror: pick two of four; the key in either order is right, every other pair wrong
+          if (!def.score(item, [item.key[1], item.key[0]]).correct) keyWrong++;
+          PAIRS4.forEach((pr, pi) => { const isKey = pr[0] === item.key[0] && pr[1] === item.key[1]; if (isKey) keys[pi]++; else if (def.score(item, pr).correct) otherRight++; });
+        } else { for (let i = 0; i < item.nOptions; i++) if (i !== item.key && def.score(item, i).correct) otherRight++; keys[item.key]++; }
         if (n % 40 === 0) {
-          for (const r of [-1, 4, 0.5, '1', null, undefined, NaN, [item.key], {}, item.answer === 'yesno' ? 1 : true]) {
+          const extra = item.answer === 'multi' ? [[item.key[0]], [item.key[0], item.key[0]], [...item.key, 3], [item.key[0], 4], [String(item.key[0]), item.key[1]], item.key[0]] : [];
+          for (const r of [-1, 4, 0.5, '1', null, undefined, NaN, [item.key], {}, item.answer === 'yesno' ? 1 : true, ...extra]) {
             let res;
             try { res = def.score(item, r); } catch (e) { res = { correct: true }; }
             if (!res || res.correct !== false) malformedRight++;
@@ -364,14 +369,15 @@ function itemChecks(t, PX, def, H, all, only) {
       const r = yes / items.length, tol = Math.max(0.02, 3 * Math.sqrt(0.25 / items.length));
       t.ok(Math.abs(r - 0.5) < tol, `${variant}: yes and no are balanced (${pct(r)} ${variant === 'pull' ? 'knots' : variant === 'ring' ? 'caught' : 'linked'})`);
     } else {
-      const m = variant === 'rings' ? 3 : 4, ks = keys.slice(0, m), tot = ks.reduce((a, b) => a + b, 0), worst = Math.max(...ks.map((k) => Math.abs(k / tot - 1 / m)));
-      t.ok(worst < Math.max(0.03, 4 * Math.sqrt((1 / m) * (1 - 1 / m) / tot)), `${variant}: keys spread over the ${m === 3 ? 'three rings' : 'four tags'} (${ks.join(', ')})`);
+      const m = variant === 'rings' ? 3 : variant === 'mirror' ? 6 : 4, ks = keys.slice(0, m), tot = ks.reduce((a, b) => a + b, 0), worst = Math.max(...ks.map((k) => Math.abs(k / tot - 1 / m)));
+      t.ok(worst < Math.max(0.03, 4 * Math.sqrt((1 / m) * (1 - 1 / m) / tot)), `${variant}: keys spread over the ${m === 3 ? 'three rings' : m === 6 ? 'six pairs of pictures' : 'four tags'} (${ks.join(', ')})`);
     }
     // a moved key is always caught by the validator
     let caught = 0, tried = 0;
     for (const x of items.slice(0, 300)) {
       const bad = JSON.parse(JSON.stringify(x.item));
-      bad.key = bad.answer === 'yesno' ? !bad.key : (bad.key + 1) % bad.nOptions;
+      if (bad.answer === 'multi') { const off = [0, 1, 2, 3].filter((i) => bad.key.indexOf(i) < 0); bad.key = [bad.key[0], off[x.seed % 2]].sort((a, b) => a - b); }
+      else bad.key = bad.answer === 'yesno' ? !bad.key : (bad.key + 1) % bad.nOptions;
       tried++;
       if (def.validate(bad) !== true) caught++;
     }
@@ -380,6 +386,12 @@ function itemChecks(t, PX, def, H, all, only) {
     // that changes what the rope is, the item must be rejected
     let changed = 0, caught2 = 0;
     for (const x of items.slice(0, 120)) {
+      if (!x.item.over) { // v1.3 mirror: one picture turned into its mirror image (or back) is always rejected
+        const bad = JSON.parse(JSON.stringify(x.item)), o = bad.options[(x.seed >>> 3) % 4];
+        o.flip = 1 - o.flip; changed++;
+        if (def.validate(bad) !== true) caught2++;
+        continue;
+      }
       const bad = JSON.parse(JSON.stringify(x.item)), c = (x.seed >>> 3) % bad.over.length;
       bad.over[c] = !bad.over[c];
       const dg = H.diagramOf(H.curvesOf(bad), bad.over);
@@ -390,6 +402,7 @@ function itemChecks(t, PX, def, H, all, only) {
       if (def.validate(bad) !== true) caught2++;
     }
     if (variant === 'pull' || variant === 'link' || variant === 'ring') t.eq(caught2, changed, `a switched crossing that changes the answer is always rejected (${changed} cases)`);
+    if (variant === 'mirror') t.eq(caught2, changed, `a picture turned into its mirror image is always rejected (${changed} cases)`);
     // determinism, here and in a freshly loaded context
     let diff = 0, firstDiff = null;
     for (const x of items.filter((_, i) => i % 50 === 0)) {
@@ -786,6 +799,95 @@ function replays(t, H, pools) {
   if (REPORT) console.log('       knots show me: ' + lines.join('; '));
 }
 
+/* ---------- v1.3 mirror (experimental; R3 §3.5): pictures, proofs, show me and cheap cues ---------- */
+
+const PAIRS4 = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+// A picture's outline, ignoring over and under: the farthest drawn point from its centre in each of 72 directions.
+function outline(P) {
+  const n = P.x.length, cx = P.x.reduce((a, b) => a + b, 0) / n, cy = P.y.reduce((a, b) => a + b, 0) / n, r = new Array(72).fill(0);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 4; k++) { // the segment's points, so no direction is left empty
+      const j = (i + 1) % n, x = P.x[i] + (P.x[j] - P.x[i]) * k / 4 - cx, y = P.y[i] + (P.y[j] - P.y[i]) * k / 4 - cy;
+      const b = Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * 72) % 72;
+      r[b] = Math.max(r[b], Math.hypot(x, y));
+    }
+  }
+  return r;
+}
+// The distance between two outlines under the best turn (and, with mirror, the best turn of either's mirror image).
+function outlineDist(a, b, mirror) {
+  let best = Infinity;
+  const cands = mirror ? [b, b.map((_, i) => b[(72 - i) % 72])] : [b];
+  for (const c of cands) for (let s = 0; s < 72; s++) { let d = 0; for (let i = 0; i < 72; i++) { const e = a[i] - c[(i + s) % 72]; d += e * e; } best = Math.min(best, d); }
+  return best;
+}
+// The pair a rule picks: the two lowest scores (ties broken towards the lower letters).
+function lowPair(sc) { const o = [0, 1, 2, 3].sort((i, j) => sc[i] - sc[j] || i - j); return [o[0], o[1]].sort((a, b) => a - b); }
+const samePair = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+function mirrorChecks(t, PX, def, H, xs) {
+  t.section('knots: mirror pictures, proofs and cues');
+  // the pictures: the trefoil (q 3) or the cinquefoil (q 5), in either handedness, as the published Jones values say;
+  // the reference and the key's pictures one handedness, the others the other (the proof's bookkeeping)
+  const V31 = PDS['3_1'].V, V51 = PDS['5_1'].V;
+  let types = 0, roles = 0, hand = 0, fine = 0, morph = 0, nF = 0, nM = 0, firstBad = null;
+  for (let i = 0; i < xs.length; i++) {
+    const it = xs[i].item, d0 = H.mirrorDiagram(it.q, it.ref), V = tMap(H.jones(d0.D)), want = it.q === 3 ? V31 : V51;
+    if (sameMap(V, want) || sameMap(V, mirrorMap(want))) types++; else firstBad = firstBad || `seed ${xs[i].seed}: V ${JSON.stringify(V)}`;
+    if (it.options.every((o, k) => (it.key.indexOf(k) >= 0) === (o.flip === it.ref.flip))) roles++;
+    hand += it.ref.flip;
+    if (i % 5 === 0) { // the drawing (the same curve at three times the points) is the checked picture
+      for (const pic of [it.ref, ...it.options]) {
+        nF++;
+        const a = H.mirrorDiagram(it.q, pic), P = H.mirrorPoly(it.q, pic, true), L = H.tubeLegible([P]);
+        if (typeof L !== 'string' && L.crossings === a.n && H.peq(H.jones(L.D), H.jones(a.D))) fine++; else firstBad = firstBad || `seed ${xs[i].seed}: the drawing differs (${typeof L === 'string' ? L : L.crossings + ' crossings'})`;
+      }
+      // show me starts on the reference and ends on each of the key's pictures
+      for (const k of it.key) {
+        nM++;
+        const A = H.mirrorMorph(it.q, it.ref, it.options[k], 0), B = H.mirrorMorph(it.q, it.ref, it.options[k], 1);
+        const A0 = H.mirrorPoly(it.q, it.ref, true), B0 = H.mirrorPoly(it.q, it.options[k], true);
+        const dmax = (P, Q) => Math.max(...P.x.map((x, j) => Math.hypot(x - Q.x[j], P.y[j] - Q.y[j], P.z[j] - Q.z[j])));
+        if (dmax(A, A0) < 0.01 && dmax(B, B0) < 0.01) morph++;
+      }
+    }
+  }
+  const n = xs.length;
+  t.eq(types, n, `every reference is the trefoil or the cinquefoil, as published (Rolfsen table: Jones values)` + (types < n ? ` (${firstBad})` : ''));
+  t.eq(roles, n, 'the key\'s two pictures have the reference\'s handedness and the other two the other');
+  t.ok(Math.abs(hand / n - 0.5) < Math.max(0.02, 4 * Math.sqrt(0.25 / n)), `either handedness as often (${pct(hand / n)} mirrored)`);
+  t.eq(fine, nF, `every picture is drawn as checked: the finer drawing has its crossings and Jones polynomial (${nF} pictures)` + (fine < nF ? ` (${firstBad})` : ''));
+  t.eq(morph, nM, `show me starts on the reference and ends on each picture of the key (${nM})`);
+  // cheap cues (rule 5): the outline (over and under ignored) cannot tell a knot from its mirror image here: each
+  // picks the key's pair ≤ chance + 10 (1/6 + 0.10), overall and on every rope rung and spacing level; the analytic
+  // route (the writhe's sign, read crossing by crossing, R2 §7.4) is reported
+  const acc = {}, lvl = {}, add = (k, h, x) => {
+    acc[k] = (acc[k] || 0) + h;
+    for (const key of ['rope ' + x.params.rope, 'spacing ' + x.params.spacing]) { const q = ((lvl[k] = lvl[k] || {})[key] = lvl[k][key] || { n: 0, hit: 0 }); q.n++; q.hit += h; }
+  };
+  let writhe = 0;
+  for (const x of xs) {
+    const it = x.item, pics = it.options.map((o) => H.mirrorPoly(it.q, o)), ref = outline(H.mirrorPoly(it.q, it.ref)), outs = pics.map(outline);
+    add('outline nearest the reference (turned)', samePair(lowPair(outs.map((o) => outlineDist(ref, o, false))), it.key) ? 1 : 0, x);
+    add('outline nearest the reference (turned or mirrored)', samePair(lowPair(outs.map((o) => outlineDist(ref, o, true))), it.key) ? 1 : 0, x);
+    add('outline farthest from the reference (turned)', samePair(lowPair(outs.map((o) => -outlineDist(ref, o, false))), it.key) ? 1 : 0, x);
+    // stem-blind: the two pictures most alike, and the two least alike
+    const pd = PAIRS4.map(([a, b]) => outlineDist(outs[a], outs[b], false));
+    add('the two most alike pictures (turned)', samePair(PAIRS4[pd.indexOf(Math.min(...pd))], it.key) ? 1 : 0, x);
+    add('the two least alike pictures (turned)', samePair(PAIRS4[pd.indexOf(Math.max(...pd))], it.key) ? 1 : 0, x);
+    const wr = (pic) => Math.sign(H.writhe(H.mirrorDiagram(it.q, pic).D)), w0 = wr(it.ref);
+    if (samePair(lowPair(it.options.map((o) => (wr(o) === w0 ? 0 : 1))), it.key)) writhe++;
+  }
+  const bound = 1 / 6 + 0.10, lines = [];
+  for (const [k, v] of Object.entries(acc).sort((a, b) => b[1] - a[1])) {
+    t.ok(v / n <= bound, `mirror: "${k}" picks the pair ≤ 26.7 % (${pct(v / n)})`);
+    const per = Object.entries(lvl[k]).filter(([, q]) => q.n >= 200).map(([lv, q]) => [lv, q.hit / q.n, q.n]).sort((a, b) => b[1] - a[1]);
+    if (per.length) t.ok(per[0][1] <= bound + 2 * Math.sqrt(bound * (1 - bound) / per[0][2]), `mirror: "${k}" within chance + 10 on every rope rung and spacing level (worst ${per[0][0]} ${pct(per[0][1])} of ${per[0][2]}; two standard errors allowed)`);
+    lines.push(`${k} ${pct(v / n)}`);
+  }
+  if (REPORT) console.log(`       knots mirror: ${lines.join(', ')}; reported: the writhe's sign as the reference's ${pct(writhe / n)}`);
+}
+
 /* ---------- learn data (js/ex/knots/learn.js) ---------- */
 
 function testLearn(t, PX, def, H) {
@@ -803,6 +905,10 @@ function testLearn(t, PX, def, H) {
   for (const d of L.demo) {
     const it = def.generate(PX.rng(d.seed), d.params);
     t.eq(kindOf(it), d.kind, `demo seed ${d.seed} gives a ${d.kind} item`);
+    if (it.variant === 'mirror') { // v1.3: its show me turns the knot into each of the key's pictures (mirrorChecks)
+      t.ok(!it.fallback && def.validate(it) === true && it.q === 3 && it.turns === 'flat', `demo seed ${d.seed}: a valid trefoil item turned on the page only`);
+      continue;
+    }
     let over = it.over;
     if (it.tags) { over = it.over.slice(); over[it.tags[it.key]] = !over[it.tags[it.key]]; }
     const apart = it.variant === 'tie' ? false : it.variant === 'untie' ? true : !it.key;
@@ -849,7 +955,7 @@ function testLearn(t, PX, def, H) {
   for (const tip of L.tips || []) {
     const tr = tip.when || {};
     const dimOk = !tr.dim || def.dims.some((d) => d.key === tr.dim && (tr.levels || []).length && tr.levels.every((l) => l >= 0 && l < d.levels.length));
-    const varOk = !tr.variant || def.variants.includes(tr.variant);
+    const varOk = !tr.variant || [].concat(tr.variant).every((v) => def.variants.includes(v));
     t.ok(tip.id && tip.text && (tr.dim || tr.variant) && dimOk && varOk, `tip ${tip.id} has a valid trigger`);
   }
   // The tip a Try item shows is the first whose trigger fits (js/ui/play.js tipFor): every practice

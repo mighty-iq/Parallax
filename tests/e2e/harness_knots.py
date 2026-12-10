@@ -13,7 +13,8 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_knots.py   (two browser slot
    tutorial demo plays to the end with captions (the gap, the minimal pair) and redraws the item
 3. the harness inlined into a sandboxed srcdoc iframe renders and plays by keyboard
 4. no console errors
-Screenshots: tests/e2e/out/knots/knots_<variant>_<set>_<viewport>_<theme>[_reveal|_wrong|_showme_end].png """
+Screenshots: tests/e2e/out/knots/knots_<variant>_<set>_<viewport>_<theme>[_reveal|_wrong|_showme_end].png
+(v1.3 the mirror variant: knots_mirror_<set>_<viewport>_<theme>…, knots_mirror_demo_end.png) """
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -283,6 +284,98 @@ def tube_look(b, cons):
         ctx.close()
 
 
+# v1.3 (P3-K): the mirror variant (experimental; R3 §3.5)
+MIRROR_SETS = [('easy', 'rope:0,spacing:0', 1), ('hard', 'rope:9,spacing:2', 3)]
+MIRROR_JS = """() => { const st = document.querySelector('.ex-knots-stage'), it = __harness.item;
+    return { stem: st.querySelectorAll('.ex-knots-layer .ex-knots-tube').length, stemCasings: st.querySelectorAll('.ex-knots-layer .ex-knots-tube-casing').length,
+      gaps: st.querySelectorAll('.ex-knots-layer .ex-knots-casing').length,
+      pics: Array.from(document.querySelectorAll('.hx-grid .px-choice .ex-knots-optsvg')).map((s) => [s.querySelectorAll('.ex-knots-tube').length, s.querySelectorAll('.ex-knots-tube-casing').length]),
+      letters: Array.from(document.querySelectorAll('.hx-grid .px-choice .ex-knots-pic-letter')).map((e) => e.textContent),
+      q: it.q, key: it.key }; }"""
+
+
+def mirror(b, cons):
+    """The mirror variant: the knot on the plate and four pictures as the answers, each a tube with one casing per
+    crossing; pick two and confirm by keyboard (right) and by pointer or tap (wrong: the grid marks both); show me (the
+    knot turns into each picture of the key, a mirror image flips and turns) ends on the knot; the Watch demo's
+    captions in order; desktop and phone, light and dark."""
+    for vp, tag, kw in [((1366, 768), '1366', {}), ((390, 844), '390', {'device_scale_factor': 2, 'is_mobile': True, 'has_touch': True})]:
+        ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, **kw)
+        page = ctx.new_page()
+        cons.append(Console(page))
+        phone = tag == '390'
+        for set_name, params, seed in MIRROR_SETS:
+            for theme in ('light', 'dark'):
+                name = f'knots_mirror_{set_name}_{tag}_{theme}'
+                page.goto(file_url('tests/dev/harness.html', ex='knots', seed=seed, p=params, v='mirror', fast=1, theme=theme))
+                page.wait_for_function(READY, timeout=30000)
+                stage_ok(page, name)
+                d = page.evaluate(MIRROR_JS)
+                C.ok(d['stem'] == 1 + d['q'] and d['stemCasings'] == d['q'] and d['gaps'] == 0, f'{name}: the knot as one tube with a casing under the nearer strand at each of its {d["q"]} crossings ({d})')
+                C.ok(len(d['pics']) == 4 and all(p_[0] == 1 + d['q'] and p_[1] == d['q'] for p_ in d['pics']) and d['letters'] == ['A', 'B', 'C', 'D'], f'{name}: four pictures A-D, each the knot as a tube ({d["pics"]}, {d["letters"]})')
+                shot(page, name + '.png')
+                if phone:
+                    sw = page.evaluate('() => [document.documentElement.scrollWidth, innerWidth]')
+                    C.ok(sw[0] <= sw[1], f'{name}: no horizontal scroll ({sw})')
+                if theme != 'light':
+                    continue
+                for k in d['key']:
+                    page.keyboard.press(str(k + 1))
+                page.keyboard.press('Enter')
+                page.wait_for_function(STATE, arg='reveal', timeout=10000)
+                r = page.evaluate('() => __harness.last')
+                C.ok(r['result']['correct'] is True and r['source'] == 'key', f'{name}: the two numbers of the key and Enter score right ({r["result"]}, {r["source"]})')
+                verdict = page.locator('.ex-knots-verdict').inner_text()
+                C.ok(verdict.startswith('✓') and all('ABCD'[k] in verdict for k in d['key']), f'{name}: the truth in words ({verdict!r})')
+                shot(page, name + '_reveal.png')
+                show_me(page, name, page=page)
+                end = page.evaluate(MIRROR_JS)
+                cap = page.locator('.ex-knots-under .ex-caption').inner_text()
+                C.ok(end['stemCasings'] == d['q'] and len(cap) > 10, f'{name}: show me ends on the knot, with a caption ({end["stemCasings"]} casings, {cap!r})')
+                shot(page, name + '_showme_end.png')
+                page.keyboard.press('Space')  # next
+                page.wait_for_function(READY, timeout=10000)
+                d2 = page.evaluate(MIRROR_JS)
+                wrong = [k for k in range(4) if k not in d2['key']][0]
+                cells = page.locator('.hx-grid .px-choice')
+                for k in (d2['key'][0], wrong):
+                    (cells.nth(k).tap() if phone else cells.nth(k).click())
+                confirm = page.locator('.hx-actions .px-btn', has_text='Confirm')
+                (confirm.tap() if phone else confirm.click())
+                page.wait_for_function(STATE, arg='reveal', timeout=10000)
+                r = page.evaluate('() => __harness.last')
+                C.ok(r['result']['correct'] is False and r['source'] == 'pointer', f'{name}: a key picture and a mirror image, then Confirm, score wrong ({r["result"]}, {r["source"]})')
+                marks = page.evaluate("() => Array.from(document.querySelectorAll('.hx-grid .px-choice')).map((b) => b.className)")
+                C.ok(any('is-wrong' in m for m in marks) and any('is-missed' in m for m in marks), f'{name}: the grid marks the wrong pick and the missed picture')
+                shot(page, name + '_wrong.png')
+                show_me(page, name + ' (Show me button)', click=page.locator('.hx-feedback-actions .px-btn').first)
+                errs = page.evaluate('() => __harness.errors')
+                C.ok(not errs, f'{name}: no harness errors ({errs})')
+        ctx.close()
+    # the Watch demo of the variant: what the item asks, what a mirror image is, then show me's turns and flip
+    ctx = b.new_context(viewport={'width': 1366, 'height': 768})
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(file_url('tests/dev/harness.html', ex='knots', seed=5, p='rope:3,spacing:1', v='mirror', fast=1))
+    page.wait_for_function(READY, timeout=30000)
+    page.evaluate("""() => { window.__caps = []; const c = document.querySelector('.hx-caption');
+        new MutationObserver(() => { const t = c.textContent; if (t && __caps[__caps.length - 1] !== t) __caps.push(t); }).observe(c, { childList: true, characterData: true, subtree: true }); }""")
+    before = page.evaluate('() => __harness.played.finished')
+    page.evaluate('() => { __harness.demo(); }')
+    page.wait_for_function('(n) => __harness.played.finished > n', arg=before, timeout=60000)
+    page.wait_for_timeout(300)
+    caps = page.evaluate('() => window.__caps')
+    learn = page.evaluate("() => PX.ex.learn('knots').captions")
+    it = page.evaluate('() => ({ key: __harness.item.key, variant: __harness.item.variant })')
+    want = [learn['mirrorIntro'], learn['mirrorWhat']] + [learn['mirrorTurn'].replace('{p}', 'ABCD'[k]) for k in it['key']]
+    C.ok(it['variant'] == 'mirror' and caps[:4] == want and caps[-1] == learn['mirrorFlipTurn'] and caps[-2].endswith('its mirror image: flip it left to right…'),
+         f'the mirror demo: what the item asks, what a mirror image is, the knot turning into the pictures of the key, a mirror image flipped and turned ({caps})')
+    d = page.evaluate(MIRROR_JS)
+    C.ok(page.evaluate('() => __harness.state') == 'respond' and d['stemCasings'] == d['q'], f'after the demo the knot is drawn again to be answered ({d["stemCasings"]} casings)')
+    shot(page, 'knots_mirror_demo_end.png')
+    ctx.close()
+
+
 def sandboxed(b, cons):
     doc = harness_single('knots', {'seed': 21, 'p': 'rope:4,spacing:1', 'v': 'untie', 'fast': True})
     host = srcdoc_host('harness_knots', doc)
@@ -312,6 +405,7 @@ def main():
         b = launch(p)
         desktop_and_phone(b, cons)
         tube_look(b, cons)
+        mirror(b, cons)
         times = normal_speed(b, cons)
         sandboxed(b, cons)
         b.close()

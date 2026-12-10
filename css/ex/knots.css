@@ -104,6 +104,11 @@
 .ex-knots .ex-knots-verdict { margin-top: var(--s2, 0.5rem); margin-left: auto; }
 .ex-knots .ex-knots-verdict[data-kind="key"] { color: var(--right, #2A7239); border-color: var(--right, #2A7239); }
 
+/* v1.3 mirror (experimental): each answer is a picture of the knot on a small plate of its own, its letter under it */
+.ex-knots .ex-knots-pic { flex-direction: column; gap: 0.1rem; width: 100%; min-width: 0; }
+.ex-knots .ex-knots-optsvg { width: 100%; height: auto; aspect-ratio: 1 / 1; background: var(--knots-plate-bg); border-radius: var(--r-control, 4px); }
+.ex-knots .ex-knots-pic-letter { font-size: var(--fs-md, 1rem); font-weight: 700; line-height: 1.1; }
+
 /* the answers: Knot / No knot (Linked / Apart) with a small glyph; letters A–D for the marks */
 .ex-knots .ex-knots-glyph { width: 2.5rem; height: 1.25rem; }
 .ex-knots .ex-knots-glyph path { stroke-width: 2; stroke-linecap: round; }
@@ -140,6 +145,25 @@
     padding-top: calc(var(--s1) + env(safe-area-inset-top, 0px)); padding-bottom: calc(var(--s1) + env(safe-area-inset-bottom, 0px));
   }
   body.px-item .pl-player:has(> .pl-trial.ex-knots) { gap: var(--s1); }
+}
+
+/* v1.3 mirror (experimental) on phones: as Rotate's pick (css/ex.css), the reference, a 2 × 2 grid of square pictures
+   as wide as the screen allows (--knots-cell), Confirm; the reference takes what is left, at most 20 rem. Sideways:
+   the reference on the left at full height, the 2 × 2 grid on the right. */
+@media (max-width: 719px), (max-height: 500px) {
+  .pl-trial.ex-knots:has(.ex-knots-stem[data-variant="mirror"]) {
+    --knots-cell: min(calc((var(--pl-w) - var(--s2)) / 2), calc((var(--pl-avail) - 9rem - var(--tap) - 3 * var(--s2)) / 2));
+    --knots-plate: min(var(--pl-w), 20rem, calc(var(--pl-avail) - 2 * var(--knots-cell) - var(--tap) - 3 * var(--s2)));
+  }
+  .pl-trial.ex-knots:has(.ex-knots-stem[data-variant="mirror"]) .px-choices { --px-cols: 2 !important; }
+  .pl-trial.ex-knots:has(.ex-knots-stem[data-variant="mirror"]) .px-choice { height: var(--knots-cell); min-height: 0; padding: var(--s1); }
+  .pl-trial.ex-knots:has(.ex-knots-stem[data-variant="mirror"]) .ex-knots-optsvg { width: min(100%, calc(var(--knots-cell) - 2 * var(--s1) - 2px - 1.4rem)); }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .pl-trial.ex-knots:has(.ex-knots-stem[data-variant="mirror"]) {
+    --knots-cell: min(calc((var(--pl-col) - var(--s2)) / 2), calc((var(--pl-avail) - var(--tap) - 2 * var(--s2)) / 2));
+    --knots-plate: min(var(--pl-col), calc(var(--pl-avail) + var(--pl-nk, 0px) + 3 * var(--s2) - 3 * var(--s1)));
+  }
 }
 
 /* v1.2 (W3-exfix, desktop fresh run d1 at 1366 × 768: Knot / No knot sat under the fold on a session's first items,

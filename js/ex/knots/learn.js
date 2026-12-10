@@ -17,6 +17,7 @@
       link: 'Are the two loops linked, or could you pull them apart?',
       ring: 'Pull both ends of the rope: does it stay caught on the ring, or come free?', // v1.3 (P3-K)
       rings: 'Three rings: which one, cut, lets the other two fall apart?',
+      mirror: 'Which two pictures are this knot, turned? The other two are its mirror image.', // v1.3, experimental
     },
     parts: [
       { id: 'rope', label: 'Rope', text: 'One rope. Both ends run off the plate and are pulled apart. It is perfectly slippery and cannot pass through itself.' },
@@ -26,7 +27,8 @@
       { id: 'loops', label: 'Two loops', variant: 'link', text: 'Two closed loops, each plain on its own. Linked loops cannot be pulled apart without cutting one.' },
       { id: 'ring', label: 'Ring', variant: 'ring', text: 'A rope runs through a ring that stays put (the thicker, coloured loop). Both ends of the rope are pulled; nothing can pass through anything.' },
       { id: 'rings', label: 'Rings A–C', variant: 'rings', text: 'Three closed rings, each plain on its own and each with a letter. Cut one in your mind: do the other two fall apart?' },
-      { id: 'answer', label: 'Answer', text: 'Tap Knot or No knot (Linked or Apart, Caught or Free), or press 1 or 2. For the marks, tap a letter (on the rope or below it) or press 1–4.' },
+      { id: 'mirror', label: 'Pictures A–D', variant: 'mirror', text: 'A knot as a tube in 3D, and four pictures of it, each turned and bent a little. Two are this knot; two are its mirror image (the knot flipped left to right), which no turn can make into it.' },
+      { id: 'answer', label: 'Answer', text: 'Tap Knot or No knot (Linked or Apart, Caught or Free), or press 1 or 2. For the marks, tap a letter (on the rope or below it) or press 1–4; for pictures A–D, tap two, then Confirm.' },
     ],
     // Easiest level; each seed's kind is tested (tests/node/knots.test.mjs), and each one's show me
     // plays to the end. The player's Watch takes the first one of the item's variant: for pull a
@@ -44,6 +46,8 @@
       { params: { rope: 0, spacing: 0, variant: 'ring' }, seed: 7, kind: 'free' },
       // three rings: B holds the other two, and no slide-off shows until B is cut (two slide-offs then part A and C)
       { params: { rope: 0, spacing: 0, variant: 'rings' }, seed: 4, kind: 'rings' },
+      // mirror (experimental): a trefoil turned in the page only
+      { params: { rope: 0, spacing: 0, variant: 'mirror' }, seed: 1, kind: 'mirror' },
     ],
     // v1.2 (W3-exfix, fresh-player test g3: Try 1 looked much harder than the demo): Try 1 is a fixed item at the
     // demo's level that is no harder than it: a knot whose show me takes one move (a loop slides off), its rope as
@@ -63,10 +67,12 @@
       { id: 'link', when: { variant: 'link' }, text: 'Slide off what you can. If one loop still goes over and under the other in a way nothing undoes, they are linked.' },
       { id: 'ring', when: { variant: 'ring' }, text: 'The ring stays put; the rope slides. Take off what you can: if the rope still winds round the ring in a way nothing undoes, it is caught.' },
       { id: 'rings', when: { variant: 'rings' }, text: 'Take the rings two at a time and leave the third out of the picture: the two that come apart on their own are held together only by the ring you left out.' },
+      { id: 'mirror', when: { variant: 'mirror' }, text: 'Two ways in: turn the knot in your mind until it lies like the picture, or follow the tube and read its crossings: in the mirror image the strand on top crosses the other way.' },
       { id: 'slide-off', when: { variant: 'pull' }, text: 'A loop that lies on top at both of its crossings slides off, and a curl untwists. Take off what you can: if nothing is left, there is no knot.' },
       { id: 'slippery', when: { variant: 'pull', dim: 'rope', levels: [0, 1] }, text: 'The rope is perfectly slippery and cannot pass through itself: real ropes can jam, these cannot.' },
-      { id: 'slide-over', when: { dim: 'rope', levels: [4, 6, 7, 8, 9] }, text: 'Nothing comes off at first? Slide a strand over a crossing (a slide-over); then a loop may come off.' },
-      { id: 'tight', when: { dim: 'spacing', levels: [2] }, text: 'The strands run close here. Follow one strand with your eyes, crossing by crossing.' },
+      // the rope variants only (v1.3: the mirror variant's levels mean other things)
+      { id: 'slide-over', when: { variant: ['pull', 'untie', 'tie', 'link', 'ring', 'rings'], dim: 'rope', levels: [4, 6, 7, 8, 9] }, text: 'Nothing comes off at first? Slide a strand over a crossing (a slide-over); then a loop may come off.' },
+      { id: 'tight', when: { variant: ['pull', 'untie', 'tie', 'link', 'ring', 'rings'], dim: 'spacing', levels: [2] }, text: 'The strands run close here. Follow one strand with your eyes, crossing by crossing.' },
     ],
     // Strategy cards (R2 §7.5). Picturing: animation and imagined epistemic actions are how knot
     // diagrams are reasoned with (De Toffoli & Giardino 2014; de Koning et al. 2019). Step by step:
@@ -147,6 +153,13 @@
       brokenRings: 'The rest takes more moves of the same three kinds: in the end the two rings come apart.',
       ringsHold: 'Cut {r} instead: {a} and {b} still wind round each other {lk}, so they hold.',
       ringsHoldZero: 'Cut {r} instead: {a} and {b} still hold each other.',
+      // v1.3 (P3-K): the mirror variant (experimental)
+      mirrorIntro: 'A knot as a tube in 3D. Under it, four pictures of it, turned and bent a little: two are this knot, two its mirror image. Pick the two that are this knot.',
+      mirrorWhat: 'Its mirror image is the knot flipped left to right. No turn makes it the knot again: its crossings twist the other way.',
+      mirrorTurn: '{p} is this knot: watch the knot turn into it.',
+      mirrorFlip: '{p} is its mirror image: flip it left to right…',
+      mirrorPicked: 'You picked {p}, its mirror image: flip it left to right…',
+      mirrorFlipTurn: '…and now a turn makes it the knot. Without the flip, no turn can.',
       // v1.3 (P3-K): the pull-tight clips of the Watch
       pullCopy: 'Pull the copy by both ends: it comes out with no knot.',
       pullKnot: 'Pull your rope by both ends: it tightens into a small knot that holds.',
