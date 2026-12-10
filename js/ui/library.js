@@ -47,6 +47,7 @@
     forward: 'forward', backward: 'backward', still: 'still camera', orbit: 'orbiting camera',
     point: 'point home', 'return': 'walk back home',
     pull: 'pull the ends', untie: 'which crossing unties it', tie: 'which crossing ties it', link: 'linked or apart',
+    ring: 'rope through a ring', // Knots, v1.3 (P3-K)
     quick: 'quick estimate, against a clock', exact: 'exact answer, no clock', // Central Point
     choose: 'choose from the options', mark: 'mark it yourself', draw: 'draw it yourself', // draw-the-answer (W2-bets)
   };
