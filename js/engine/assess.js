@@ -93,7 +93,7 @@
     // n rated answers give the slope, shown from min answers on; weak priors on the start (around the items) and the
     // slope, only against separation: pooled exports combine slopes with their se, so they must not be shrunk much
     // (60 answers give one player's slope an se of about 1.3 logits)
-    curves: { ex: ['centralpoint', 'reckon', 'knots', 'openings', 'patviews', 'angles', 'patfold', 'cubes', 'form'], n: 60, min: 20, startSd: 3, slopeSd: 5 },
+    curves: { ex: ['centralpoint', 'reckon', 'knots', 'openings', 'patviews', 'angles', 'patfold', 'cubes', 'form', 'steer'], n: 60, min: 20, startSd: 3, slopeSd: 5 },
     // Lab checks outside the ladder (note T1 §5.2): Balance, the check of Central Point's calibrate bet; its entries
     // go to rec.measure.balance (at most `keep`), never to rec.assess, so the schedule and the meter never see them
     lab: { balance: { items: 12, keep: 24 } },

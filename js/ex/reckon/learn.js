@@ -15,8 +15,6 @@
       return: 'Watch a walk with nothing to steer by, then turn and walk back to where you started.',
       heading: 'Watch yourself turn on the spot, then turn back until you face the same way as at the start.',
       distance: 'Watch a straight walk, then walk the same distance again at another speed.',
-      // v1.3: the steering rung (task 'steer'; not in the tutorial or the engine's choices until it has its own rating)
-      steer: 'Look at the flag, then steer to where it stood with nothing to steer by, and stop there.',
     },
     parts: [
       { id: 'why', label: 'No landmarks', text: 'Navigators correct dead-reckoning errors with fixes: a landmark, a star, a satellite. Here there are none, so the errors of every turn and every metre add up. The skill is to keep them small.' },
@@ -53,8 +51,6 @@
       // v1.2 (W3-exfix, fresh-player test g3): the answer's frame in one plain line, here and on the item (hintTouch)
       { id: 'headingTurn', when: { dim: 'task', levels: ['heading'] }, text: 'The top of the circle is the way you face now. Watch the ground slide past as you turn: it shows how far round you go.' },
       { id: 'distanceFlow', when: { dim: 'task', levels: ['distance'] }, text: 'The second walk goes at another speed: judge the distance by how much ground slides past, not by counting seconds.' },
-      // v1.3: the steering rung (not in Try: for when it has its own rating)
-      { id: 'steerFlag', when: { dim: 'task', levels: ['steer'] }, text: 'Note how far off the flag stands and to which side, then steer there: up on the pad walks, sideways turns. The ground sliding past shows how far you have come.' },
       { id: 'walkback', when: { variant: 'return' }, text: 'Turn first, then walk: hold Walk, or tap it once to start and again to stop. Your speed changes from item to item, so judge the distance by the ground, not by counting.' },
       // v1.2 (version 2): the legs level, where the same turns can end in places far apart (gen.js LEG_CELLS)
       { id: 'legsDecide', when: { dim: 'legs', levels: [1] }, text: 'Watch the length of every leg too: here the same turns can end in places far apart.' },
@@ -237,26 +233,6 @@
       mapStopYours: 'The stop after leg {k}: the start was {deg}° to your {side} there; you set {ydeg}° to the {yside} (the open arrow).',
       // curved legs: the map's step for a leg that turns as it goes (an optional caption of the shared kit)
       mapCurve: '{m} m, turning {deg}° to the {dir} as you go: everything round you turns the other way.',
-      // v1.3: the steering rung (task 'steer'; note N1 §4.3)
-      phaseSteerLook: 'Look: the flag marks where to go. It disappears in a moment.',
-      phaseSteer: 'Steer to where the flag stood: drag on the pad (up walks, left and right turn), then Here.',
-      phaseRevealSteer: 'The flag is back where it stood, with rings at the limit and at twice and three times it.',
-      describeSteer: 'A first-person view of an empty plain: a flag shows for a second, then disappears. Steer to where it stood with the up arrow (walk) and the left and right arrows (turn), and press Enter where you think it is.',
-      hintSteerKeys: '↑ walks, ← → turn, Enter: Here.',
-      pad: 'Steering pad',
-      padLabel: 'Steering pad: drag up to walk forward, left or right to turn; let go to slow down',
-      steerRight: '{err} m from the flag: within {pct} % of its distance ({lim} m)',
-      steerWrong: '{err} m from the flag: more than {pct} % of its distance ({lim} m)',
-      steerWas: 'The flag was {d} m away, {deg}° to your {side} at the start. You stopped {over} and {side2}.',
-      steerPast: '{m} m past it',
-      steerShort: '{m} m short of it',
-      steerOnLine: 'on the line to it',
-      steerLeft: '{m} m to its left',
-      steerRightOf: '{m} m to its right',
-      legendSteer: 'The rings round the flag: the inner one is the limit, each next one as far again.',
-      mapSteer: 'Your steering from above: the start, the flag, your path and where you stopped.',
-      mapSteerMiss: 'The circle round the flag is the limit: {lim} m.',
-      mapRing: 'flag',
     },
     bridge: 'Pilots and sailors use dead reckoning to stay oriented between fixes. Practising here improves this task; whether it helps real wayfinding has not been tested in any study we found, and walking adds body senses that a screen cannot give.',
   });

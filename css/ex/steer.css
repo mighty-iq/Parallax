@@ -1,0 +1,31 @@
+/* EX-21 Steer (js/ex/steer/view.js: Reckon's view over Steer's items, js/ex/reckon/view.js make('steer')). The view,
+   subtitles and the map are the first-person kit's (css/ex/homing.css, scoped by .ex-fp); here what Steer adds: the
+   pad that takes the turn row's place (drag up to walk, sideways to turn), Here alone in the thumb zone, and the
+   limit circle and the path of the map from above. */
+
+.ex-steer .ex-fp.is-steer .ex-fp-turnrow, .ex-steer .ex-fp.is-steer .ex-fp-readout { display: none; }
+.ex-steer .ex-steer-pad {
+  position: relative; width: min(100%, 11rem, 34vh); aspect-ratio: 1 / 1; margin: 0 auto; border-radius: 50%;
+  border: 1px solid var(--rule-strong, #7B838A); background: var(--stim-ground, #F7F8F7);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab;
+}
+.ex-steer .ex-steer-pad[hidden] { display: none; }
+.ex-steer .ex-steer-pad::before { /* the way that walks: up */
+  content: ''; position: absolute; left: 50%; top: 8%; width: 0; height: 0; transform: translateX(-50%);
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 9px solid var(--ink-3, #5D646C);
+}
+.ex-steer .ex-steer-padknob {
+  position: absolute; left: 32%; top: 32%; width: 36%; height: 36%; border-radius: 50%; pointer-events: none;
+  background: var(--surface, #FFFFFF); border: 2px solid var(--ink, #1A1D21);
+}
+/* Here is the only button: 64 px in the thumb zone, as Reckon's Walk (R1 §7.1) */
+.ex-steer .ex-fp-actions > .ex-reckon-here { flex: 1 1 0; min-height: 4rem; }
+.ex-steer .ex-steer-lim { fill: var(--right-wash, #E3EFE5); stroke: var(--right, #2A7239); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.ex-steer .ex-steer-path { fill: none; }
+
+/* phones on their side under 26rem tall: a smaller pad and a 44 px Here, so the pad, Here and the hint fit beside
+   the view */
+@media (orientation: landscape) and (max-height: 26rem) {
+  .ex-steer .ex-steer-pad { width: min(100%, 8.5rem, 34vh); }
+  .ex-steer .ex-fp-actions > .ex-reckon-here { min-height: 2.75rem; }
+}

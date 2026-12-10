@@ -65,11 +65,9 @@
    Steps hand-set (to refit from pooled exports): 0.2 per stop made, 0.4 for curved legs (one turn-size level; the
    screen study found curved loops harder than translations or rotations alone). Where a level does nothing at the
    route (stops on 2-leg routes, curves on large turns) it costs nothing, as the legs level does outside its cells.
-   extraParams.task 'steer' (v1.3): the active-steering rung (note N1 §4.3, §6 #14; Lakshminarasimhan et al. 2018,
-   Noel et al. 2020): a target ring shows for 1 s, then the player steers to it with a fixed velocity control law
-   (forward 0–2 m/s, turn ±60°/s, one 0.3 s time constant, a 10 % dead zone) and stops; right within τ × its distance.
-   It needs a rating of its own (the bias runs the other way: Lappe et al. 2007), which the engine keeps per exercise,
-   so for now it is a task item like the tutorial rungs: never chosen by the engine, never rated (lib.steer).
+   The steering rung (note N1 §4.3, §6 #14) is an exercise of its own, Steer (EX-21, js/ex/steer/), with a rating
+   of its own (the bias runs the other way: Lappe et al. 2007; the lead's decision, 10 Dec); its view is this
+   exercise's (js/ex/reckon/view.js, make('steer')).
 
    Item (JSON): { ex: 'reckon', seed, params: { variant, route, flow, speed, tolerance, legs, rung }, task?, answer,
      key (deg | { x, z }), keyDeg, tolerance (deg | share), tolDeg, frame: 'end', experimental: true,
@@ -79,9 +77,6 @@
      body frame there and its distance), curved?: true (v1.3: legs 0 … n − 2 are arcs sweeping turns[i]),
      speeds: [[m/s] or [m/s, m/s]] per leg, splits: [share | null] per leg, turnRates: [deg/s] (0 for a turn that is
      walked), ramp, blend, duration (s), walkSpeed (m/s, the walk back), ground: { seed, kind, density, size, life? } }
-   A steering item (task 'steer'): frame 'start', answer 'position', key { x, z } (the target in the start's frame: x
-     right, z ahead), keyDeg, distance (m), tolerance (share), target: { b (deg, + right), d (m), r (ring, m), ms },
-     control: { v, w, tau, dead }, no legs or turns.
    The ground seed comes from its own fork of the item's stream, so the marks carry no route information. */
 (function (PX) {
   'use strict';
@@ -96,7 +91,7 @@
 
   /* ------------------------------------------------------------ levels and constants */
   var VARIANTS = ['point', 'return'];
-  var TASKS = ['heading', 'distance', 'steer']; // v1.3: 'steer', the active-steering rung (unrated until it has its own rating)
+  var TASKS = ['heading', 'distance'];
   var ROUTES = H.ROUTES, TURNS = H.TURNS;
   var FLOWS = [
     { name: 'textured', kind: 'blobs', density: 0.35, size: [0.3, 0.9] },
@@ -155,13 +150,6 @@
   var R_MIN = 3.82;
   var CURVED_TRIES = 500; // candidates per attempt in a curved item's last-leg pre-pass (Homing's search tries 2 000)
   var CURVE_HI = 120; // the largest sweep of a walked turn (deg): routes with small or medium turns
-  // The steering rung (task 'steer'; note N1 §4.3): a target ring at 2–8 m (log-uniform) within ±30° of straight
-  // ahead, shown STEER.ms; the control law of N1's table, fixed (Stavropoulos et al. 2022: biases follow the dynamics);
-  // the ground is always the short-lived dots, so no mark can be tracked to the target. The tolerances are tighter
-  // than a walk back's: with the targets in one sector, a fixed stop at 3–4 m ahead would find 30 % or more of them at
-  // τ 0.35 (my simulation; chance + 10 is 21 %); at τ 0.25 it finds about 15 % against 18 %.
-  var STEER = { d: [2, 8], b: 30, r: 0.4, ms: 1000, v: 2, w: 60, tau: 0.3, dead: 0.1 };
-  var STEER_TOL = [0.25, 0.2, 0.15, 0.1];
 
   function clampInt(x, n) { x = Number.isInteger(x) ? x : 0; return x < 0 ? 0 : x >= n ? n - 1 : x; }
   function normParams(params) {
@@ -673,40 +661,11 @@
     return it;
   }
 
-  // v1.3: the active-steering rung (task 'steer'; note N1 §4.3, §6 #14). The target ring lies STEER.d away
-  // (log-uniform) within ±STEER.b of straight ahead and shows for STEER.ms; the ground is always the short-lived dots
-  // (FLOWS[2], from its own fork); the control law is STEER's, the same for every item; the answer is where the player
-  // stops, { x, z } in the start's frame (x right, z ahead), right within τ × the target's distance (STEER_TOL).
-  function steerItem(r, p) {
-    var h0 = rnd(r.float(0, 360), 100), d = rnd(STEER.d[0] * Math.pow(STEER.d[1] / STEER.d[0], r.float(0, 1)), 100);
-    var b = rnd(r.float(-STEER.b, STEER.b), 10), sc = sincos(b), tau = STEER_TOL[p.tolerance];
-    return {
-      ex: 'reckon', params: { variant: 'return', route: p.route, flow: p.flow, speed: p.speed, tolerance: p.tolerance, legs: p.legs || 0, rung: p.rung || 0 },
-      task: 'steer', answer: 'position', experimental: true, frame: 'start',
-      key: { x: rnd(d * sc[0], 1000), z: rnd(d * sc[1], 1000) }, keyDeg: rnd(norm360(b), 100) % 360, distance: d,
-      tolerance: tau, tolDeg: rnd(2 * asind(tau / 2), 100), startHeading: h0,
-      target: { b: b, d: d, r: STEER.r, ms: STEER.ms }, control: { v: STEER.v, w: STEER.w, tau: STEER.tau, dead: STEER.dead },
-      legs: [], turns: [], path: [[0, 0]], heading: h0, pathLength: 0, speeds: [], splits: [], turnRates: [], ramp: H.RAMP, blend: BLEND, duration: 0,
-      ground: groundFor(r.fork('ground'), 2),
-    };
-  }
-  function checkSteer(item, p) {
-    var T = item.target, C = item.control, tau = STEER_TOL[p.tolerance];
-    if (item.answer !== 'position' || item.frame !== 'start') return 'a steering item answers a position in the start\'s frame';
-    if (!T || !within(T.d, STEER.d[0], STEER.d[1]) || !within(T.b, -STEER.b, STEER.b) || T.r !== STEER.r || T.ms !== STEER.ms) return 'the target lies ' + STEER.d.join('–') + ' m away within ±' + STEER.b + '°, a ring of ' + STEER.r + ' m shown ' + STEER.ms + ' ms';
-    var sc = sincos(T.b);
-    if (item.distance !== T.d || !item.key || Math.abs(item.key.x - T.d * sc[0]) > 0.003 || Math.abs(item.key.z - T.d * sc[1]) > 0.003 || adiff(item.keyDeg, T.b) > 0.02) return 'the steering key is the target';
-    if (!C || C.v !== STEER.v || C.w !== STEER.w || C.tau !== STEER.tau || C.dead !== STEER.dead) return 'the control law is the fixed one (' + STEER.v + ' m/s, ' + STEER.w + '°/s, ' + STEER.tau + ' s, ' + STEER.dead + ' dead zone)';
-    if (item.tolerance !== tau || Math.abs(item.tolDeg - 2 * asind(tau / 2)) > 0.006) return 'tolerance does not match the level';
-    if (item.legs.length || item.turns.length || !isNum(item.startHeading)) return 'a steering item has no route';
-    return checkGround(item, 2);
-  }
-
   function generate(rng, params) {
     var p = normParams(params), item = null;
     // a tutorial item keeps its task in params too (an extra param, as Painted Cubes keeps `ask`), so the
     // player's tips can be aimed at it (learn.js tips with when: { dim: 'task' }; v1.2 O39)
-    if (p.task) { item = p.task === 'steer' ? steerItem(rng, p) : taskItem(rng, p); item.params.task = p.task; item.seed = rng.seed; return item; }
+    if (p.task) { item = taskItem(rng, p); item.params.task = p.task; item.seed = rng.seed; return item; }
     if (legCell(p)) {
       item = buildLegs(rng, p, undefined, false); // v1.3: the last-leg answer misses where a pair allows it
       if (item && validate(item) !== true) item = null;
@@ -831,9 +790,7 @@
       var v = p[dims[d][0]];
       if (!Number.isInteger(v) || v < 0 || v >= dims[d][1].length) return 'params.' + dims[d][0] + ' out of range';
     }
-    if (item.experimental !== true) return 'experimental missing';
-    if (item.task === 'steer') return checkSteer(item, p); // v1.3: its own frame (the start's) and no route
-    if (item.frame !== 'end') return 'frame missing';
+    if (item.experimental !== true || item.frame !== 'end') return 'experimental and frame missing';
     if (item.task !== undefined) return checkTask(item, p);
     if (item.answer !== (p.variant === 'point' ? 'angle' : 'position')) return 'the answer type does not match the variant';
     var tol = tolDeg(p);
@@ -936,8 +893,7 @@
   // point: degrees clockwise from the final heading. return: { x, z } in the frame 'end' (x right, z ahead).
   // v1.3: an item with stops takes { angle, stops: [deg | null] } (point) or { x, z, stops } (return); a plain angle
   // or place still scores (no stop answered). The stops' errors go to detail.stops ([{ signed, error } | null]); they
-  // never change correct, value or value2. A steering item (task 'steer') scores like a walk back, in the start's
-  // frame, with the overshoot along the way to the target (radial, m) and the miss beside it (lateral, m, + right).
+  // never change correct, value or value2.
   function score(item, response) {
     var bad = { correct: false, value: null, detail: { invalid: true } }, out;
     if (item.answer === 'angle') {
@@ -957,11 +913,6 @@
         correct: posErr <= item.tolerance * d + 1e-9, value: signedR, value2: rnd(r / d, 1000),
         detail: { posErr: rnd(posErr, 100), rel: rnd(posErr / d, 1000), dist: rnd(r, 100), ratio: rnd(r / d, 1000), dir: dir === null ? null : rnd(dir, 10), signed: signedR },
       };
-      if (item.task === 'steer') {
-        var u = sincos(item.keyDeg); // the way to the target: radial along it, lateral to its right
-        out.detail.radial = rnd(response.x * u[0] + response.z * u[1] - d, 100);
-        out.detail.lateral = rnd(response.x * u[1] - response.z * u[0], 100);
-      }
     }
     if (Array.isArray(item.stops)) {
       var given = response && typeof response === 'object' && Array.isArray(response.stops) ? response.stops : [];
@@ -1121,7 +1072,6 @@
   var MEAN_PATH_C = { 1: 20.4, 3: 24.8, 4: 24.4, 6: 26.3 }, MEAN_D_C = { 1: 17.3, 3: 12.3, 4: 17.3, 6: 7.6 }, MEAN_ROT_C = { 1: 81, 3: 82, 4: 81, 6: 90 };
   function estMs(params) {
     var p = normParams(params), rt = ROUTES[p.route], band = TURNS[rt.turns], lc = legCell(p), cv = curvedOf(p);
-    if (p.task === 'steer') return Math.round(LEAD_MS + STEER.ms + 1000 * (STEER.d[0] + STEER.d[1]) / 2 / (STEER.v / 2) + STOP_MS);
     var v = p.speed === 0 ? STEADY : V_MEAN, w = p.speed === 0 ? W[1] : (W[1] - W[0]) / Math.log(W[1] / W[0]);
     var M = cv ? [MEAN_PATH_C, MEAN_D_C, MEAN_ROT_C] : lc ? [MEAN_PATH_L, MEAN_D_L, MEAN_ROT_L] : [MEAN_PATH, MEAN_D, MEAN_ROT];
     var path = M[0][p.route], d = M[1][p.route], rot = M[2][p.route];
@@ -1172,10 +1122,10 @@
       entry: entry, bias: bias, median: median,
       // the gentle motion profile (Homing's, curved items too; v1.2 O36) and the feedback numbers (v1.2 O40)
       GENTLE: H.GENTLE, gentle: gentle, feedback: feedback,
-      // v1.3 (version 4): the later rungs (stops, curved legs) and the steering rung, and the motion that plays them
-      RUNGS: RUNGS, R_MIN: R_MIN, CURVE_HI: CURVE_HI, ARC_RATE: ARC_RATE, STEER: STEER, STEER_TOL: STEER_TOL,
+      // v1.3 (version 4): the later rungs (stops, curved legs), and the motion that plays them
+      RUNGS: RUNGS, R_MIN: R_MIN, CURVE_HI: CURVE_HI, ARC_RATE: ARC_RATE,
       stopsOf: stopsOf, curvedOf: curvedOf, nArcOf: nArcOf, routeOf: routeOf, legDist: legDist, radiusOf: radiusOf, chordOf: chordOf, arcMin: arcMin,
-      searchCurved: searchCurved, stopAt: stopAt, steerItem: steerItem, checkSteer: checkSteer, ignores: ignores,
+      searchCurved: searchCurved, stopAt: stopAt, ignores: ignores,
       plan: planOf, poseAt: poseAt, motionSeconds: motionSeconds, checkMotion: checkMotion,
       // v1.3: the drift trend on Progress (note N1 §4.4) and its log
       DRIFT_BAND: DRIFT_BAND, DRIFT_MIN: DRIFT_MIN, LOG_N: LOG_N, driftTrend: driftTrend, trendBins: trendBins, quantile: quantile, weekKeyOf: weekKeyOf, logRows: logRows,

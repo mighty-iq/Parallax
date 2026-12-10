@@ -15,8 +15,8 @@
    v1.3 part 2 (version 4; note N1 §4.1–4.3): the later rungs, one dim 'rung' (none, a stop, two stops, curved legs).
    Stops keep the route of the rung-0 item and add pointing answers that are never rated; curved items walk their
    turns between legs as arcs (re-derived here with Math.sin/cos), radius ≥ 3.82 m so the view turns ≤ 30°/s; their
-   no-integration answers are bounded per cell like the straight ones (a sample of their own). The steering rung
-   (task 'steer') is a task item: never chosen by the engine, never rated; its fixed-place answer is reported. */
+   no-integration answers are bounded per cell like the straight ones (a sample of their own). The steering rung is
+   an exercise of its own since 10 Dec, Steer (EX-21): tests/node/steer.test.mjs. */
 import { deepDiff } from './run.mjs';
 import { checkLearn, shortcutReport, boundShortcuts, checkGentle } from './homing.test.mjs';
 import { performance } from 'node:perf_hooks';
@@ -638,49 +638,6 @@ export async function run(t) {
     t.ok(sameRoute, 'an item with stops walks the rung-0 route of its seed (the stops have their own fork)');
     const keys = S.flatMap((x) => x.it.stopKeys), behind = keys.filter((k) => adiff(k, 180) <= 20).length / keys.length;
     console.log(`       [info] stops: the start within 20° of straight behind at ${pct(behind)} of ${keys.length} stops; mean distance ${(sumOf(S.flatMap((x) => x.it.stopDist)) / keys.length).toFixed(1)} m`);
-  }
-
-  t.section('reckon: the steering rung (task steer; v1.3)');
-  {
-    // Never chosen by the engine (an extra param, like the tutorial rungs) and never rated until it has a rating of
-    // its own. The target ring: 2–8 m, within ±30° of straight ahead, shown 1 s; right within τ × its distance.
-    const S = [];
-    for (let k = 0; k < 4000; k++) { const p = { task: 'steer', tolerance: k % 4, flow: k % 3, route: k % 8, rung: k % 4 }; S.push({ p, it: def.generate(PX.rng(PX.rng.hash('reckon-steer', k)), p) }); }
-    let valid = true, keyOk = true, edges = true, far = true, junk = true, ground = true, rl = true, firstBad = null;
-    for (const { p, it } of S) {
-      const v = def.validate(it);
-      if (v !== true) { valid = false; firstBad = firstBad || v; continue; }
-      const T = at(it.target.b, it.target.d), tau = [0.25, 0.2, 0.15, 0.1][p.tolerance], d = it.target.d;
-      if (Math.hypot(T.x - it.key.x, T.z - it.key.z) > 0.003 || d < 2 || d > 8 || Math.abs(it.target.b) > 30 || it.tolerance !== tau || it.task !== 'steer' || it.params.task !== 'steer') keyOk = false;
-      if (!def.score(it, it.key).correct) keyOk = false;
-      for (const ang of [0, 90, 180, 270]) {
-        if (!def.score(it, { x: T.x + 0.99 * tau * d * Math.sin(rad(ang)), z: T.z + 0.99 * tau * d * Math.cos(rad(ang)) }).correct) edges = false;
-        if (def.score(it, { x: T.x + 1.02 * tau * d * Math.sin(rad(ang)), z: T.z + 1.02 * tau * d * Math.cos(rad(ang)) }).correct) far = false;
-      }
-      if (def.score(it, { x: 0, z: 0 }).correct) far = false; // staying put is never right
-      if ([NaN, null, 3, { x: 1 }, '1'].some((q) => def.score(it, q).correct)) junk = false;
-      if (it.ground.kind !== 'dots' || it.landmarks !== undefined || it.legs.length || it.turns.length) ground = false;
-      const over1 = def.score(it, at(it.target.b, d + 1)).detail, right1 = def.score(it, { x: T.x + Math.cos(rad(it.target.b)), z: T.z - Math.sin(rad(it.target.b)) }).detail;
-      if (Math.abs(over1.radial - 1) > 0.011 || Math.abs(over1.lateral) > 0.011 || Math.abs(right1.lateral - 1) > 0.011 || Math.abs(right1.radial) > 0.011) rl = false;
-    }
-    t.ok(valid, 'steering items are valid' + (firstBad ? ` (first: ${firstBad})` : ''));
-    t.ok(keyOk, 'the key is the target (re-derived from its bearing and distance): 2–8 m, within ±30°, τ 0.25 / 0.2 / 0.15 / 0.1 by level');
-    t.ok(edges && far, 'just inside τ × the distance round the target is right, just outside and staying put are wrong');
-    t.ok(junk, 'malformed responses score wrong');
-    t.ok(ground, 'the ground is always the short-lived dots; no route, no landmarks');
-    t.ok(rl, 'detail.radial is the overshoot along the way to the target, detail.lateral the miss to its right (m)');
-    t.ok(X.enumerate(def).every((q) => q.task === undefined) && def.difficulty({ task: 'steer', tolerance: 3 }) === def.difficulty({ tolerance: 3 }), 'the engine never deals it (task is an extra param) and it never moves a rating');
-    // the fixed stop (one place for every target), two-fold cross-validated per tolerance level: reported (bounded
-    // once the rung is rated)
-    const rows = [0, 1, 2, 3].map((tl) => {
-      const list = S.filter((x) => x.p.tolerance === tl), A = list.filter((_, i) => i % 2 === 0), B = list.filter((_, i) => i % 2 === 1);
-      const grid = []; for (let a = -10; a <= 10; a += 2) for (let r = 2; r <= 8; r += 0.25) grid.push(at(a, r));
-      const hits = (l, q) => l.filter((x) => def.score(x.it, q).correct).length, best = (l) => grid.reduce((m2, q) => (hits(l, q) > m2.h ? { h: hits(l, q), q } : m2), { h: -1, q: null }).q;
-      const cv = (hits(B, best(A)) + hits(A, best(B))) / list.length, ch = 2 * Math.asin([0.25, 0.2, 0.15, 0.1][tl]) * 180 / Math.PI / 360;
-      return { tl, cv, ch };
-    });
-    console.log('       [info] steering, best fixed stop (CV) by level: ' + rows.map((r) => `τ ${[0.25, 0.2, 0.15, 0.1][r.tl]} ${pct(r.cv)} vs chance + 10 ${pct(r.ch + 0.1)}`).join(', '));
-    t.ok(rows.every((r) => r.cv <= r.ch + 0.10), 'a fixed stop stays within chance + 10 at every steering level (cross-validated)');
   }
 
   t.section('reckon: the drift trend over weeks (v1.3; note N1 §4.4)');

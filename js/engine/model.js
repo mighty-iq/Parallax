@@ -65,17 +65,17 @@
       upTrials: 40, upSd: 0.45, upSessionTrials: 10,
       switchWindow: 20, switchDrop: 0.10, stretchStart: 3,
       // similar-looking exercises (S4 alternates within a group); groups may overlap (v1.1: Knots
-      // looks like Nets and Fold; Reckon is Homing without landmarks; the PAT formats sit with the
+      // looks like Nets and Fold; Reckon is Homing without landmarks, Steer Reckon's steering; the PAT formats sit with the
       // exercises whose models they share, R3 §9; Angles is in no group)
-      groups: [['fold', 'nets', 'slice', 'views', 'hidden'], ['rotate', 'spin', 'orient'], ['knots', 'nets', 'fold'], ['homing', 'reckon'],
+      groups: [['fold', 'nets', 'slice', 'views', 'hidden'], ['rotate', 'spin', 'orient'], ['knots', 'nets', 'fold'], ['homing', 'reckon', 'steer'],
         ['patfold', 'fold'], ['cubes', 'views'], ['openings', 'views', 'slice'], ['form', 'nets', 'fold'], ['patviews', 'views']],
     },
     session: {
       minutes: 20, exercises: 3, warmup: 2, explore: 0.15, minShare: 0.20, maxShare: 0.50, minTrials: 10,
       extraShare: 0.25, checkinEvery: 14, checkinAfter: 10,
-      // untried exercises come in this order (visuospatial first; Track, Homing and Reckon last; the
+      // untried exercises come in this order (visuospatial first; Track, Homing, Reckon and Steer last; the
       // PAT formats after them, which join automatic choices only under the PAT focus)
-      beginner: ['rotate', 'fold', 'spin', 'nets', 'knots', 'views', 'slice', 'orient', 'hidden', 'span', 'track', 'homing', 'reckon',
+      beginner: ['rotate', 'fold', 'spin', 'nets', 'knots', 'views', 'slice', 'orient', 'hidden', 'span', 'track', 'homing', 'reckon', 'steer',
         'patfold', 'cubes', 'angles', 'patviews', 'openings', 'form'],
       // under the PAT focus the DAT-style formats lead the beginner order, in the order of the test's
       // six parts (apertures, view recognition, angles, hole punching, cube counting, pattern

@@ -54,7 +54,7 @@ function tags(t) {
   }
   for (const d of probes) t.ok(d.bet === null, d.id + ' (a probe) has no bet');
   for (const id of B.IDS) t.ok(B.exercises(id).length >= 1, 'bet ' + id + ' is the main bet of some exercise (' + B.exercises(id).join(', ') + ')');
-  t.eq(B.exercises('calibrate').sort(), ['centralpoint', 'homing', 'reckon'], 'calibrate: Reckon, Homing and Central Point');
+  t.eq(B.exercises('calibrate').sort(), ['centralpoint', 'homing', 'reckon', 'steer'], 'calibrate: Reckon, Homing, Central Point and Steer (v1.3)');
   t.eq(B.IDS.slice().sort(), PX.ex.BETS.slice().sort(), 'the registry lists the same nine ids');
   const by = B.byExercise();
   t.eq(Object.keys(by).length, train.length, 'byExercise names every training exercise');
