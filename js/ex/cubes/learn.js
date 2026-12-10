@@ -52,8 +52,9 @@
       // high with a hidden support among the counted, drawn as on the test (plain lines, nothing marked):
       // the plain look comes with its own tip, and the set row and the tally are met before scored items
       // (the lead's fresh-player run, 19 Nov: Try 4 changed the look without a word, sets came unannounced).
-      { params: { cubes: 1, height: 1, asked: 0, ask: 0, task: 'tutorial' }, seed: 324, tip: 'plain' },
-      { params: { cubes: 1, height: 1, asked: 0, ask: 1, task: 'tutorial' }, seed: 324 },
+      // v1.3 (version 5, later questions held per level): seed 10, again six cubes two high with one hidden support
+      { params: { cubes: 1, height: 1, asked: 0, ask: 0, task: 'tutorial' }, seed: 10, tip: 'plain' },
+      { params: { cubes: 1, height: 1, asked: 0, ask: 1, task: 'tutorial' }, seed: 10 },
     ],
     tips: [
       // version 3: a figure's later questions (params.ask 1–3) come one at a time, the figure unchanged.

@@ -99,7 +99,7 @@
    time. (4) No figure twice in a session: lib.sigOf and lib.fewStems (js/ex/patviews/gen.js has the
    guard), for the starter band, which deals one question a figure.
 
-   Item: { ex: 'cubes', v: 4, seed, params, key, grid, heights, ask: N, count, asks, pos (the
+   Item: { ex: 'cubes', v: 5, seed, params, key, grid, heights, ask: N, count, asks, pos (the
    question's place in asks), options: [1, 2, 3, 4, 5], hidden (cubes with no visible pixel) }.
    key = count − 1; score() returns value = pos (the trial row's value column, as Section logs it). */
 (function (PX) {
@@ -157,6 +157,9 @@
   // Counting visible cubes only (hidden supports missed) gives the count: the question is redrawn
   // this often (O57; v1.1 and version 2: 0.6 on the first question only).
   var VO_REDRAW = 0.6;
+  // Leaving the top out of the count (a column's top cube has its top painted) gives the count: redrawn this often on
+  // stacked figures (v1.3, version 5).
+  var NT_REDRAW = 0.85;
   // What an item really is: at 4–6 cubes the question is always about 3 or 4 painted sides and the
   // tallest column at most 3 (see the header); everywhere else the params themselves.
   function eff(p) {
@@ -229,6 +232,23 @@
     [{ 1: [181, 186, 161, 142, 110], 3: [3, 14, 69, 153, 205], 4: [443, 228, 45, 5, 1] }, { 1: [204, 221, 204, 139, 86], 3: [1, 16, 61, 130, 201], 4: [156, 342, 315, 137, 30] }, { 1: [246, 235, 163, 120, 55], 2: [8, 25, 71, 127, 174], 3: [3, 18, 59, 107, 182], 4: [45, 173, 303, 277, 135] }],
   ];
   var LATER_MAX = 0.26;
+  // v1.3 (version 5; W3-bandA, 22 Nov: later questions at flat 6–9 cubes answered "2" 41 % of the time): KEEP holds
+  // each later number's counts against NAT, which pools a size's heights and question classes and ignores the first
+  // question the figure was searched for, so per level the later answers still leaned (up to 42 % one count). LATER_W
+  // weighs a later question's count once more per level (cubes, height, class asked first: factors for 1–5 cubes),
+  // measured on version 5's own figures and calibrated so no count is above about a quarter of a level's later answers
+  // (tests/node/cubes.test.mjs checks every level), calibrated in seven rounds (each w[c] times
+  // min(1, 0.24 / its share), on 500 figures a level).
+  var LATER_W = { // key: cubes level, height level, asked level (0: 3–4, 1: 1–2 painted sides first)
+    '1,0,0': [0.152, 0.19, 0.576, 1, 1], '1,0,1': [1, 0.582, 1, 0.927, 1], '1,1,0': [0.722, 0.502, 0.398, 1, 1], '1,1,1': [1, 0.459, 0.397, 0.529, 1],
+    '1,2,0': [0.652, 0.397, 0.558, 1, 1], '1,2,1': [0.839, 0.307, 0.273, 1, 1], '1,3,0': [0.209, 0.776, 1, 1, 1], '1,3,1': [0.985, 1, 0.117, 1, 1],
+    '2,0,0': [0.356, 0.274, 0.627, 1, 1], '2,0,1': [0.883, 0.7, 0.991, 1, 1], '2,1,0': [1, 0.689, 0.655, 1, 1], '2,1,1': [1, 0.59, 0.497, 1, 1],
+    '2,2,0': [1, 1, 0.894, 1, 1], '2,2,1': [1, 0.609, 0.619, 1, 1], '2,3,0': [1, 1, 0.87, 1, 1], '2,3,1': [1, 1, 0.449, 1, 1],
+    '3,0,0': [0.89, 0.406, 0.496, 1, 1], '3,0,1': [0.789, 1, 1, 1, 1], '3,1,0': [1, 1, 0.767, 1, 1], '3,1,1': [1, 0.958, 0.793, 1, 1],
+    '3,2,0': [1, 1, 0.975, 1, 1], '3,2,1': [1, 1, 0.463, 0.761, 1], '3,3,0': [1, 1, 1, 1, 1], '3,3,1': [1, 0.868, 0.755, 1, 1],
+    '4,0,0': [1, 1, 1, 1, 0.949], '4,0,1': [1, 1, 1, 1, 1], '4,1,0': [1, 1, 0.99, 0.65, 0.726], '4,1,1': [1, 1, 0.916, 1, 1],
+    '4,2,0': [1, 1, 1, 0.768, 0.455], '4,2,1': [1, 1, 0.709, 0.904, 0.969], '4,3,0': [1, 1, 1, 1, 0.954], '4,3,1': [1, 1, 0.391, 0.453, 0.244],
+  };
   // The largest cap t with max(min(nat, t)) / Σ min(nat, t) ≤ smax (bisection; the share grows with t).
   function capFor(nat, smax) {
     var lo = Mth.min.apply(null, nat), hi = Mth.max.apply(null, nat);
@@ -648,14 +668,18 @@
   // The partial counts a question is held against (lib, for the tests too): cubes with N painted
   // sides that show in the picture (hidden supports missed), that are column tops, and cubes whose
   // count is N when the bottom of a ground cube is taken as painted.
+  // v1.3 (version 5): notop, the count when the top is not counted as a painted side (a column's top cube has it
+  // painted), the novice error that mirrors counting the bottom.
   function partials(s, H, N) {
-    var vis = 0, tops = 0, bottom = 0;
+    var vis = 0, tops = 0, bottom = 0, notop = 0;
     s.cubes.forEach(function (q, i) {
+      var top = q.y === H[q.z][q.x] - 1;
       if (q.painted === N && !s.hid[i]) vis++;
-      if (q.painted === N && q.y === H[q.z][q.x] - 1) tops++;
+      if (q.painted === N && top) tops++;
       if (q.painted + (q.y === 0 ? 1 : 0) === N) bottom++;
+      if (q.painted - (top ? 1 : 0) === N) notop++;
     });
-    return { vis: vis, tops: tops, bottom: bottom };
+    return { vis: vis, tops: tops, bottom: bottom, notop: notop };
   }
   // Every question is held near chance on the novice errors (see the header): false = redraw. Flat
   // figures hide no cube, and a cube with five painted sides is always a column top in view, so
@@ -671,6 +695,10 @@
     var pt = partials(s, H, N);
     if (!e.flat && N !== 5 && pt.vis === k && r.next() < VO_REDRAW) return false;
     if (pt.bottom === k && r.next() < (e.cubes === 0 && HEIGHT[e.height] === 3 ? 0.95 : 0.5)) return false;
+    // v1.3 (version 5; W3-bandA, 22 Nov): on stacked figures above the starter band, leaving the top out of the count
+    // gave the count of a first question about one or two painted sides 36–46 % of the time three and four high (bound
+    // 30 %), and 32 % of one about three or four on 6–9 cubes four high once those were held
+    if (!e.flat && e.cubes > 0 && pt.notop === k && r.next() < NT_REDRAW) return false;
     return true;
   }
 
@@ -750,12 +778,12 @@
   // novice-error redraws of these questions too.
   function keptLater(r, p, pl, hist, relax) {
     var e = eff(p), KR = pl.k5 ? krange5(p) : krange(p), need = pl.m - 1 - (pl.k5 ? 1 : 0), out = [];
-    var keep = (pl.k5 ? KEEP5[p.cubes][e.height - 1] : (e.flat ? KEEP_FLAT : KEEP)[p.cubes]) || {};
+    var keep = (pl.k5 ? KEEP5[p.cubes][e.height - 1] : (e.flat ? KEEP_FLAT : KEEP)[p.cubes]) || {}, w = LATER_W[e.cubes + ',' + e.height + ',' + e.asked];
     if (need <= 0) return out;
     shuffle(r, Object.keys(KR).map(Number)).forEach(function (n) {
       var c = hist[n];
       if (n === pl.N || n === 5 || c < KR[n][0] || c > KR[n][1]) return;
-      if (relax >= 1 || r.next() < (keep[n] ? keep[n][c] : 1)) out.push(n);
+      if (relax >= 1 || r.next() < (keep[n] ? keep[n][c] : 1) * (w ? w[c - 1] : 1)) out.push(n);
     });
     return out.length >= need ? out : null;
   }
@@ -770,7 +798,7 @@
   function finish(p, H, asks, hist, hidden) {
     var pos = isInt(p.ask) ? p.ask % asks.length : 0, ask = asks[pos];
     return {
-      ex: 'cubes', v: 4, seed: 0, params: p, key: hist[ask] - 1, grid: H.length, heights: H.map(function (row) { return row.slice(); }),
+      ex: 'cubes', v: 5, seed: 0, params: p, key: hist[ask] - 1, grid: H.length, heights: H.map(function (row) { return row.slice(); }),
       ask: ask, count: hist[ask], asks: asks, pos: pos, options: OPTIONS.slice(), hidden: hidden,
     };
   }
@@ -805,8 +833,9 @@
      sessionGuard in js/engine/select.js, at item:before) shows no figure twice where sigOf names the figure: on the starter band, whose
      figures carry one question. A figure set's first question cannot take a new seed there, since the engine has
      opened the set on its seed (js/engine/modes.js setOpen), so above the band sigOf names the seed itself and the
-     guard leaves those steps alone (docs/dev/v1.2/requests.md: carry the set along, then name the figure). */
-  var TUTORIAL = [559662589, 633481244, 2137939489, 2325310268, 2790843647, 2054584992];
+     guard leaves those steps alone (docs/dev/v1.2/requests.md: carry the set along, then name the figure). Since v1.3
+     (version 5) sigOf names the figure above the band as soon as the engine says it carries sets (sigOf below). */
+  var TUTORIAL = [559662589, 633481244, 2137939489, 2325310268, 2790843647, 3136949010]; // version 5: Try 4 and 5 take seed 10
   function stemSig(item) { return PX.rng.hash('cubes-stem', JSON.stringify(item.heights)); }
   var lastGen = null;
   function generateFresh(rng, params) {
@@ -817,12 +846,17 @@
     lastGen = { seed: rng.seed, params: params, sig: sig };
     return item;
   }
+  // v1.3 (version 5; PLAN-v1.3, W3-bandA 22 Nov): above the band sigOf names the figure too once the engine carries a
+  // figure set along when the guard gives its first question a new seed (E.select.carriesSets; docs/dev/v1.3/
+  // requests.md, 10 Dec); until then it names the seed there, as in version 4. A figure is the same for every question
+  // of its set (params.ask is left out here), so a set's later questions name the figure its first question showed.
   function sigOf(seed, params) {
-    var s = PX.rng(seed).seed;
-    if (setKind(normParams(params)) !== 'one') return 'seed:' + s;
+    var s = PX.rng(seed).seed, E = PX.engine, q = params;
+    if (setKind(normParams(params)) !== 'one' && !(E && E.select && E.select.carriesSets === true)) return 'seed:' + s;
+    if (params && params.ask !== undefined) { q = {}; for (var k in params) if (k !== 'ask' && Object.prototype.hasOwnProperty.call(params, k)) q[k] = params[k]; }
     var g = lastGen;
-    if (g && g.seed === s && (g.params === params || PX.ex.paramsKey(g.params) === PX.ex.paramsKey(params))) return g.sig;
-    generateFresh(PX.rng(s), params);
+    if (g && g.seed === s && (g.params === q || PX.ex.paramsKey(g.params) === PX.ex.paramsKey(q))) return g.sig;
+    generateFresh(PX.rng(s), q);
     return lastGen.sig;
   }
   function fewStems(params) { return !!params && normParams(params).cubes === 0; }
@@ -963,7 +997,7 @@
   }
 
   PX.ex.define({
-    id: 'cubes', version: 4, code: 'EX-18', name: 'Painted cubes', short: 'Painted Cubes',
+    id: 'cubes', version: 5, code: 'EX-18', name: 'Painted cubes', short: 'Painted Cubes',
     abilities: ['Vz'], cell: 'intrinsic-static', role: 'train', pat: true,
     bet: 'format', format: 'cubes:count-painted-sides', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     answer: 'choice', nOptions: 5,

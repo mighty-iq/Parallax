@@ -24,7 +24,7 @@ What changed (js/ex/patfold/gen.js, version 3 → 4; dims, levels, steps and ran
 - Tutorial: every tutorial item changed with the foil choice; the Watch takes seed 8 (was 14: its foils of four kinds,
   as the learn test asks) and Try 2 seed 2 (was 13), so the Try answers sit in four places (D, B, C, E); lib.TUTORIAL
   holds the new stems. Try 1, 3, 4 and Try 4's worked example keep their seeds.
-- tests/node/patfold.test.mjs: version 4; SCOPED_CELLS cut from sixteen cells (25 solver entries) to five (9);
+- tests/node/patfold.test.mjs: version 4; SCOPED_CELLS cut from sixteen cells (22 solver entries) to five (10);
   testEveryCell checks every full combination: on the main loop's items (140 a cell) a share over chance + 10 by
   more than two standard errors is measured again on 400 fresh items and must stay within 2.5 standard errors of the
   bound (deterministic: the seeds are fixed).
@@ -148,3 +148,60 @@ extreme) brought them to 32–37 % but made generation three times slower and ga
 - Guide (Hole Punch page): one sentence on the new fold type (a crease through a row of positions; the punch is never
   on a crease; tagged beyond the test range); if a figure shows Hole Punch's Watch item, reshoot it (the Watch is now
   seed 8).
+
+Commit: 942d9c0 (2026-12-10 20:28 UTC). Tests: node patfold 368/0 (112 s), shortcut-levels (patfold) 193/0, section,
+firstband, engine-v11, overlap, bets, rebase, rebase-builds, formats 1233/0, dims-scoped, dims, engine, engine-v12,
+engine-w2, wave3 1153/0; harness_patfold 360/0 (two new settings; screenshots tests/e2e/out/patfold/patfold_through*.png
+looked at: the half-row strips and the crease through a row draw right, the band's dots skip the crease's positions).
+
+## Item 3: Painted Cubes residuals (PLAN-v1.3, W3-bandA 22 Nov)
+
+What changed (js/ex/cubes/gen.js, version 4 → 5; dims, levels, steps and range unchanged, so no re-basing):
+- "Leaving the top out" (a top cube's painted top not counted; the mirror of "counting the bottom as painted"): the
+  count it gives is redrawn 85 % of the time on stacked figures above the starter band (askOk, NT_REDRAW; partials
+  gains `notop`). It found the count of first questions about one or two painted sides 36–46 % of the time three and
+  four high (my reading of W3-bandA's "count painted sides except the top", which matched its 33–39 %), and 32 % of
+  questions about three or four on 6–9 cubes four high once those were held (so every N, not just one or two). The
+  starter band is left as it was (its figures and the tutorial's first four items unchanged).
+- Later questions held per level: LATER_W weighs a later question's count once more per level (cubes, height, class
+  asked first; factors for 1–5 cubes in keptLater, beside KEEP, which pools a size's heights and classes against NAT and
+  ignores the figure's first question). Calibrated in seven rounds (each factor times min(1, 0.24 / its count's share),
+  500 figures a level, seeds of their own).
+- sigOf: once the engine carries a figure set along when the session guard moves its first question
+  (E.select.carriesSets), sigOf names the figure above the band too (params.ask left out, so a set's later questions name
+  the figure of their first); without the flag it names the seed as in version 4. The engine part is requested
+  (docs/dev/v1.3/requests.md, 20:46 UTC): until it lands, a figure above the band can still come back in a session.
+- Tutorial: Try 4 and Try 5 (one figure, two questions) take seed 10 (was 324: the figure changed with the later-
+  question weights): again six cubes two high with one hidden support among the counted, answers B then A; lib.TUTORIAL
+  updated. The Watch and Try 1–3 are unchanged.
+- tests/node/cubes.test.mjs: version 5; the solver "leaving the top out" bounded on every question (all, first, later,
+  the band; per dimension level through shortcut-levels); every level's later answers ("always c" on one level's later
+  questions) within chance + 10, flagged levels measured again on 400 fresh figures; sigOf with the engine flag set.
+
+Measured (400 figures per level, seeds of their own): leaving the top out at most 29.5 % on first questions at every
+level (was 36–46 % at three and four high, one or two painted sides); later answers' most common count per level 31.4 %
+at most (flat 6–9 cubes, was 41.9 %; 30.8 %, 30.5 % next; the rest 22–29 %), within two standard errors of the bound.
+Generation CPU (node, loaded machine): p50 1–9 ms, p95 up to 46 ms at 18–22 cubes two high (39 ms there at version 4;
+the hardest level 12 ms, the test's bound 20 ms). Restricting the top redraw to one or two painted sides made it
+faster but left 6–9 cubes four high at 32.5 %, so every N is held.
+
+### Proposed DECISIONS lines (item 3)
+- 2026-12-10 (P2-D, v1.3 part 2 item 3; PLAN-v1.3, W3-bandA 22 Nov): Painted Cubes version 5. Leaving a top cube's
+  painted top out of the count (the mirror of counting the bottom) is a novice error bounded at chance + 10: on stacked
+  figures above the starter band a figure whose count it gives is redrawn 85 % of the time (it found 36–46 % of first
+  questions about one or two painted sides three and four high; now at most 29.5 % at every level). Later questions are
+  held per level as well as per size (LATER_W: one factor per level and count, calibrated on version 5's own figures),
+  so no level's later answers lean on one count (flat 6–9 cubes answered 2 on 41.9 % of them; now at most 31.4 % on
+  every level, within two standard errors). Levels, steps and range unchanged (no re-basing); trials index cubes@5. Try 4
+  and Try 5 take seed 10 (the same kind of figure). The starter band is unchanged.
+- 2026-12-10 (P2-D, item 3): Painted Cubes names the figure above the starter band in lib.sigOf only once the engine
+  carries a figure set along when the session guard moves its first question (E.select.carriesSets; requested from the
+  lead); until then a figure set's first question keeps its seed, as in version 4. Reason: the engine opens the set on
+  the step's seed before the guard runs, so moving only the first question would give its later questions another
+  figure.
+
+### Texts for the lead (guide, README, CHANGELOG)
+- CHANGELOG: "Painted Cubes version 5: a figure's later questions no longer lean to one answer at any level (flat 6–9
+  cubes answered 2 on two in five of them), and forgetting that a top cube's top is painted no longer finds the answer
+  more than three times in ten."
+- Guide: if a figure shows Painted Cubes' Try 4 or Try 5, reshoot it (seed 10).

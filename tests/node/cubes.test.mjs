@@ -37,7 +37,7 @@ export async function run(t) {
   if (!def) return;
   const L = def.lib;
   t.eq([def.id, def.version, def.code, def.abilities, def.role, def.answer, def.nOptions, def.pat, def.extraParams],
-    ['cubes', 4, 'EX-18', ['Vz'], 'train', 'choice', 5, true, ['ask', 'task']], 'id, version 4 (RV-items-1.2: outline counts, five painted sides, first ranges, no figure twice), code, Vz, choice of 5, pat, extra params ask and task');
+    ['cubes', 5, 'EX-18', ['Vz'], 'train', 'choice', 5, true, ['ask', 'task']], 'id, version 5 (v1.3: later answers held per level, leaving the top out held), code, Vz, choice of 5, pat, extra params ask and task');
   t.ok(def.set && def.set.param === 'ask' && typeof def.set.size === 'function', 'def.set: the planner\'s questions per figure (param ask, size(params, seed))');
   t.eq(def.dims.map((d) => [d.key, d.levels.length]), [['cubes', 5], ['height', 4], ['asked', 2]], 'dims: a starter level in front of cubes and of tallest column');
   t.eq([def.dims[0].levels[0], def.dims[1].levels[0]], ['4–6', 1], 'the starter levels: 4–6 cubes, flat (one cube high)');
@@ -89,7 +89,7 @@ export async function run(t) {
   t.section('cubes: items (every question of every figure)');
   const per = Math.max(1, Math.ceil(N_ITEMS / all.length));
   let threw = 0, invalid = 0, keyWrong = 0, foilRight = 0, nonJson = 0, fallbacks = 0, firstBad = null, n = 0, nq = 0, hiddenItems = 0;
-  const keyHist = [0, 0, 0, 0, 0], items = [], acc = {}, accBand = {}, laterN = {}, posKeys = {}, cellKeys = [], laterCells = [], asksLen = [0, 0, 0, 0, 0];
+  const keyHist = [0, 0, 0, 0, 0], items = [], acc = {}, accBand = {}, laterN = {}, posKeys = {}, cellKeys = [], laterCells = [], laterLevel = {}, asksLen = [0, 0, 0, 0, 0];
   const fiveH = [0, 0, 0, 0, 0, 0], partial = {}, fiveTall = {};
   let asksBad = 0, sizeBad = 0, rayOff = 0, minTopRay = 1, nOld = 0, flatBad = 0, nBand = 0, valueBad = 0, fiveSets = 0, fiveEligible = 0, fiveWrongLevel = 0;
   for (let ci = 0; ci < all.length; ci++) {
@@ -135,7 +135,7 @@ export async function run(t) {
         }
         if (!inBand(params) && q.ask !== 5) for (const [name, hit] of Object.entries(sc._partial)) { addHit(partial, `${name} | ${pos} | cubes ${params.cubes}`, hit); addHit(partial, `${name} | ${pos}`, hit); }
         if (j === 0) cellKeys.push([`${params.cubes},${params.height},${q.ask}`, q.count, s % 2, inBand(params)]);
-        else laterCells.push([`${params.cubes},${params.height},${q.ask}`, q.count, s % 2]);
+        else { laterCells.push([`${params.cubes},${params.height},${q.ask}`, q.count, s % 2]); const lv = laterLevel[PX.ex.paramsKey(params)] = laterLevel[PX.ex.paramsKey(params)] || { params, h: [0, 0, 0, 0, 0, 0] }; lv.h[q.count]++; }
         prevKeys.push(q.key);
       }
       if (inBand(params)) nBand++;
@@ -202,6 +202,28 @@ export async function run(t) {
     t.ok(v.hit / v.n <= 0.3 + slack, `five painted sides, tallest column ${L.HEIGHT[+hl]} high: "count the tallest columns" ≤ chance + 10 (${(100 * v.hit / v.n).toFixed(1)} % of ${v.n}${slack ? '; noise allowed' : ''})`);
   }
   const laterPrior = priorRate(laterCells);
+  // v1.3 (version 5; W3-bandA, 22 Nov: flat 6–9 cubes answered "2" on 41 % of their later questions): every level's
+  // later answers, all numbers asked pooled ("always c" on one level's later questions), within chance + 10. A level
+  // over the bound by two standard errors here is measured again on 400 fresh figures, where it must stay within 2.5
+  // standard errors of it (the seeds are fixed, so the check is deterministic).
+  const lvFails = [], lvRows = [];
+  for (const v of Object.values(laterLevel)) {
+    const tot = v.h.reduce((x, y) => x + y, 0), top = Math.max(...v.h) / tot;
+    lvRows.push([PX.ex.paramsKey(v.params), top, tot]);
+    if (top <= 0.3 + 2 * Math.sqrt(0.21 / tot)) continue;
+    const h2 = [0, 0, 0, 0, 0, 0];
+    for (let s2 = 0; s2 < 400; s2++) {
+      const it = def.generate(PX.rng(PX.rng.hash('cubes-later-again', PX.ex.paramsKey(v.params), s2)), v.params);
+      if (it.fallback) continue;
+      const hist = L.histogram(it.heights);
+      for (let j = 1; j < it.asks.length; j++) h2[hist[it.asks[j]]]++;
+    }
+    const t2 = h2.reduce((x, y) => x + y, 0), top2 = Math.max(...h2) / t2;
+    if (top2 > 0.3 + 2.5 * Math.sqrt(0.21 / t2)) lvFails.push(`${PX.ex.paramsKey(v.params)} ${(100 * top).toFixed(1)} % of ${tot}, again ${(100 * top2).toFixed(1)} % of ${t2}`);
+  }
+  lvRows.sort((a, b) => b[1] - a[1]);
+  t.ok(lvRows.length === all.filter((p) => p.cubes > 0).length, `every level above the band has later questions (${lvRows.length})`);
+  t.eq(lvFails, [], `later questions: each level's most common answer ≤ chance + 10 (highest ${lvRows.slice(0, 3).map((r) => `${r[0]} ${(100 * r[1]).toFixed(1)} % of ${r[2]}`).join('; ')})`);
 
   t.section('cubes: partial counts (O57; caps per level on stacked figures above the band)');
   for (const [k, v] of Object.entries(partial)) {
@@ -418,6 +440,8 @@ function solverHits(L, item, prevKeys, sight) {
   out['cubes that show N painted faces (the novice error)'] = clampHit(L.shownCount(s, N));
   const pt = L.partials(s, H, N);
   out['counting the bottom as painted'] = clampHit(pt.bottom);
+  // v1.3 (version 5; W3-bandA, 22 Nov): the mirror error, leaving a top cube's painted top out of its count
+  out['leaving the top out'] = clampHit(pt.notop);
   if (prevKeys && prevKeys.length) {
     const used = new Set(prevKeys);
     out['an answer the figure has not had yet'] = used.has(item.key) ? 0 : 1 / (5 - used.size);
@@ -606,7 +630,18 @@ function testFresh(t) {
   const all = PX.ex.enumerate(def), band = all.filter((p) => p.cubes === 0);
   t.ok(all.every((p) => L.fewStems(p) === (p.cubes === 0)), `fewStems: the starter band, one question a figure (${band.length} of ${all.length} settings)`);
   t.ok(band.every((p, i) => L.sigOf(i + 1, p) === L.stemSig(def.generate(PX.rng(i + 1), p))), 'on the starter band sigOf gives the figure the seed makes');
-  t.ok(all.filter((p) => p.cubes > 0).every((p) => L.sigOf(77, p) === 'seed:' + PX.rng(77).seed), 'above it sigOf names the seed: the guard never moves a figure set\'s first question');
+  t.ok(all.filter((p) => p.cubes > 0).every((p) => L.sigOf(77, p) === 'seed:' + PX.rng(77).seed), 'above it sigOf names the seed while the engine does not carry sets: the guard never moves a figure set\'s first question');
+  // v1.3 (version 5): once the engine carries a set along when the guard moves its first question (E.select.carriesSets,
+  // docs/dev/v1.3/requests.md 10 Dec), sigOf names the figure above the band too, the same for every question of a set
+  const above = all.filter((p) => p.cubes > 0), was = PX.engine.select.carriesSets;
+  PX.engine.select.carriesSets = true;
+  let sigBad = 0;
+  above.forEach((p, i) => {
+    const seed = 500 + i, it = def.generate(PX.rng(seed), p), sig = L.stemSig(it);
+    for (let a = 0; a < it.asks.length; a++) if (L.sigOf(seed, a ? { ...p, ask: a } : p) !== sig) sigBad++;
+  });
+  PX.engine.select.carriesSets = was;
+  t.eq(sigBad, 0, `with E.select.carriesSets, sigOf names the figure above the band, for every question of its set (${above.length} levels)`);
   checkSessions(t, PX, def, [{ cubes: 0, height: 0, asked: 0 }, { cubes: 0, height: 1, asked: 0 }, { cubes: 0, height: 2, asked: 0 }], 10, 'cubes starter band');
 }
 
