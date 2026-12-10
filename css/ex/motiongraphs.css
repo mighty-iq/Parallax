@@ -57,3 +57,12 @@ html[data-hx-state="paused"] .ex-motiongraphs .pr-timer-fill,
 [data-paused] .ex-motiongraphs .pr-timer-fill,
 .ex-motiongraphs[data-paused] .pr-timer-fill { animation-play-state: paused; }
 @keyframes mg-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* v1.3 part 2: the show-me's marks (practice only, js/ex/motiongraphs/view.js showMe): the dots, numbers and graph points
+   that decide the answer in the signal colour and drawn heavier; the caption gives the steps in marks, so colour is
+   never the only cue; nothing moves or flashes */
+.ex-motiongraphs .mg-dot.is-mgmark { background: var(--signal, #0B6A86); box-shadow: 0 0 0 2px var(--signal-wash, #E0EEF2); }
+.ex-motiongraphs .mg-dot.is-first.is-mgmark { background: var(--surface, #FBFCFB); border-color: var(--signal, #0B6A86); }
+.ex-motiongraphs .mg-num.is-mgmark { color: var(--signal-strong, #08536A); text-decoration: underline; }
+.ex-motiongraphs .mg-curve.is-mgmark { stroke: var(--signal, #0B6A86); stroke-width: 0.12; }
+.ex-motiongraphs .mg-pt.is-mgmark { fill: var(--signal, #0B6A86); stroke: var(--signal-strong, #08536A); stroke-width: 0.06; }

@@ -3,7 +3,15 @@
    (turn, fold back, cut back, net back) or four short labels (view from, where am I). Everything is drawn from the
    item with def.lib (no WebGL): isometric cube pictures from lib.iso, sheets, plans, solids with their cut, nets,
    a map with its arrow circle. The item's time limit runs as a calm bar under the stem; the Check gives no
-   feedback (reveal is a development aid). */
+   feedback (reveal is a development aid).
+   v1.3 part 2: a show-me of its own (PLAN-v1.3, 4 Dec) for practice, when a player has practised this check task from
+   the Library (the Check never shows feedback, so it never runs there): strand by strand it marks the parts that decide
+   the answer (turn: the axis and the arrow; fold back: the sheet's holes, then the answer's creases and punch; cut back:
+   the face and the answer's cut, with their sides in cube units; net back: the faces round the first picture's corner
+   on the answer's net; view from: the flat drawing and the answer's side, with the column heights; where am I: the
+   lines from the answer's spot to the landmarks and the way it faces), says why a wrong pick fails (from the item's own
+   record of each foil: the mirror image, another axis, a crease moved, …) and ends on the answer. Every step sets its
+   whole state, so Replay and Step work from anywhere; the marks go when it ends. */
 (function (PX) {
   'use strict';
 
@@ -136,7 +144,7 @@
     var s = fitSvg(cells.reduce(function (a, c) { return a.concat([[c[0], c[1]], [c[0] + 1, c[1] + 1]]); }, []), 0.08, 'ow-net');
     cells.forEach(function (c, i) {
       var k = lib.LABELS.indexOf(labels[i]);
-      s.appendChild(poly([[c[0], c[1]], [c[0] + 1, c[1]], [c[0] + 1, c[1] + 1], [c[0], c[1] + 1]], 'ow-sq ow-c' + k));
+      s.appendChild(poly([[c[0], c[1]], [c[0] + 1, c[1]], [c[0] + 1, c[1] + 1], [c[0], c[1] + 1]], 'ow-sq ow-c' + k, { 'data-lab': labels[i] }));
       s.appendChild(SV.text(c[0] + 0.5, c[1] + 0.52, labels[i], { class: 'ow-lab' }));
     });
     return s;
@@ -362,6 +370,117 @@
     return run.then(function () { focusOption(-1); });
   }
 
+  /* ---------- show me (v1.3 part 2): the parts that decide the answer ---------- */
+
+  // Why a wrong pick fails, from the foil's own record (item.why); a '+' adds "and a crease moved" (fold back).
+  var WHY = {
+    turn: { 'other-direction': 'it is turned the other way round the line', 'other-axis': 'it is turned about another line', 'other-size': 'it is turned by another amount', mirror: 'it is the mirror image of the answer: no turn gives that' },
+    foldback: { 'punch-mirrored': 'its punch sits on the other side of the folded paper', 'crease-moved': 'one of its creases sits a square off', 'flap-reversed': 'one of its flaps folds over the other way', 'other-crease': 'one of its folds runs the other way across', 'order-changed': 'its folds come in another order', 'other-plan': 'its folds and punch give other holes' },
+    cutback: { 'other-plane': 'it cuts the same solid along another plane: the same number of sides, other proportions', 'other-solid': 'it cuts another solid: the same number of sides, other proportions' },
+    netback: { mirror: 'it folds into the mirror cube: two opposite faces swapped', neighbours: 'it swaps two neighbouring faces' },
+    whereami: { mirror: 'the landmarks fit it only in a mirror: left and right swapped', 'two-of-three': 'two of the landmarks fit, the third does not', other: 'the landmarks lie in other directions from it' },
+  };
+  function whyText(item, i) {
+    var w = item.why && item.why[i], plus = typeof w === 'string' && /\+$/.test(w), base = plus ? w.slice(0, -1) : w;
+    var t = (WHY[item.strand] || {})[base];
+    if (item.strand === 'viewfrom') t = 'from the ' + SIDE[item.options[i]].toLowerCase() + ' the columns stand ' + lib.views(item.h)[lib.DIRS.indexOf(item.options[i])].join(', ') + ' high';
+    return t ? t + (plus ? ', and a crease sits a square off' : '') : 'it gives another picture';
+  }
+  function one(x) { return (Math.round(x * 10) / 10).toFixed(1); }
+  function sidesOf(o) { var S = lib.solid(o.kind, o.d), sec = lib.section(S, o.plane); return sec ? lib.sig(lib.flat(sec, o.plane.n)).sides : []; }
+  function optName(item, i) { return optionLabel(item, i).replace(/^Option /, 'option ').replace(/^Spot /, 'spot '); }
+  // The marks of one moment: 'stem' marks the question's deciding parts, 'key' those of the answer, 'pick' the wrong
+  // pick's (only its focus); every call clears the last moment's marks first.
+  function clearMarks() {
+    if (!st) return;
+    st.root.classList.remove('ow-mark-stem', 'ow-mark-key');
+    Array.prototype.forEach.call(st.root.querySelectorAll('.is-owmark'), function (e) { e.classList.remove('is-owmark'); });
+    st.opts.forEach(function (o) { if (o) { o.classList.remove('is-owkey'); Array.prototype.forEach.call(o.querySelectorAll('.is-owmark'), function (e) { e.classList.remove('is-owmark'); }); } });
+    Array.prototype.forEach.call(st.root.querySelectorAll('.ow-showme'), function (e) { e.parentNode.removeChild(e); });
+    focusOption(-1);
+  }
+  function markOn(el, sel) { if (el) Array.prototype.forEach.call(el.querySelectorAll(sel), function (e) { e.classList.add('is-owmark'); }); }
+  function marks(item, what) {
+    clearMarks();
+    var k = item.strand, key = st.opts[item.key];
+    if (what === 'stem') {
+      st.root.classList.add('ow-mark-stem');
+      if (k === 'turn') markOn(st.pic, '.ow-axis, .ow-arc, .ow-arrowhead, .ow-angle');
+      else if (k === 'foldback') markOn(st.pic, '.ow-hole');
+      else if (k === 'cutback') markOn(st.pic, '.ow-cut');
+      else if (k === 'netback') markOn(st.pic, '.ow-lab');
+      else if (k === 'viewfrom') markOn(st.pic, '.ow-flat .ow-sqflat');
+      else markOn(st.pic, '.ow-circle .ow-mark, .ow-circle .ow-ray');
+    } else if (what === 'key') {
+      st.root.classList.add('ow-mark-key');
+      focusOption(item.key);
+      if (key) key.classList.add('is-owkey');
+      if (k === 'foldback') markOn(key, '.ow-crease, .ow-punch, .ow-flap, .ow-arrowhead');
+      else if (k === 'cutback') { markOn(st.pic, '.ow-cut'); markOn(key, '.ow-cut'); }
+      else if (k === 'netback') {
+        var corner = item.views[0];
+        corner.forEach(function (lab) { markOn(key, '[data-lab="' + lab + '"]'); });
+      } else if (k === 'viewfrom') { markOn(st.pic, '.ow-flat .ow-sqflat'); markOn(key, '.ow-sidearrow, .ow-arrowhead'); }
+      else if (k === 'whereami') { rays(item); markOn(st.pic, '.ow-spot[data-spot="' + item.key + '"]'); }
+      else if (k === 'turn') markOn(key, '.ow-face');
+    } else if (typeof what === 'number') focusOption(what);
+  }
+  // Where am I: from the answer's spot, the way it faces (an arrow) and a line to each landmark the circle shows.
+  function rays(item) {
+    var map = st.pic.querySelector('.ow-map');
+    if (!map) return;
+    var g = SV.el('g', { class: 'ow-showme' }), p = item.options[item.key], f = (item.facing || 0) * Math.PI / 180;
+    item.shown.forEach(function (mi) { var m = item.marks[mi]; g.appendChild(line(p, m, 'ow-showray')); });
+    var tip = [p[0] + 14 * Math.sin(f), p[1] - 14 * Math.cos(f)];
+    g.appendChild(line(p, tip, 'ow-showahead'));
+    var ux = Math.sin(f), uy = -Math.cos(f);
+    g.appendChild(poly([[tip[0] + ux * 3.5, tip[1] + uy * 3.5], [tip[0] - uy * 2.6, tip[1] + ux * 2.6], [tip[0] + uy * 2.6, tip[1] - ux * 2.6]], 'ow-showhead'));
+    map.insertBefore(g, map.firstChild ? map.firstChild.nextSibling : null); // over the ground, under the marks
+  }
+  // The strand's words for the answer, from the item (numbers from the same model that grades it).
+  function keyText(item) {
+    var k = item.strand, name = optName(item, item.key);
+    if (k === 'turn') return 'Turned ' + (item.q === 2 ? '180°' : '90°') + ' about the line, the way the arrow shows, the figure looks like ' + name + ': every arm lands where the turn puts it.';
+    if (k === 'foldback') return 'Unfold ' + name + ' in your head: the punch goes through every layer under the dot, and each fold mirrors its hole across the crease. It gives exactly the sheet\'s ' + item.holes.length + ' holes.';
+    if (k === 'cutback') {
+      var fs = lib.sig(item.face).sides.map(one), ks = sidesOf(item.options[item.key]).map(one);
+      return 'The face has ' + fs.length + ' sides, ' + fs.join(', ') + ' cube widths long. The cut of ' + name + ' has the same sides, ' + ks.join(', ') + '.';
+    }
+    if (k === 'netback') return 'On ' + name + ' the faces ' + item.views[0].join(', ') + ' meet at one corner, in the order of the first picture, and every opposite pair stays apart: folded, it is this cube.';
+    if (k === 'viewfrom') return 'From the ' + SIDE[item.options[item.key]].toLowerCase() + ' the columns stand ' + item.view.join(', ') + ' high, left to right, as in the flat drawing.';
+    return 'Stand on ' + name + ' facing the way the arrow points: each landmark lies in the direction the circle shows.';
+  }
+  function stemText(item) {
+    var k = item.strand;
+    if (k === 'turn') return 'The line is the axis and the arrow the turn: ' + (item.q === 2 ? 'a half turn' : 'a quarter turn') + ' the way it points.';
+    if (k === 'foldback') return 'These ' + item.holes.length + ' holes decide it: the right plan, folded and punched once, gives exactly these.';
+    if (k === 'cutback') return 'The face is at true size: its sides and corners decide which cut it is.';
+    if (k === 'netback') return 'The two pictures show all six faces: which ones meet at a corner, and which are opposite.';
+    if (k === 'viewfrom') return 'The flat drawing gives the column heights, left to right: ' + item.view.join(', ') + '.';
+    return 'The circle gives the directions of the landmarks from where you stand, ahead at the top.';
+  }
+  function showMe(item, response, ctx) {
+    if (!st || st.item !== item) return Promise.resolve();
+    timerStop();
+    var picked = typeof response === 'number' && response >= 0 && response < item.options.length && response !== item.key ? response : -1;
+    var steps = [{ ms: 2600, caption: stemText(item), enter: function () { marks(item, 'stem'); } }];
+    if (picked >= 0) steps.push({ ms: 2800, caption: 'Your pick, ' + optName(item, picked) + ': ' + whyText(item, picked) + '.', enter: function () { marks(item, picked); } });
+    steps.push({ ms: 3200, caption: keyText(item), enter: function () { marks(item, 'key'); } });
+    steps.push({ ms: 2000, caption: 'So the answer is ' + optName(item, item.key) + '.', enter: function () { marks(item, 'key'); } });
+    var o = { name: 'show-me', caption: function (t) { if (st) st.caption.textContent = t; } };
+    var run = ctx && typeof ctx.play === 'function' ? ctx.play(steps, o) : new Promise(function (resolve) {
+      var i = 0;
+      (function nextStep() {
+        if (i >= steps.length) { resolve(); return; }
+        var s = steps[i++];
+        o.caption(s.caption);
+        s.enter();
+        timing.wait(ctx && ctx.fast ? 0 : s.ms).then(nextStep);
+      })();
+    });
+    return run.then(function () { if (st && st.item === item) { clearMarks(); st.caption.textContent = ''; } });
+  }
+
   function unmount() {
     if (!st) return;
     if (st.root.parentNode) st.root.parentNode.removeChild(st.root);
@@ -377,6 +496,7 @@
     optionLabel: optionLabel,
     gridCols: gridCols,
     reveal: reveal,
+    showMe: showMe, // v1.3 part 2: practice only (the player runs no show-me where feedback is off: the Check)
     demo: demo,
     unmount: unmount,
   });

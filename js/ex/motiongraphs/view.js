@@ -2,7 +2,13 @@
    layout 'stem+options': the stem holds the question line and a strobe picture (a track with numbered dots, one per
    flash) or a graph over time; the grid holds four graphs or four strobe pictures. Graphs carry no numbers: each is
    drawn to its own height (velocities about a dashed zero line), as the validator compares them. The item's time
-   limit runs as a calm bar under the stem; the Check gives no feedback (reveal is a development aid). */
+   limit runs as a calm bar under the stem; the Check gives no feedback (reveal is a development aid).
+   v1.3 part 2: a show-me of its own (PLAN-v1.3, 4 Dec) for practice, when a player has practised this check task from
+   the Library (the Check never shows feedback, so it never runs there): it marks the parts that decide the answer (the
+   dots of the strobe picture, or the points of the graph, with the step from flash to flash in the caption, in marks;
+   from the bus, each dot moved back by the bus's steps so far), says why a wrong pick fails (from the item's record of
+   each foil: the track drawn as the graph, time reversed, curving the other way, …) and ends on the answer, its points
+   marked. Every step sets its whole state; the marks go when it ends. */
 (function (PX) {
   'use strict';
 
@@ -164,6 +170,77 @@
     return run.then(function () { focusOption(-1); });
   }
 
+  /* ---------- show me (v1.3 part 2): the parts that decide the answer ---------- */
+
+  var WHY = {
+    picture: 'it draws the track itself, not where the cart was at each flash',
+    'velocity-shape': 'it has the shape of the speed, not of the place',
+    'position-shape': 'it has the shape of the place, not of the speed',
+    'time-reversed': 'it runs backwards in time',
+    'other-curve': 'it curves the other way: fast where the cart was slow',
+    mirrored: 'it goes the other way along the track',
+    sign: 'its speeds have the wrong sign: right and left swapped',
+    'wrong-way': 'it moves each dot forward by the bus\'s steps instead of back',
+    ground: 'it is the motion seen from the ground, not from the bus',
+    double: 'it takes the bus\'s steps away twice',
+    'other-motion': 'it is another motion',
+  };
+  function num(v) { var r = Math.round(v * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '') + String(Math.abs(r)); }
+  function stepsText(xs) { return lib.velOf(xs).map(num).join(', '); }
+  // the strand's words, numbers from the same model as the key (lib.velOf, lib.keyOf)
+  function stemText(item) {
+    var s = stepsText(item.x);
+    if (item.kind === 'pos') return 'From flash to flash the cart moved ' + s + ' marks (+ is to the right). Big steps make the position graph steep; no step leaves it flat.';
+    if (item.kind === 'vel') return 'The steps, ' + s + ' marks a second, are the speeds: a big step is high on the velocity graph, no step on the dashed line, a step back below it.';
+    if (item.kind === 'strobe') return 'Read the graph one flash at a time: from mark to mark it climbs or falls by the cart\'s steps, ' + s + ' marks.';
+    var u = item.bus, k = lib.keyOf(item);
+    return 'The bus moves ' + num(u) + ' marks a flash, so from the bus each dot moves back by the bus\'s steps so far: 0, ' + num(u) + ', ' + num(2 * u) + ' and so on. The cart then seems to step ' + stepsText(k) + ' marks.';
+  }
+  function keyText(item) {
+    var name = optionLabel(item, item.key).toLowerCase();
+    if (item.kind === 'pos') return 'Only ' + name + ' climbs and falls by those steps at every flash.';
+    if (item.kind === 'vel') return 'Only ' + name + ' is high, low and on the line at the flashes where the steps are big, small or none.';
+    if (item.kind === 'strobe') return 'Only ' + name + ' spaces its dots by those steps, in that order and that way along the track.';
+    return 'Only ' + name + ' shows the dots where the bus sees them.';
+  }
+  function clearMarks() {
+    if (!st) return;
+    Array.prototype.forEach.call(st.root.querySelectorAll('.is-mgmark'), function (e) { e.classList.remove('is-mgmark'); });
+    st.opts.forEach(function (o) { if (o) Array.prototype.forEach.call(o.querySelectorAll('.is-mgmark'), function (e) { e.classList.remove('is-mgmark'); }); });
+    focusOption(-1);
+  }
+  function markIn(el) { if (el) Array.prototype.forEach.call(el.querySelectorAll('.mg-dot, .mg-num, .mg-pt, .mg-curve'), function (e) { e.classList.add('is-mgmark'); }); }
+  function marks(item, what) {
+    clearMarks();
+    if (what === 'stem') markIn(st.pic);
+    else if (what === 'key') { focusOption(item.key); markIn(st.pic); markIn(st.opts[item.key]); }
+    else if (typeof what === 'number') focusOption(what);
+  }
+  function showMe(item, response, ctx) {
+    if (!st || st.item !== item) return Promise.resolve();
+    timerStop();
+    var picked = typeof response === 'number' && response >= 0 && response < item.options.length && response !== item.key ? response : -1;
+    var steps = [{ ms: 3000, caption: stemText(item), enter: function () { marks(item, 'stem'); } }];
+    if (picked >= 0) {
+      var w = item.why && item.why[picked];
+      steps.push({ ms: 2800, caption: 'Your pick, ' + optionLabel(item, picked).toLowerCase() + ': ' + (WHY[w] || 'it shows another motion') + '.', enter: function () { marks(item, picked); } });
+    }
+    steps.push({ ms: 2800, caption: keyText(item), enter: function () { marks(item, 'key'); } });
+    steps.push({ ms: 2000, caption: 'So the answer is ' + optionLabel(item, item.key).toLowerCase() + '.', enter: function () { marks(item, 'key'); } });
+    var o = { name: 'show-me', caption: function (t) { if (st) st.caption.textContent = t; } };
+    var run = ctx && typeof ctx.play === 'function' ? ctx.play(steps, o) : new Promise(function (resolve) {
+      var i = 0;
+      (function step() {
+        if (i >= steps.length) { resolve(); return; }
+        var s = steps[i++];
+        o.caption(s.caption);
+        s.enter();
+        timing.wait(ctx && ctx.fast ? 0 : s.ms).then(step);
+      })();
+    });
+    return run.then(function () { if (st && st.item === item) { clearMarks(); st.caption.textContent = ''; } });
+  }
+
   function unmount() {
     if (!st) return;
     if (st.root.parentNode) st.root.parentNode.removeChild(st.root);
@@ -173,5 +250,6 @@
   PX.ex.view('motiongraphs', {
     layout: 'stem+options', css: true, mount: mount, present: present, drawOption: drawOption, optionLabel: optionLabel,
     gridCols: gridCols, reveal: reveal, demo: demo, unmount: unmount,
+    showMe: showMe, // v1.3 part 2: practice only (the player runs no show-me where feedback is off: the Check)
   });
 })(window.PX);

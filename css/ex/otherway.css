@@ -136,6 +136,28 @@ html[data-hx-state="paused"] .ex-otherway .pr-timer-fill,
 .ex-otherway[data-paused] .pr-timer-fill { animation-play-state: paused; }
 @keyframes ow-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
+/* v1.3 part 2: the show-me's marks (practice only, js/ex/otherway/view.js showMe): the parts that decide the answer in the
+   signal colour and drawn heavier; the caption names them, so colour is never the only cue; nothing moves or flashes */
+.ex-otherway .is-owmark.ow-axis, .ex-otherway .is-owmark.ow-arc { stroke: var(--signal, #0B6A86); stroke-width: 0.13; }
+.ex-otherway .is-owmark.ow-arrowhead { fill: var(--signal, #0B6A86); }
+.ex-otherway .is-owmark.ow-angle { fill: var(--signal-strong, #08536A); }
+.ex-otherway .is-owmark.ow-face { stroke: var(--signal, #0B6A86); stroke-width: 0.08; }
+.ex-otherway .is-owmark.ow-hole { fill: var(--signal, #0B6A86); stroke: var(--signal-strong, #08536A); stroke-width: 0.08; }
+.ex-otherway .is-owmark.ow-crease { stroke: var(--signal, #0B6A86); stroke-width: 0.12; }
+.ex-otherway .is-owmark.ow-flap { stroke: var(--signal, #0B6A86); }
+.ex-otherway .is-owmark.ow-punch { fill: var(--signal, #0B6A86); stroke-width: 0.1; }
+.ex-otherway .is-owmark.ow-cut { stroke: var(--signal, #0B6A86); stroke-width: 0.13; fill: var(--signal-wash, #E0EEF2); }
+.ex-otherway .is-owmark.ow-lab { fill: var(--signal-strong, #08536A); text-decoration: underline; }
+.ex-otherway .is-owmark.ow-sq { stroke: var(--signal-strong, #08536A); stroke-width: 0.11; }
+.ex-otherway .is-owmark.ow-sqflat { stroke: var(--signal, #0B6A86); stroke-width: 0.09; fill: var(--signal-wash, #E0EEF2); }
+.ex-otherway .is-owmark.ow-sidearrow { stroke: var(--signal, #0B6A86); }
+.ex-otherway .is-owmark.ow-mark { stroke: var(--signal, #0B6A86); stroke-width: 1.2; }
+.ex-otherway .is-owmark.ow-ray { stroke: var(--signal, #0B6A86); stroke-width: 1.2; }
+.ex-otherway .is-owmark.ow-spot { stroke: var(--signal, #0B6A86); stroke-width: 1.3; stroke-dasharray: none; fill: var(--signal-wash, #E0EEF2); }
+.ex-otherway .ow-showray { stroke: var(--signal, #0B6A86); stroke-width: 1.1; stroke-dasharray: 2.4 1.6; }
+.ex-otherway .ow-showahead { stroke: var(--signal-strong, #08536A); stroke-width: 1.6; }
+.ex-otherway .ow-showhead { fill: var(--signal-strong, #08536A); }
+
 /* v1.3 (item 8): on a laptop screen (about 1366 × 768) the four options sit in one row, so they are on screen without a scroll */
 @media (min-width: 1000px) and (min-height: 501px) and (max-height: 899px) {
   .ex-otherway .px-choices[style*="--px-cols:2"] { --px-cols: 4 !important; }
