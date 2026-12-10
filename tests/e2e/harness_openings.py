@@ -25,6 +25,7 @@ CASES = {  # name: (params, seed)
     'easy': ('features:1,edges:0,keyview:0,pose:0,foils:0,turn:1', 7),  # version 3: two in all, turned
     'side': ('features:3,edges:1,keyview:1,pose:0,foils:0,turn:2', 4),
     'lying': ('features:5,edges:1,keyview:2,pose:1,foils:1,turn:2', 9),
+    'near': ('features:3,edges:0,keyview:1,pose:0,foils:2,turn:2', 5),  # version 4: near fits, a size a step off
 }
 DONE = """() => {
     const it = __harness.item, cells = document.querySelectorAll('.hx-grid .px-choice'), wrong = !__harness.last.result.correct;

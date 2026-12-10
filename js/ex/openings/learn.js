@@ -50,6 +50,8 @@
       { id: 'cham', when: { dim: 'edges', levels: [1] }, text: 'A slanted cut shows as a slanted edge in one outline only: the one seen along the cut.' },
       { id: 'lying', when: { dim: 'pose', levels: [1] }, text: 'The solid is lying on its side. Its outlines have not changed; only the picture is turned.' },
       { id: 'proportion', when: { dim: 'foils', levels: [1] }, text: 'One opening is too long or too short along one side: compare how long each side is, not only the shape.' },
+      // version 4: near fits, the proportion foil a single step off (beyond the test range)
+      { id: 'near', when: { dim: 'foils', levels: [2] }, text: 'Near fits: one opening is only a step too long or too short along one side. Check each side\'s length against the solid\'s edge, not only the shape.' },
     ],
     // Strategies from prep courses (R3 §3.1): the "shadow" or "crush flat" view along each axis;
     // scan the options and group them; judge the widest and narrowest points; compare ratios of lengths.
@@ -98,6 +100,8 @@
       whyFeature: 'Opening {n}: its notches, steps or cuts differ from every outline of the solid.',
       whyFace: 'Opening {n}: it has the size of another face, but that face is plain, so no face has this outline.',
       whyProportion: 'Opening {n}: the wrong size, too long or too short along one side.',
+      // the too-large foil (gen.js SUPERSET, off in version 4)
+      whySuperset: 'Opening {n}: too large. The solid would pass through it with room to spare, but an opening fits exactly.',
     },
     bridge: 'Matching an object to an opening means finding its outline along each axis, as in reading a part\'s views. The format also appears in the Perceptual Ability Test of the Dental Admission Test (DAT®); practising it here improves this task, and an effect on DAT scores has not been shown or measured. ' + ADA,
   });

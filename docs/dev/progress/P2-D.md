@@ -257,3 +257,69 @@ and after) looked at: the toned solid reads as a solid at both sizes. The Enlarg
 so it is toned too when the item's drawing is small.
 Tests: harness_openings 174/0 (the first run failed six desktop checks at 1.50 px: a rebuild threshold left the edge a
 little under 1.6 px; fixed by rebuilding on any change).
+Commit: 8c41680 (2026-12-10 21:15 UTC).
+
+### 5b. Curved features (quarter-circle notches): not built, left for a planned round
+The exact quarter-cell model holds no arcs: profiles, silhouettes (silZ/silX/silY), compare and dist work on quarter
+grids, and the validator's polygons (okPoly) allow only straight, upright and 45° edges on a half-step lattice. Arcs need
+an exact representation of their own or a validated tolerance (D1 §6.6, risks), a validator path that rasterises arcs
+apart from the generator, the corner-count solvers redefined (an arc has no corners), the 3D drawing of curved
+profiles in view.js (the intersection of three extrusions with an arc in one is no longer a union of lattice cells) and
+the guide's figure. That is the L of PLAN-v1.3, more than this round had left.
+
+### 5c. The remaining top-level foils (note R3 §8.5, D1 §6.6)
+- **Near fits (built, version 4).** A third level of dim foils, 'near fits', tagged beyond the test range: the one
+  proportion foil is a single step off along one side (12.5–20 % of a side of five to eight steps) instead of a quarter
+  or more (D1 addendum A.1 row 17 keeps a quarter or more in the test range and puts about 15 % beyond it). The band
+  gets it too. Step 0.3 as before, so near fits sits 0.3 past the proportion level (hand-set, to be refitted from
+  pooled exports); the range grows from 5.6 to 5.9 logits and stored levels convert once (js/engine/rebase.js, the
+  definition version 3 → 4). Levels 0 and 1 draw exactly as before (the random stream is unchanged there; the
+  tutorial's stems and hashes are the same). Tip 'near' for the level (learn.js). Not in the Daily or the Climb
+  (`pat: true`).
+- **Too large, the strict superset (built, left OFF: the lead's call).** js/ex/openings/gen.js `SUPERSET` (false). With
+  it on, near fits above the band makes the hidden parent of the key's family an opening the solid passes through
+  with room to spare (the key's profile with one feature taken out or made smaller: loosen), and the key and its
+  siblings are that parent with one cut added back (tighten), so the key is not the one with the most cut away and
+  its siblings keep its corner count. Measured with it on (720 items above the band, 4 per combination): every item
+  valid, no fallback, one such foil in every item; but the key always fits inside that foil, so "pick the opening that
+  fits inside another of the same box" finds the key 55.8 % of the time and "one of the most alike pair" 34.2 %
+  (chance + 10 is 30 %). No choice of the other foils can bring the first under 33 % (the key, the too-large foil and
+  three more options). Shipping it needs a scoped exception at near fits (beyond the test range) or a dropped foil.
+  Conservative choice meanwhile: off. view.js and learn.js already name the kind ('Too large', whySuperset), and the
+  node test checks the foil whenever SUPERSET is on, so turning it on is one line plus that DECISIONS line.
+- **Interaction outlines and "face, not outline": not built, left.** Both need solids whose profiles cut into each
+  other's outlines, which build() rejects today (`stats.interact`): the key then comes from the true silhouette, not a
+  profile; foils from the silhouettes of neighbouring solids; featuresSeen and featuresShown checked on interacting
+  features; the show-me's outline taken from the silhouette. The "face, not outline" foil (the face's own polygon
+  where it differs from the silhouette) exists only on such solids. L as well.
+- **The congruent-silhouette report (done).** A node check: no two outlines of a solid are alike under a turn or flip
+  (0 of 10,368 items), by construction, since the box's three sides differ pairwise in every item.
+- **A new reported solver** (tests/node/openings.test.mjs, not bounded): "fits inside another opening" (same box, under
+  a turn or flip, with room to spare): 13.5 % above the band, 34.1 % on the starter band (25 % at foils 0, 35 % at foils
+  1 and 2 in 432-item samples each): the band's parent and its resized siblings nest. Over chance + 10 on the band; for
+  the item review after part 2 (it is reported, so nothing fails).
+
+### Proposed DECISIONS lines (item 5)
+- 2026-12-10 (P2-D, Openings version 4): a third foils level, 'near fits', beyond the test range: its one proportion
+  foil is a single step off (12.5–20 % of a side), where the test range keeps a quarter or more (D1 addendum A.1 row
+  17); hand-set 0.3 past the proportion level (range 5.6 → 5.9 logits, stored levels convert once); the other levels'
+  items are unchanged.
+- 2026-12-10 (P2-D): the too-large (strict-superset) foil of R3 §8.5 and D1 §6.6 is built behind gen.js SUPERSET and
+  left off: the key always fits inside it, and with it on "fits inside another opening" found the key 55.8 % and "one
+  of the most alike pair" 34.2 % of the time (720 near-fits items above the band; bound 30 %). Turning it on needs a
+  scoped exception for near fits.
+- 2026-12-10 (P2-D): the congruent-silhouette report of R3 §8.5 is a node check, and it is 0 by construction (the box's
+  sides differ pairwise).
+- 2026-12-10 (P2-D): Openings' curved features and the interaction outlines with the "face, not outline" foil wait
+  for a planned round (reasons in docs/dev/progress/P2-D.md, item 5).
+
+### Texts for the lead (guide, README, CHANGELOG)
+- Guide, Openings card, "Wrong ones": other features → also an outline stretched or squeezed (a quarter or more) →
+  near fits: stretched or squeezed by a single step (beyond the test range).
+- CHANGELOG: Openings has a 'near fits' level beyond the test range: one opening is only a step too long or too short.
+- Library phrase for the new level: requests.md (21:28 UTC, js/ui/library.js:139).
+
+Tests: node openings 375/0 (353.8 s wall under a load of about 2.3, 264 s CPU; the file's shard weight in
+tests/node/run.mjs says 116 s); section, firstband, engine-v11, overlap, bets, rebase, rebase-builds, formats 1259/0;
+dims-scoped, dims, engine, engine-v12, engine-w2, wave3 1281/0; harness_openings 215/0 (a near-fits case added);
+phones.py holes dat zoom 128/0 (Hole Punch, Form and Painted Cubes, Openings' Enlarge).

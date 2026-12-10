@@ -24,7 +24,10 @@
    feature moved, resized or turned to another corner, sometimes removed or added, on any of the
    three profiles: mostly changes that keep the outline's corner count, so counting corners does
    not find the key) and, at foil level 1, one proportion foil (an outline of the key's family,
-   usually a sibling's, stretched or squeezed by at least 25 %).
+   usually a sibling's, stretched or squeezed by at least 25 %). Version 4 adds foil level 2, 'near fits'
+   (beyond the test range; note R3 §8.5, D1 §6.6, addendum A.1 row 17): the proportion foil is a single
+   step off (12.5–20 %). The too-large foil (a strict superset of the key; loosen, tighten) is built behind
+   SUPERSET and off: the key always fits inside it, a shortcut (see SUPERSET).
    Every option is shown under its own turn (dim 'turn', version 3): as its face is seen, that turned by
    quarter steps, or any of the eight turns and flips (the D4 group; the official rules let the solid go
    in any way round), so orientation is never a cue. Version 3 also adds '2 in all' (one feature on the
@@ -774,10 +777,62 @@
     var out = {}; for (var n in feats) out[n] = n === name ? list : feats[n];
     return out;
   }
+  // The too-large foil (note R3 §8.5 "a strict superset", D1 §6.6 "too large"), built and OFF (SUPERSET): with it
+  // on, foils level 2's hidden parent of the key's family is an opening the solid would pass through with room
+  // to spare: the key's profile with one feature taken out, or made shallower, narrower or shorter (loosen). The
+  // key and its siblings are the parent with one cut added back (tighten): the feature taken out put back
+  // somewhere else or resized, or one feature grown; so the key is not the one opening with the most cut away,
+  // and its siblings keep its corner count. loosen returns { list, how ('out' or 'shrink'), f }; tighten a list;
+  // either may give null. Off because the key always fits inside that foil: "pick the opening that fits inside
+  // another" found the key 55.8 % of the time and "one of the most alike pair" 34.2 % (720 items above the band,
+  // 10 Dec), against chance + 10; shipping it needs a scoped exception, the lead's call
+  // (docs/dev/progress/P2-D.md, item 5).
+  var SUPERSET = false;
+  function loosen(rng, list) {
+    if (!list.length) return null;
+    var i = rint(rng, 0, list.length - 1), f = Object.assign({}, list[i]), out = list.map(function (x) { return Object.assign({}, x); });
+    var shr = [];
+    if (f.t === 'notch') { if (f.d >= 2) shr.push('d'); if (f.w >= 3) shr.push('w', 'wl'); }
+    else if (f.t === 'step') { if (f.a >= 3) shr.push('a'); if (f.b >= 3) shr.push('b'); }
+    if (!shr.length || rng.chance(0.5)) { out.splice(i, 1); return { list: out, how: 'out', f: f }; }
+    var s = rpick(rng, shr);
+    if (s === 'd') f.d--; else if (s === 'w') f.w--; else if (s === 'wl') { f.w--; f.p++; } else if (s === 'a') f.a--; else f.b--;
+    out[i] = f;
+    return { list: out, how: 'shrink', f: f };
+  }
+  function tighten(rng, list, how, f0, A, B, cham) {
+    var out = list.map(function (x) { return Object.assign({}, x); });
+    if (how === 'out' ? rng.chance(0.85) : rng.chance(0.15)) { // a feature of the kind taken out, moved or resized, or anywhere
+      var nf = null;
+      if (rng.chance(0.6)) { var m = mutate(rng, { L: [f0] }, 'L', [A, B], cham, true); nf = m && m.L[0]; }
+      for (var t = 0; t < 8 && !nf; t++) { var rf = randomFeature(rng, A, B, cham); if (rf && rf.t === f0.t) nf = rf; }
+      if (!nf) return null;
+      out.push(nf);
+      return out;
+    }
+    if (!out.length) return null;
+    var i = rint(rng, 0, out.length - 1), g = out[i], len = g.side % 2 ? B : A, dep = g.side % 2 ? A : B, r = rng.next();
+    if (g.t === 'notch') {
+      if (r < 0.4) g.d++; else { g.w++; if (r < 0.7) g.p--; }
+      if (g.d > Mth.min(3, dep - 3) || g.w > Mth.min(4, len - 4) || g.p < 2 || g.p + g.w > len - 2) return null;
+    } else if (g.t === 'step') {
+      if (r < 0.5) g.a++; else g.b++;
+      if (g.a > Mth.min(4, A - 3) || g.b > Mth.min(4, B - 3)) return null;
+    } else { g.L++; if (g.L > 3) return null; }
+    return out;
+  }
+  // Every quarter of grid a lies in grid b, and b holds more (b is a strict superset of a, same box).
+  function within(a, b) {
+    if (a.A !== b.A || a.B !== b.B) return false;
+    var more = false;
+    for (var k = 0; k < a.m.length; k++) { if (a.m[k] & ~b.m[k]) return false; if (b.m[k] !== a.m[k]) more = true; }
+    return more;
+  }
   // The outline stretched or squeezed by at least 25 % along one of its axes: a band of identical full
   // or empty columns (rows) repeated or taken out, the corner count kept; never past MAXEXT steps.
-  function stretch(rng, g) {
-    var horiz = rng.chance(0.5), A = g.A, B = g.B, n = horiz ? A : B, add = Mth.max(2, Mth.ceil(0.25 * n)), same = [], i, j;
+  // one (version 4, foils level 2): by a single step, 12.5 to 20 % of a side of five to eight steps.
+  function stretch(rng, g, one) {
+    var horiz = rng.chance(0.5), A = g.A, B = g.B, n = horiz ? A : B, add = one ? 1 : Mth.max(2, Mth.ceil(0.25 * n)), same = [], i, j;
     for (i = 1; i < n; i++) {
       var eq = true;
       for (j = 0; j < (horiz ? B : A) && eq; j++) { var a = horiz ? g.m[j * A + i] : g.m[i * A + j], b = horiz ? g.m[j * A + i - 1] : g.m[(i - 1) * A + j]; if (a !== b || (a !== 15 && a !== 0)) eq = false; }
@@ -849,8 +904,16 @@
     if (p.turn === 1) return tfThen(seen, rint(rng, 0, 3));
     return rint(rng, 0, 7);
   }
-  function chooseFoils(rng, key, pool, S, needProp, minSame) {
+  // needSup (version 4, foils level 2): exactly one foil is the too-large parent (kind 'superset'), always
+  // among the twelve candidates tried.
+  function chooseFoils(rng, key, pool, S, needProp, minSame, needSup) {
     var idx = rshuffle(rng, pool.map(function (_, i) { return i; })).slice(0, 12), best = null, bestScore = INF;
+    if (needSup) {
+      var si = -1;
+      pool.forEach(function (o, i) { if (o.kind === 'superset') si = i; });
+      if (si < 0) return null;
+      if (idx.indexOf(si) < 0) idx[idx.length - 1] = si;
+    }
     var all = [key].concat(idx.map(function (i) { return pool[i]; })), M = [];
     all.forEach(function (o, i) { o.id = i; M.push([]); });
     all.forEach(function (a, i) { all.forEach(function (b, j) { M[i][j] = j < i ? M[j][i] : i === j ? 0 : dist(a.g, b.g); }); });
@@ -861,6 +924,7 @@
       var set = [pool[idx[a]], pool[idx[b]], pool[idx[c]], pool[idx[d]]];
       var np = set.filter(function (o) { return o.kind === 'proportion'; }).length;
       if (np !== (needProp ? 1 : 0)) continue;
+      if (needSup && set.filter(function (o) { return o.kind === 'superset'; }).length !== 1) continue;
       if (needSame && set.filter(same).length < needSame) continue;
       var sh = shares([key].concat(set), S, M), score = 0;
       for (var k = 0; k < sh.length; k++) score += WEIGHTS[k] * Mth.abs(sh[k] - want[k]);
@@ -929,20 +993,22 @@
   // the starter band): one feature in all, on the key's own profile; the other two profiles stay plain.
   // Version 3 (PLAN milestone 8, note D1 §6.6 and addendum A.1 row 16): '2 in all', one feature on the key's
   // own profile and one on another, is the easy end of the test range (RV-B §3); the third profile stays plain.
-  var FEATURES = [[1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1], [2, 2, 1], [2, 2, 2]], EDGES = ['straight', 'chamfers'], POSE = ['upright', 'lying'], FOILS = ['features', 'proportion'];
+  var FEATURES = [[1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1], [2, 2, 1], [2, 2, 2]], EDGES = ['straight', 'chamfers'], POSE = ['upright', 'lying'], FOILS = ['features', 'proportion', 'near fits'];
   var FEATURE_LABELS = ['1 in all (starter)', '2 in all', '1 + 1 + 1', '2 + 1 + 1', '2 + 2 + 1', '2 + 2 + 2'];
   // dim 'turn' (version 3, note D1 §6.6, addendum A.1 row 15): every opening drawn as its face is seen,
   // then turned in quarter steps from there, then turned or flipped (the official rules let the solid go in
   // any way round, so the fitting opening may show turned and mirrored: the test range).
   var TURN = ['as seen', 'turned', 'turned or flipped'];
-  var LEVEL_TAGS = { features: ['below', 'test', 'test', 'test', 'test', 'test'], turn: ['below', 'below', 'test'] };
+  // dim 'foils' (version 4): 'near fits', a proportion foil a single step off and the too-large parent, beyond the
+  // format's size differences of a quarter or more (D1 addendum A.1 row 17)
+  var LEVEL_TAGS = { features: ['below', 'test', 'test', 'test', 'test', 'test'], foils: ['test', 'test', 'beyond'], turn: ['below', 'below', 'test'] };
   // dim 'keyview': the face the key comes from, as world axes of the picture: front (z), side (x), top
   // (y). Every level mixes faces, and over the three levels each face is the key in a third of items,
   // so no single face is the place to look (the front is seen most, the top least).
   var KEYVIEW = ['front, sometimes side', 'front, side or top', 'top, sometimes side'], KEYVIEW_SETS = [[2, 2, 0], [2, 0, 1], [0, 1, 1]];
   function lvl(params, k, n) { var x = params ? params[k] : 0; return Number.isInteger(x) && x >= 0 && x < n ? x : 0; }
   function cleanParams(params) {
-    return { features: lvl(params, 'features', 6), edges: lvl(params, 'edges', 2), keyview: lvl(params, 'keyview', 3), pose: lvl(params, 'pose', 2), foils: lvl(params, 'foils', 2), turn: lvl(params, 'turn', 3) };
+    return { features: lvl(params, 'features', 6), edges: lvl(params, 'edges', 2), keyview: lvl(params, 'keyview', 3), pose: lvl(params, 'pose', 2), foils: lvl(params, 'foils', 3), turn: lvl(params, 'turn', 3) };
   }
   // A foil candidate joins the pool when it fits the box limit, differs clearly from every silhouette of
   // the solid and from every candidate already in, and has one outline.
@@ -993,15 +1059,17 @@
       if (nm === keyProf) return;
       for (var k = 0; k < 3; k++) { var tf = bandFeature(rng, dm[nm][0], dm[nm][1], kf.t); if (tf) admit(grid(nm, tf), 'face', AXIS_OF[nm]); }
     });
-    if (p.foils === 1) {
+    // foils level 2 on the band (version 4): the proportion foil by a single step; the too-large foil (SUPERSET)
+    // would only come above the band (a starter feature shrunk is hard to see, and taken out it leaves a plain box)
+    if (p.foils >= 1) {
       var sibs = pool.filter(function (o) { return o.axis === keyAxis; });
-      for (var s = 0; s < 8; s++) { var st = stretch(rng, sibs.length && rng.chance(0.75) ? rpick(rng, sibs).g : key); if (st) admit(st, 'proportion', keyAxis); }
+      for (var s = 0; s < 8; s++) { var st = stretch(rng, sibs.length && rng.chance(0.75) ? rpick(rng, sibs).g : key, p.foils === 2); if (st) admit(st, 'proportion', keyAxis); }
     }
     if (pool.length < 4) return null;
     var keyO = { g: key, kind: 'key', axis: keyAxis, corners: polys[keyProf].length, poly: polys[keyProf] };
     var nF = names.map(function (nm2) { return feats[nm2].length; }), mx = Mth.max.apply(null, nF);
     var solid = { W: W, H: H, D: D, outs: names.map(function (nm2) { return { A: dm[nm2][0], B: dm[nm2][1], corners: polys[nm2].length }; }), top: [0, 1, 2].filter(function (i) { return nF[i] === mx; }) };
-    var set = chooseFoils(rng, keyO, pool, solid, p.foils === 1, 2);
+    var set = chooseFoils(rng, keyO, pool, solid, p.foils >= 1, 2);
     // at least two foils on the key's box (one for a chamfer: two sizes one step apart are too close to
     // tell, so a chamfer has a single relative on its own box)
     if (!set || set.filter(function (o) { return o.kind === 'feature'; }).length < (kf.t === 'cham' ? 1 : 2)) return null;
@@ -1053,24 +1121,31 @@
     // the key is not the centre of the family (the "most like the others" solver).
     // The key's own profile foils are its siblings (other children of the parent), never its children.
     // Most changes keep the corner count (corner counting is not a way to the key).
-    var parent = null;
-    for (var pt = 0; pt < 24 && !parent; pt++) { var fp = mutate(rng, feats, keyProf, dm[keyProf], cham, rng.chance(0.85)); if (fp && profile(dm[keyProf][0], dm[keyProf][1], fp[keyProf])) parent = fp; }
+    var parent = null, near = p.foils === 2 && SUPERSET, loose = null, kA = dm[keyProf][0], kB = dm[keyProf][1];
+    if (near) { // foils level 2 with SUPERSET on: the parent is too large, a strict superset of the key (loosen)
+      for (var pz = 0; pz < 24 && !parent; pz++) {
+        var lz = loosen(rng, feats[keyProf]), gz = lz && profile(kA, kB, lz.list);
+        if (gz && within(key, gz)) { parent = {}; for (var nz in feats) parent[nz] = nz === keyProf ? lz.list : feats[nz]; loose = lz; }
+      }
+    } else for (var pt = 0; pt < 24 && !parent; pt++) { var fp = mutate(rng, feats, keyProf, dm[keyProf], cham, rng.chance(0.85)); if (fp && profile(dm[keyProf][0], dm[keyProf][1], fp[keyProf])) parent = fp; }
     if (!parent) return null;
     var gp = profile(dm[keyProf][0], dm[keyProf][1], parent[keyProf]);
-    if (gp) admit(gp, 'feature', keyAxis); // the parent itself: the centre of the key's family
+    if (gp) admit(gp, near ? 'superset' : 'feature', keyAxis); // the parent itself: the centre of the key's family
+    if (near && !pool.some(function (o) { return o.kind === 'superset'; })) return null;
     for (var m = 0; m < 90 && pool.length < 20; m++) {
-      var r0 = rng.next(), nm = r0 < 0.88 ? keyProf : rpick(rng, names.filter(function (x) { return x !== keyProf; }));
-      var fe = mutate(rng, nm === keyProf ? parent : feats, nm, dm[nm], cham, rng.chance(0.85));
+      var r0 = rng.next(), nm = r0 < 0.88 ? keyProf : rpick(rng, names.filter(function (x) { return x !== keyProf; })), fe;
+      if (near && nm === keyProf) { var tl = tighten(rng, parent[keyProf], loose.how, loose.f, kA, kB, cham); fe = null; if (tl) { fe = {}; for (var nt in parent) fe[nt] = nt === keyProf ? tl : parent[nt]; } }
+      else fe = mutate(rng, nm === keyProf ? parent : feats, nm, dm[nm], cham, rng.chance(0.85));
       if (fe && nm === keyProf && rng.chance(0.4)) fe = mutate(rng, fe, nm, dm[nm], cham, true) || fe; // farther siblings too
       if (!fe) continue;
       var g2 = profile(dm[nm][0], dm[nm][1], fe[nm]);
       if (g2) admit(g2, 'feature', AXIS_OF[nm]);
     }
     // The proportion foil: an outline of the key's family resized, usually a sibling's, so the key and
-    // the proportion foil are not a matched pair among the options.
-    if (p.foils === 1) {
+    // the proportion foil are not a matched pair among the options; at foils level 2 by a single step.
+    if (p.foils >= 1) {
       var sibs = pool.filter(function (o) { return o.axis === keyAxis && o.kind === 'feature'; });
-      for (var s = 0; s < 8; s++) { var st = stretch(rng, sibs.length && rng.chance(0.75) ? rpick(rng, sibs).g : key); if (st) admit(st, 'proportion', keyAxis); }
+      for (var s = 0; s < 8; s++) { var st = stretch(rng, sibs.length && rng.chance(0.75) ? rpick(rng, sibs).g : key, p.foils === 2); if (st) admit(st, 'proportion', keyAxis); }
     }
     var keyO = { g: key, kind: 'key', axis: keyAxis, corners: keyL[0].length, poly: keyL[0] };
     if (pool.length < 4) return null;
@@ -1080,7 +1155,7 @@
     // would find the key whatever the choice; such solids are mostly drawn again
     var fillOf = function (o) { return area4(o.g) / (o.g.A * o.g.B); }, kFill = fillOf(keyO);
     if (!pool.some(function (o) { return fillOf(o) >= kFill - 1e-9; }) && rng.chance(0.75)) { stats.fullest++; return null; }
-    var set = chooseFoils(rng, keyO, pool, solid, p.foils === 1);
+    var set = chooseFoils(rng, keyO, pool, solid, p.foils >= 1, 0, near);
     if (!set) return null;
     var perm = rshuffle(rng, [0, 1, 2, 3, 4]), all = [keyO].concat(set);
     var options = perm.map(function (i) {
@@ -1260,8 +1335,11 @@
   // pooled exports; note D2 §3.4 proposed −1.5, and the first-band simulation put a new player at its
   // 74 % edge, so −1.6 centres it): the floor moves from −2.3 to −3.9 and every older combination keeps
   // its exact difficulty (at = [Δ, 0, step, 2·step, 3·step]). Range 5.6 logits.
+  // Version 4: foils level 2 ('near fits') at two steps, +0.6 (hand-set like the rest): range 5.9 logits; the
+  // levels stored on the old range convert once (js/engine/rebase.js), and every older combination keeps its
+  // exact difficulty.
   PX.ex.define({
-    id: 'openings', version: 3, code: 'EX-14', name: 'Openings', short: 'Openings',
+    id: 'openings', version: 4, code: 'EX-14', name: 'Openings', short: 'Openings',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train', answer: 'choice', nOptions: 5, pat: true,
     bet: 'format', format: 'openings:solid-through-opening', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     starter: { dim: 'features', levels: 1 },
@@ -1281,6 +1359,7 @@
       notes: {
         features: 'One feature in all is a starter level. Two features, on two faces, is the fewest the format shows; the official sample spreads a few over more than one face.',
         turn: 'The official rules let the solid go in any way round, so an opening may show turned or mirrored. Openings drawn as their face is seen, or only turned, are starter help.',
+        foils: 'The rules say size differences are large enough to see; here they are a quarter of a side or more. Near fits go past that: one opening is a single step too long or too short.',
       },
     },
     base: -2.3,
@@ -1294,6 +1373,7 @@
       pip: pip, rayIntervals: rayIntervals, rayHits: rayHits, inSolid: inSolid, featureRuns: featureRuns, featuresSeen: featuresSeen, tmul: tmul, axisFacing: axisFacing,
       featuresShown: featuresShown, shownRuns: shownRuns, pocketOf: pocketOf, SHOWN_MIN: SHOWN_MIN, SEEN_MIN: SEEN_MIN,
       surface: surface, edges: edges, raySil: raySil, polyRaster: polyRaster, scanFill: scanFill, tfRaster: tfRaster, rcompare: rcompare, shares: shares, fitsBox: fitsBox,
+      SUPERSET: SUPERSET, loosen: loosen, tighten: tighten, within: within,
       build: build, buildBand: buildBand, fallback: fallback, cleanParams: cleanParams, seenTf: seenTf, cameraTf: cameraTf, bandFeatOk: bandFeatOk, tfThen: tfThen, optionTf: optionTf, validTurn: validTurn, TURN: TURN, LEVEL_TAGS: LEVEL_TAGS,
       // the profiles of an item as quarter grids, from its stored polygons (centroid tests)
       gridsOf: function (item) {

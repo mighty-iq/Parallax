@@ -374,7 +374,7 @@
       var op = item.options[i];
       // short, so a tag fits under its opening on a 360 px phone with three openings a row (v1.2)
       var fc = FACE[faceAxis(item)];
-      o.tag.textContent = i === item.key ? '✓ ' + fc.charAt(0).toUpperCase() + fc.slice(1) + ' first' : op.kind === 'proportion' ? 'Wrong size' : op.kind === 'face' ? 'No such face' : 'Cut differs';
+      o.tag.textContent = i === item.key ? '✓ ' + fc.charAt(0).toUpperCase() + fc.slice(1) + ' first' : op.kind === 'proportion' ? 'Wrong size' : op.kind === 'superset' ? 'Too large' : op.kind === 'face' ? 'No such face' : 'Cut differs';
       o.tag.setAttribute('data-kind', i === item.key ? 'key' : 'foil');
       o.tag.hidden = false;
     });
@@ -527,7 +527,7 @@
   function whyStep(item, i, straight, name, dm) {
     var kind = item.options[i].kind, key = item.key;
     return {
-      ms: 2600, caption: cap(kind === 'proportion' ? 'whyProportion' : kind === 'face' ? 'whyFace' : 'whyFeature', { n: nm(i) }),
+      ms: 2600, caption: cap(kind === 'proportion' ? 'whyProportion' : kind === 'superset' ? 'whySuperset' : kind === 'face' ? 'whyFace' : 'whyFeature', { n: nm(i) }),
       enter: function () {
         reset(); straight(); inkOutline(item, 1); focusOption(i);
         var nb = nearest(item, i);

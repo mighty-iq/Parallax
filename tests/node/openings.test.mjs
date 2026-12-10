@@ -6,7 +6,7 @@ import { checkSessions } from './patviews.test.mjs';
 import { MANIFEST } from './run.mjs';
 
 const FILES = [...MANIFEST, 'js/ex/openings/gen.js', 'js/ex/openings/learn.js'];
-const N_ITEMS = +(process.env.PX_TEST_ITEMS || 10368); // 24 per combination (432 in version 3)
+const N_ITEMS = +(process.env.PX_TEST_ITEMS || 10368); // 16 per combination (648 in version 4; 24 of 432 in version 3)
 const CHANCE = 0.2, LIMIT = CHANCE + 0.10;
 
 export async function run(t) {
@@ -36,14 +36,19 @@ const BAND_DELTA = -1.6, OLD_FLOOR = -2.3; // note D2 §3.4, §3.8: the starter 
 
 function testDefinition(t, PX, def) {
   t.eq([def.id, def.version, def.code, def.abilities, def.role, def.answer, def.nOptions, def.pat],
-    ['openings', 3, 'EX-14', ['Vz'], 'train', 'choice', 5, true], 'definition fields (a PAT-format exercise, five options; version 3: two features and the turn dim)');
-  t.eq(def.dims.map((d) => [d.key, d.levels.length]), [['features', 6], ['edges', 2], ['keyview', 3], ['pose', 2], ['foils', 2], ['turn', 3]], 'dims');
+    ['openings', 4, 'EX-14', ['Vz'], 'train', 'choice', 5, true], 'definition fields (a PAT-format exercise, five options; version 3: two features and the turn dim; version 4: near fits)');
+  t.eq(def.dims.map((d) => [d.key, d.levels.length]), [['features', 6], ['edges', 2], ['keyview', 3], ['pose', 2], ['foils', 3], ['turn', 3]], 'dims');
+  // version 4 (v1.3 part 2; note R3 §8.5, D1 §6.6 and addendum A.1 row 17): a third foils level, a proportion foil a
+  // single step off, beyond the test range; every older combination keeps its difficulty
+  t.eq([def.dims[4].levels, def.dims[4].step], [['features', 'proportion', 'near fits'], 0.3], 'foils: features, proportion (25 % or more), near fits (one step) at 0.3 a level');
   t.eq(def.starter, { dim: 'features', levels: 1 }, 'the starter band is the first level of features');
   t.eq(def.dims[0].levels, ['1 in all (starter)', '2 in all', '1 + 1 + 1', '2 + 1 + 1', '2 + 2 + 1', '2 + 2 + 2'], 'features: the starter band, two in all (the easy end of the test range), then 1.1\'s levels');
   t.eq(def.dims[0].at, [-1.0, -0.4, 0, 0.6, 1.2, 1.8], 'features: the band and two in all in front, older levels at their 1.1 difficulty (step 0.6)');
   t.eq([def.dims[5].levels, def.dims[5].at], [['as seen', 'turned', 'turned or flipped'], [-0.6, -0.3, 0]], 'turn: drawn as the face is seen, turned, turned or flipped (1.1\'s openings) at 0');
-  t.eq(def.testRange && def.testRange.dims, { features: ['below', 'test', 'test', 'test', 'test', 'test'], turn: ['below', 'below', 'test'] }, 'test range (CONTRACT-v1.2 W3): the band and unflipped openings below it');
-  t.eq([PX.ex.rangeTag(def, { features: 1, edges: 1, keyview: 1, pose: 1, foils: 1, turn: 2 }), PX.ex.rangeTag(def, { features: 3, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1 }), PX.ex.rangeTag(def, { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 2 })], ['test', 'below', 'below'], 'an item\'s range from the registry\'s rule');
+  t.eq(def.testRange && def.testRange.dims, { features: ['below', 'test', 'test', 'test', 'test', 'test'], foils: ['test', 'test', 'beyond'], turn: ['below', 'below', 'test'] }, 'test range (CONTRACT-v1.2 W3): the band and unflipped openings below it, near fits beyond it');
+  t.eq([PX.ex.rangeTag(def, { features: 1, edges: 1, keyview: 1, pose: 1, foils: 1, turn: 2 }), PX.ex.rangeTag(def, { features: 3, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1 }), PX.ex.rangeTag(def, { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 2 }), PX.ex.rangeTag(def, { features: 3, edges: 0, keyview: 0, pose: 0, foils: 2, turn: 2 })], ['test', 'below', 'below', 'beyond'], 'an item\'s range from the registry\'s rule');
+  const f1 = { features: 3, edges: 1, keyview: 1, pose: 1, foils: 1, turn: 2 }, f2 = Object.assign({}, f1, { foils: 2 });
+  t.ok(Math.abs(PX.ex.difficulty(def, f2) - PX.ex.difficulty(def, f1) - 0.3) < 1e-9, 'near fits one step (0.3) past the proportion level');
   t.ok(Object.values(def.testRange.notes || {}).every((x) => typeof x === 'string' && x.length <= 240 && !/score|predict|harder than|easier than|DAT/i.test(x)), 'range notes describe format features only');
   const lo = PX.ex.minDifficulty(def), hi = PX.ex.maxDifficulty(def);
   t.ok(Math.abs(lo - (OLD_FLOOR + BAND_DELTA)) < 1e-9, `the floor moves to ${OLD_FLOOR + BAND_DELTA} (${lo.toFixed(2)})`);
@@ -110,7 +115,7 @@ function testModel(t, PX, L) {
 function testPool(t, PX, def, L) {
   t.section('openings: pool');
   const combos = PX.ex.enumerate(def);
-  t.eq(combos.length, 432, '432 combinations (6 × 2 × 3 × 2 × 2 × 3)');
+  t.eq(combos.length, 648, '648 combinations (6 × 2 × 3 × 2 × 3 × 3)');
   const per = Math.ceil(N_ITEMS / combos.length), items = [];
   let threw = 0, invalid = 0, keyWrong = 0, foilRight = 0, malformed = 0, json = 0, first = null;
   const before = { ...L.stats };
@@ -156,6 +161,8 @@ function testItems(t, PX, def, L, pool) {
   const ranks = [0, 0, 0, 0, 0], tfs = Array(8).fill(0), keyTf = Array(8).fill(0), axes = {}, kinds = {};
   let lvlOk = 0, propOk = 0, nProp = 0, axisOk = 0, featOk = 0, chamOk = 0, nCham = 0, sizeOk = 0, nOld = 0;
   let nBand = 0, bandOne = 0, bandCorners = 0, bandSame = 0, bandRead = 0, turnOk = 0, nTwo = 0, twoOk = 0, nT2 = 0;
+  let nNear = 0, nearOk = 0, quarterOk = 0, supOk = 0, nSup = 0, congruent = 0;
+  const shapes = [0, 1, 2, 3, 4, 5, 6, 7];
   const face = { 2: 0, 0: 0, 1: 0 }, keyMost = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
   const dimsOf = (it, n) => (n === 'F' ? [it.W, it.H] : n === 'T' ? [it.W, it.D] : [it.D, it.H]);
   for (const { p, it } of pool) {
@@ -170,7 +177,28 @@ function testItems(t, PX, def, L, pool) {
     if (it.options.every((o) => Math.max(o.w, o.h) <= L.MAXEXT)) sizeOk++;
     if (p.edges === 1) { nCham++; if (['F', 'T', 'S'].some((n) => it.feats[n].includes('cham'))) chamOk++; }
     const np = it.options.filter((o) => o.kind === 'proportion').length;
-    if (p.foils === 1) { nProp++; if (np === 1) propOk++; } else if (np === 0) lvlOk++;
+    if (p.foils === 1) { nProp++; if (np === 1) propOk++; } else if (p.foils === 0 && np === 0) lvlOk++;
+    // the proportion foil's box against the key's (its source has the key's box: a sibling or the key): at level 1
+    // a quarter of the side or more, at level 2 (near fits, version 4) a single step, along one side only
+    const po = it.options.find((o) => o.kind === 'proportion'), ko = it.options[it.key];
+    if (po) {
+      const d = [[po.w, po.h], [po.h, po.w]].map(([w, h]) => [Math.abs(w - ko.w), Math.abs(h - ko.h), w, h]).filter(([a, b]) => (a === 0) !== (b === 0));
+      const ok1 = d.some(([a, b]) => { const side = a ? ko.w : ko.h, ch = a || b; return ch >= Math.max(2, Math.ceil(0.25 * side)) - 1e-9 && ch / side >= 0.25 - 1e-9; });
+      const ok2 = d.some(([a, b]) => a + b === 1);
+      if (p.foils === 1 && ok1) quarterOk++;
+      if (p.foils === 2) { nNear++; if (np === 1 && ok2) nearOk++; }
+    } else if (p.foils === 2) nNear++;
+    // the too-large foil (SUPERSET, off): with it on, above the band exactly one, holding the key with room to spare
+    const sups = it.options.filter((o) => o.kind === 'superset');
+    if (L.SUPERSET && p.foils === 2 && p.features > 0) {
+      nSup++;
+      const kr = L.polyRaster(ko.poly);
+      if (sups.length === 1 && shapes.some((k) => { const r = L.polyRaster(sups[0].poly, k); if (r.w !== kr.w || r.h !== kr.h) return false; let more = false; for (let n = 0; n < r.r.length; n++) { if (kr.r[n] && !r.r[n]) return false; if (r.r[n] && !kr.r[n]) more = true; } return more; })) supOk++;
+    } else if (sups.length === 0) supOk++;
+    // the congruent-silhouette report (note R3 §8.5): two outlines of the solid alike under a turn or flip (allowed,
+    // logged); none can be while the box's three sides differ, which every item keeps
+    const gs = L.gridsOf(it), cs = [['F', 'T'], ['F', 'S'], ['T', 'S']].filter(([a, b]) => L.compare(gs[a], gs[b]) === 'match').length;
+    if (cs) congruent++;
     // dim 'turn' (version 3): as seen, every option in its face's straight-on turn; turned, quarter turns of it
     // (the handedness kept); turned or flipped, any of the eight (the key under each about an eighth of the time)
     if (it.options.every((o) => { const sn = L.seenTf(it.pose, o.axis); return p.turn === 0 ? o.tf === sn : p.turn === 1 ? (o.tf < 4) === (sn < 4) : o.tf >= 0 && o.tf < 8; })) turnOk++;
@@ -206,7 +234,12 @@ function testItems(t, PX, def, L, pool) {
   t.eq(sizeOk, N, `no option is longer than ${L.MAXEXT} steps (11 px a step at the solid's scale on a 360 px phone)`);
   t.eq(chamOk, nCham, 'chamfer levels have a chamfer');
   t.eq(propOk, nProp, 'foil level 1: exactly one proportion foil');
-  t.eq(lvlOk, N - nProp, 'foil level 0: no proportion foil');
+  t.eq(quarterOk, nProp, 'foil level 1: the proportion foil is off by a quarter of the side or more (two steps at least), along one side');
+  t.eq(lvlOk, pool.filter((x) => x.p.foils === 0).length, 'foil level 0: no proportion foil');
+  t.ok(nNear > 0 && nearOk === nNear, `foil level 2, near fits (version 4): exactly one proportion foil, a single step off along one side (${nearOk} of ${nNear})`);
+  t.eq(supOk, N, L.SUPERSET ? `the too-large foil: above the band at near fits exactly one, holding the key with room to spare (${nSup} items); none elsewhere` : 'the too-large foil is off (SUPERSET): no option of that kind');
+  console.log(`       openings congruent silhouettes: ${congruent} of ${N} items have two outlines alike under a turn or flip (the three box sides differ in every item)`);
+  t.eq(congruent, 0, 'congruent-silhouette report: no two outlines of a solid alike (the box sides differ pairwise)');
   t.ok(ranks.every((r) => r / N > 0.17 && r / N < 0.23), `the key's place is spread (${ranks.map((r) => (r / N * 100).toFixed(0) + '%').join(' ')})`);
   t.ok(keyTf.every((x) => x / nT2 > 0.09 && x / nT2 < 0.16), `turned or flipped: the key is shown under every turn and flip (${keyTf.map((x) => (x / nT2 * 100).toFixed(0) + '%').join(' ')})`);
   t.ok(['x', 'y', 'z'].every((a) => axes[a] / N > 0.2), `keys along every axis ${JSON.stringify(axes)}`);
@@ -340,6 +373,21 @@ function itemScores(L, it, p) {
     add('one of the most alike pair, proportion level', bp.includes(key) ? 0.5 : 0, true);
     add('avoid the most alike pair, proportion level', bp.includes(key) ? 0 : 1 / 3, true);
   }
+  if (p.foils === 2) { // version 4: near fits, the proportion foil a single step off
+    add('one of the most alike pair, near fits', bp.includes(key) ? 0.5 : 0, true);
+    add('avoid the most alike pair, near fits', bp.includes(key) ? 0 : 1 / 3, true);
+  }
+  // v1.3 part 2 (P2-D): an opening that fits inside another of the same box with room to spare (under a turn or
+  // flip). Reported: the too-large foil (SUPERSET, off) would make it find the key whenever it is on; the starter
+  // band's parent and resized siblings nest too (P2-D's measurement: 25 % at foils 0, 35 % at foils 1 on the band)
+  const inside = it.options.map((o, i) => it.options.some((q, j) => j !== i && O[i].some((a) => {
+    const b = R[j];
+    if (a.w !== b.w || a.h !== b.h) return false;
+    let more = false;
+    for (let n = 0; n < a.r.length; n++) { if (a.r[n] && !b.r[n]) return false; if (b.r[n] && !a.r[n]) more = true; }
+    return more;
+  })) ? 1 : 0);
+  add('fits inside another opening (reported)', shareOf(inside, key, true), false);
   // Partial strategies: checking only the outline on one face of the picture (reported: the keyview
   // dim spreads the key over the faces), or only the most featured profile (bounded at 50 %: it
   // cannot fall to chance while the key's outline carries features; a third of 1 + two thirds of a
@@ -418,7 +466,7 @@ const cpuMs = typeof process.threadCpuUsage === 'function'
   : () => performance.now();
 function testTiming(t, PX, def) {
   t.section('openings: timing');
-  for (const hard of [{ features: 5, edges: 1, keyview: 2, pose: 1, foils: 1, turn: 2 }, { features: 5, edges: 1, keyview: 0, pose: 0, foils: 0, turn: 1 }, { features: 0, edges: 1, keyview: 2, pose: 1, foils: 1, turn: 0 }, { features: 1, edges: 1, keyview: 2, pose: 1, foils: 1, turn: 2 }]) {
+  for (const hard of [{ features: 5, edges: 1, keyview: 2, pose: 1, foils: 2, turn: 2 }, { features: 5, edges: 1, keyview: 2, pose: 1, foils: 1, turn: 2 }, { features: 5, edges: 1, keyview: 0, pose: 0, foils: 0, turn: 1 }, { features: 0, edges: 1, keyview: 2, pose: 1, foils: 1, turn: 0 }, { features: 1, edges: 1, keyview: 2, pose: 1, foils: 1, turn: 2 }]) {
     let best = Infinity; const text = [];
     for (let r = 0; r < 3 && best >= 20; r++) {
       const cpu = [], wall = [];
