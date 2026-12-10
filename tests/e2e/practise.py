@@ -13,8 +13,9 @@ docs/dev/v1.3/PART1.md, B1), and the level bar's caption with the Path line (ite
   stores the mark and opens its practice (mode probe): the Watch, Try, Go offer, then items with feedback (the
   verdict, the right answer marked, See solution), rated on the task's own rating and logged under mode probe; the
   summary's Spatial Check panel; the page then says practised and shows its level, and Practise starts at once.
-- Other Way Round practised: a wrong answer plays its worked-example walkthrough as the solution (its view has no
-  show-me of its own), and See solution comes after a right one.
+- Other Way Round practised: a wrong answer plays its view's own show-me as the solution (v1.3 part 2: four steps,
+  the stem's deciding parts, the pick, the key, the answer; tests/e2e/harness_otherway.py checks the marks), and See
+  solution comes after a right one.
 - Guards: a task without the mark gives no practice and no tutorial; Word Links never.
 - A following check: two baselines and training (made by the engine in the page, before the mark), then a short check
   played on the check screen: Cube Match's items are still given and saved; the trend input leaves it out; the report
@@ -236,7 +237,9 @@ def otherway(page, C):
     page.wait_for_selector('[data-card-box="wtg-offer"]', timeout=8000)
     click_card(page, 'skip')
     w = answer_and_read(page, False)
-    C.ok(w['kind'] == 'wrong' and w['played'] >= 1, f'{tag}: a wrong answer plays the worked-example walkthrough as its solution ({w})')
+    last = page.evaluate('__play.played.last')
+    C.ok(w['kind'] == 'wrong' and w['played'] >= 1 and last and last.get('of') == 4,
+         f'{tag}: a wrong answer plays the view\'s own show-me as its solution, four steps ({w}, {last})')
     page.evaluate('__play.next()')
     r = answer_and_read(page, True)
     C.ok(r['kind'] == 'right' and r['show'], f'{tag}: See solution after a right answer ({r})')
