@@ -53,6 +53,7 @@
     { id: 'centralpoint', code: 'EX-20', name: 'Central Point', kind: 'Central point', abilities: ['LE', 'Vz'], blurb: 'Find the spot with the shortest total distance to every marked dot, by eye.' },
     { id: 'steer', code: 'EX-21', name: 'Steer', kind: 'Navigation', abilities: ['NAV'], note: 'experimental', blurb: 'A flag shows for a second: steer to where it stood, with nothing to steer by.' },
     { id: 'glimpse', code: 'EX-22', name: 'Glimpse', kind: 'Closure speed', abilities: ['CS'], blurb: 'Name an everyday object from a few pieces of its outline, seen for a moment.' },
+    { id: 'routes', code: 'EX-23', name: 'Routes', kind: 'Spatial scanning', abilities: ['SS'], blurb: 'Find the shortest route through a street map with barriers, or follow one wire through a tangle.' },
   ];
   // 'level 1 · starter items' or 'level 12' (CONTRACT-v1.2 C)
   function levelText(n) {

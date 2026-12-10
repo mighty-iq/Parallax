@@ -407,7 +407,7 @@ function makeT() {
    (.github/workflows/tests.yml), each well inside its 30 minutes; no file runs fewer seeds. */
 export const WEIGHTS = {
   'knots.test.mjs': 400, 'knots-b.test.mjs': 145, 'knots-c.test.mjs': 540, 'shortcut-levels.test.mjs': 197, 'openings.test.mjs': 260,
-  'centralpoint.test.mjs': 235, 'reckon.test.mjs': 140, 'glimpse.test.mjs': 90, 'motiongraphs.test.mjs': 64, 'layers-centralpoint.test.mjs': 63,
+  'centralpoint.test.mjs': 235, 'reckon.test.mjs': 140, 'glimpse.test.mjs': 90, 'routes.test.mjs': 25, 'motiongraphs.test.mjs': 64, 'layers-centralpoint.test.mjs': 63,
   'layers-produce.test.mjs': 60, 'slice.test.mjs': 42, 'otherway.test.mjs': 39, 'angles.test.mjs': 32, 'fold.test.mjs': 30,
   'homing.test.mjs': 28, 'patviews.test.mjs': 26, 'track.test.mjs': 24, 'cubes.test.mjs': 20, 'form.test.mjs': 19,
   'viewmatch.test.mjs': 19, 'rotate.test.mjs': 16, 'patfold.test.mjs': 112, 'views.test.mjs': 8, 'hidden.test.mjs': 7,

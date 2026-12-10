@@ -362,6 +362,11 @@
     SS: 'Spatial scanning', LE: 'Length estimation', IM: 'Imagery', AT: 'Attentional tracking', WM: 'Working memory', PT: 'Perspective taking', NAV: 'Navigation',
   };
   var NOT_GV = { AT: 1, WM: 1, PT: 1, NAV: 1 };
+  // v1.3: one accurate line where an ability's link to everyday tasks is still open (R3-new-exercises §3.1, §4, §6)
+  var ABILITY_NOTE = {
+    SS: 'Whether this ability relates to finding your way in real places is not yet known.',
+    IM: 'Pen in mind is experimental: carry-over from imagery practice to other tasks has not been tested yet.',
+  };
 
   // x.has: answers in the rating shown here (Track and Homing keep one per screen class, so a
   // phone shows the small-screen rating, which may be empty while x.n counts both).
@@ -441,7 +446,7 @@
           h('div.px-level-name', h('b', ABILITY[a.code] || a.code), PX.ui.kit.spec([a.code])),
           h('div.px-level-bar', bar),
           h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', String(a.level)), h('span', a.lo + '–' + a.hi)),
-          h('div.px-level-set', 'From ' + a.exs.join(', ') + '.')));
+          h('div.px-level-set', 'From ' + a.exs.join(', ') + '.' + (ABILITY_NOTE[a.code] ? ' ' + ABILITY_NOTE[a.code] : ''))));
       });
       return al;
     }

@@ -321,7 +321,7 @@
     destroyGrid();
     var type = answerType(item), n = nOptions(item);
     var goals = H.learn && H.learn.goals;
-    el.goal.textContent = (goals && goals[item.params.variant]) || (H.learn && H.learn.goal) || '';
+    el.goal.textContent = (goals && ((typeof item.task === 'string' && goals[item.task]) || goals[item.params.variant])) || (H.learn && H.learn.goal) || ''; // as the player's goalOf: the task first
     var tip = tipFor(item);
     el.tip.hidden = !tip;
     el.tip.textContent = tip ? tip.text : '';
