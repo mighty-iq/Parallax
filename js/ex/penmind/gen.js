@@ -57,7 +57,7 @@
        paceMs (a move's slot), onMs (how long a move shows in it), leadMs (before the first), holdMs (after the last),
        shape: options [{ moves } × 4], key (index), choice { pairs [[i, k], [j, l]], kinds [kind × 2], bits [[a, b] × 4] }
        cross: options [0, 1, 2, 3], key (the count), cell [reversals, displacement, area]
-       where: key { x, y } }
+       where: key { x, y }, wrongResponse { x, y } (the start: tests answer wrong with it) }
    Response: an option index (shape, cross) or { x, y } (a dot; where). */
 (function (PX) {
   'use strict';
@@ -345,6 +345,7 @@
       if (!tr.ok) continue;
       var item = baseItem(r, p, w, L);
       item.key = { x: tr.end[0], y: tr.end[1] };
+      item.wrongResponse = { x: w.start[0], y: w.start[1] }; // the start: never the stop (tests and PX.debug answer with it)
       return item;
     }
     return null;
@@ -486,6 +487,7 @@
     if (!tr.ok) return tr.why;
     if (p.variant === 'where') {
       if (!item.key || item.key.x !== tr.end[0] || item.key.y !== tr.end[1]) return 'the key is not the dot the pen stops on';
+      if (!item.wrongResponse || item.wrongResponse.x !== item.start[0] || item.wrongResponse.y !== item.start[1]) return 'the end point\'s wrong response is the start';
       return true;
     }
     if (p.variant === 'cross') {
