@@ -103,6 +103,9 @@
   // The same pool for everyone on a date: the epoch's frozen list (exercises this build lacks drop out).
   function poolFor(key) {
     var ep = epoch(typeof key === 'string' && DAY_RE.test(key) ? key : '9999-12-31');
+    // v1.3: a date before the first epoch (a device clock set years back) takes the first epoch's frozen pool,
+    // so an exercise added later never reaches the Daily or the Climb that way
+    if (!ep) { var list = isArray(C.daily2.epochs) ? C.daily2.epochs : []; ep = isObj(list[0]) ? list[0] : null; }
     if (!ep || !isArray(ep.pool)) return pool();
     return ep.pool.map(function (id) { return PX.ex.get(id); }).filter(eligible);
   }

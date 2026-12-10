@@ -399,6 +399,7 @@ function testEpoch3(t) {
   t.ok(eps.length === 3 && e3.n === 3 && e3.ramp === true && JSON.stringify(e3.pool) === JSON.stringify(eps[1].pool), 'epoch 3: the ramp and epoch 2\'s pool');
   t.ok(e3.from === null || /^\d{4}-\d{2}-\d{2}$/.test(e3.from), 'it ships off (null) in test builds and starts on the release day in a release (' + e3.from + ')');
   if (e3.from === null) t.eq(P0.engine.daily.epoch('2027-06-01').n, 2, 'while it is off, every later date stays under epoch 2');
+  t.eq(P0.engine.daily.poolFor('2019-05-04').map((d) => d.id), eps[0].pool.filter((id) => P0.ex.get(id)), 'a date before the first epoch (a clock set years back) deals from epoch 1\'s pool, never a newer exercise');
   // switched on from a test date inside the fixture's range
   const START = '2027-01-10', PX = mk(t), E = PX.engine, D = E.daily, U = PX.util;
   const before = U.addDays(START, -1), days = [before, START, U.addDays(START, 7)];
