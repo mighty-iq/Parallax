@@ -53,3 +53,11 @@
 @media (max-width: 42rem) and (min-height: 43.75rem) {
   .ex-reckon .ex-fp.is-return .ex-fp-dialbox { width: clamp(8.5rem, calc(var(--pl-avail, 100vh) - 75vw - 14.25rem), 13rem); }
 }
+/* v1.3 (part 2): phones on their side under 26rem tall (640 × 360 is also under 42rem wide, where the rule above
+   would shrink the view): the view keeps the kit's full-height frame, and Walk, Back and Here are 44 px tall */
+@media (orientation: landscape) and (max-height: 32.5rem) {
+  .ex-reckon .ex-fp.is-return .ex-fp-stage { max-height: none; }
+}
+@media (orientation: landscape) and (max-height: 26rem) {
+  .ex-reckon .ex-fp-actions > .ex-reckon-walk, .ex-reckon .ex-fp-actions > .ex-reckon-here { min-height: 2.75rem; }
+}
