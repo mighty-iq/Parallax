@@ -193,12 +193,16 @@
       var v = S.view;
       if (!v || ctx.stage3d.current() !== v) return;
       if (!S.hold) v.resize();
-      var a = v.width / Math.max(1, v.height), vfov = Math.min(o.vfovMax || 80, 2 * Math.atan(Math.tan(rad(S.hfov / 2)) / a) * 180 / Math.PI);
+      // v1.3 (Steer): o.vfovMin keeps the vertical field from shrinking on wide stages (the horizontal one widens
+      // instead), so what lies at the bottom of the view (a near flag's ring) stays in view at every aspect
+      var a = v.width / Math.max(1, v.height), vf = 2 * Math.atan(Math.tan(rad(S.hfov / 2)) / a) * 180 / Math.PI;
+      var vfov = Math.min(o.vfovMax || 80, Math.max(o.vfovMin || 0, vf));
+      S.hfovNow = vfov === vf ? S.hfov : 2 * Math.atan(Math.tan(rad(vfov / 2)) * a) * 180 / Math.PI;
       if (S.cam.fov !== vfov || S.cam.aspect !== a) { S.cam.fov = vfov; S.cam.aspect = a; S.cam.updateProjectionMatrix(); }
       var far = S.fadeFor(v.width);
       // dots live within DOT_R of you: the fade ends before that circle could show, even at the view's edge
       // (depth there is DOT_R × cos(half the field))
-      if (S.dots) far = Math.min(far, DOT_R * Math.cos(rad(S.hfov / 2)) - 1.5);
+      if (S.dots) far = Math.min(far, DOT_R * Math.cos(rad(S.hfovNow / 2)) - 1.5);
       S.fadeU.value.set(0.5 * far, far);
       S.plain.position.set(S.pose.x, 0, -S.pose.y);
       placeTiles();
@@ -236,7 +240,7 @@
       S.ring = new T.Mesh(new T.RingGeometry(r - 0.35, r, 48), S.mats.start);
       S.ring.rotation.x = -Math.PI / 2;
       S.ring.position.set(x, 0.02, -y);
-      S.flag = flagGroup(S.mats.start);
+      S.flag = flagGroup(S.mats.start, o.flag);
       S.flag.position.set(x, 0, -y);
       S.flag.visible = false;
       S.world.add(S.ring, S.flag);
@@ -284,13 +288,16 @@
     return S;
   }
 
-  function flagGroup(mat) {
-    var flag = new T.Group();
-    var pole = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 3.4, 8), mat);
-    pole.position.y = 1.7;
-    var cloth = new T.Mesh(new T.PlaneGeometry(1.5, 0.95), mat);
-    cloth.position.set(0.75, 2.9, 0);
-    var foot = new T.Mesh(new T.RingGeometry(0.9, 1.2, 32), mat);
+  // f (v1.3, Steer's stage option flag): { scale (the pole and cloth), foot: [inner, outer] (m) }; Homing and Reckon
+  // keep the start's flag (3.4 m, a foot ring of 0.9–1.2 m)
+  function flagGroup(mat, f) {
+    f = f || {};
+    var flag = new T.Group(), k = isNum(f.scale) ? f.scale : 1, ft = Array.isArray(f.foot) ? f.foot : [0.9, 1.2];
+    var pole = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 3.4 * k, 8), mat);
+    pole.position.y = 1.7 * k;
+    var cloth = new T.Mesh(new T.PlaneGeometry(1.5 * k, 0.95 * k), mat);
+    cloth.position.set(0.75 * k, 2.9 * k, 0);
+    var foot = new T.Mesh(new T.RingGeometry(ft[0], ft[1], 32), mat);
     foot.rotation.x = -Math.PI / 2;
     foot.position.y = 0.02;
     flag.add(pole, cloth, foot);
