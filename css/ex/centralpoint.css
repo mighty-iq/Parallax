@@ -22,10 +22,12 @@
 .ex-centralpoint .ex-cp-ring { fill: var(--stim-ground, #F7F8F7); stroke: var(--ink, #1A1D21); stroke-width: 0.12; }
 .ex-centralpoint .ex-cp-pip { fill: var(--ink, #1A1D21); }
 /* v1.3: a ring that counts more than once shows its number in place of the centre dot (same ring size and
-   stroke: a bigger or darker mark pulls the eye's mean; the number says how often it counts) */
+   stroke: a bigger or darker mark pulls the eye's mean; the number says how often it counts). On a small plate
+   (phones held sideways) the number grows to stay 13 px (view.js numScale) and may meet the ring's line: a rim in
+   the plate's colour keeps it readable. */
 .ex-centralpoint .ex-cp-wnum {
   font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 13px; font-weight: 700;
-  fill: var(--ink, #1A1D21);
+  fill: var(--ink, #1A1D21); paint-order: stroke; stroke: var(--stim-ground, #F7F8F7); stroke-width: 2.5px; stroke-linejoin: round;
 }
 .ex-centralpoint .ex-cp-disc { fill: var(--signal, #0B6A86); fill-opacity: 0.88; stroke: var(--signal-strong, #08536A); stroke-width: 0.06; }
 .ex-centralpoint .ex-cp-hair { stroke: var(--signal, #0B6A86); stroke-width: 0.07; stroke-linecap: round; }

@@ -41,6 +41,7 @@
   // WebView's) can then never blow up a label written at 0.6 units.
   var U = 20;
   var R_DOT = 0.13, R_TGT = 0.44, R_MARK = 0.36, R_HALF = 0.075, R_BEST = 0.62;
+  var NUM_PX = 13.3; // a ring's number on the screen at least (px; numScale)
   var GRAB = 1.05;      // half-steps (about 24 px on a phone): a tap this close to the marker answers (quick) or grabs it (exact)
   var MOVE_TOL = 0.6;   // half-steps: a press that moves farther is a drag, not a tap
   var uid = 0;
@@ -129,13 +130,14 @@
 
   /* ---------- drawing the item ---------- */
   // W (v1.3): the targets' numbers, or null; a ring with a number > 1 shows it in place of its centre dot,
-  // as text that undoes the plate's scale (so its size is plain pixels, like every label).
+  // as text that undoes the plate's scale (so its size is plain pixels, like every label), times st.numK.
   function drawTargets(T, slide, W) {
     clear(st.L.targets);
+    var k = st.numK || 1;
     T.forEach(function (t, i) {
       var p = slide && slide.i === i ? slide.p : t, w = wAt(W, i);
       var kids = [E('circle', { r: R_TGT, class: 'ex-cp-ring' + (w > 1 ? ' is-num' : '') })];
-      if (w > 1) kids.push(E('text', { x: 0, y: 0, transform: 'scale(' + (1 / U) + ')', class: 'ex-cp-wnum', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, String(w)));
+      if (w > 1) kids.push(E('text', { x: 0, y: 0, transform: 'scale(' + (k / U) + ')', class: 'ex-cp-wnum', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, String(w)));
       else kids.push(E('circle', { r: 0.1, class: 'ex-cp-pip' }));
       st.L.targets.appendChild(E('g', { class: 'ex-cp-target', 'data-w': String(w), transform: 'translate(' + p[0] + ' ' + p[1] + ')' }, kids));
     });
@@ -273,11 +275,20 @@
   }
 
   /* ---------- present ---------- */
+  // A ring's number is 13 px on a plate of VBS * U px (292) or larger; on a smaller plate (a phone held sideways:
+  // about 210 to 265 px, fit.py at 640 x 360 and 844 x 390) it grows by st.numK, so it stays 13 px or more on the
+  // screen. Measured once per numbered item, before its paint (the player has placed its new-kind line by then).
+  function numScale(item) {
+    if (!wts(item)) return 1;
+    var r = st.svg.getBoundingClientRect(), b = Math.min(r.width, r.height);
+    return b > 0 ? Math.max(1, NUM_PX * VBS * U / (13 * b)) : 1;
+  }
   function present(item, ctx) {
     st.item = item; st.sol = null; st.marker = null; st.answering = false; st.respond = null; st.press = null;
     st.late = false; st.revealed = false; st.playing = false;
     if (st.popKeys) { st.popKeys(); st.popKeys = null; }
     resetOverlays();
+    st.numK = numScale(item);
     drawTargets(item.targets, null, wts(item));
     drawAssist(item, ctx && ctx.assist);
     var exact = item.form === 'exact';
