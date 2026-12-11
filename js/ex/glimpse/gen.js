@@ -38,14 +38,17 @@
 
    The ideal observer (validate, and the generator's own check). Each category has a bank of 16 exemplars from fixed
    seeds with a distance grid of their outlines. A reading is one bank exemplar at one turn the item's level allows (5°
-   steps) and either mirror. A reading fits the fragments when at most 20 % of 64 sampled fragment points lie more than
-   6 units from its outline, at least 0.6 × the kept share of its outline (and 0.5 × of each major part, 15 % of its
-   outline or more) lies within 4 units of a fragment, and no stretch of it longer than 120 units plus one mean gap goes
-   unseen. The first condition asks that the fragments lie on the reading; the others that the reading predicts ink
-   where ink is (a fork's tines are near every point of a spoon's bowl but leave most of their own lines unseen).
-   Readings of an object's own bank fit 87–92 % of the time, look-alikes' 1–4 %, other families' none (P3-G.md). An item
-   is kept only when no reading as any distractor fits, so the visible fragments tell the options apart for an ideal
-   observer that knows every category. It cannot prove that people recognise the object: every trial logs the
+   steps) and either mirror. A reading fits the fragments when at most 20 % of 64 sampled fragment points lie more than 6 units
+   from its outline, at least 0.6 × the kept share of its outline (and 0.5 × of each major part, 15 % of its outline or
+   more) lies within 4 units of a fragment, and no stretch of it longer than 120 units plus one mean gap goes unseen.
+   The first condition asks that the fragments lie on the reading; the others that the reading predicts ink where ink
+   is (a fork's tines are near every point of a spoon's bowl but leave most of their own lines unseen). Readings of an
+   object's own bank fit 87–92 % of the time, look-alikes' 1–4 %, other families' none (P3-G.md). An item is kept only
+   when no reading as any distractor fits, so the visible fragments tell the options apart for an ideal observer that
+   knows every category. Up to the middle kept level each telling part keeps a share of its length (TELLMIN), so a
+   player who checks it can always tell; at the two top kept levels, where no telling part is kept for sure, a reading
+   that comes near a fit counts too (0.9 × the coverages, 1.1 × the unseen run), so a reading that misses by a hair, a
+   second answer a player could give there, never decides (docs/dev/reviews/RV-items-1.3.md M3). It cannot prove that people recognise the object: every trial logs the
    category (score's value2, the index in lib.CATS), so pooled exports can refit category offsets and retire objects
    people fail (R3 §2.5, risk 1).
 
@@ -797,6 +800,10 @@
   // more), and no stretch of its outline longer than GAP0 + one mean gap goes unseen. Calibrated on readings of
   // each category's own bank (docs/dev/progress/P3-G.md): they fit 85–92 % of the time, look-alikes 3–4 %.
   var CAP = 24, DOUT = 6, OUTMAX = 0.2, RCOV = 4, COVMIN = 0.6, COVPART = 0.5, MAJOR = 0.15, GAP0 = 120, FG = 2, FGN = 161;
+  // At the two top kept levels (no telling part kept for sure) the check that deals an item counts a distractor
+  // reading that comes near a fit: the coverages down to NEAR_COV of theirs, the unseen run up to NEAR_RUN of its
+  // limit (the header; RV-items-1.3 M3). NEAR_KEPT: the kept shares where the margins apply.
+  var NEAR_COV = 0.9, NEAR_RUN = 1.1, NEAR_KEPT = 0.33;
   var NBANK = 16, GRID = 124, CELL = 4, GN = 63, MAXPTS = 64;
   var DIFF = { base: -2.2, kept: 0.55, glimpse: [0, 0.3, 0.65, 1.1, 1.6], clutter: 0.5, turn: 0.25, options: 0.6 };
   var STATS = { fallbacks: 0, attempts: 0, fragFails: 0, tellFails: 0, observerFails: 0, clutterFails: 0 };
@@ -1040,10 +1047,13 @@
     return { cov: on / n, part: part, run: run };
   }
   // Category ci's readings of the fragments (pts: samplePts; FD: fragGrid; k: the kept share). Check mode:
-  // the first reading that fits, or null. Fit mode: the reading with the fewest outlying points (ties: the
-  // smaller mean distance), { out, cost, cov, part, run, j, rot, mir } (show me draws it).
-  function bestFit(ci, pts, tl, FD, k, check, near) {
-    var bank = bankOf(ci), rots = anglesFor(tl, near), n = pts.length / 2, best = null, lim = Math.floor(OUTMAX * n), gap = GAP0 + FRAG * (1 - k) / k;
+  // the first reading that fits, or comes near a fit at the top two kept levels (the NEAR_ margins; exact: the
+  // plain fit at every level), or null. Fit mode: the
+  // reading with the fewest outlying points (ties: the smaller mean distance), { out, cost, cov, part, run, j, rot,
+  // mir } (show me draws it).
+  function bestFit(ci, pts, tl, FD, k, check, near, exact) {
+    var bank = bankOf(ci), rots = anglesFor(tl, near), n = pts.length / 2, best = null, gap = GAP0 + FRAG * (1 - k) / k;
+    var plain = exact || k > NEAR_KEPT, lim = Math.floor(OUTMAX * n), cmin = COVMIN * (plain ? 1 : NEAR_COV), pmin = COVPART * (plain ? 1 : NEAR_COV), rmax = gap * (plain ? 1 : NEAR_RUN);
     var qx = QX, qy = QY;
     for (var a = 0; a < rots.length; a++) {
       var c = cosD(rots[a]), s = sinD(rots[a]);
@@ -1056,7 +1066,7 @@
           if (out > stop) continue;
           if (check) {
             var v = seen(bank[b], FD, rots[a], m);
-            if (v.cov >= COVMIN * k && v.part >= COVPART * k && v.run <= gap) return { out: out / n, cost: sum / n, cov: v.cov, part: v.part, run: v.run, j: b, rot: rots[a], mir: m };
+            if (v.cov >= cmin * k && v.part >= pmin * k && v.run <= rmax) return { out: out / n, cost: sum / n, cov: v.cov, part: v.part, run: v.run, j: b, rot: rots[a], mir: m };
           } else if (!best || out < best.outN || (out === best.outN && sum / n < best.cost)) best = { outN: out, out: out / n, cost: sum / n, j: b, rot: rots[a], mir: m };
         }
       }
@@ -1316,7 +1326,7 @@
     for (i = 0; i < 4; i++) {
       if (i === item.key) continue;
       var bf = bestFit(oi[i], pts, P.turn, FD, k, true, item.rot);
-      if (bf) return 'the fragments read as a ' + CATS[oi[i]] + ' too (outliers ' + bf.out.toFixed(2) + ', coverage ' + (bf.cov / k).toFixed(2) + ' of the kept share, longest unseen ' + bf.run + ')';
+      if (bf) return 'the fragments read as a ' + CATS[oi[i]] + ' too, or nearly (outliers ' + bf.out.toFixed(2) + ', coverage ' + (bf.cov / k).toFixed(2) + ' of the kept share, longest unseen ' + bf.run + ')';
     }
     return true;
   }
@@ -1439,7 +1449,7 @@
     lib: Object.freeze({
       ICONS: ICON_DEFS, CATS: CATS, NCAT: NCAT, NGROUP: NGROUP, NU: NU, BY_ID: BY_ID, PLATE: PLATE, CTR: CTR, SIDE: SIDE, STROKE: STROKE,
       KEPT: KEPT, GLIMPSE: GLIMPSE, GLIMPSE_MS: GLIMPSE_MS, CLUTTER: CLUTTER, TURN: TURN, TURN_RANGE: TURN_RANGE, OPTIONS: OPTIONS,
-      TELLMIN: TELLMIN, DOUT: DOUT, OUTMAX: OUTMAX, RCOV: RCOV, COVMIN: COVMIN, COVPART: COVPART, GAP0: GAP0, CAP: CAP, NBANK: NBANK, DIFF: DIFF, STATS: STATS,
+      TELLMIN: TELLMIN, DOUT: DOUT, OUTMAX: OUTMAX, NEAR_COV: NEAR_COV, NEAR_RUN: NEAR_RUN, NEAR_KEPT: NEAR_KEPT, RCOV: RCOV, COVMIN: COVMIN, COVPART: COVPART, GAP0: GAP0, CAP: CAP, NBANK: NBANK, DIFF: DIFF, STATS: STATS,
       Reader: Reader, Pen: Pen, sinD: sinD, cosD: cosD, drawRaw: drawRaw, normalized: normalized, posed: posed, resample: resample,
       outlineOf: outlineOf, outline: outline, bankU: bankU, bankOf: bankOf, bankShape: bankShape, bestFit: bestFit, samplePts: samplePts, fragGrid: fragGrid, seen: seen,
       observe: observe, mask: mask, features: features, typical: typical, solvers: solvers, groupOf: groupOf, groupIds: groupIds,

@@ -28,7 +28,9 @@ const BLIND = ['longestName', 'shortestName', 'firstName', 'lastName'];
 const FEATURE_SOLVERS = ['aspect', 'ink'];
 const STRICT = [...BLIND, 'baseRate', 'avoidRecent', 'followRecent'];   // bounded: chance + 10
 const GIST = [...FEATURE_SOLVERS, 'centroid'];                             // shape statistics (see the header)
-const GIST_CAP = 0.75, SIMILAR_CAP = 0.65;
+// Caps with a few points of room over the worst cells seen (71.4 % and 62.8 % on 10 Dec, cells of 575 to 1,725 items;
+// an independent classifier reached 74.2 % and 64.8 %, RV-items-1.3 M4): a fresh pool must not fail by noise.
+const GIST_CAP = 0.78, SIMILAR_CAP = 0.70;
 // Where a shape-statistics solver is reported rather than bounded (the header; tests/node/shortcut-levels.test.mjs
 // reads the same rule through shortcutScores).
 const gistReported = (k, p) => p.options === 0 || k === 'centroid' || p.clutter === 0;
@@ -253,8 +255,8 @@ function pool(t, PX, def) {
   t.eq(nondet, 0, 'the same seed gives the same item (every 10th regenerated)');
   t.eq(roundTrip, 0, 'items survive a JSON round trip (every 10th)');
   t.eq(fb + L.STATS.fallbacks - fb0, 0, 'generate never needed the fallback');
-  t.ok(keyAt.every((c) => Math.abs(c / n - 0.25) <= 0.02), `the key is spread evenly over the four slots (${keyAt.map((c) => (100 * c / n).toFixed(1)).join(' / ')} %)`);
-  // tolerances: the full pool's, or four (three and a half) standard errors on a short run (PX_TEST_ITEMS)
+  // tolerances: the full pool's, or about four standard errors on a short run (PX_TEST_ITEMS)
+  t.ok(keyAt.every((c) => Math.abs(c / n - 0.25) <= Math.max(0.02, 4 * Math.sqrt(0.25 * 0.75 / n))), `the key is spread evenly over the four slots (${keyAt.map((c) => (100 * c / n).toFixed(1)).join(' / ')} %)`);
   const catTol = Math.max(0.009, 4 * Math.sqrt(0.025 * 0.975 / n)), rateTol = Math.max(0.05, 3.5 * Math.sqrt(0.25 * 0.75 / (n / 10)));
   t.ok(catN.every((c) => Math.abs(c / n - 0.025) <= catTol), `every object is the key about 2.5 % of the time (${(100 * Math.min(...catN) / n).toFixed(2)}–${(100 * Math.max(...catN) / n).toFixed(2)} %)`);
   const rates = keyed.map((k, i) => k / shown[i]);
@@ -332,7 +334,7 @@ function observerBranch(t, PX, def) {
       if (!it) continue;
       const pts = L.samplePts(it.frags), FD = L.fragGrid(it.frags), k = L.KEPT[3] / 100;
       ownN++;
-      if (L.bestFit(ci, pts, 0, FD, k, true)) own++;
+      if (L.bestFit(ci, pts, 0, FD, k, true, undefined, true)) own++; // the plain fit (no margins)
       for (const m of L.setIds(L.setOf(ci))) {
         if (m === ci || found || !L.bestFit(m, pts, 0, FD, k, true)) continue;
         const c = JSON.parse(JSON.stringify(it));
