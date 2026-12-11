@@ -15,11 +15,14 @@ gen/learn/view.js and their stylesheets (written to out/steer/).
 4. a pause while the flag shows (the player's pause()) voids the item
 5. fit: the view, the pad and Here inside 360 × 640, 390 × 844, 640 × 360 and 844 × 390 (no sideways scroll); Here ≥ 44 px
 6. a sandboxed srcdoc page plays by keyboard; no console errors
+   (fresh-player run g9, item 1): a ready moment of about 0.7 s (the plain alone, "Look ahead", the pad shown and
+   resting) comes before the flag, which still shows for its full second
 7. fix round after fresh-player runs g7 and g8 (`python3 tests/e2e/harness_steer.py g8` runs only this): Try 1's
    assist keeps the flag in view while you steer and says so; the line under Here shows until you have walked; the
    Watch's captions sit over the sky; a 2 m flag's ring is drawn inside the view's bottom edge
 Screenshots: tests/e2e/out/steer/steer_<case>.png """
 import sys
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -86,13 +89,22 @@ def keys_play(b, cons):
         page.goto(url('keys_' + theme, seed=3, p='ground:0,tolerance:0', fast=True, theme=theme))
         page.wait_for_function(READY, timeout=90000)
         page.evaluate('PX.debug.fast(false)')
-        page.evaluate("() => { __harness.next({ ground: 0, tolerance: 0 }, 21); return 0; }")  # not awaited: the flag shows now
-        page.wait_for_timeout(300)
-        flag = st(page)['flag']
+        t0 = time.time()
+        page.evaluate("() => { __harness.next({ ground: 0, tolerance: 0 }, 21); return 0; }")  # not awaited: the ready moment, then the flag
+        page.wait_for_timeout(150)
+        ready = page.evaluate("() => ({ flag: PX.ex.view('steer').state().flag, phase: document.querySelector('.ex-fp-phase').textContent, cue: document.querySelector('.ex-fp-sub').textContent, pad: !!document.querySelector('.ex-steer-pad.is-idle:not([hidden])') })")
+        shot(page, 'ready_' + theme)
+        page.wait_for_function("() => PX.ex.view('steer').state().flag", timeout=5000)
+        t1 = time.time()
         shot(page, 'look_' + theme)
+        page.wait_for_function("() => !PX.ex.view('steer').state().flag", timeout=5000)
+        t2 = time.time()
+        flag = True
+        C.ok(not ready['flag'] and ready['phase'].startswith('Look ahead') and ready['cue'] == 'Look ahead' and ready['pad'] and t1 - t0 >= 0.6 and 0.85 <= t2 - t1 <= 1.7,
+             f'{theme}: a ready moment first (the plain alone, "Look ahead", the pad shown and resting: {ready}), the flag after {t1 - t0:.2f} s, shown {t2 - t1:.2f} s')
         page.wait_for_function(READY, timeout=10000)
         tg = page.evaluate('() => __harness.item.target')
-        C.ok(flag and not st(page)['flag'] and page.locator('.ex-steer-pad').is_visible() and page.locator('.ex-reckon-here').is_disabled()
+        C.ok(flag and not st(page)['flag'] and page.locator('.ex-steer-pad').is_visible() and page.locator('.ex-steer-pad.is-idle').count() == 0 and page.locator('.ex-reckon-here').is_disabled()
              and not page.locator('.ex-fp-turnrow').is_visible() and not page.locator('.ex-reckon-walk').is_visible(),
              f'{theme}: the flag shows, then goes; the pad takes the turn row\'s place and Here waits for a walk ({tg})')
         note = page.locator('.ex-steer-herenote')
@@ -207,12 +219,18 @@ def demo_pause(b, cons):
     # a pause while the flag shows (the player's pause sheet calls view.pause()): the item is void
     page.evaluate('PX.debug.fast(false)')
     page.evaluate("() => { __harness.next({ ground: 0, tolerance: 0 }, 31); return 0; }")
-    page.wait_for_timeout(250)
-    page.evaluate("() => PX.ex.view('steer').pause()")
+    page.wait_for_timeout(150)
+    page.evaluate("() => PX.ex.view('steer').pause()")  # in the ready moment: it holds, nothing is void yet
+    page.wait_for_timeout(1000)
+    held = page.evaluate("() => { const s = PX.ex.view('steer').state(); return [s.flag, s.voided]; }")
+    page.evaluate("() => PX.ex.view('steer').resume()")
+    page.wait_for_function("() => PX.ex.view('steer').state().flag", timeout=5000)
+    page.evaluate("() => PX.ex.view('steer').pause()")  # while the flag shows: void
     page.wait_for_timeout(300)
     page.evaluate("() => PX.ex.view('steer').resume()")
     page.wait_for_function(READY, timeout=10000)
     v = st(page)['voided']
+    C.ok(held == [False, None], f'a pause in the ready moment holds it (no flag yet, nothing void: {held})')
     page.keyboard.down('ArrowUp')
     page.wait_for_timeout(700)
     page.keyboard.up('ArrowUp')

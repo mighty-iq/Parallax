@@ -213,6 +213,11 @@ export async function run(t) {
         t.ok(nearRing <= -pitch + half && farCloth <= half + pitch && Math.abs(L.STEER.b) <= 35,
           `a 2 m flag's ring ${nearRing.toFixed(1)}° below eye level, inside the view's ${(-pitch + half).toFixed(1)}°; an 8 m flag's cloth ${farCloth.toFixed(1)}° above it, inside ${(half + pitch).toFixed(1)}°`);
       }
+      // fresh-player run g9: a ready moment before the flag (the flag's second unchanged), the pad shown and resting
+      const pres = vsrc.slice(vsrc.indexOf('function presentSteer('), vsrc.indexOf('function padInput('));
+      t.ok(L.READY_MS === 700 && def.estMs({}) - L.READY_MS > 5000 && /lib0\(\)\.READY_MS/.test(pres) && /S\.showFlag\(!readyMs\)/.test(pres) && /flagT \+= dt/.test(pres)
+        && /if \(!held\) t \+= dt/.test(pres) && /st\.el\.pad\.classList\.toggle\('is-idle', steer\)/.test(vsrc) && /classList\.remove\('is-idle'\)/.test(vsrc),
+        'a ready moment of 0.7 s before the flag (a pause holds it; the flag keeps its second, counted from its own frame); the pad shows, resting, from the start');
       const ksrc2 = readFileSync(new URL('../../js/ex/homing/view.js', import.meta.url), 'utf8');
       t.ok(/Math\.max\(o\.vfovMin \|\| 0, vf\)/.test(ksrc2) && /function flagGroup\(mat, f\)/.test(ksrc2), 'the kit keeps a vertical field floor (o.vfovMin) and takes the flag\'s size (o.flag)');
       const ssrc = readFileSync(new URL('../../js/ex/steer/view.js', import.meta.url), 'utf8');
