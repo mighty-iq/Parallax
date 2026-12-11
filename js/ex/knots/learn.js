@@ -22,8 +22,9 @@
     parts: [
       { id: 'rope', label: 'Rope', text: 'One rope. Both ends run off the plate and are pulled apart. It is perfectly slippery and cannot pass through itself.' },
       { id: 'gap', label: 'Crossing', text: 'Where two strands cross, the gap shows which one is underneath.' },
-      { id: 'tags', label: 'Marks A–D', variant: 'untie', text: 'Four crossings carry a letter. Switch one in your mind (the strand underneath goes on top) and pull again.' },
-      { id: 'tags-tie', label: 'Marks A–D', variant: 'tie', text: 'This rope falls open as it is. One marked crossing, switched, would tie a real knot.' },
+      // distinct labels: How to play lists every variant's parts together (v1.3 fresh-player run: "Marks A–D" twice)
+      { id: 'tags', label: 'Marks A–D (untie)', variant: 'untie', text: 'Four crossings carry a letter. Switch one in your mind (the strand underneath goes on top) and pull again.' },
+      { id: 'tags-tie', label: 'Marks A–D (tie)', variant: 'tie', text: 'This rope falls open as it is. One marked crossing, switched, would tie a real knot.' },
       { id: 'loops', label: 'Two loops', variant: 'link', text: 'Two closed loops, each plain on its own. Linked loops cannot be pulled apart without cutting one.' },
       { id: 'ring', label: 'Ring', variant: 'ring', text: 'A rope runs through a ring that stays put (the thicker, coloured loop). Both ends of the rope are pulled; nothing can pass through anything.' },
       { id: 'rings', label: 'Rings A–C', variant: 'rings', text: 'Three closed rings, each plain on its own and each with a letter. Cut one in your mind: do the other two fall apart?' },
