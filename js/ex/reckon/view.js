@@ -122,6 +122,8 @@
     // Steer's items (EX-21): the flag, the pad, Here. scap: the captions only Steer's items use (js/ex/steer/learn.js),
     // apart from cap so that Reckon's caption check (tests/node/homing.test.mjs viewCaptionKeys) reads Reckon's keys
     function isSteer(item) { return !!item && item.ex === 'steer'; }
+    // the exercise's own lib (Steer's READY_MS)
+    function lib0() { var d = PX.ex.get(ID); return (d && d.lib) || {}; }
     function scap(key, vars) { return cap(key, vars); }
     // The display class of an answer (0 phone layout, 1 wide), as the bias line groups them.
     function displayCode() { return st && st.kit.narrow() ? 0 : 1; }
@@ -275,7 +277,10 @@
       st.confirm.hidden = ret; st.back.hidden = !ret || steer; st.walk.hidden = !ret || steer; st.here.hidden = !ret;
       st.confirm.disabled = true; st.back.disabled = true; st.walk.disabled = true; st.here.disabled = true;
       st.el.keysWalk.hidden = !ret || steer;
-      st.el.pad.hidden = true;
+      // Steer: the pad shows from the start, resting (is-idle) until the flag has gone (fresh-player run g9: it came
+      // seconds after the flag, so the thumb had nowhere to wait)
+      st.el.pad.hidden = !steer;
+      st.el.pad.classList.toggle('is-idle', steer);
       st.el.root.classList.toggle('is-return', ret && !steer);
       st.el.root.classList.toggle('is-distance', item.task === 'distance');
       st.el.root.classList.toggle('is-steer', steer);
@@ -360,8 +365,11 @@
     function startFrame(item, x, y) { var hh = rad(item.startHeading); return { x: x * Math.cos(hh) - y * Math.sin(hh), z: x * Math.sin(hh) + y * Math.cos(hh) }; }
     function worldOf(item, x, z) { var hh = rad(item.startHeading); return [x * Math.cos(hh) + z * Math.sin(hh), -x * Math.sin(hh) + z * Math.cos(hh)]; }
     function deadZone(u, d) { var a = Math.abs(u); return a <= d ? 0 : (u < 0 ? -1 : 1) * Math.min(1, (a - d) / (1 - d)); }
-    // The flag stands at the target, still, for target.ms (the stimulus: a pause or a turned screen voids the item),
-    // then goes; present resolves with the first frame without it (the answer's clock starts there).
+    // A ready moment first (fresh-player run g9: the flag came the instant the item did, while the eyes were still on
+    // the button): the empty plain for Steer's lib.READY_MS with a cue over the sky, counted from its painted frame; a
+    // pause there only holds it. Then the flag stands at the target, still, for target.ms from the frame it is painted
+    // in (the stimulus: a pause or a turned screen voids the item), then goes; present resolves with the first frame
+    // without it (the answer's clock starts there).
     function presentSteer(item, ctx) {
       var S = st.S, el = st.el, T = targetXY(item);
       st.gentle = st.kit.gentleOn(ctx); st.mv = item; st.walkMs = 0;
@@ -386,22 +394,31 @@
       // practice item shows how far the pad takes you; the items after it hide the flag as scored items do
       st.assistFlag = !!(ctx && ctx.assist && typeof ctx.assist === 'object' && ctx.assist.flag);
       el.desc.textContent = describe(item) + (st.assistFlag ? ' ' + scap('describeSteerAssist') : '');
-      S.moveFlag(T[0], T[1]); S.showFlag(true); S.hideStop();
+      var readyMs = (lib0().READY_MS || 0) * (ctx.fast ? 0.02 : 1), showMs = ctx.fast ? item.target.ms * 0.02 : item.target.ms;
+      S.moveFlag(T[0], T[1]); S.showFlag(!readyMs); S.hideStop();
+      if (readyMs) { el.phase.textContent = scap('phaseSteerReady'); skyCaption(true); S.sub.textContent = scap('readySteer'); }
       S.render();
       st.walking = true;
-      var showMs = ctx.fast ? item.target.ms * 0.02 : item.target.ms;
       return timing.nextPaint().then(function () {
         if (!st || st.item !== item) return null;
         return new Promise(function (resolve) {
-          var t = 0, shape = st.kit.watchShape(S, function () { voidTrial('turned', null); });
+          var t = 0, flagT = readyMs ? -1 : 0, shape = st.kit.watchShape(S, function () { if (flagT >= 0) voidTrial('turned', null); });
           st.steerLook = timing.loop(function (dt) {
             if (!st || st.item !== item) { shape.stop(); resolve(); return false; }
-            if (st.paused || st.hostPause || st.kit.hostPaused(ctx)) voidTrial('paused', null);
+            var held = st.paused || st.hostPause || st.kit.hostPaused(ctx);
             shape.check();
-            t += dt;
             S.tick(dt / 1000);
+            if (flagT < 0) { // the ready moment: a pause holds it, nothing is shown yet
+              if (!held) t += dt;
+              // the flag is painted in this frame: its second is counted from here (the next frames' dt)
+              if (t >= readyMs) { flagT = 0; S.sub.textContent = ''; skyCaption(false); S.showFlag(true); el.phase.textContent = scap('phaseSteerLook'); }
+              S.render();
+              return true;
+            }
+            if (held) voidTrial('paused', null);
+            flagT += dt;
             S.render();
-            if (t >= showMs) { shape.stop(); st.steerLook = null; resolve(); return false; }
+            if (flagT >= showMs) { shape.stop(); st.steerLook = null; resolve(); return false; }
             return true;
           });
         });
@@ -453,6 +470,7 @@
       st.shape = st.kit.watchShape(st.S, function () { voidTrial('turned', { phase: 'answer' }, 'answer'); });
       st.el.root.classList.add('is-answering');
       st.el.pad.hidden = false;
+      st.el.pad.classList.remove('is-idle');
       st.here.hidden = false;
       st.here.disabled = true;
       hereNote(true);

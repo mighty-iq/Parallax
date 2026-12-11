@@ -15,7 +15,7 @@
     goal: 'Look at the flag, then steer to where it stood with nothing to steer by, and stop there.',
     parts: [
       { id: 'flag', label: 'Flag', text: 'A flag stands on an empty plain for one second, then disappears. Note how far off it stands and to which side.' },
-      { id: 'pad', label: 'Steering pad', text: 'Drag up on the pad to walk forward, left or right to turn; let go and you slow to a stop. Keys: ↑ walks, ← and → turn.' },
+      { id: 'pad', label: 'Steering pad', text: 'Drag up on the pad to walk forward, left or right to turn; let go and you slow to a stop. Keys: ↑ walks, ← and → turn. The pad wakes up once the flag has gone.' },
       { id: 'ground', label: 'Ground', text: 'Its dots slide past as you move and fade after a moment, so none of them marks the spot. Your top speed changes from item to item, so judge the distance by how much ground slides past, not by counting seconds.' },
       { id: 'here', label: 'Here', text: 'Stop where you think the flag stood and tap Here (Enter). The flag comes back, with rings round it at the limit and at twice and three times it.' },
       { id: 'comfort', label: 'Comfort', text: 'The view moves while you steer. Pause, or stop the session, if it makes you feel unwell. Gentle motion, in Settings, slows it and adds a still dot to look at.' },
@@ -90,6 +90,9 @@
       voidStutter: 'The view froze while the flag showed, so this answer will not count.',
       describeSteer: 'A first-person view of an empty plain: a flag shows for a second, then disappears. Steer to where it stood with the up arrow (walk) and the left and right arrows (turn), and press Enter where you think it is.',
       // phases
+      // the ready moment before the flag (fresh-player run g9): the plain alone, a cue over the sky
+      phaseSteerReady: 'Look ahead: the flag shows in a moment, for one second.',
+      readySteer: 'Look ahead',
       phaseSteerLook: 'Look: the flag marks where to go. It disappears in a moment.',
       phaseSteer: 'Steer to where the flag stood: drag on the pad (up walks, left and right turn), then Here.',
       // Try 1 (the assist): the flag stays

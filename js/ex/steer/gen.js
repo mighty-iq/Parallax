@@ -55,6 +55,9 @@
   var LN_V = 0.6931471805599453; // ln(2.4 / 1.2)
   var MODEL = { base: -2.45, ground: 0.3, tolerance: 0.9 };
   var HERE_MS = 1500; // the last metres slower, stopping and tapping Here
+  // the ready moment before the flag (fresh-player run g9, 11 Dec: the flag came the instant the item did): the empty
+  // plain with a cue to look ahead, timed from its painted frame; the flag keeps its full second after it
+  var READY_MS = 700;
 
   // exp(y) with + − × ÷ only (a seed gives the same item in every engine): the series at y/16, squared four times
   function expDet(y) {
@@ -140,10 +143,10 @@
     };
   }
 
-  // The flag's time, the turn and the walk at three quarters of the mean top speed (the lag, slowing near the end),
-  // then Here: about 6.3 s (hand-set; the fresh-player run and the trial log check it).
+  // The ready moment, the flag's time, the turn and the walk at three quarters of the mean top speed (the lag, slowing
+  // near the end), then Here: about 7 s (hand-set; the fresh-player run and the trial log check it).
   var MEAN_D = (STEER.d[1] - STEER.d[0]) / LN_D, MEAN_V = (STEER.v[1] - STEER.v[0]) / LN_V;
-  function estMs() { return Math.round(STEER.ms + 1000 * (MEAN_D / (0.75 * MEAN_V) + (STEER.b / 2) / (0.5 * STEER.w)) + HERE_MS); }
+  function estMs() { return Math.round(READY_MS + STEER.ms + 1000 * (MEAN_D / (0.75 * MEAN_V) + (STEER.b / 2) / (0.5 * STEER.w)) + HERE_MS); }
 
   PX.ex.define({
     id: 'steer', version: 1, code: 'EX-21', name: 'Steer (experimental)', short: 'Steer', experimental: true,
@@ -163,7 +166,7 @@
     validate: validate,
     score: score,
     lib: {
-      GROUNDS: GROUNDS, DOTS: DOTS, TOL: TOL, STEER: STEER, MODEL: MODEL, HERE_MS: HERE_MS, MEAN_D: MEAN_D, MEAN_V: MEAN_V,
+      GROUNDS: GROUNDS, DOTS: DOTS, TOL: TOL, STEER: STEER, MODEL: MODEL, HERE_MS: HERE_MS, READY_MS: READY_MS, MEAN_D: MEAN_D, MEAN_V: MEAN_V,
       normParams: normParams, tolDeg: tolDeg, expDet: expDet,
     },
   });
