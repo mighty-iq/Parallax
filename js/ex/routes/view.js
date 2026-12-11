@@ -348,7 +348,7 @@
 
   /* ---------- the rules card's pictures ---------- */
 
-  var RULE_ITEMS = { map: [16, { field: 2, traps: 0 }], route: [16, { field: 2, traps: 0 }], letters: [16, { field: 2, traps: 0 }], wires: [25, { field: 0, traps: 0 }] };
+  var RULE_ITEMS = { map: [34, { field: 2, traps: 0 }], route: [34, { field: 2, traps: 0 }], letters: [34, { field: 2, traps: 0 }], wires: [25, { field: 0, traps: 0 }] };
   function drawRule(host, fig) {
     var spec = RULE_ITEMS[fig] || RULE_ITEMS.map, item = def.generate(PX.rng(spec[0]), spec[1]);
     var keep = st, tmp = { L: {}, opts: [] }, svg = S.svg(PL, PL, { class: 'ex-routes-plate ex-routes-rule', 'aria-hidden': 'true', focusable: 'false' });

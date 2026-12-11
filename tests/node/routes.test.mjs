@@ -6,8 +6,10 @@
    with 200 items or more (two standard errors of noise allowed in a level cell, as tests/node/shortcut-levels.test.mjs):
    - maps (lib.solvers, R3 §3.4's list and more): for each feature of the four letters (distance to the straight line
      from the dot to the flag; distance outside the rectangle they span, i.e. ignoring the barriers; distance to the dot;
-     to the flag; to the map's centre, stem-blind; barriers on the letter's side of that line; barriers near the letter)
-     the letter at each rank of it (the lowest, the second, the third and the highest: the middle ranks are "most like
+     to the flag; to the map's centre, stem-blind; barriers on the letter's side of that line; barriers near the letter;
+     and since the item review of 11 Dec, docs/dev/reviews/RV-items-1.3.md H3: the nearest closed street, closed
+     streets within one block, the nearer of the dot and the flag, open streets at the letter's crossings) the letter at
+     each rank of it (the lowest, the second, the third and the highest: the middle ranks are "most like
      the others" on that feature); and over the letters alone, the one most like the others and the odd one out, in the
      features and by position on the map.
    - wires: straight across (the same rank), the end the wire heads for a quarter of the way along, the end whose wire
@@ -52,6 +54,8 @@ function definition(t, PX, def) {
   t.eq([0, 1, 2, 7].map((f) => def.chance({ field: f, traps: 0 })), [1 / 3, 1 / 5, 0.25, 0.25], 'chance: one in the number of wires, one in four letters');
   t.ok(def.experimental === false && def.pat === false && def.perDisplay === false, 'not experimental, not DAT-style, one rating for every screen');
   t.eq(L.FIELD.map((x) => x.form), ['trace', 'trace', 'route', 'route', 'route', 'route', 'route', 'route'], 'the field ladder: two wire levels, then six maps');
+  // RV-items-1.3 H3: the nearest closed street and the nearer end are balanced rules (every rank bounded per level below)
+  t.ok(['bar', 'barN', 'ends', 'open'].every((f) => L.FEATURES.includes(f)) && ['bar', 'barFar', 'ends', 'endsFar', 'barN', 'barNFar', 'open', 'openFar'].every((k) => L.BAL_RULES.includes(k)), 'the review\'s rules are balanced: nearest closed street, closed streets within a block, nearer end, open streets at the crossings');
   const lo = PX.ex.minDifficulty(def), hi = PX.ex.maxDifficulty(def);
   t.ok(hi - lo >= 4, `difficulty range ≥ 4 logits (${lo.toFixed(2)} to ${hi.toFixed(2)})`);
   const g = 1 / 3, pEasy = g + (1 - g - 0.03) / (1 + Math.exp(lo));
@@ -185,7 +189,7 @@ function pool(t, PX, def) {
   if (near.length) console.log('       routes: over chance + 10 by less than two standard errors (sampling noise): ' + near.join(', '));
   const line = (rules) => rules.filter((k) => acc[k]).map((k) => `${k} ${(100 * acc[k].hit / acc[k].n).toFixed(1)}`).join(', ');
   console.log(`       routes: ${n} items; wires (chance 33 % or 20 %): ${line(L.TRACE_RULES)}`);
-  console.log(`       routes: maps (chance 25 %): ${line(L.ROUTE_RULES)}`);
+  console.log(`       routes: maps (chance 25 %): ${line(L.ROUTE_RULES.concat(['barLine', 'sumEnds']))}`);
   return items;
 }
 

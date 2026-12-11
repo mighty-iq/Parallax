@@ -284,9 +284,13 @@
   // rectangle they span (0 inside: on a shortest route if there were no barriers); start, goal: distance to each;
   // centre: to the map's centre (stem-blind: needs no route at all); side: barriers on the marker's side of the line
   // (fewer: the side the route would take); clear: barriers within a block and a half (an open-looking street).
-  var FEATURES = ['line', 'rect', 'start', 'goal', 'centre', 'side', 'clear'];
+  // Added after the item review of 11 Dec (docs/dev/reviews/RV-items-1.3.md H3), all street distances (Manhattan,
+  // midpoint to midpoint, so whole blocks): bar, the nearest closed street (the key sits where a barrier forces the
+  // route); barN, closed streets within one block; ends, the nearer of the dot and the flag; open, the open streets at
+  // the marker's two crossings.
+  var FEATURES = ['line', 'rect', 'start', 'goal', 'centre', 'side', 'clear', 'bar', 'barN', 'ends', 'open'];
   function nodeGrid(n, id) { var N1 = n + 1, i = id % N1; return [i, (id - i) / N1]; }
-  function features(n, start, goal, closed, s) {
+  function features(n, start, goal, closed, s, shut) {
     var m = segMid(n, s), a = nodeGrid(n, start), b = nodeGrid(n, goal);
     var dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy, t = ll > 0 ? ((m[0] - a[0]) * dx + (m[1] - a[1]) * dy) / ll : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -294,15 +298,20 @@
     var x0 = min(a[0], b[0]), x1 = max(a[0], b[0]), y0 = min(a[1], b[1]), y1 = max(a[1], b[1]);
     var ox = m[0] < x0 ? x0 - m[0] : m[0] > x1 ? m[0] - x1 : 0, oy = m[1] < y0 ? y0 - m[1] : m[1] > y1 ? m[1] - y1 : 0;
     var sx = m[0] - a[0], sy = m[1] - a[1], gx = m[0] - b[0], gy = m[1] - b[1], cx = m[0] - n / 2, cy = m[1] - n / 2;
-    var cr = dx * (m[1] - a[1]) - dy * (m[0] - a[0]), mySide = cr > 0 ? 1 : cr < 0 ? -1 : 0, sideCount = 0, near = 0;
+    var cr = dx * (m[1] - a[1]) - dy * (m[0] - a[0]), mySide = cr > 0 ? 1 : cr < 0 ? -1 : 0, sideCount = 0, near = 0, bar = 2 * n, barN = 0;
     for (var k = 0; k < closed.length; k++) {
       var q = segMid(n, closed[k]), c = dx * (q[1] - a[1]) - dy * (q[0] - a[0]), qs = c > 0 ? 1 : c < 0 ? -1 : 0;
       if (mySide !== 0 && qs === mySide) sideCount++;
-      var ex = q[0] - m[0], ey = q[1] - m[1];
+      var ex = q[0] - m[0], ey = q[1] - m[1], md = abs(ex) + abs(ey);
       if (ex * ex + ey * ey <= 2.25) near++;
+      if (md < bar) bar = md;
+      if (md <= 1.0001) barN++;
     }
+    var sh = shut || shutOf(n, closed), e = segEnds(n, s), A = adj(n), open = 0;
+    for (var w = 0; w < 2; w++) { var aa = A[e[w]]; for (var z = 0; z < aa.length; z += 2) if (!sh[aa[z]]) open++; }
+    var mS = abs(m[0] - a[0]) + abs(m[1] - a[1]), mG = abs(m[0] - b[0]) + abs(m[1] - b[1]);
     return { line: sqrt(px * px + py * py), rect: sqrt(ox * ox + oy * oy), start: sqrt(sx * sx + sy * sy), goal: sqrt(gx * gx + gy * gy),
-      centre: sqrt(cx * cx + cy * cy), side: mySide === 0 ? closed.length / 2 : sideCount, clear: near };
+      centre: sqrt(cx * cx + cy * cy), side: mySide === 0 ? closed.length / 2 : sideCount, clear: near, bar: bar, barN: barN, ends: mS < mG ? mS : mG, open: open };
   }
   // The key's share of each rank of a feature (ranks from the lowest value; tied values share their ranks): what a
   // rule "pick the marker at rank r" finds, for r = 1 (the lowest) to 4 (the highest).
@@ -322,48 +331,53 @@
     return w.map(function (x) { return x / cnt; });
   }
   function routeFeatures(item) {
-    return item.marks.map(function (s) { return features(item.n, item.start, item.goal, item.closed, s); });
+    var sh = shutOf(item.n, item.closed);
+    return item.marks.map(function (s) { return features(item.n, item.start, item.goal, item.closed, s, sh); });
   }
 
   // Distractors are drawn like the key: each candidate's weight falls with its distance from the key in the rules'
   // features (MATCH: per feature, per unit; a rational kernel, so only + − × ÷), so the four markers look alike to
   // the cheap rules; what is left is evened out by BALANCE.
-  var MATCH = { line: 0, rect: 0.3, start: 0.1, goal: 0.1, centre: 0.1, side: 0.15, clear: 0.3 };
+  var MATCH = { line: 0, rect: 0.3, start: 0.1, goal: 0.1, centre: 0.1, side: 0.15, clear: 0.3, bar: 0, barN: 0.3, ends: 0.15, open: 0 };
   function likeness(f, k) {
     var s = 0;
     for (var i = 0; i < FEATURES.length; i++) { var x = FEATURES[i]; s += MATCH[x] * abs(f[x] - k[x]); }
     return 1 / ((1 + s) * (1 + s));
   }
-  // BAL_TABLE[field][traps]: per rule in BAL_RULES order (32 numbers: each feature's four ranks, then typical, odd,
+  // BAL_TABLE[field][traps]: per rule in BAL_RULES order (48 numbers: each feature's four ranks, then typical, odd,
   // hub, loner), the chance of redrawing a marker set when the rule finds the key, weighed by its share of a tie
   // (tieShare); so no rule finds the key much above chance. Tuned by simulation: ten rounds of 400 items per cell and
   // four of 700, each chance moved towards an even pick of 25 percent (docs/dev/progress/P3-S.md); the node test
   // bounds every rule at every level. Wires: TRACE_BAL[field][traps][rule].
   var BAL_TABLE = [null, null,
-    /* field 2 */ [[0.07, 0, 0.05, 0.02, 0, 0, 0, 0, 0.01, 0.23, 0.15, 0, 0, 0.21, 0.15, 0, 0.45, 0, 0.05, 0.05, 0.9, 0, 0, 0.63, 0, 0.31, 0.18, 0, 0, 0, 0, 0.88],
-                  [0.08, 0.03, 0.12, 0, 0, 0, 0, 0, 0, 0.29, 0.14, 0, 0.01, 0.29, 0.19, 0, 0.16, 0, 0, 0.05, 0.84, 0, 0, 0.02, 0, 0.31, 0.07, 0, 0.05, 0, 0, 0.27],
-                  [0.04, 0, 0.09, 0.01, 0, 0, 0, 0, 0.09, 0.17, 0.05, 0, 0.05, 0.15, 0.02, 0, 0, 0, 0.11, 0.08, 0.45, 0.06, 0, 0, 0, 0.22, 0.21, 0, 0.06, 0, 0.04, 0]],
-    /* field 3 */ [[0.06, 0.06, 0.06, 0, 0.85, 0.72, 0.2, 0, 0.58, 0.38, 0.04, 0, 0.57, 0.37, 0.08, 0, 0.82, 0.18, 0.02, 0, 0.96, 0, 0, 0.15, 0, 0.31, 0.67, 0.47, 0.22, 0.06, 0, 0.2],
-                  [0.03, 0.11, 0, 0.01, 0.68, 0.63, 0.19, 0, 0.48, 0.36, 0.04, 0, 0.48, 0.29, 0.03, 0, 0.59, 0.12, 0, 0, 0.89, 0.21, 0, 0, 0, 0.2, 0.64, 0.52, 0.33, 0, 0.07, 0],
-                  [0.02, 0, 0.03, 0.09, 0.48, 0.51, 0.23, 0, 0.33, 0.25, 0.01, 0, 0.33, 0.21, 0, 0, 0.35, 0.06, 0, 0, 0.69, 0.29, 0, 0, 0, 0.19, 0.64, 0.57, 0.4, 0, 0.28, 0]],
-    /* field 4 */ [[0.01, 0.01, 0.12, 0, 0.86, 0.68, 0.18, 0, 0.54, 0.37, 0.1, 0, 0.52, 0.35, 0.06, 0, 0.77, 0.19, 0.01, 0, 0.96, 0, 0, 0.15, 0, 0.35, 0.66, 0.47, 0.13, 0.01, 0, 0.01],
-                  [0.01, 0.01, 0, 0.08, 0.65, 0.59, 0.18, 0, 0.47, 0.31, 0.02, 0, 0.46, 0.26, 0.03, 0, 0.55, 0.12, 0, 0, 0.87, 0.2, 0, 0, 0, 0.24, 0.64, 0.51, 0.34, 0, 0.12, 0],
-                  [0.01, 0, 0.04, 0.07, 0.38, 0.48, 0.28, 0, 0.32, 0.19, 0.01, 0, 0.31, 0.21, 0.01, 0, 0.25, 0.07, 0.01, 0, 0.67, 0.23, 0, 0, 0, 0.19, 0.65, 0.62, 0.4, 0, 0.25, 0]],
-    /* field 5 */ [[0, 0.04, 0.03, 0.08, 0.21, 0.22, 0.13, 0, 0.38, 0.35, 0.04, 0, 0.41, 0.33, 0.03, 0, 0.82, 0.17, 0, 0, 0.86, 0, 0, 0.03, 0, 0.27, 0.68, 0.47, 0.03, 0.1, 0, 0.46],
-                  [0.05, 0.02, 0.1, 0.02, 0.18, 0.21, 0.14, 0, 0.37, 0.24, 0, 0, 0.37, 0.23, 0.02, 0, 0.58, 0.14, 0, 0, 0.47, 0.13, 0, 0, 0, 0.24, 0.67, 0.65, 0.32, 0, 0.01, 0.01],
-                  [0, 0.08, 0.04, 0, 0.15, 0.21, 0.1, 0, 0.26, 0.21, 0.04, 0, 0.27, 0.17, 0.11, 0, 0.46, 0.09, 0, 0, 0.22, 0.22, 0, 0, 0, 0.16, 0.68, 0.72, 0.39, 0, 0.25, 0]],
-    /* field 6 */ [[0.02, 0.03, 0, 0.09, 0.27, 0.27, 0.08, 0, 0.46, 0.36, 0.02, 0, 0.43, 0.26, 0.02, 0, 0.75, 0.15, 0, 0, 0.86, 0, 0, 0.02, 0, 0.24, 0.67, 0.54, 0.04, 0.1, 0, 0.31],
-                  [0.03, 0.03, 0, 0.03, 0.22, 0.21, 0.1, 0, 0.33, 0.23, 0.06, 0, 0.36, 0.27, 0.04, 0, 0.48, 0.19, 0, 0, 0.49, 0.14, 0, 0, 0, 0.22, 0.67, 0.66, 0.29, 0, 0.11, 0],
-                  [0.02, 0, 0.05, 0.1, 0.17, 0.17, 0.12, 0, 0.21, 0.16, 0.05, 0, 0.26, 0.19, 0.07, 0, 0.31, 0.09, 0.01, 0, 0.27, 0.17, 0, 0, 0, 0.18, 0.66, 0.72, 0.39, 0, 0.18, 0]],
-    /* field 7 */ [[0.05, 0.02, 0, 0.02, 0.1, 0.18, 0.15, 0, 0.45, 0.27, 0.01, 0, 0.41, 0.17, 0.03, 0, 0.73, 0.21, 0.01, 0, 0.33, 0, 0, 0.12, 0, 0.26, 0.67, 0.6, 0.07, 0.02, 0, 0.38],
-                  [0.07, 0.1, 0.01, 0, 0.14, 0.21, 0.13, 0, 0.38, 0.19, 0, 0, 0.35, 0.23, 0, 0, 0.47, 0.18, 0.04, 0, 0.02, 0.09, 0.02, 0, 0, 0.21, 0.7, 0.71, 0.33, 0, 0.04, 0],
-                  [0.1, 0.06, 0, 0.02, 0.11, 0.17, 0.13, 0, 0.24, 0.08, 0.04, 0, 0.26, 0.09, 0.03, 0, 0.3, 0.07, 0.05, 0, 0, 0.2, 0.12, 0, 0, 0.2, 0.74, 0.82, 0.36, 0, 0.19, 0]],
+    /* field 2 */ [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0.17, 0, 0, 0.28, 0.23, 0, 0.24, 0, 0.02, 0.21, 0.85, 0, 0, 0.57, 0, 0.17, 0, 0.01, 0, 0, 0, 0, 0, 0, 0.04, 0.26, 0.81, 0.29, 0, 0, 0.19, 0, 0, 0.87, 0, 0, 0, 0.77],
+                  [0, 0, 0.07, 0, 0, 0, 0, 0, 0, 0.36, 0.18, 0, 0, 0.4, 0.2, 0, 0.23, 0, 0, 0, 0.77, 0, 0, 0, 0, 0.22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.36, 0.82, 0.14, 0, 0, 0, 0, 0.02, 0.68, 0, 0, 0, 0.04],
+                  [0, 0, 0.01, 0, 0, 0, 0, 0, 0, 0.25, 0.04, 0, 0, 0.21, 0.02, 0, 0, 0, 0.01, 0, 0.49, 0.05, 0, 0, 0, 0.01, 0.04, 0, 0, 0, 0, 0.01, 0, 0, 0, 0.45, 0.84, 0.18, 0, 0, 0, 0, 0, 0.38, 0.03, 0, 0.24, 0]],
+    /* field 3 */ [[0, 0, 0, 0, 0.95, 0.91, 0.42, 0, 0.62, 0.37, 0.03, 0, 0.63, 0.34, 0, 0, 0.78, 0.11, 0, 0, 0.92, 0, 0, 0.01, 0, 0.22, 0.19, 0, 0, 0, 0, 0, 0, 0.06, 0, 0, 0.54, 0, 0, 0, 0, 0, 0, 0.83, 0, 0.11, 0, 0.1],
+                  [0, 0, 0, 0, 0.83, 0.8, 0.3, 0, 0.58, 0.31, 0.01, 0, 0.56, 0.27, 0.02, 0, 0.57, 0.17, 0, 0, 0.88, 0.11, 0, 0, 0, 0.18, 0.16, 0, 0, 0, 0, 0, 0, 0.04, 0, 0, 0.33, 0.04, 0, 0, 0, 0, 0.33, 0.31, 0.02, 0, 0, 0],
+                  [0, 0, 0, 0, 0.67, 0.69, 0.25, 0, 0.34, 0.18, 0, 0, 0.36, 0.16, 0, 0, 0.37, 0, 0, 0, 0.76, 0.22, 0, 0, 0, 0.19, 0.21, 0.01, 0.05, 0.05, 0, 0, 0, 0.02, 0, 0, 0.09, 0.02, 0, 0, 0, 0.03, 0, 0.17, 0.18, 0, 0.15, 0]],
+    /* field 4 */ [[0, 0, 0.07, 0, 0.94, 0.84, 0.39, 0, 0.58, 0.3, 0, 0, 0.57, 0.38, 0.05, 0, 0.74, 0.19, 0, 0, 0.91, 0, 0, 0.04, 0, 0.23, 0.16, 0, 0, 0, 0, 0, 0.05, 0.04, 0, 0, 0.49, 0.09, 0, 0, 0, 0, 0, 0.78, 0, 0.08, 0, 0],
+                  [0.01, 0, 0, 0.02, 0.82, 0.72, 0.27, 0, 0.53, 0.24, 0, 0, 0.54, 0.28, 0, 0, 0.61, 0.17, 0, 0, 0.85, 0.11, 0, 0, 0, 0.19, 0.15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.31, 0.02, 0, 0, 0, 0, 0.3, 0.3, 0, 0, 0, 0],
+                  [0, 0, 0, 0.01, 0.66, 0.63, 0.26, 0, 0.35, 0.11, 0, 0, 0.4, 0.1, 0, 0, 0.27, 0, 0, 0, 0.73, 0.15, 0, 0, 0, 0.18, 0.17, 0.13, 0, 0, 0, 0, 0, 0, 0, 0.01, 0.18, 0.01, 0, 0, 0, 0.03, 0, 0.07, 0.15, 0, 0.25, 0]],
+    /* field 5 */ [[0, 0, 0, 0, 0.13, 0.27, 0.05, 0, 0.47, 0.27, 0.01, 0, 0.47, 0.27, 0, 0, 0.85, 0.29, 0, 0, 0.87, 0, 0, 0, 0, 0.21, 0.1, 0, 0, 0, 0, 0, 0, 0.02, 0, 0, 0.4, 0.14, 0, 0, 0, 0, 0, 0.66, 0, 0.17, 0, 0.43],
+                  [0, 0, 0, 0, 0.15, 0.23, 0.11, 0, 0.4, 0.27, 0, 0, 0.39, 0.21, 0, 0, 0.67, 0.26, 0, 0, 0.61, 0.12, 0, 0, 0, 0.26, 0.16, 0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0.28, 0, 0, 0, 0, 0, 0.21, 0.05, 0.01, 0, 0, 0],
+                  [0, 0, 0, 0, 0.17, 0.23, 0, 0, 0.31, 0.18, 0.01, 0, 0.25, 0.15, 0, 0, 0.46, 0.11, 0, 0, 0.22, 0.16, 0, 0, 0, 0.17, 0.19, 0.07, 0.01, 0.01, 0, 0, 0, 0, 0, 0.18, 0.13, 0, 0, 0, 0, 0.07, 0, 0, 0.12, 0, 0.17, 0]],
+    /* field 6 */ [[0, 0.03, 0, 0, 0.23, 0.29, 0.1, 0, 0.53, 0.33, 0, 0, 0.51, 0.25, 0, 0, 0.83, 0.24, 0, 0, 0.87, 0, 0, 0, 0, 0.19, 0.08, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.43, 0.16, 0, 0, 0, 0, 0, 0.5, 0, 0.21, 0, 0.32],
+                  [0, 0, 0, 0, 0.21, 0.25, 0.04, 0, 0.44, 0.24, 0, 0, 0.44, 0.26, 0.01, 0, 0.57, 0.23, 0, 0, 0.65, 0.08, 0, 0, 0, 0.18, 0.12, 0, 0, 0, 0, 0, 0, 0, 0, 0.06, 0.34, 0.08, 0, 0, 0, 0, 0.11, 0, 0.01, 0, 0.01, 0],
+                  [0, 0, 0.01, 0.04, 0.15, 0.15, 0.02, 0, 0.27, 0.09, 0, 0, 0.25, 0.13, 0, 0, 0.32, 0.09, 0, 0, 0.3, 0.12, 0, 0, 0, 0.19, 0.1, 0.09, 0, 0, 0, 0, 0, 0, 0, 0.21, 0.21, 0, 0, 0, 0, 0.07, 0, 0, 0.14, 0, 0.19, 0]],
+    /* field 7 */ [[0, 0, 0, 0, 0.01, 0.14, 0.03, 0, 0.48, 0.23, 0, 0, 0.4, 0.21, 0.01, 0, 0.8, 0.33, 0, 0, 0.48, 0, 0, 0.03, 0.02, 0.17, 0.08, 0, 0, 0, 0, 0.02, 0, 0, 0, 0.11, 0.51, 0.1, 0, 0, 0, 0, 0, 0.29, 0, 0.21, 0, 0.42],
+                  [0, 0.03, 0, 0, 0.01, 0.16, 0.06, 0, 0.31, 0.14, 0, 0, 0.35, 0.19, 0, 0, 0.61, 0.33, 0, 0, 0, 0.01, 0, 0, 0, 0.17, 0.13, 0.02, 0, 0, 0, 0, 0, 0, 0, 0.16, 0.28, 0.03, 0, 0, 0, 0, 0.07, 0, 0, 0, 0.02, 0],
+                  [0, 0, 0, 0, 0.05, 0.1, 0.05, 0, 0.19, 0.05, 0, 0, 0.22, 0.08, 0.01, 0, 0.4, 0.1, 0, 0, 0, 0.17, 0.08, 0, 0, 0.15, 0.21, 0.1, 0, 0, 0, 0, 0, 0, 0, 0.38, 0.15, 0, 0, 0, 0, 0.06, 0, 0, 0.15, 0, 0.1, 0]],
   ];
   // The rules a marker set is checked against, in BAL_TABLE's order: per feature its four ranks, then typical, odd,
   // hub and loner (stem-blind: lib.solvers).
   var BAL_RULES = [];
   FEATURES.forEach(function (f) { BAL_RULES.push(f, f + '2', f + '3', f + 'Far'); });
   BAL_RULES.push('typical', 'odd', 'hub', 'loner');
+  // The rules a planted barrier can change (the barrier features, and the two that read every feature).
+  var BY_BARRIER = { side: 1, clear: 1, bar: 1, barN: 1 }, PLANTED = BAL_RULES.map(function (k, i) {
+    return i >= FEATURES.length * 4 ? (k === 'typical' || k === 'odd') : !!BY_BARRIER[FEATURES[floor(i / 4)]];
+  });
   var BALANCE = [];
   function balanceOf(f, t) {
     if (!BALANCE[f]) BALANCE[f] = [];
@@ -416,17 +430,29 @@
   // draws from the candidates of its kind (trap or far) on its side of the key.
   function chooseMarks(n, r, lay, cand, p, R) {
     var start = lay.start, goal = lay.goal, closed = lay.closed, traps = p.traps, B = balanceOf(p.field, p.traps);
-    var fc = {}, featureOf = function (s) { return fc[s] || (fc[s] = features(n, start, goal, closed, s)); };
+    var fc = {}, sh = lay.A.shut, featureOf = function (s) { return fc[s] || (fc[s] = features(n, start, goal, closed, s, sh)); };
+    // per key, per kind (trap or far) and side of the line: the candidates (as open at their crossings as the key where
+    // the layout has such streets on that side) and their weights, built once
+    var byKey = {};
+    function pool(key, fk, kind, side) {
+      var c = byKey[key] || (byKey[key] = {}), id = kind + side;
+      if (c[id]) return c[id];
+      var list = (kind === 'trap' ? cand.trap : cand.far).filter(function (s) {
+        var d = featureOf(s).line - fk.line;
+        return side < 0 ? d < -1e-9 : d > 1e-9;
+      });
+      // as open at its crossings as the key (RV-items-1.3: the key's crossings are open, a pocket's or the border's are
+      // not, so "the letter with the most open streets" found it), when the layout has such streets on this side
+      var open = list.filter(function (s) { return featureOf(s).open === fk.open; });
+      if (open.length) list = open;
+      return (c[id] = { list: list, w: list.map(function (s) { return likeness(featureOf(s), fk); }) });
+    }
     for (var t = 0; t < MARK_TRIES; t++) {
       var key = cand.key[r.int(0, cand.key.length - 1)], set = [key], ok = true, fk = featureOf(key);
       var sides = r.shuffle([0, 1, 2].map(function (q) { return q < R ? -1 : 1; }));
       for (var q = 0; q < 3 && ok; q++) {
-        var side = sides[q], list = (q < traps ? cand.trap : cand.far).filter(function (s) {
-          var d = featureOf(s).line - fk.line;
-          return side < 0 ? d < -1e-9 : d > 1e-9;
-        });
+        var P = pool(key, fk, q < traps ? 'trap' : 'far', sides[q]), list = P.list, w = P.w, got = -1;
         if (!list.length) { ok = false; break; }
-        var w = list.map(function (s) { return likeness(featureOf(s), fk); }), got = -1;
         for (var u = 0; u < 12 && got < 0; u++) {
           var s = list[drawWeighted(r, list, w)], fine = true;
           for (var v = 0; v < set.length; v++) if (set[v] === s || plateDist(n, set[v], s) < MIN_SEP) { fine = false; break; }
@@ -435,14 +461,61 @@
         if (got < 0) ok = false; else set.push(got);
       }
       if (!ok) continue;
-      // the cheap rules on this set (the key first here; slots are dealt after): every rank of every feature, and
-      // the four stem-blind rules over the letters alone
-      var H = ruleHits(n, set, set.map(featureOf)), redraw = false;
-      for (var q2 = 0; q2 < H.length && !redraw; q2++) if (H[q2] > 0 && B[q2] > 0 && r.chance(B[q2] * tieShare(H[q2]))) redraw = true;
+      STATS.sets++;
+      // the cheap rules on this set (the key first here; slots are dealt after): every rank of every feature, and the
+      // four stem-blind rules over the letters alone. First those a planted barrier cannot change (it never touches a
+      // letter's crossing), so a set they redraw costs no planting; then the barrier rules on the planted map.
+      var H0 = ruleHits(n, set, set.map(featureOf)), redraw = false, q2;
+      for (q2 = 0; q2 < H0.length && !redraw; q2++) if (!PLANTED[q2] && H0[q2] > 0 && B[q2] > 0 && r.chance(B[q2] * tieShare(H0[q2]))) redraw = true;
       if (redraw) continue; // a plain rejection: when every try is redrawn, the layout is dropped (never a biased keep)
-      return set;
+      var planted = plant(n, r, lay, set, traps), pl = planted.closed, psh = planted.A.shut;
+      var H = pl === closed ? H0 : ruleHits(n, set, set.map(function (s) { return features(n, start, goal, pl, s, psh); }));
+      for (q2 = 0; q2 < H.length && !redraw; q2++) if (PLANTED[q2] && H[q2] > 0 && B[q2] > 0 && r.chance(B[q2] * tieShare(H[q2]))) redraw = true;
+      if (redraw) continue;
+      return { set: set, closed: pl, A: planted.A };
     }
     return null;
+  }
+
+  // RV-items-1.3 H3: the key sits where a barrier forces the route, so "the letter beside a barrier" found it. Each
+  // distractor more than a block from any barrier gets one, a block away and parallel to its street (never touching its
+  // crossings, so they stay open, as the key's do: a gap in a fence looks the same), kept only when the map's answer
+  // stays as it was: the same shortest length, the key still on every shortest route, each distractor still off them
+  // with its near-miss class (two blocks longer, or four or more) unchanged.
+  function plant(n, r, lay, set, traps) {
+    var closed = lay.closed, A = lay.A, L = A.L;
+    for (var q = 1; q < set.length; q++) {
+      var d = set[q], f = features(n, lay.start, lay.goal, closed, d, A.shut);
+      if (f.bar <= 1) continue;
+      var opts = r.shuffle(parallels(n, d));
+      for (var k = 0; k < opts.length; k++) {
+        var c = opts[k];
+        if (A.shut[c] || set.indexOf(c) >= 0 || touches(n, c, lay.start) || touches(n, c, lay.goal)) continue;
+        // never at a letter's crossing (each letter's crossings keep their open streets)
+        var ce = segEnds(n, c), atMark = false;
+        for (var mm = 0; mm < set.length && !atMark; mm++) if (touches(n, set[mm], ce[0]) || touches(n, set[mm], ce[1])) atMark = true;
+        if (atMark) continue;
+        STATS.plants++;
+        var trial = closed.concat([c]).sort(function (x, y) { return x - y; }), B = analyse(n, trial, lay.start, lay.goal);
+        if (!B || B.L !== L || !B.every[set[0]]) continue;
+        var fine = true;
+        for (var m = 1; m < set.length && fine; m++) {
+          var was = A.best[set[m]], now = B.best[set[m]];
+          if (now === INF || (was === L + 2) !== (now === L + 2) || now <= L) fine = false;
+        }
+        if (!fine) continue;
+        closed = trial; A = B;
+        break;
+      }
+    }
+    return { closed: closed, A: A };
+  }
+  // The two streets parallel to segment s, a block to either side.
+  function parallels(n, s) {
+    var out = [], H = n * (n + 1);
+    if (s < H) { var j = floor(s / n), i = s - j * n; if (j > 0) out.push(hSeg(n, i, j - 1)); if (j < n) out.push(hSeg(n, i, j + 1)); }
+    else { var t = s - H, jj = floor(t / (n + 1)), ii = t - jj * (n + 1); if (ii > 0) out.push(vSeg(n, ii - 1, jj)); if (ii < n) out.push(vSeg(n, ii + 1, jj)); }
+    return out;
   }
 
   var ROUTE_TRIES = 400; // layouts per attempt (each a few microseconds to a fraction of a millisecond)
@@ -451,10 +524,13 @@
     for (var t = 0; t < ROUTE_TRIES; t++) {
       var lay = layout(n, r, L);
       if (!lay) continue;
+      STATS.layouts++;
       var cand = candidates(n, lay, !!L.inRect);
       if (!cand.key.length || cand.trap.length < p.traps || cand.far.length < 3 - p.traps) continue;
-      var set = chooseMarks(n, r, lay, cand, p, R);
-      if (!set) continue;
+      var got = chooseMarks(n, r, lay, cand, p, R);
+      if (!got) continue;
+      var set = got.set;
+      lay = { start: lay.start, goal: lay.goal, closed: got.closed, A: got.A, detour: lay.detour };
       // deal the slots: the key's slot uniform, the distractors in random order
       var slot = r.int(0, 3), rest = r.shuffle(set.slice(1)), marks = [];
       for (var k = 0, q = 0; k < 4; k++) marks.push(k === slot ? set[0] : rest[q++]);
@@ -652,7 +728,7 @@
   function range(n) { var a = []; for (var k = 0; k < n; k++) a.push(k); return a; }
 
   /* ================================================================== generate */
-  var STATS = { attempts: 0, fallbacks: 0 };
+  var STATS = { attempts: 0, fallbacks: 0, layouts: 0, sets: 0, plants: 0 };
   function assemble(rng, p, body) {
     // task: the form, so the player's goal line asks the right question (learn.goals; play.js goalOf)
     var form = FIELD[p.field].form, item = { ex: 'routes', form: form, task: form, params: { field: p.field, traps: p.traps }, seed: rng.seed, answer: 'choice' };
@@ -844,7 +920,7 @@
   var ROUTE_RULES = BAL_RULES;
   // Stem-blind rules over the four letters alone: the one most like the other three and the odd one out, in the rules'
   // features (scaled: distances by the map's size, barrier counts by 10 and 4) and by position on the map.
-  var SCALE = { side: 10, clear: 4 };
+  var SCALE = { side: 10, clear: 4, barN: 4, open: 8 };
   function spread(vecs) {
     var sums = vecs.map(function (a, i) { var t = 0; vecs.forEach(function (b, j) { if (i !== j) { var d = 0; for (var k = 0; k < a.length; k++) d += (a[k] - b[k]) * (a[k] - b[k]); t += sqrt(d); } }); return t; });
     return sums;
@@ -862,6 +938,14 @@
     var pv = spread(item.marks.map(function (s) { return segMid(n, s); }));
     out.hub = argPick(pv, false);
     out.loner = argPick(pv, true);
+    // bounded in the tests, not redrawn for (RV-items-1.3's straight-line readings): the nearest barrier as the crow
+    // flies, and the smallest summed straight-line distance to the dot and the flag
+    out.barLine = argPick(item.marks.map(function (s) {
+      var m = segMid(n, s), b = INF;
+      for (var k = 0; k < item.closed.length; k++) { var q = segMid(n, item.closed[k]), dx = q[0] - m[0], dy = q[1] - m[1], d = dx * dx + dy * dy; if (d < b) b = d; }
+      return b;
+    }), false);
+    out.sumEnds = argPick(F.map(function (x) { return x.start + x.goal; }), false);
     return out;
   }
   function solvers(item) { return item.form === 'trace' ? traceSolvers(item) : routeSolvers(item); }

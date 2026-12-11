@@ -40,13 +40,13 @@
     // The Watch: the smallest map; the view finds a barrier that, taken away, lets the route miss the key
     // (lib.demoDrop), shows the route without it, drops it in, and the route goes round past the key.
     demo: [
-      { params: { field: 2, traps: 0 }, seed: 15, kind: 'route' },
+      { params: { field: 2, traps: 0 }, seed: 5, kind: 'route' },
     ],
     // Try 1 the smallest map with the route's first block drawn; Try 2 the smallest map with a near miss; Try 3 three
     // wires. Seeds fixed so the answer's letter varies (the test checks it).
     practice: [
-      { params: { field: 2, traps: 0 }, seed: 31, assist: { first: true } },
-      { params: { field: 2, traps: 1 }, seed: 29, tip: 'near' },
+      { params: { field: 2, traps: 0 }, seed: 49, assist: { first: true } },
+      { params: { field: 2, traps: 1 }, seed: 25, tip: 'near' },
       { params: { field: 0, traps: 0 }, seed: 2, tip: 'wires' },
     ],
     tips: [

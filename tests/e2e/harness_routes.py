@@ -24,7 +24,7 @@ SHOTS = OUT / 'routes'
 SHOTS.mkdir(parents=True, exist_ok=True)
 READY = "() => window.__harness && __harness.state === 'respond'"
 STATE = "(s) => window.__harness && __harness.state === s"
-CASES = [('map1', 'field:2,traps:0', 15), ('map9', 'field:7,traps:2', 5), ('wires5', 'field:1,traps:2', 3)]
+CASES = [('map1', 'field:2,traps:0', 5), ('map9', 'field:7,traps:2', 5), ('wires5', 'field:1,traps:2', 3)]
 LETTERS = 'ABCDE'
 
 DRAWN = """() => {
@@ -201,7 +201,7 @@ def plate_taps_and_speed(b, cons):
     page.wait_for_function(STATE, arg='reveal', timeout=60000)
     C.ok(True, 'pause, step and replay, then show me ends')
     # the Watch demo: a barrier drops onto the route, the route goes round past the key
-    page.goto(file_url('tests/dev/harness.html', ex='routes', seed=15, p='field:2,traps:0'))
+    page.goto(file_url('tests/dev/harness.html', ex='routes', seed=5, p='field:2,traps:0'))
     page.wait_for_function(READY)
     before = page.evaluate('() => __harness.played.finished')
     page.evaluate('() => { __harness.demo(); }')
@@ -219,7 +219,7 @@ def plate_taps_and_speed(b, cons):
 def assist_and_rules(b, cons):
     ctx = b.new_context(viewport={'width': 412, 'height': 880}, device_scale_factor=2, is_mobile=True, has_touch=True)
     page = new_page(ctx, cons)
-    page.goto(file_url('tests/dev/harness.html', ex='routes', seed=31, p='field:2,traps:0', assist=1, fast=1))
+    page.goto(file_url('tests/dev/harness.html', ex='routes', seed=49, p='field:2,traps:0', assist=1, fast=1))
     page.wait_for_function(READY)
     a = page.evaluate("() => ({ assist: document.querySelectorAll('.ex-routes-path.is-assist').length, caption: document.querySelector('.ex-caption').textContent })")
     C.ok(a['assist'] == 1 and 'first block' in a['caption'], f'Try 1 (assist): the route\'s first block is drawn ({a})')
