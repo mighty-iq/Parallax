@@ -11,7 +11,7 @@
 import { deepDiff } from './run.mjs';
 import { newRecord } from './fixtures/learner.mjs';
 import { v11Daily, v12Daily, ANSWERED } from './fixtures/daily-saves.mjs';
-import { DAILY_12, CLIMB_12, VERSIONS_12 } from './fixtures/seeded-1.2.mjs';
+import { DAILY_12, DAILY_12_E1, CLIMB_12, VERSIONS_12 } from './fixtures/seeded-1.2.mjs';
 
 const T0 = Date.UTC(2026, 10, 19, 10, 0, 0);
 const RAMP = '2026-11-19'; // the ramp's first day in these tests (it ships null and is set at release)
@@ -380,6 +380,14 @@ function testSameAs12(t) {
     if (itemDigest(PX, x) === want[i][1]) same++; else dOff.push(day + '#' + (i + 1) + ' ' + x.exId);
   }));
   t.eq(dSlot, [], `every Daily slot holds 1.2.0's exercise (${slots} items on ${DAILY_12.length} dates from ${DAILY_12[0][0]})`);
+  // epoch 1's dates (v1.1's rule; review RV-code-1.3 M1: Orient's map, frozen with no variants, not its 3D board)
+  const e1Off = [];
+  let e1n = 0;
+  DAILY_12_E1.forEach(([day, want]) => E.daily.items(day).forEach((x, i) => {
+    e1n++;
+    if (x.exId !== want[i][0] || itemDigest(PX, x) !== want[i][1]) e1Off.push(day + '#' + (i + 1) + ' ' + x.exId);
+  }));
+  t.eq(e1Off, [], `every epoch-1 Daily item is 1.2.0's (${e1n} items on ${DAILY_12_E1.length} dates from ${DAILY_12_E1[0][0]})`);
   t.eq(dOff, [], `every Daily item of an unchanged exercise is 1.2.0's (${same} items)`);
   t.ok(changed > 0, `the items of the changed exercises do differ (${changed} Central Point items: archive play under epoch 2, epoch 3 from the release day)`);
   // the Climb, rung by rung (no miss and one miss)

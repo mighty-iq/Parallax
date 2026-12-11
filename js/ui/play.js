@@ -2667,6 +2667,9 @@
     // the row's settings, a figure set from the row's kind); the log is read once per exercise and session
     function kindSeen(def, key) {
       if (seenMap()['kind:' + def.id + ':' + key]) return true;
+      // 1.2 keyed an item without params.variant as '' (review RV-code-1.3 L2): its first variant's kind was met then
+      var fv = Array.isArray(def.variants) && def.variants.length ? def.variants[0] : null;
+      if (fv && key.indexOf(fv) === 0 && seenMap()['kind:' + def.id + ':' + key.slice(fv.length)]) return true;
       var known = S.kinds[def.id];
       if (!known) {
         known = S.kinds[def.id] = {};

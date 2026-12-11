@@ -122,22 +122,33 @@
 
   // Epoch 1 (v1.1's rule): a variant drawn from the automatic ones, then its combination nearest the aim.
   // v1.2: trainVariants; v1.3: an epoch's frozen list where it names the exercise (config daily2.epochs[k].variants)
+  function frozen(def, ep) { return !!ep && isObj(ep.variants) && Object.prototype.hasOwnProperty.call(ep.variants, def.id); }
   function variantsOf(def, ep) {
-    if (ep && isObj(ep.variants) && Object.prototype.hasOwnProperty.call(ep.variants, def.id)) {
-      var f = ep.variants[def.id];
-      return isArray(f) && f.length && def.variants ? f.filter(function (v) { return def.variants.indexOf(v) >= 0; }) : null;
+    if (frozen(def, ep)) {
+      var f = ep.variants[def.id], list = isArray(f) && def.variants ? f.filter(function (v) { return def.variants.indexOf(v) >= 0; }) : [];
+      return list.length ? list : null; // review RV-code-1.3 L1: never an empty list (rng.int(0, -1))
     }
     return def.variants ? (isArray(def.trainVariants) && def.trainVariants.length ? def.trainVariants : def.variants) : null;
   }
+  // An epoch that froze an exercise with no automatic variants (null: it had none when the epoch began) deals its first
+  // variant, with no draw, as that version did: Orient's map in epoch 1 (review RV-code-1.3 M1: unfiltered, the nearest
+  // combination was often a 3D board item)
+  function fixedVariant(def, ep) {
+    return frozen(def, ep) && !variantsOf(def, ep) && isArray(def.variants) && def.variants.length ? def.variants[0] : undefined;
+  }
   function nearestV1(def, aim, rng, ep) {
-    var vs = variantsOf(def, ep), v = vs ? vs[rng.int(0, vs.length - 1)] : undefined;
+    var vs = variantsOf(def, ep), v = vs ? vs[rng.int(0, vs.length - 1)] : fixedVariant(def, ep);
     return M.nearest(def, aim, v === undefined ? null : function (x) { return x.params.variant === v; }) || M.nearest(def, aim);
   }
   // Ramps (epoch 2, the Climb): the variant is drawn among those whose combinations come within a twentieth
   // of the range of the aim, so a variant with a lower ceiling never flattens the top of a ramp.
   function nearestAt(def, aim, rng, ep) {
     var vs = variantsOf(def, ep), r = M.range(def), tol = (r.max - r.min) / 20 + 1e-9;
-    if (!vs) { rng.int(0, 0); return M.nearest(def, aim); }
+    if (!vs) {
+      rng.int(0, 0);
+      var fv = fixedVariant(def, ep);
+      return fv === undefined ? M.nearest(def, aim) : M.nearest(def, aim, function (x) { return x.params.variant === fv; }) || M.nearest(def, aim);
+    }
     var fits = vs.filter(function (v) { var c = M.nearest(def, aim, function (x) { return x.params.variant === v; }); return c && Math.abs(c.b - aim) <= tol; });
     var list = fits.length ? fits : vs, v = list[rng.int(0, list.length - 1)];
     var c = M.nearest(def, aim, function (x) { return x.params.variant === v; });
