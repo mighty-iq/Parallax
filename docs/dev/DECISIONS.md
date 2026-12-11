@@ -672,3 +672,12 @@
   a variant still counts as 1.2's '' kind for the new-kind line). L3 kept: the look layer's first period for a player
   already inside a crossover period has no assign event until the next period begins (the rows carry layer 'look', so
   pooled exports still see the exposure). L4 and L5 kept as noted in the review.
+- 2026-12-11 (lead, item review RV-items-1.3): routed: Level's longest line and Word Links' letter and length cues to
+  a builder (F-probes: new probe versions under the 1.2 probe-upgrade rule), Routes' "within one block of a closed
+  street" and the first map's nearer-end rule to P3-S, Openings' "most others fit inside" to P2-D, the 14 of 900 Glimpse
+  items the reviewer's own observer read two ways to P3-G. Kept, with their existing lines: Steer's "seen bearing, one
+  fixed distance" (38/31/23/16 % at τ 0.25/0.2/0.15/0.1) is the half-the-flag answer P2-R's line of 10 Dec reports
+  rather than bounds, like Reckon's turn-only answers: the bearing is shown, the distance is the skill; the mirror
+  variant's writhe sign (600 of 600) is the analytic strategy P3-K's line names, on an experimental explicit pick; the
+  board's flat reading matches P3-O's line; three rings' "most over/under changes" (36–42 %) stays under its bound
+  (three answers, chance 33 %).
