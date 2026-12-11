@@ -95,6 +95,12 @@ The first part of the third update, built by the Chimera community on Discord (h
 - **Steer's tutorial:** the first practice item keeps the flag in view while you steer, the Watch's walk is a step of
   its own, and show me is one step.
 - **The Library:** a "New in 1.3" row beside Jump to, one tap to each new exercise's card.
+- **Pen in mind (EX-24, experimental), new:** an invisible pen starts on a ringed dot of a lattice of 5 to 7 dots a
+  side; its moves come one at a time (an arrow and a number of dots, every 2.0, 1.5, 1.1 or 0.8 seconds) and its line
+  is never shown. Then one question: which of four drawings the pen made, or how many times its line crossed or
+  touched itself. Seven to twelve moves (the question about where the pen stops, a Free play pick, takes three
+  fewer). It trains imagery, bets on load, and the four drawings share their end, size and length so that a tally of
+  the pen's position never picks one. It is not in the Daily, the Climb or the Spatial Check.
 - **Orient's 3D board:** the same pointing question on a square board of landmarks seen from its near edge, from
   straight down to 32° above (a small figure stands where you stand on the first two views), in Free play; show me
   looks down on the board first, then turns it as on the map. The board shares Orient's level. For players in the bet
