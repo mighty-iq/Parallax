@@ -18,9 +18,9 @@
       { id: 'third', label: 'Third word', text: 'Find its partner with the same link.' },
       { id: 'answer', label: 'Words', text: 'Four words: keys 1 to 4, or tap one.' },
     ],
-    // The worked example: concrete relation, common words, loose foils. Seed 1931:
-    // dog : puppy :: pig : ?  (piglet; the other words are linked to pigs in other ways).
-    demo: [{ params: { relation: 0, words: 0, foils: 0 }, seed: 1931, kind: 'young' }],
+    // The worked example: concrete relation, common words, loose foils. Version 2 (v1.3): seed 29,
+    // horse : foal :: cow : ?  (calf; moo and chew are linked to cows in other ways, run to horses).
+    demo: [{ params: { relation: 0, words: 0, foils: 0 }, seed: 29, kind: 'young' }],
     practice: [],
     tips: [],
     captions: {

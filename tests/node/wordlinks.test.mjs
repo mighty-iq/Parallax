@@ -1,6 +1,9 @@
-/* PR-0 Word Links: table, generator, validator, shortcut solvers (≥ 10 000 seeds over every level). */
+/* PR-0 Word Links: table, generator, validator, shortcut solvers (≥ 10 000 seeds over every level). Version 2 (v1.3,
+   RV-items-1.3 H2): letter and length cues bounded per relation and per level, measured here independently of gen.js;
+   the pairs no C:key may be; the relations no longer asked about; the question-level stem key; the upgrade. */
 import { performance } from 'node:perf_hooks';
 import { MANIFEST } from './run.mjs';
+import { probeUpgrade } from './probe-upgrade.mjs';
 
 const SEEDS_PER_COMBO = 375; // 27 combinations → 10 125 items
 
@@ -11,7 +14,8 @@ export async function run(t) {
   t.section('wordlinks: definition');
   t.ok(def, 'wordlinks is registered');
   if (!def) return;
-  t.eq([def.code, def.role, def.answer, def.cell, def.nOptions, def.version, [...def.abilities]], ['PR-0', 'probe', 'choice', null, 4, 1, ['VB']], 'contract fields');
+  t.eq([def.code, def.role, def.answer, def.cell, def.nOptions, def.version, [...def.abilities]], ['PR-0', 'probe', 'choice', null, 4, 2, ['VB']], 'contract fields (version 2)');
+  t.eq(JSON.parse(JSON.stringify(def.past)), { 1: { min: -2, max: 2.3 } }, 'def.past keeps version 1\'s range (−2 … 2.3)');
   const range = PX.ex.maxDifficulty(def) - PX.ex.minDifficulty(def);
   t.ok(range >= 4, `difficulty range ≥ 4 logits (got ${range.toFixed(2)})`);
   const H = def.helpers, ix = H.index();
@@ -65,7 +69,7 @@ export async function run(t) {
   let n = 0, threw = 0, invalid = 0, keyWrong = 0, otherRight = 0, nondet = 0, firstBad = null;
   const times = [], walls = [], keyPos = [0, 0, 0, 0], relUse = {}, cd = {};
   const sc = { assoc: 0, longest: 0, shortest: 0, alike: 0 }, byLevel = {};
-  const forms = [{}, {}, {}];
+  const forms = [{}, {}, {}], all = [];
   for (const p of combos) {
     const lv = PX.ex.paramsKey(p);
     const L = byLevel[lv] = { n: 0, assoc: 0, longest: 0, shortest: 0, alike: 0 };
@@ -102,6 +106,7 @@ export async function run(t) {
       const f = forms[s % 3];
       f[item.relation] = (f[item.relation] || 0) + 1;
       cd[lv].add(item.c + ':' + item.options[item.key]);
+      all.push([p, item]);
       L.n++;
       for (const k of Object.keys(sc)) { const c = H.shortcuts[k](item); sc[k] += c; L[k] += c; }
     }
@@ -124,8 +129,9 @@ export async function run(t) {
   const p95 = times[Math.floor(times.length * 0.95)], p95w = walls[Math.floor(walls.length * 0.95)];
   t.ok(p95 < 20, `generation p95 < 20 ms CPU (${p95.toFixed(2)} ms; wall ${p95w.toFixed(2)} ms)`);
   t.ok(keyPos.every((c) => Math.abs(c / n - 0.25) < 0.02), `key position uniform (${keyPos.map((c) => (100 * c / n).toFixed(1)).join(' / ')} %)`);
-  t.ok(rels.every((r) => r.tier < 0 || relUse[r.id] > 0), 'every relation type appears in the pool (link-only relations excepted)');
-  t.ok(rels.filter((r) => r.tier >= 0).length >= 12, 'at least 12 relation types are asked about');
+  t.ok(rels.every((r) => r.tier < 0 || H.NOT_ASKED[r.id] || relUse[r.id] > 0), 'every relation type appears in the pool (link-only and no-longer-asked relations excepted)');
+  t.ok(Object.keys(H.NOT_ASKED).every((id) => !relUse[id]), `relations no longer asked about never appear (${Object.keys(H.NOT_ASKED).join(', ')})`);
+  t.ok(rels.filter((r) => r.tier >= 0 && !H.NOT_ASKED[r.id]).length >= 12, 'at least 12 relation types are asked about');
 
   t.section('wordlinks: shortcut solvers');
   const lim = 0.25 + 0.10;
@@ -136,6 +142,9 @@ export async function run(t) {
     t.ok(acc <= lim, `${k}: ${pct(acc)} % over the pool ≤ chance + 10 (worst level ${pct(worst)} %)`);
   }
 
+
+  testCues(t, H, all);
+  testPairs(t, PX, def, H, all);
 
   t.section('wordlinks: learn data and limits');
   {
@@ -164,8 +173,10 @@ export async function run(t) {
     worstShare = Math.max(worstShare, Math.max(...sh) - Math.min(...sh));
   }
   t.ok(worstShare < 0.02, `relation shares agree across forms within 2 points (worst ${pct(worstShare)})`);
+  // Version 2: the spelling rule leaves 6 questions (C:key) at the concrete, both-less-common levels (version 1: 17);
+  // a question does not come back inside a check (stemKey); across a player's checks it does (docs/dev/progress/F-probes.md, M5)
   const variety = Math.min(...Object.values(cd).map((s) => s.size));
-  t.ok(variety >= 8, `every level draws on at least 8 different C:key pairs (fewest ${variety})`);
+  t.ok(variety >= 6, `every level draws on at least 6 different C:key pairs (fewest ${variety})`);
   const bs = combos.map((p) => def.difficulty(p));
   const lo = Math.min(...bs), hi = Math.max(...bs), bins = new Array(Math.ceil((hi - lo) / 0.5 + 1e-9)).fill(0);
   for (const b of bs) bins[Math.min(bins.length - 1, Math.floor((b - lo) / 0.5))]++;
@@ -173,4 +184,96 @@ export async function run(t) {
   const worstOf = (k) => pct(Math.max(...Object.values(byLevel).map((L) => L[k] / L.n)));
   console.log(`       wordlinks: worst level assoc ${worstOf("assoc")} %, longest ${worstOf("longest")} %, shortest ${worstOf("shortest")} %, alike ${worstOf("alike")} %`);
   console.log(`       wordlinks: ${ix.nPairs} pairs in ${rels.length} relations; ${n} items, p95 ${p95.toFixed(2)} ms; shortcuts assoc ${pct(sc.assoc / n)} %, longest ${pct(sc.longest / n)} %, alike ${pct(sc.alike / n)} %; fewest C:key per level ${variety}; bins [${bins.join(' ')}]`);
+
+  // version 2 under the probe-upgrade convention, on a record whose checks ran version 1 (every probe and the engine loaded)
+  probeUpgrade(t, t.context({}).PX, 'wordlinks');
+}
+
+/* ---------- version 2: letter and length cues, from the words alone (independent of gen.js) ---------- */
+
+const bigr = (w) => { const s = new Set(); for (let i = 0; i < w.length - 1; i++) s.add(w.slice(i, i + 2)); return s; };
+function diceOf(u, v) { const A = bigr(u), B = bigr(v); let m = 0; for (const x of A) if (B.has(x)) m++; return A.size + B.size ? 2 * m / (A.size + B.size) : 0; }
+function lettersOf(u, v) { const A = new Set(u), B = new Set(v); let m = 0; for (const x of A) if (B.has(x)) m++; return m / new Set([...A, ...B]).size; }
+// The cues of the review's list and of version 1's checks: each scores the four options, its rule picks the highest.
+export const CUE_RULES = {
+  'the longest': (it) => it.options.map((w) => w.length),
+  'the shortest': (it) => it.options.map((w) => -w.length),
+  'length nearest C': (it) => it.options.map((w) => -Math.abs(w.length - it.c.length)),
+  'length nearest B': (it) => it.options.map((w) => -Math.abs(w.length - it.b.length)),
+  'most letter pairs shared with C': (it) => it.options.map((w) => diceOf(w, it.c)),
+  'most letters shared with C': (it) => it.options.map((w) => lettersOf(w, it.c)),
+  'most letter pairs shared with A and B': (it) => it.options.map((w) => diceOf(w, it.a) + diceOf(w, it.b)),
+  'most letters shared with A and B': (it) => it.options.map((w) => lettersOf(w, it.a) + lettersOf(w, it.b)),
+  'C\'s first letter': (it) => it.options.map((w) => (w[0] === it.c[0] ? 1 : 0)),
+  'C\'s last letter': (it) => it.options.map((w) => (w.slice(-1) === it.c.slice(-1) ? 1 : 0)),
+  'B\'s first letter': (it) => it.options.map((w) => (w[0] === it.b[0] ? 1 : 0)),
+  'B\'s last letter': (it) => it.options.map((w) => (w.slice(-1) === it.b.slice(-1) ? 1 : 0)),
+  'most like the others (letter pairs)': (it) => it.options.map((w, i) => it.options.reduce((s, x, j) => s + (i === j ? 0 : diceOf(w, x)), 0)),
+  'least like the others (letter pairs)': (it) => it.options.map((w, i) => -it.options.reduce((s, x, j) => s + (i === j ? 0 : diceOf(w, x)), 0)),
+};
+// Reported, not bounded: the reverse letter and length cues, and word-class cues the table's relations carry.
+export const CUE_REPORTED = {
+  'fewest letters shared with C': (it) => it.options.map((w) => -lettersOf(w, it.c)),
+  'length farthest from C': (it) => it.options.map((w) => Math.abs(w.length - it.c.length)),
+  'most vowels': (it) => it.options.map((w) => (w.match(/[aeiou]/g) || []).length),
+};
+// Scoped exceptions (DECISIONS, F-probes): a relation whose pool cannot allow the bound, with its cap.
+export const CUE_SCOPED = { 'the shortest|sound': 0.47 };
+function creditOf(sc, key) { const m = Math.max(...sc); const w = sc.map((v, i) => (v >= m - 1e-9 ? i : -1)).filter((i) => i >= 0); return w.includes(key) ? 1 / w.length : 0; }
+
+function testCues(t, H, all) {
+  t.section('wordlinks: letter and length cues per relation and per level (RV-items-1.3 H2)');
+  const acc = {};
+  for (const [p, it] of all) {
+    const cells = ['relation "' + it.relation + '"', 'relation tier ' + p.relation, 'words ' + p.words, 'foils ' + p.foils];
+    for (const [name, fn] of Object.entries({ ...CUE_RULES, ...CUE_REPORTED })) {
+      const c = creditOf(fn(it), it.key), a = acc[name] || (acc[name] = {});
+      for (const cell of cells) { const e = a[cell] || (a[cell] = [0, 0, 0]); e[0] += c; e[1] += c * c; e[2]++; }
+    }
+  }
+  const pctx = (x) => (100 * x).toFixed(1) + ' %', worst = [], scoped = [], reported = [];
+  for (const name of Object.keys(CUE_RULES)) {
+    const over = [];
+    let w = null;
+    for (const [cell, e] of Object.entries(acc[name])) {
+      const m = e[0] / e[2], sd = Math.sqrt(Math.max(0, e[1] / e[2] - m * m)), se = sd / Math.sqrt(e[2]);
+      const rel = /^relation "(\w+)"$/.exec(cell), cap = rel ? CUE_SCOPED[name + '|' + rel[1]] : undefined;
+      if (cap !== undefined) { scoped.push(`${name} × ${rel[1]} ${pctx(m)} (cap ${pctx(cap)})`); if (m > cap) over.push(`${cell} ${pctx(m)} over its cap`); continue; }
+      if (!w || m > w.m) w = { cell, m };
+      // a cell over the bound by less than two standard errors is sampling noise (tests/node/shortcut-levels.test.mjs)
+      if (e[2] >= 200 && m > 0.35 + 2 * se) over.push(`${cell} ${pctx(m)} (n ${e[2]})`);
+    }
+    t.ok(!over.length, `"${name}" within chance + 10 in every relation and at every level (worst ${w.cell} ${pctx(w.m)})` + (over.length ? '; over: ' + over.join(', ') : ''));
+    worst.push([w.m, `${name} ${pctx(w.m)} (${w.cell})`]);
+  }
+  for (const name of Object.keys(CUE_REPORTED)) {
+    const top = Object.entries(acc[name]).map(([cell, e]) => [e[0] / e[2], cell]).sort((a, b) => b[0] - a[0])[0];
+    reported.push(`${name} ${pctx(top[0])} (${top[1]})`);
+  }
+  worst.sort((a, b) => b[0] - a[0]);
+  console.log(`       wordlinks cues, worst cells: ${worst.slice(0, 6).map((x) => x[1]).join('; ')}; scoped: ${scoped.join('; ')}; reported: ${reported.join('; ')}`);
+}
+
+/* ---------- version 2: the pairs no C:key may be, and the question-level stem key ---------- */
+
+function testPairs(t, PX, def, H, all) {
+  t.section('wordlinks: C:key pairs and questions (version 2)');
+  const pre = (u, v) => { let i = 0; while (i < u.length && i < v.length && u[i] === v[i]) i++; return i; };
+  let derived = 0, firstD = null;
+  for (const [, it] of all) {
+    const c = it.c, d = it.options[it.key];
+    if (pre(c, d) >= 3 || d.includes(c) || c.includes(d) || diceOf(c, d) >= 0.4) { derived++; firstD = firstD || `${c}:${d}`; }
+  }
+  t.eq(derived, 0, 'no item asks for a key spelt like C (C\'s first three letters, C inside it, letter pairs at Dice 0.4 or more)' + (firstD ? ' — ' + firstD : ''));
+  t.ok(['duck', 'goose', 'owl', 'eagle', 'silk', 'baker', 'gardener', 'ant'].every((c) => !all.some(([, it]) => it.c === c && /^(duckling|gosling|owlet|eaglet|silkworm|bakery|bakehouse|garden|anthill)$/.test(it.options[it.key]))),
+    'the review\'s derived names never come as C:key (duckling, gosling, owlet, eaglet, silkworm, bakery, garden, anthill)');
+  t.ok(all.every(([, it]) => !H.salientPair(H.directed(H.index().rels[it.relation]).find((x) => x.c === it.c && x.d === it.options[it.key]) || { c: '', d: '', linked: [] })), 'every item\'s C:key passes salientPair');
+  // the validator refuses a relation that is no longer asked about
+  const it0 = all.find(([p]) => p.relation === 2)[1], bad = JSON.parse(JSON.stringify(it0));
+  bad.relation = 'measure'; bad.a = 'thermometer'; bad.b = 'temperature';
+  t.ok(def.validate(bad) !== true, 'validate() refuses a "measure of" item (no longer asked about)');
+  // stemKey: the question (relation, C, key), whatever the foils
+  const s0 = def.stemKey(it0), other = JSON.parse(JSON.stringify(it0));
+  other.options = other.options.slice().reverse(); other.key = 3 - other.key;
+  t.ok(typeof def.stemKey === 'function' && s0 === `${it0.relation}|${it0.c}|${it0.options[it0.key]}` && def.stemKey(other) === s0, 'stemKey names the question: relation, C and the key, whatever the order of the options');
 }

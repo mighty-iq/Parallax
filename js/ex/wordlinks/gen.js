@@ -19,10 +19,23 @@
      mixed  two foils linked to C by other relations + one word of the relation's answer kind from
             another family (e.g. a young animal of a different kind);
      close  two foils linked to C + one answer-kind word from the same family (the nearest miss).
-   Shortcut-proofing (checked over the pool by the tests): every item has at least two foils linked
-   to C in the table as often as the key, so "the option most associated with C" is a tie; foil
-   sets are drawn so that the key is the longest option, or the option most like the others (letter
-   bigrams), about as often as any foil.
+   Shortcut-proofing (checked by the tests per relation and per level): every item has at least two
+   foils linked to C in the table as often as the key, so "the option most associated with C" is a tie.
+   Version 2 (v1.3; review RV-items-1.3 H2: letter and length cues beat the bound inside relations):
+   - a C:key pair whose spelling gives the key away is never C:key (salientPair: duck:duckling,
+     silk:silkworm, baker:bakery, or a letter pair or first or last letter only the key shares with C);
+   - the C:key pair is drawn uniformly over the tier's usable pairs (no relation-first draw, so a
+     relation with one usable pair no longer fills a sixth of its level); "comes from" and "measure of"
+     are no longer asked about (one usable pair left, and four common ones with long keys);
+   - the foil set is balanced on fourteen letter and length cues (CUES and likeness): per item each cue
+     draws a target place for the key, read through the relation's calibrated weights (TGT_W) for the
+     length cues and C's letters, up to SETS foil sets are scored and the best kept, and when the pair
+     misses its primary targets up to PAIRS pairs of the same relation are tried;
+   - stemKey (the relation, C and the key) lets the Check's repeat guard keep a question from coming
+     back inside a check and, at the same settings, across a player's recent checks.
+   Pool-limited and reported (DECISIONS): sounds are the shortest words in most "sound of" items' pools,
+   so "the shortest option" finds the key on about 40 % of them (35 % is the bound); word-class cues
+   (vowels, how many partners a word has in the table) and a learned word-role prior are reported.
 
    Item (JSON): { ex: 'wordlinks', seed, params, key, relation, a, b, c, options: [4 words], kinds }
      key = index of the right option; kinds[i] = 'key' | 'linked' | 'family' | 'near' | 'stem'.
@@ -336,9 +349,40 @@
       // at least as long as the key, or at most as long.
       x.kLong = kinds(x.linked.filter(function (w) { return w.length >= x.d.length; }));
       x.kShort = kinds(x.linked.filter(function (w) { return w.length <= x.d.length; }));
+      x.salient = salientPair(x);
     });
     DIRS[rel.id] = out;
     return out;
+  }
+  // Version 2 (RV-items-1.3 H2): a C:key pair whose spelling gives the key away is never the item's C:key (it may
+  // still be the A:B pair): the key starts with C's first three letters, holds C or is held in it, or shares
+  // letter pairs with it at a Dice of 0.4 or more (duck:duckling, silk:silkworm, baker:bakery, chef:kitchen); or
+  // the key shares a letter pair, C's first letter or C's last letter and none of C's other partners does
+  // (whale:calf, eagle:eyrie, lion:den).
+  function salientPair(x) {
+    var c = x.c, d = x.d, dk = dice(c, d);
+    if (prefixLen(c, d) >= 3 || d.indexOf(c) >= 0 || c.indexOf(d) >= 0 || dk >= 0.4) return 'spelling';
+    if (dk > 0 && !x.linked.some(function (w) { return dice(c, w) >= dk; })) return 'letter pair';
+    var first = c.charAt(0) === d.charAt(0), last = c.charAt(c.length - 1) === d.charAt(d.length - 1);
+    if (first && !x.linked.some(function (w) { return w.charAt(0) === c.charAt(0); })) return 'first letter';
+    if (last && !x.linked.some(function (w) { return w.charAt(w.length - 1) === c.charAt(c.length - 1); })) return 'last letter';
+    return '';
+  }
+  // The C:key pairs an item of a tier may use, over all its relations (version 2: drawn uniformly over the pairs,
+  // so a relation with one usable pair no longer fills a sixth of its level with that pair). Two relations are no
+  // longer asked about (their pairs stay as links): "comes from" keeps one usable pair after the spelling rule
+  // (wool:sheep; silk:silkworm and the rare ones go), and "measure of" four common ones, two of them "time", with
+  // the key the longest option on more than half of its items.
+  var NOT_ASKED = { source: true, measure: true };
+  var TIERP = {};
+  function tierPairs(tier, rare) {
+    var k = tier + ':' + rare;
+    if (TIERP[k]) return TIERP[k];
+    var out = [];
+    relsOfTier(tier).filter(function (rel) { return !NOT_ASKED[rel.id]; }).forEach(function (rel) {
+      directed(rel).forEach(function (x) { if (x.ok && x.rare === rare && !x.salient) out.push({ rel: rel, x: x }); });
+    });
+    return (TIERP[k] = out);
   }
   // How many mutually non-interchangeable words the list holds (greedy, in order).
   function kinds(ws) {
@@ -383,18 +427,107 @@
     return true;
   }
 
-  function attempt(rng, params, targets) {
-    var rels = relsOfTier(params.relation);
-    var rel = rng.pick(rels);
-    var wl = params.words, rareC = wl === 2 || (wl === 1 && rng.chance(0.5)), rareA = wl === 2 || (wl === 1 && !rareC);
-    // Targets drawn per item: the key's length rank among the options (0 shortest … 3 longest) and
-    // whether it is the option most like the others; foil sets are drawn until both are met.
-    var tRank = targets ? targets.rank : rng.int(0, 3), tAlike = targets ? targets.alike : rng.chance(0.25);
-    var cands = directed(rel).filter(function (x) {
-      return x.ok && x.rare === rareC && (tRank === 0 ? x.kLong >= 2 : tRank === 3 ? x.kShort >= 2 : true);
-    });
-    if (!cands.length) return null;
-    var C = rng.pick(cands), used = [C.c, C.d];
+  // Version 2 (v1.3; RV-items-1.3 H2): the foil set is balanced on the letter and length cues a test-wise
+  // player could use. Each cue gives the four options a value (higher = what its rule picks; every cue is also
+  // read the other way, lowest = picked); per item each cue draws a target place for the key: the top (1 in 4),
+  // the bottom (1 in 4) or neither (2 in 4). Up to SETS valid foil sets are drawn from the level's pools, each is
+  // scored by how far the key's place is from the targets (ties shared), and the item takes the best one (the
+  // first drawn among equals). Version 1 balanced the length rank and "alike" only, in 8 draws.
+  var SETS = 40;
+  var LS = {};
+  function letterSet(w) {
+    if (LS[w]) return LS[w];
+    var o = {}, n = 0;
+    for (var i = 0; i < w.length; i++) if (!o[w.charAt(i)]) { o[w.charAt(i)] = true; n++; }
+    return (LS[w] = { set: o, n: n });
+  }
+  function letters(u, v) {   // shared letters over the letters of either (0 … 1)
+    var a = letterSet(u), b = letterSet(v), m = 0;
+    for (var ch in a.set) if (b.set[ch]) m++;
+    return m / (a.n + b.n - m || 1);
+  }
+  function prefixLen(u, v) { var i = 0; while (i < u.length && i < v.length && u.charAt(i) === v.charAt(i)) i++; return i; }
+  function suffixLen(u, v) { var i = 0; while (i < u.length && i < v.length && u.charAt(u.length - 1 - i) === v.charAt(v.length - 1 - i)) i++; return i; }
+  // [name, value(w, item stem {a, b, c})]; 'alike' (letter pairs shared with the other three options) is added per set
+  var CUES = [
+    ['length', function (w) { return w.length; }],
+    ['length near C', function (w, x) { return -Math.abs(w.length - x.c.length); }],
+    ['length near B', function (w, x) { return -Math.abs(w.length - x.b.length); }],
+    ['letter pairs shared with C', function (w, x) { return dice(w, x.c); }],
+    ['letters shared with C', function (w, x) { return letters(w, x.c); }],
+    ['letter pairs shared with A and B', function (w, x) { return dice(w, x.a) + dice(w, x.b); }],
+    ['letters shared with A and B', function (w, x) { return letters(w, x.a) + letters(w, x.b); }],
+    ['start shared with C', function (w, x) { return prefixLen(w, x.c); }],
+    ['end shared with C', function (w, x) { return suffixLen(w, x.c); }],
+    ['first letter of C', function (w, x) { return w.charAt(0) === x.c.charAt(0) ? 1 : 0; }],
+    ['last letter of C', function (w, x) { return w.charAt(w.length - 1) === x.c.charAt(x.c.length - 1) ? 1 : 0; }],
+    ['first letter of B', function (w, x) { return w.charAt(0) === x.b.charAt(0) ? 1 : 0; }],
+    ['last letter of B', function (w, x) { return w.charAt(w.length - 1) === x.b.charAt(x.b.length - 1) ? 1 : 0; }],
+  ];
+  var NCUE = CUES.length + 1; // + alike
+  // The key's (option 0's) credit at the top and at the bottom of one cue's four values, ties shared.
+  function places(v) {
+    var hi = v[0], lo = v[0], i, nh = 0, nl = 0;
+    for (i = 1; i < 4; i++) { if (v[i] > hi) hi = v[i]; if (v[i] < lo) lo = v[i]; }
+    for (i = 0; i < 4; i++) { if (Math.abs(v[i] - hi) <= 1e-9) nh++; if (Math.abs(v[i] - lo) <= 1e-9) nl++; }
+    return [Math.abs(v[0] - hi) <= 1e-9 ? 1 / nh : 0, Math.abs(v[0] - lo) <= 1e-9 ? 1 / nl : 0];
+  }
+  // How far a set (the key first) is from the item's targets: Σ over cues of the key's missing credit at its
+  // target place (top or bottom), or its credit at either end when the target is neither.
+  var CUE_W = [3, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2];   // length first (the most visible cue), then C's and the likeness
+  // The key's credit at each of the four ranks of one cue (0 the lowest … 3 the highest), ties shared.
+  function rankCredit(v, r) {
+    var below = 0, eq = 0;
+    for (var i = 1; i < 4; i++) { if (v[i] < v[0] - 1e-9) below++; else if (Math.abs(v[i] - v[0]) <= 1e-9) eq++; }
+    return r >= below && r <= below + eq ? 1 / (eq + 1) : 0;
+  }
+  function mismatch(vals, tgt, only) {
+    var s = 0, n = only ? only.length : NCUE;
+    for (var i = 0; i < n; i++) {
+      var c = only ? only[i] : i, t = tgt[c], miss;
+      if (c === 0) miss = 1 - rankCredit(vals[c], t);   // length: a target rank of the four
+      else { var pl = places(vals[c]); miss = t === 0 ? 1 - pl[0] : t === 1 ? 1 - pl[1] : pl[0] + pl[1]; }
+      s += CUE_W[c] * miss;
+    }
+    return s;
+  }
+  // Targets: one uniform number per cue, drawn once per item (kept through retries) and read through the item's
+  // relation's weights (TGT_W): length a rank 0–3 (shortest … longest), every other cue the top, the bottom or
+  // neither. Without a relation's own weights: each rank 1 in 4; top 1 in 4, bottom 1 in 4, neither 2 in 4.
+  function drawTargets(rng) { var t = []; for (var c = 0; c < NCUE; c++) t.push(rng.next()); return t; }
+  var W4 = [0.25, 0.25, 0.25, 0.25], W3 = [0.25, 0.25, 0.5];
+  // Calibrated per relation for the length cues and C's letter pairs and letters (cue index → weights), so that
+  // each relation's realized places come out as even as its pools allow (seven rounds of 120 items per level
+  // combination, each weight times (goal / realized)^0.8; docs/dev/progress/F-probes.md).
+  var TGT_W = {
+    young: { 0: [0.01, 0.091, 0.019, 0.88], 1: [0.37, 0.345, 0.285], 2: [0.227, 0.302, 0.471], 3: [0.468, 0.171, 0.361], 4: [0.521, 0.17, 0.309] },
+    sound: { 0: [0.01, 0.077, 0.461, 0.451], 1: [0.309, 0.305, 0.386], 2: [0.129, 0.213, 0.658], 3: [0.628, 0.114, 0.258], 4: [0.188, 0.475, 0.336] },
+    part: { 0: [0.01, 0.159, 0.307, 0.523], 1: [0.13, 0.394, 0.476], 2: [0.262, 0.347, 0.391], 3: [0.568, 0.134, 0.298], 4: [0.945, 0.01, 0.045] },
+    material: { 0: [0.301, 0.22, 0.253, 0.227], 1: [0.237, 0.472, 0.291], 2: [0.145, 0.343, 0.512], 3: [0.726, 0.075, 0.199], 4: [0.203, 0.29, 0.507] },
+    home: { 0: [0.102, 0.407, 0.298, 0.193], 1: [0.451, 0.427, 0.123], 2: [0.336, 0.181, 0.483], 3: [0.463, 0.177, 0.361], 4: [0.634, 0.135, 0.231] },
+    tool: { 0: [0.306, 0.211, 0.205, 0.278], 1: [0.068, 0.433, 0.5], 2: [0.144, 0.162, 0.694], 3: [0.726, 0.076, 0.198], 4: [0.507, 0.252, 0.24] },
+    kind: { 0: [0.446, 0.214, 0.116, 0.224], 1: [0.076, 0.475, 0.449], 2: [0.127, 0.483, 0.39], 3: [0.409, 0.189, 0.402], 4: [0.335, 0.139, 0.526] },
+    action: { 0: [0.253, 0.241, 0.228, 0.278], 1: [0.209, 0.287, 0.504], 2: [0.019, 0.599, 0.382], 3: [0.275, 0.307, 0.417], 4: [0.261, 0.457, 0.283] },
+    place: { 0: [0.753, 0.224, 0.013, 0.01], 1: [0.078, 0.539, 0.383], 2: [0.155, 0.478, 0.367], 3: [0.086, 0.6, 0.313], 4: [0.151, 0.569, 0.28] },
+    opposite: { 0: [0.197, 0.207, 0.249, 0.346], 1: [0.072, 0.38, 0.547], 2: [0.102, 0.459, 0.439], 3: [0.396, 0.199, 0.405], 4: [0.66, 0.065, 0.274] },
+    degree: { 0: [0.445, 0.236, 0.184, 0.135], 1: [0.532, 0.169, 0.299], 2: [0.163, 0.314, 0.522], 3: [0.423, 0.191, 0.386], 4: [0.378, 0.19, 0.433] },
+    symbol: { 0: [0.642, 0.257, 0.062, 0.038], 1: [0.554, 0.178, 0.268], 2: [0.243, 0.35, 0.407], 3: [0.429, 0.189, 0.382], 4: [0.262, 0.281, 0.457] },
+  };
+  function readTargets(u, relId) {
+    var w = TGT_W[relId] || {}, t = [];
+    for (var c = 0; c < NCUE; c++) {
+      var ws = w[c] || (c === 0 ? W4 : W3), acc = 0, k = 0;
+      for (; k < ws.length - 1; k++) { acc += ws[k]; if (u[c] < acc) break; }
+      t.push(k);
+    }
+    return t;
+  }
+
+  // One item for a C:key pair (pc) of the tier: its stem, its pools, and the best of up to SETS foil sets.
+  // → { item, score, primary } or null; primary: the mismatch on the cues that pick the pair (PRIMARY).
+  var PRIMARY = [0, 1, 2, 3, 4, 9, 10];   // length, length near C and B, letter pairs and letters with C, C's first and last letter
+  function build(rng, params, pc, rareA, tgt) {
+    var rel = pc.rel, C = pc.x, used = [C.c, C.d];
     var stems = directed(rel).filter(function (x) {
       return x.rare === rareA && assoc(x.c, x.d) === 1 && used.indexOf(x.c) < 0 && used.indexOf(x.d) < 0 &&
         !inRel(rel.id, C.c, x.c) && !inRel(rel.id, C.c, x.d);
@@ -422,43 +555,73 @@
       if (!fw.length || lk.length < 2) return null;
       pools = [lk, lk, fw];
     }
-    var best = null, bestScore = Infinity, kl = C.d.length;
-    function cls(w) { return w.length < kl ? 0 : w.length > kl ? 2 : 1; } // shorter, equal, longer than the key
-    // A foil may not be interchangeable with a foil already chosen.
+    // A foil may not be interchangeable with another.
     function clash(w, f) {
-      for (var q = 0; q < f.length; q++) if (interchangeable(w, f[q])) return true;
+      for (var q = 0; q < f.length; q++) if (f[q] === w || interchangeable(w, f[q])) return true;
       return false;
     }
-    function avail(j, f, c) {
-      return pools[j].filter(function (w) { return f.indexOf(w) < 0 && (c < 0 || cls(w) === c) && !clash(w, f); });
+    var x = { a: S.c, b: S.d, c: C.c }, memo = {};
+    function cueVals(w) {   // the per-word cue values, once per item
+      if (memo[w]) return memo[w];
+      var v = [];
+      for (var c = 0; c < CUES.length; c++) v.push(CUES[c][1](w, x));
+      return (memo[w] = v);
     }
-    for (var k = 0; k < 8; k++) {
-      // tRank foils shorter than the key, the others longer (equal lengths count half), in random slots.
-      var want = rng.shuffle([0, 1, 2].map(function (j) { return j < tRank ? 0 : 2; }));
-      var f = [], kinds = [];
-      for (var j = 0; j < 3; j++) {
-        var pool = avail(j, f, want[j]);
-        if (!pool.length) pool = avail(j, f, 1);
-        if (!pool.length) pool = avail(j, f, -1);
-        if (!pool.length) return null;
-        var w = rng.pick(pool);
+    var best = null, bestScore = Infinity, bestPrim = Infinity, seen = {};
+    for (var k = 0, tries = 0; k < SETS && tries < 4 * SETS; tries++) {
+      var f = [], j, w;
+      for (j = 0; j < 3; j++) {
+        w = rng.pick(pools[j]);
+        if (w === undefined || clash(w, f)) break;
         f.push(w);
-        kinds.push(j < 2 ? 'linked' : params.foils === 0 ? (C.linked.indexOf(w) >= 0 ? 'linked' : 'stem') : params.foils === 2 ? 'near' : 'family');
       }
-      var order = rng.shuffle([0, 1, 2, 3]), opts = [], kd = [], key = -1;
-      order.forEach(function (o, i) {
-        opts.push(o === 0 ? C.d : f[o - 1]);
-        kd.push(o === 0 ? 'key' : kinds[o - 1]);
-        if (o === 0) key = i;
-      });
-      var sc = 2 * Math.abs(lenRank(opts, key) - tRank) + (isAlike(opts, key) === tAlike ? 0 : 1);
-      if (sc < bestScore) { best = { opts: opts, kinds: kd, key: key }; bestScore = sc; }
-      if (sc === 0) break;
+      if (f.length < 3) continue;
+      var id = f.slice().sort().join('|');
+      if (seen[id]) continue;
+      seen[id] = true;
+      k++;
+      var opts = [C.d, f[0], f[1], f[2]], vals = [];
+      for (var c = 0; c < CUES.length; c++) vals.push(opts.map(function (o) { return cueVals(o)[c]; }));
+      vals.push(alikeScores(opts));
+      var sc = mismatch(vals, tgt), prim = mismatch(vals, tgt, PRIMARY);
+      if (sc < bestScore - 1e-9) { bestScore = sc; bestPrim = prim; best = f; }
     }
-    if (bestScore > 1.5) return null; // the length target cannot be met with this C: try another
+    if (!best) return null;
+    var kinds = best.map(function (w2, j2) {
+      return j2 < 2 ? 'linked' : params.foils === 0 ? (C.linked.indexOf(w2) >= 0 ? 'linked' : 'stem') : params.foils === 2 ? 'near' : 'family';
+    });
+    return { score: bestScore, primary: bestPrim, rel: rel, S: S, C: C, foils: best, kinds: kinds };
+  }
+
+  // Version 2: the relation comes from a pair drawn uniformly over the tier's usable pairs; when that pair's best
+  // set misses the primary targets, up to PAIRS pairs of the same relation are tried and the best kept (the
+  // relation's share stays its share of the pairs; within it the pairs that can meet the targets are used).
+  var PAIRS = 6;
+  var SAMEREL = {};
+  function attempt(rng, params, targets) {
+    var wl = params.words, rareC = wl === 2 || (wl === 1 && rng.chance(0.5)), rareA = wl === 2 || (wl === 1 && !rareC);
+    var raw = targets && targets.cues ? targets.cues : drawTargets(rng);
+    var all = tierPairs(params.relation, rareC), first = rng.pick(all);
+    if (!first) return null;
+    var tgt = readTargets(raw, first.rel.id);
+    var sk = params.relation + ':' + rareC + ':' + first.rel.id;
+    var same = SAMEREL[sk] || (SAMEREL[sk] = all.filter(function (q) { return q.rel === first.rel; }));
+    var got = null;
+    for (var r = 0; r < PAIRS; r++) {
+      var b = build(rng, params, r === 0 ? first : rng.pick(same), rareA, tgt);
+      if (b && (!got || b.primary < got.primary - 1e-9 || (Math.abs(b.primary - got.primary) <= 1e-9 && b.score < got.score - 1e-9))) got = b;
+      if (got && got.primary <= 1e-9) break;
+    }
+    if (!got) return null;
+    var order = rng.shuffle([0, 1, 2, 3]), opts = [], kd = [], key = -1;
+    order.forEach(function (o, i) {
+      opts.push(o === 0 ? got.C.d : got.foils[o - 1]);
+      kd.push(o === 0 ? 'key' : got.kinds[o - 1]);
+      if (o === 0) key = i;
+    });
     return {
       ex: 'wordlinks', seed: rng.seed, params: { relation: params.relation, words: params.words, foils: params.foils },
-      key: best.key, relation: rel.id, a: S.c, b: S.d, c: C.c, options: best.opts, kinds: best.kinds,
+      key: key, relation: got.rel.id, a: got.S.c, b: got.S.d, c: got.C.c, options: opts, kinds: kd,
     };
   }
 
@@ -467,6 +630,7 @@
     var rel = index().rels[item.relation], p = item.params || {};
     if (!rel) return 'unknown relation ' + item.relation;
     if (rel.tier !== p.relation) return 'relation tier does not match the level';
+    if (NOT_ASKED[rel.id]) return 'the relation "' + rel.id + '" is not asked about (version 2)';
     var o = item.options;
     if (!Array.isArray(o) || o.length !== 4) return 'needs four options';
     if (!(Number.isInteger(item.key) && item.key >= 0 && item.key < 4)) return 'bad key';
@@ -523,7 +687,7 @@
   function generate(rng, params) {
     // The shortcut targets are drawn once per item and kept through the retries, so that the
     // accepted items meet them in the drawn proportions.
-    var tr = rng.fork('targets'), targets = { rank: tr.int(0, 3), alike: tr.chance(0.25) };
+    var targets = { cues: drawTargets(rng.fork('targets')) };
     for (var i = 0; i < 150; i++) {
       var item = attempt(i ? rng.fork('retry' + i) : rng, params, targets);
       if (item) {
@@ -538,10 +702,21 @@
   var LIB = {
     index: index, assoc: assoc, inRel: inRel, partners: partners, directed: directed, family: family,
     shortcuts: shortcuts, show: show, fallback: fallback, RELATIONS: RELATIONS, interchangeable: interchangeable,
+    // version 2
+    CUES: CUES, NOT_ASKED: NOT_ASKED, TGT_W: TGT_W, readTargets: readTargets, rankCredit: rankCredit, places: places, tierPairs: tierPairs, salientPair: salientPair, stemKey: stemKey, dice: dice, letters: letters,
+    prefixLen: prefixLen, suffixLen: suffixLen, SETS: SETS, PAIRS: PAIRS,
   };
 
+  // The Check's repeat guard (js/engine/assess.js freshItem) compares stems: an item's stem is its question, the
+  // relation and C, with the key (another set of foils around the same answer is the same question again).
+  function stemKey(item) { return item && item.relation + '|' + item.c + '|' + item.options[item.key]; }
+
   PX.ex.define({
-    id: 'wordlinks', version: 1, code: 'PR-0', name: 'Word Links', short: 'Words',
+    id: 'wordlinks', version: 2, code: 'PR-0', name: 'Word Links', short: 'Words',
+    // version 1 (1.1–1.2: foils balanced on length rank and likeness only; derived names such as duck:duckling as C:key;
+    // RV-items-1.3 H2): its range, so the trend reads earlier entries under their own version; versions never mix
+    past: { 1: { min: -2, max: 2.3 } },
+    stemKey: stemKey,
     abilities: ['VB'], cell: null, role: 'probe', answer: 'choice', nOptions: 4,
     format: 'wordlinks:word-analogy', // v1.2 (W2-measure): a reserved format, never in training material (tests/node/formats.test.mjs)
     dims: [

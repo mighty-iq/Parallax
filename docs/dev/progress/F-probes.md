@@ -7,7 +7,9 @@ tests/node/wordlinks.test.mjs, tests/node/probe-upgrade.mjs (new, shared by the 
 
 ## Log (UTC)
 - 2026-12-11 00:36 started; reviewer's scripts copied to /tmp/fprobes (read only at /tmp/rvitems).
-- 2026-12-11 01:26 Level version 2 built and tested (below); committed.
+- 2026-12-11 01:26 Level version 2 built and tested (below); committed ceadb0b. Browser harness 83/0; screenshots looked at
+  (flask and frame on desktop and phone, reveal tags).
+- 2026-12-11 02:01 Word Links version 2 built and tested (below). Browser harness 103/0; screenshots looked at.
 
 ## Level (PR-5) version 2
 
@@ -55,7 +57,86 @@ keep their versions, rows by version {1: 8, 2: 8}, trend input [['level@1'], ['l
 def.past, the fit holds both as two probes; a practice mark made on version 1 stays, and the report apart reads
 version 2's readings only. measure, trend, pooled, record4, practise, formats, engine, core tests pass unchanged.
 
-## For the lead (requests; not my files)
+## Word Links (PR-0, the control) version 2
+
+### What was wrong (version 1; my battery, distinct seeds per level combination, 16,200 items)
+The review's cues reproduce: per relation, letter pairs shared with C 70 % (young of), 58 % (place of work); the same first
+letter as C 57 % (home of); C's last letter 71–73 % (home of); length nearest C 67–70 % (home of), 49 % (tool for). Causes:
+derived names as C:key (duck:duckling, owl:owlet, eagle:eaglet, goose:gosling, pig:piglet, silk:silkworm, baker:bakery,
+gardener:garden, ant:anthill, chef:kitchen), tiny pools of usable rare pairs drawn relation-first ("home of" had one,
+eagle:eyrie, so it filled a sixth of its level: same first and last letter as C), and foils balanced on length rank and
+likeness only (8 draws).
+
+### What version 2 does
+- **No letter-salient C:key** (salientPair): the key starts with C's first three letters, holds C or is held in it, shares
+  letter pairs at Dice ≥ 0.4, or shares a letter pair, C's first letter or C's last letter that no other partner of C
+  shares (whale:calf, eagle:eyrie, lion:den, snail:shell …). Such pairs may still be A:B.
+- **C:key drawn uniformly over the tier's usable pairs** (not relation first).
+- **"comes from" and "measure of" are no longer asked about** (their pairs stay as links): one usable pair left
+  (wool:sheep), and four common ones (two "time") with the key the longest option on 54–59 % of items.
+- **Foils balanced on 14 cues** (length, length near C and near B, letter pairs and letters shared with C and with A
+  and B, start and end shared with C, C's and B's first and last letters, likeness): per item each cue draws a target
+  place for the key (length: a rank 0–3; others top 1/4, bottom 1/4, neither 1/2), read through per-relation weights
+  for the length cues and C's letters (TGT_W, calibrated: seven rounds of 120 items per combination, weight ×
+  (goal/realized)^0.8); up to 40 foil sets drawn from the level's pools and the best kept; when the pair misses its
+  primary targets, up to 6 pairs of the same relation tried (relation shares unchanged).
+- **stemKey** = relation | C | key, so the Check's repeat guard (assess.freshItem) keeps a question from coming back
+  inside a check and, at the same settings, across the player's last 60 rows.
+- Worked example: seed 29, horse : foal :: cow : ? (calf; moo, chew, run). Same item model (range −2 … 2.3);
+  def.past { 1: −2 … 2.3 }. Generation p95 4.2 ms (version 1 about 1 ms).
+
+### Numbers after (tests/node/wordlinks.test.mjs, 10,125 items; out of sample 10,800 and 16,200)
+Every cue of the brief within 35 % (+ 2 SE) in every relation and at every dimension level, except one, pool-limited and
+scoped: "the shortest" in "sound of" 40–43 % (cap 47 %; sounds are the shortest words in most of their sets: moo, baa,
+caw). Worst others in the test run: C's last letter 38.2 % (home of, n ≈ 250, within 2 SE), the shortest 36.6 % (young
+of), the longest 36.0 % (symbol of), length nearest B 35.6 % (action of). Per relation, final (16,200 items): letter
+pairs shared with C ≤ 32 %, same first letter as C ≤ 27 %, C's last letter ≤ 35 %, length nearest C ≤ 29 %, nearest B
+≤ 35 %.
+Reported, not bounded (word class, not spelling or length): most vowels 57 % (symbol of: abstract nouns), most partners
+in the table 55 % (kind of: category words), fewest partners 57 % (part of), fewest letters shared with C 49–54 % (part
+of), and the word-role prior (how often a word was the key in a learned half) 81 % (version 1: 79 %).
+
+### M5: pools and repeats
+Distinct questions (C:key) per setting over 1,000 seeds: version 2 smallest 6 (concrete, both words less common, every
+foil level; the spelling rule removes the derived and letter-sharing rare pairs), then 16–19, median 27, largest 46
+(version 1: 17 smallest, median 32). Simulated players (3 per ability, the real engine and assess.freshItem; B1, B2, two
+4-weekly checks, four blocks a week for 12 weeks): about 116 Word Links items each over 4–18 settings. A question met
+before: 45 % of items at θ −1 … 1, 51 % at θ 2.5, 66 % at θ −2.5 (the easiest settings); most within 28 days; inside one
+check 0–2 per 348 items (version 1: 42–66 %, inside one check 1–10). **Repeats are likely in both versions**: the table
+(662 pairs; 135 usable as C:key in version 2, after 33 letter-salient pairs and the two dropped relations) is the bound, not the foil choice. Making them unlikely needs a table several times
+larger (content work; a later version), or accepting that the control's familiarity includes some memory of items.
+
+## Requests for the lead (also in docs/dev/v1.3/requests.md)
+- Guide: Level's figure (pr5-level.png, tools/shots.py seed 7, tilt:2,task:0,gap:1) shows the glass: reshoot; alt text
+  "a tilted glass" → "a tilted round flask"; any glass wording on the Level card.
+- Guide/About: Word Links asks about 12 relations, no longer "comes from" or "measure of" (if a text lists them).
+- tests/node/run.mjs WEIGHTS: level.test.mjs about 12 s, wordlinks.test.mjs about 30 s (were about 2 and 5).
+- DECISIONS lines below; CHANGELOG lines below.
+
+## Proposed DECISIONS lines (Word Links)
+- (F-probes, RV-items-1.3 H2) Word Links version 2 for everyone: no C:key pair whose spelling gives the key away
+  (derived names, or a letter pair, first or last letter only the key shares with C); C:key drawn uniformly over the
+  tier's usable pairs; foils balanced on 14 letter and length cues with per-relation calibrated targets; "comes from"
+  and "measure of" no longer asked about (one usable pair; four common ones with long keys). Every cue the review named
+  within chance + 10 per relation and per level except one scoped exception; def.past keeps version 1's range; versions
+  never mix (DECISIONS 19 Nov).
+- (F-probes) Scoped exception (rule 5): in "sound of" items "the shortest option" finds the key on 40–43 % (capped at 47 %
+  in tests/node/wordlinks.test.mjs): sounds are the shortest words of most of their pools, and the calibrated targets
+  already put the key shortest as seldom as the pools allow; every other relation and every level stay within 35 %.
+- (F-probes, M5) Word Links' pools stay small (6 questions at the concrete, both-less-common settings; median 27): over 12
+  weeks of checks about half of a player's Word Links items are a question met before (version 1 the same); the
+  question-level stemKey keeps repeats out of a single check. A larger table is the remedy (not in 1.3); reported.
+- (F-probes) Reported, not bounded: word-class cues of the table (vowels, partner counts, fewest letters shared with C
+  in "part of") and the learned word-role prior (81 %): they need memory of the closed table or of its word classes,
+  not a look at the item's spelling or length.
+
+## CHANGELOG text (Word Links)
+- "Word Links (the Spatial Check's word control) is version 2: no question's answer can be found by its spelling (a
+  word built from the third word, such as duckling for duck) or by its length, letters or first and last letters; two
+  relations with too few usable pairs ('comes from', 'measure of') are no longer asked about. Earlier Word Links results
+  stay as version 1 and are never mixed with version 2's."
+
+## For the lead (requests; not my files; Level)
 - Guide (docs/guide/guide.html, "PR-5 · Level" figure): alt text "a tilted glass" → "a round flask"; reshoot
   pr5-level.png (tools/shots.py, seed 7, tilt:2,task:0,gap:1) after the change; any text that says glass.
 - tests/node/run.mjs WEIGHTS: level.test.mjs now takes about 12–14 s (was about 2).
