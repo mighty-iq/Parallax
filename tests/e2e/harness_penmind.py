@@ -27,7 +27,7 @@ SHOTS = OUT / 'penmind'
 SHOTS.mkdir(parents=True, exist_ok=True)
 READY = "() => window.__harness && __harness.state === 'respond'"
 STATE = "(s) => window.__harness && __harness.state === s"
-CASES = [('shape', 'moves:0,pace:0,lattice:0', 'shape', 17), ('shapeflip', 'moves:4,pace:2,lattice:2', 'shape', 3),
+CASES = [('shape', 'moves:0,pace:0,lattice:0', 'shape', 5), ('shapelong', 'moves:4,pace:2,lattice:2', 'shape', 3),
          ('cross', 'moves:2,pace:1,lattice:1', 'cross', 5), ('where', 'moves:1,pace:1,lattice:2', 'where', 9)]
 
 DRAWN = """() => {
@@ -219,7 +219,7 @@ def real_speed(b, cons):
     page.wait_for_function(READY)
     # show me after a wrong drawing: the key redrawn in its cell, the wrong pick's other lines dashed; reduced motion shorter
     for rm in (0, 1):
-        page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=8, p='moves:2,pace:2,lattice:0', v='shape', fast=1, rm=rm))
+        page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=8, p='moves:0,pace:2,lattice:0', v='shape', fast=1, rm=rm))
         page.wait_for_function(READY)
         page.evaluate("() => { __harness.config.fast = false; }")
         key = page.evaluate('() => __harness.key')
@@ -252,7 +252,7 @@ def real_speed(b, cons):
     page.wait_for_function(STATE, arg='reveal', timeout=90000)
     C.ok(True, 'pause, step and replay, then show me ends')
     # the Watch demo (fast): it plays to the end and leaves the question up
-    for v, seed in (('shape', 17), ('cross', 3)):
+    for v, seed in (('shape', 5), ('cross', 3)):
         page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=seed, p='moves:0,pace:0,lattice:0', v=v, fast=1))
         page.wait_for_function(READY)
         before = page.evaluate('() => __harness.played.finished')

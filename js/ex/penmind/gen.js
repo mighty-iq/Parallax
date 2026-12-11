@@ -7,9 +7,10 @@
      shape  which of four drawings did the pen make? (choice, chance 1/4)
      cross  how many times did the line cross or touch itself: 0, 1, 2 or 3? (choice, chance 1/4)
      where  which dot did the pen stop on? (point, chance 1/dots). A running tally of the pen's position solves it at
-            any length, so R3 §4.4 keeps it to the start: it is the tutorial's question (Try 1 and 2) and a Free play
-            pick, and automatic choices deal shape and cross only (trainVariants; the engine has no per-level variant
-            filter, and a first-stage run of one variant would deal twenty; DECISIONS).
+            any length, so R3 §4.4 keeps it to the start: it is the tutorial's question (Try 1 and 2, four moves) and a
+            Free play pick, and automatic choices deal shape and cross only (trainVariants; the engine has no per-level
+            variant filter, and a first-stage run of one variant would deal twenty; DECISIONS).
+   Moves: drawings and crossings 7 to 12 (the moves dim), the end point three fewer (4 to 9).
    CHC visual imagery (IM; R3 §4.1): building a figure from input that never shows it, then inspecting it. The task is
    the line-pattern task of the imagery-quality factor (Burton & Fogarty 2003, R3 §4.1), built as a game; no test's
    items or instructions are used (js/ui/overlap.js). Its nearest probe is Pattern Memory (grid patterns shown briefly,
@@ -31,12 +32,14 @@
    points is kept only where all four drawings fill the same box on the lattice: a running tally of the pen's
    position, its extent or its length never singles out the key (R3 §4.4 risk 2: a tally must not decide a drawing
    item). The note's own choice points (one move mirrored, one move a dot longer) give each drawing its own end point,
-   so a tally of the end alone would decide every item: the exchanges replace them (DECISIONS). Where no flip keeps the
-   box (four or five moves draw staircases), two length swaps are used, or two flips, whichever the walk allows (half
-   the time each where both do).
+   so a tally of the end alone would decide every item: the exchanges replace them (DECISIONS). Every set has one flip
+   and one length swap, so neither the lengths alone nor the directions alone pick the drawing (each settles one
+   choice point of two: about 50 %, a scoped exception, DECISIONS), and the first and last moves never sit in different
+   choice points, so the two moves remembered best settle one at most; below seven moves no flip keeps the box, so
+   drawings start at seven moves (docs/dev/progress/P3-I.md, the lead's choice C).
 
-   Crossings (cross). Three more moves than the setting (7 to 12; a line needs four moves to meet itself and more to
-   meet itself three times; the Library's words say so). The count is drawn first, each a quarter of the time; then a
+   Crossings (cross). Seven to twelve moves (a line needs four moves to meet itself and more to meet itself three
+   times). The count is drawn first, each a quarter of the time; then a
    cell of CELLS (a number of reversals, a move back the way the last move on its axis went; a span of distances from
    start to end; a span of areas of the box the line fills), among the cells where every count is common at that
    length and lattice; then walks are drawn until one meets itself that often inside the cell. Reversals and net
@@ -46,10 +49,11 @@
    End point (where). Any walk of the setting's length; the key is the dot it stops on.
 
    Difficulty (hand-set, no human data yet; pooled exports refit it): base −2.2 (≈ 90 % right at θ = 0 against chance
-   1/4: the four-move drawing item, 2 s a move, five dots a side), +0.4 a move (one more line to place and hold),
-   +0.45 a pace level (2.0, 1.5, 1.1, 0.8 s a move: less time to place each line), +0.15 a lattice level (5, 6, 7 dots:
-   positions less pinned by the edges), crossings +0.6 (three more moves, counted in the held figure), the end point as
-   the drawing item: a range of 4.25 logits.
+   1/4: the seven-move drawing item, 2 s a move, five dots a side, the floor of the scale), +0.4 a move (one more line
+   to place and hold), +0.45 a pace level (2.0, 1.5, 1.1, 0.8 s a move: less time to place each line), +0.15 a lattice
+   level (5, 6, 7 dots: positions less pinned by the edges), crossings +0.4 (a move's worth: the count needs the whole
+   line held and searched, where each of a drawing set's two choice points can be settled alone), the end point as the
+   drawing item at its setting: a range of 4.05 logits (3.65 within one question, crossings 0.4 more).
 
    Item (JSON):
      { ex 'penmind', seed, params { moves, pace, lattice, variant }, answer 'choice' | 'point', experimental true,
@@ -62,8 +66,8 @@
 (function (PX) {
   'use strict';
 
-  var MOVES = [4, 5, 6, 7, 8, 9];           // moves before a drawing or end-point question
-  var CROSS_EXTRA = 3;                       // a crossings question has three more
+  var MOVES = [7, 8, 9, 10, 11, 12];         // moves before a drawing or crossings question
+  var WHERE_LESS = 3;                        // an end-point question has three fewer (4–9: the tutorial's four)
   var PACE = [2000, 1500, 1100, 800];        // ms a move (R3 §4.4: 2.0, 1.5, 1.1, 0.8 s)
   var LATTICE = [5, 6, 7];                   // dots a side
   var VARIANTS = ['shape', 'cross', 'where'];
@@ -72,9 +76,9 @@
   var ON = 0.8;                              // a move shows for this share of its slot, then the card is blank
   var LEAD_MS = 1200, HOLD_MS = 700;         // the lattice alone before the first move; a blank after the last
   var MAXLEN = 3;
-  var MODEL = { base: -2.2, moves: 0.4, pace: 0.45, lattice: 0.15, cross: 0.6 };
+  var MODEL = { base: -2.2, moves: 0.4, pace: 0.45, lattice: 0.15, cross: 0.4 };
   var ANSWER_MS = { shape: 4500, cross: 3500, where: 3000 }; // estMs: the answer after the moves (hand-set)
-  var WALK_TRIES = 400, MAX_TRIES = 50, MIX_TRIES = 30;
+  var WALK_TRIES = 400, MAX_TRIES = 50;
   var DIR = { E: [1, 0], S: [0, 1], W: [-1, 0], N: [0, -1] };
   var ARROW = { E: '→', S: '↓', W: '←', N: '↑' };
   var WORD = { E: 'right', S: 'down', W: 'left', N: 'up' };
@@ -129,7 +133,7 @@
       variant: VARIANTS.indexOf(p.variant) >= 0 ? p.variant : VARIANTS[0],
     };
   }
-  function countOf(p) { return MOVES[p.moves] + (p.variant === 'cross' ? CROSS_EXTRA : 0); }
+  function countOf(p) { return MOVES[p.moves] - (p.variant === 'where' ? WHERE_LESS : 0); }
   function difficulty(params) {
     var p = normParams(params);
     return MODEL.base + MODEL.moves * p.moves + MODEL.pace * p.pace + MODEL.lattice * p.lattice + (p.variant === 'cross' ? MODEL.cross : 0);
@@ -308,20 +312,17 @@
     return out;
   }
   function disjoint(a, b) { return a[0] !== b[0] && a[0] !== b[1] && a[1] !== b[0] && a[1] !== b[1]; }
-  // Two choice points for a base walk: a flip and a length swap (mixed only: those alone); else two of one kind, either
-  // kind first half the time.
-  function choicePoints(r, L, start, moves, box, mixedOnly) {
-    var c = candidates(L, start, moves, box);
-    var plans = [['flip', 'length']], other = r.chance(0.5) ? [['length', 'length'], ['flip', 'flip']] : [['flip', 'flip'], ['length', 'length']];
-    if (!mixedOnly) plans = plans.concat(other);
-    for (var p = 0; p < plans.length; p++) {
-      var ka = plans[p][0], kb = plans[p][1], tries = [];
-      c[ka].forEach(function (A) { c[kb].forEach(function (B) { if (disjoint(A, B) && (ka !== kb || A[0] < B[0])) tries.push([A, B]); }); });
-      tries = r.shuffle(tries);
-      for (var t = 0; t < tries.length && t < 24; t++) {
-        var ms = quad(L, start, moves, tries[t][0], tries[t][1], box);
-        if (ms) return { pairs: [tries[t][0].slice(), tries[t][1].slice()], kinds: [ka, kb], moves: ms };
-      }
+  // The first and last moves in different choice points: remembering those two moves alone would pick the drawing.
+  function splitsEnds(A, B, n) { return (A.indexOf(0) >= 0 && B.indexOf(n - 1) >= 0) || (A.indexOf(n - 1) >= 0 && B.indexOf(0) >= 0); }
+  // Two choice points for a base walk: a flip and a length swap (the first and last moves never in different ones), or
+  // null where the walk allows none in its box.
+  function choicePoints(r, L, start, moves, box) {
+    var c = candidates(L, start, moves, box), tries = [];
+    c.flip.forEach(function (A) { c.length.forEach(function (B) { if (disjoint(A, B) && !splitsEnds(A, B, moves.length)) tries.push([A, B]); }); });
+    tries = r.shuffle(tries);
+    for (var t = 0; t < tries.length && t < 24; t++) {
+      var ms = quad(L, start, moves, tries[t][0], tries[t][1], box);
+      if (ms) return { pairs: [tries[t][0].slice(), tries[t][1].slice()], kinds: ['flip', 'length'], moves: ms };
     }
     return null;
   }
@@ -350,20 +351,17 @@
     }
     return null;
   }
-  // The first of MIX_TRIES walks that allows a flip and a length swap; else the first that allows two choice points.
+  // The first walk that allows a flip and a length swap in its box (1–15 % of walks at 7–12 moves).
   function buildShape(r, p) {
-    var L = LATTICE[p.lattice], n = countOf(p), spare = null, got = null;
+    var L = LATTICE[p.lattice], n = countOf(p), got = null;
     for (var t = 0; t < WALK_TRIES && !got; t++) {
       var w = randomWalk(r, L, n);
       if (!w) continue;
       var base = trace(L, w.start, w.moves);
       if (!base.ok) continue;
-      var mixed = t < MIX_TRIES, cp = choicePoints(r, L, w.start, w.moves, base.bbox, mixed);
+      var cp = choicePoints(r, L, w.start, w.moves, base.bbox);
       if (cp) got = { w: w, cp: cp };
-      else if (mixed && !spare) { cp = choicePoints(r, L, w.start, w.moves, base.bbox, false); if (cp) spare = { w: w, cp: cp }; }
-      if (!got && spare && t >= MIX_TRIES - 1) got = spare;
     }
-    got = got || spare;
     if (!got) return null;
     var bits = [[0, 0], [1, 0], [0, 1], [1, 1]], order = r.shuffle([0, 1, 2, 3]), keyCombo = r.int(0, 3), cpx = got.cp;
     var item = baseItem(r, p, { start: got.w.start, moves: cpx.moves[keyCombo] }, L);
@@ -518,6 +516,9 @@
     }
     var s = structure(ms);
     if (typeof s === 'string') return s;
+    var kinds = s.pairs.map(function (pr) { return kindOf(ms[0][pr[0]], ms[0][pr[1]]); }).sort().join();
+    if (kinds !== 'flip,length') return 'the drawings need one flip and one length swap (' + kinds + ')';
+    if (splitsEnds(s.pairs[0], s.pairs[1], n)) return 'the first and last moves sit in different choice points (together they would pick the drawing)';
     // The record show me reads (item.choice) must be the drawings' own structure.
     var C = item.choice;
     if (!C || !Array.isArray(C.pairs) || C.pairs.length !== 2 || !Array.isArray(C.bits) || C.bits.length !== 4 || !Array.isArray(C.kinds) || C.kinds.length !== 2) return 'the choice points are not recorded';
@@ -578,7 +579,8 @@
     box: function (item) { var t = trace(item.L, item.start, item.moves); return share(optTraces(item).map(function (o) { return sameBox(o.bbox, t.bbox); })); },
     lines: function (item) { var t = trace(item.L, item.start, item.moves); return share(optTraces(item).map(function (o) { return o.pts.length === t.pts.length; })); },
     total: function (item) { var t = trace(item.L, item.start, item.moves); return share(optTraces(item).map(function (o) { return o.total === t.total; })); },
-    // partial memories, reported (not cheap cues: each holds half of the moves; tests/node/penmind.test.mjs)
+    // partial memories, a scoped exception (not cheap cues: each holds part of the moves and settles one choice point
+    // of two; tests/node/penmind.test.mjs caps them at 55 %; DECISIONS)
     dirsOnly: function (item) { var d = item.moves.map(dirOf).join(); return share(item.options.map(function (o) { return o.moves.map(dirOf).join() === d; })); },
     lensOnly: function (item) { var d = item.moves.map(lenOf).join(); return share(item.options.map(function (o) { return o.moves.map(lenOf).join() === d; })); },
     firstLast: function (item) {
@@ -617,8 +619,8 @@
     format: { shape: 'penmind:moves-to-figure', cross: 'penmind:moves-to-crossings', where: 'penmind:moves-to-endpoint' },
     variants: VARIANTS.slice(), trainVariants: TRAIN_VARIANTS.slice(),
     dims: [
-      // one more line to place and hold per move (hand-set; R3 §4.4 proposes 3–9; four is the fewest that gives four
-      // drawings with the same end and box); a crossings item has three more (CROSS_EXTRA)
+      // one more line to place and hold per move (hand-set; R3 §4.4 proposes 3–9: seven is the fewest where a flip and
+      // a length swap keep one end and box, and crossings need more than four); the end point three fewer (WHERE_LESS)
       { key: 'moves', label: 'Moves', levels: MOVES.slice(), step: MODEL.moves },
       // R3 §4.4's paces: less time to place each line (hand-set)
       { key: 'pace', label: 'Pace', levels: PACE.map(function (ms) { return ms / 1000; }), unit: ' s a move', step: MODEL.pace },
@@ -629,12 +631,12 @@
     starter: { dim: 'moves', levels: 1 },
     generate: generate, validate: validate, score: score,
     lib: {
-      MOVES: MOVES, CROSS_EXTRA: CROSS_EXTRA, PACE: PACE, LATTICE: LATTICE, VARIANTS: VARIANTS, TRAIN_VARIANTS: TRAIN_VARIANTS,
+      MOVES: MOVES, WHERE_LESS: WHERE_LESS, PACE: PACE, LATTICE: LATTICE, VARIANTS: VARIANTS, TRAIN_VARIANTS: TRAIN_VARIANTS,
       ON: ON, LEAD_MS: LEAD_MS, HOLD_MS: HOLD_MS, MAXLEN: MAXLEN, MODEL: MODEL, ANSWER_MS: ANSWER_MS, CELLS: CELLS, DIR: DIR, ARROW: ARROW, WORD: WORD,
       normParams: normParams, countOf: countOf, timeline: timeline,
       dirOf: dirOf, lenOf: lenOf, axisOf: axisOf, arrowOf: arrowOf, wordOf: wordOf, sameMove: sameMove,
       randomWalk: randomWalk, trace: trace, edgeDist: edgeDist, sameEdges: sameEdges, exchanged: exchanged, kindOf: kindOf,
-      diffAt: diffAt, structure: structure, candidates: candidates, choicePoints: choicePoints, cellsFor: cellsFor, areaOf: areaOf,
+      diffAt: diffAt, structure: structure, candidates: candidates, choicePoints: choicePoints, splitsEnds: splitsEnds, cellsFor: cellsFor, areaOf: areaOf,
       build: build, fallbackFor: fallbackFor,
       shapeSolvers: shapeSolvers, whereSolvers: whereSolvers, whereHit: whereHit, features: features,
     },

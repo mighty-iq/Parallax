@@ -8,8 +8,11 @@
    tests/node/shortcut-levels.test.mjs):
    - drawings (chance 1/4): stem-blind odd one out, most like the others and the most alike pair (edge-set distance);
      stem-based the end point, the box, the number of lines and the total length (a tally of each, compared with the
-     drawings'). Partial memories are reported, not bounded: the directions alone, the lengths alone, the first and last
-     moves (each holds part of the moves themselves, not a cheap cue; DECISIONS line proposed in docs/dev/progress/P3-I.md).
+     drawings'). Partial memories are a scoped exception (DECISIONS, docs/dev/progress/P3-I.md): the directions alone,
+     the lengths alone, the first and last moves each hold part of the moves themselves and settle one choice point of
+     a set's two (one flip, one length swap; the first and last moves never in different ones), so each leaves two
+     drawings on every item and is capped at PARTIAL_CAP (55 %; 50 %, 50 % and about 40 % measured), over the pool and
+     at every level of every dim, not at chance + 10.
    - crossings (chance 1/4): the number of moves, the reversals, the net displacement, the box's area, the total length
      and reversals with displacement, each the modal count for its value at that length and lattice, learned on a
      separate pool.
@@ -25,7 +28,8 @@ const TRAIN_PER_COMBO = QUICK ? 10 : 60;                                   // ×
 const FORBIDDEN = /\bIQ\b|smarter|master(ed|y)|brain age|genius|intelligen|guarantee|will (improve|raise|make)/i;
 const pct = (x) => (100 * x).toFixed(1) + ' %';
 const SHAPE_BOUNDED = ['oddOneOut', 'mostAlike', 'closestPair', 'endpoint', 'box', 'lines', 'total'];
-const SHAPE_REPORTED = ['dirsOnly', 'lensOnly', 'firstLast'];
+const SHAPE_SCOPED = ['dirsOnly', 'lensOnly', 'firstLast'];
+const PARTIAL_CAP = 0.55; // the scoped partial memories' cap (DECISIONS, P3-I's scoped exception): 50 % at most on every item
 const CROSS_FEATURES = ['moves', 'rev', 'disp', 'area', 'total', 'revDisp'];
 const WHERE_SOLVERS = ['nearStart', 'centre', 'largestSide', 'lastMove'];
 const CAPTIONS = ['start', 'watch', 'hidden', 'line', 'shape', 'notThis', 'cross0', 'cross1', 'crossN', 'said', 'where', 'replay', 'assist'];
@@ -58,15 +62,16 @@ function definition(t, PX, def) {
   t.eq(def.answers && def.answers.where, 'point', 'the end point answers a dot');
   t.eq(Object.assign({}, def.format), { shape: 'penmind:moves-to-figure', cross: 'penmind:moves-to-crossings', where: 'penmind:moves-to-endpoint' }, 'a format per question');
   t.eq(def.dims.map((d) => [d.key, d.levels.length]), [['moves', 6], ['pace', 4], ['lattice', 3]], 'dims: moves, pace, lattice');
-  t.eq([...def.dims[0].levels], [4, 5, 6, 7, 8, 9], 'four to nine moves (crossings: three more)');
+  t.eq([...def.dims[0].levels], [7, 8, 9, 10, 11, 12], 'seven to twelve moves (the end point: three fewer)');
   t.eq([...def.dims[1].levels], [2, 1.5, 1.1, 0.8], 'R3 §4.4\'s paces: 2.0, 1.5, 1.1, 0.8 s a move');
   t.eq([...def.dims[2].levels], [5, 6, 7], 'five to seven dots a side');
-  t.eq(def.starter, { dim: 'moves', levels: 1 }, 'the four-move items are the starter band');
+  t.eq(def.starter, { dim: 'moves', levels: 1 }, 'the seven-move items are the starter band (the end point\'s four)');
   t.eq(PX.ex.count(def), 216, '216 combinations');
   const at = (v, l) => ({ moves: 0, pace: 0, lattice: l || 0, variant: v });
   t.ok(def.chance(at('shape')) === 0.25 && def.chance(at('cross')) === 0.25 && def.chance(at('where', 0)) === 1 / 25 && def.chance(at('where', 2)) === 1 / 49, 'chance: 1/4 for four options, 1/dots for the end point');
   const lo = PX.ex.minDifficulty(def), hi = PX.ex.maxDifficulty(def);
   t.ok(hi - lo >= 4, `difficulty range ≥ 4 logits (${lo.toFixed(2)} to ${hi.toFixed(2)})`);
+  t.ok(lo === def.difficulty(at('shape')), 'the seven-move drawing item at 2 s a move on five dots is the easiest rated item');
   const pEasy = 0.25 + (1 - 0.25 - 0.03) / (1 + Math.exp(lo));
   t.ok(pEasy > 0.86 && pEasy < 0.94, `the easiest item is right about 90 % of the time at θ = 0 (${pct(pEasy)})`);
   let mono = true;
@@ -77,14 +82,16 @@ function definition(t, PX, def) {
   }
   t.ok(mono, 'every dim level adds difficulty, in both trained questions');
   t.ok(def.difficulty(at('cross')) > def.difficulty(at('shape')) && def.difficulty(at('where')) === def.difficulty(at('shape')), 'crossings harder than drawings at one setting; the end point as the drawings');
-  t.ok(L.countOf({ moves: 0, variant: 'shape' }) === 4 && L.countOf({ moves: 0, variant: 'where' }) === 4 && L.countOf({ moves: 5, variant: 'cross' }) === 12, 'moves: the setting\'s count, three more for crossings (7–12)');
+  t.ok(L.countOf({ moves: 0, variant: 'shape' }) === 7 && L.countOf({ moves: 0, variant: 'cross' }) === 7 && L.countOf({ moves: 0, variant: 'where' }) === 4
+    && L.countOf({ moves: 5, variant: 'shape' }) === 12 && L.countOf({ moves: 5, variant: 'where' }) === 9, 'moves: the setting\'s count (7–12), three fewer for the end point (4–9)');
   // the timeline the view plays
-  const it = def.generate(PX.rng(5), { moves: 2, pace: 1, lattice: 0, variant: 'shape' }), tl = L.timeline(it);
+  const it = def.generate(PX.rng(5), { moves: 2, pace: 1, lattice: 0, variant: 'where' }), tl = L.timeline(it);
   const steps = tl.moves.slice(1).map((m, i) => m[0] - tl.moves[i][0]);
   t.ok(tl.moves.length === 6 && tl.moves[0][0] === L.LEAD_MS && steps.every((s) => s === it.paceMs) && tl.moves.every((m) => m[1] - m[0] === it.onMs), 'the timeline: a lead-in, then a move every pace, each shown for onMs');
   t.ok(tl.ask === L.LEAD_MS + 5 * it.paceMs + it.onMs + L.HOLD_MS && it.onMs === Math.round(0.8 * it.paceMs), 'the question comes a hold after the last move ends; a move shows for 80 % of its slot');
   t.ok(it.paceMs - it.onMs >= 160, 'a blank of at least 160 ms between moves: changes come at most every 0.8 s, under 3 Hz (rule 8)');
-  t.eq(def.estMs({ moves: 0, pace: 0, lattice: 0, variant: 'shape' }), L.LEAD_MS + 3 * 2000 + 1600 + L.HOLD_MS + L.ANSWER_MS.shape, 'estMs: the moves and an answer');
+  t.eq(def.estMs({ moves: 0, pace: 0, lattice: 0, variant: 'shape' }), L.LEAD_MS + 6 * 2000 + 1600 + L.HOLD_MS + L.ANSWER_MS.shape, 'estMs: the moves and an answer');
+  t.eq(def.estMs({ moves: 0, pace: 0, lattice: 0, variant: 'where' }), L.LEAD_MS + 3 * 2000 + 1600 + L.HOLD_MS + L.ANSWER_MS.where, 'estMs: the end point\'s four moves');
 }
 
 // The walk's rules, from the validator's trace, against the generator's own bookkeeping.
@@ -155,6 +162,7 @@ function learnData(t, PX, def) {
   });
   t.ok(ok, 'every Try seed gives a valid item' + (why ? ` (${why})` : ''));
   t.ok(prac.every((p) => !p.params.moves && !p.params.pace && !p.params.lattice), 'every Try item at the first level');
+  t.eq(its.map((it) => it.moves.length), [4, 4, 7, 7], 'Try: four moves to the end point, seven for the drawing and the crossings');
   t.ok(its[2].key !== def.generate(PX.rng(L.demo[0].seed), L.demo[0].params).key && its[3].key >= 1, `the drawing Try's slot differs from the Watch's, and its crossings item has a crossing (${its[2].key}, ${its[3].key})`);
   t.ok(its[0].key.x !== its[1].key.x || its[0].key.y !== its[1].key.y, 'the two end-point Try items stop on different dots');
   const tipIds = (L.tips || []).map((x) => x.id);
@@ -172,7 +180,7 @@ function learnData(t, PX, def) {
 function pool(t, PX, def) {
   t.section('penmind: pool');
   const L = def.lib, combos = PX.ex.enumerate(def), items = { shape: [], cross: [], where: [] };
-  let n = 0, threw = 0, invalid = 0, firstBad = null, keyWrong = 0, wrongRight = 0, malformedRight = 0, nondet = 0, roundTrip = 0, fb = 0, count = 0, startKey = 0;
+  let n = 0, threw = 0, invalid = 0, firstBad = null, keyWrong = 0, wrongRight = 0, malformedRight = 0, nondet = 0, roundTrip = 0, fb = 0, count = 0, startKey = 0, halves = 0;
   const keyAt = [0, 0, 0, 0], crossKeys = {}, kinds = {};
   const t0 = performance.now();
   for (const p of combos) {
@@ -195,7 +203,12 @@ function pool(t, PX, def) {
         for (let i = 0; i < 4; i++) if (i !== item.key && def.score(item, i).correct) wrongRight++;
         for (const bad of [null, -1, 4, 1.5, '1', [item.key], { x: 0, y: 0 }]) if (def.score(item, bad).correct) malformedRight++;
       }
-      if (p.variant === 'shape') { keyAt[item.key]++; const k = 'm' + L.MOVES[p.moves] + ' ' + item.choice.kinds.join('+'); kinds[k] = (kinds[k] || 0) + 1; }
+      if (p.variant === 'shape') {
+        keyAt[item.key]++;
+        const k = 'm' + L.MOVES[p.moves] + ' ' + item.choice.kinds.join('+');
+        kinds[k] = (kinds[k] || 0) + 1;
+        if (SHAPE_SCOPED.some((x) => L.shapeSolvers[x](item)[item.key] > 0.5)) halves++;
+      }
       if (p.variant === 'cross') { const a = crossKeys[p.moves] || (crossKeys[p.moves] = [0, 0, 0, 0]); a[item.key]++; }
       if (s % 7 === 0) {
         const again = def.generate(PX.rng(seed), p);
@@ -208,18 +221,19 @@ function pool(t, PX, def) {
   t.ok(n >= (QUICK ? 216 : 10000), `${n} items over every combination (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
   t.ok(threw === 0 && invalid === 0, `generate never throws and every item validates (${threw} threw, ${invalid} invalid)` + (firstBad ? ` — ${firstBad}` : ''));
   t.ok(fb === 0, `no fallback items in the pool (${fb})`);
-  t.ok(count === 0, 'every item has the setting\'s number of moves (three more for crossings)');
+  t.ok(count === 0, 'every item has the setting\'s number of moves (three fewer for the end point)');
   t.ok(keyWrong === 0 && wrongRight === 0 && malformedRight === 0, `the key scores right, every other answer wrong, malformed answers wrong (${keyWrong}, ${wrongRight}, ${malformedRight})`);
   t.ok(nondet === 0 && roundTrip === 0, `deterministic per seed, and valid after a JSON round trip (${nondet}, ${roundTrip})`);
   t.ok(startKey === 0, 'the pen never stops on its start');
-  const ks = keyAt.reduce((a, b) => a + b, 0), slack = QUICK ? 0.06 : 0;
-  t.ok(keyAt.every((k) => k / ks > 0.22 - slack && k / ks < 0.28 + slack), `the key drawing's slot is spread evenly (${keyAt.map((k) => pct(k / ks)).join(', ')})`);
-  t.ok(Object.values(crossKeys).every((a) => { const s = a.reduce((x, y) => x + y, 0); return a.every((k) => k / s > 0.18 - slack && k / s < 0.32 + slack); }),
-    `the crossings count is spread evenly at every length (${Object.entries(crossKeys).map(([m, a]) => (L.MOVES[m] + 3) + ': ' + a.join('/')).join('; ')})`);
+  // quick runs (PX_TEST_ITEMS) sample few items: three standard errors of a quarter's share more on each side
+  const ks = keyAt.reduce((a, b) => a + b, 0), slack = (m) => (QUICK ? 3 * Math.sqrt(0.1875 / Math.max(1, m)) : 0);
+  t.ok(keyAt.every((k) => k / ks > 0.22 - slack(ks) && k / ks < 0.28 + slack(ks)), `the key drawing's slot is spread evenly (${keyAt.map((k) => pct(k / ks)).join(', ')})`);
+  t.ok(Object.values(crossKeys).every((a) => { const s = a.reduce((x, y) => x + y, 0); return a.every((k) => k / s > 0.18 - slack(s) && k / s < 0.32 + slack(s)); }),
+    `the crossings count is spread evenly at every length (${Object.entries(crossKeys).map(([m, a]) => L.MOVES[m] + ': ' + a.join('/')).join('; ')})`);
   const mixed = {};
   for (const [k, c] of Object.entries(kinds)) { const [m, kind] = k.split(' '); const e = mixed[m] || (mixed[m] = [0, 0]); e[1] += c; if (kind === 'flip+length') e[0] += c; }
-  t.ok(['m4', 'm5', 'm6'].every((m) => mixed[m][0] === 0) && ['m7', 'm8', 'm9'].every((m) => mixed[m][0] / mixed[m][1] > 0.25), 'a flip with a length swap from seven moves on (below it no flip keeps the box)');
-  console.log('       penmind: drawings with a flip and a length swap, by moves: ' + Object.entries(mixed).map(([m, e]) => m.slice(1) + ' ' + pct(e[0] / e[1])).join(', '));
+  t.ok(Object.keys(mixed).length === L.MOVES.length && Object.values(mixed).every((e) => e[0] === e[1]), `every drawing set has one flip and one length swap, at every length (${Object.keys(mixed).map((m) => m.slice(1)).join(', ')} moves)`);
+  t.ok(halves === 0, `on every drawing item the directions alone, the lengths alone and the first and last moves leave two drawings at least (${halves} items where one picks the key)`);
   return items;
 }
 
@@ -269,16 +283,25 @@ function bound(t, name, rows, def, what) {
   return all;
 }
 
+// A scoped exception's cap (rule 5): over the pool and in every cell of 200 items or more, strictly.
+function capped(t, name, rows, def, what, cap) {
+  const all = rows.reduce((a, r) => a + r.hit, 0) / rows.length;
+  t.ok(all <= cap, `${what}: ${name} ${pct(all)} over the pool (scoped, cap ${pct(cap)})`);
+  const over = byLevel(def, rows).filter((c) => c.n >= 200 && c.acc > cap);
+  t.ok(over.length === 0, `${what}: ${name} at most ${pct(cap)} at every level of every dim` + (over.length ? ' (' + over.map((c) => `${c.dim} level ${c.level} ${pct(c.acc)}`).join(', ') + ')' : ''));
+  return all;
+}
+
 function shortcuts(t, PX, def, items) {
   t.section('penmind: shortcut solvers');
   const L = def.lib, line = [];
   // drawings
   const S = {};
-  for (const k of [...SHAPE_BOUNDED, ...SHAPE_REPORTED]) S[k] = items.shape.map(({ p, item }) => ({ p, hit: L.shapeSolvers[k](item)[item.key], chance: 0.25 }));
+  for (const k of [...SHAPE_BOUNDED, ...SHAPE_SCOPED]) S[k] = items.shape.map(({ p, item }) => ({ p, hit: L.shapeSolvers[k](item)[item.key], chance: 0.25 }));
   for (const k of SHAPE_BOUNDED) line.push(k + ' ' + pct(bound(t, k, S[k], def, 'drawings')));
-  const rep = SHAPE_REPORTED.map((k) => k + ' ' + byLevel(def, S[k]).filter((c) => c.dim === 'moves').map((c) => L.MOVES[c.level] + ':' + Math.round(100 * c.acc)).join(' '));
+  const rep = SHAPE_SCOPED.map((k) => k + ' ' + pct(capped(t, k, S[k], def, 'drawings', PARTIAL_CAP)) + ' (' + byLevel(def, S[k]).map((c) => c.dim.charAt(0) + c.level + ' ' + Math.round(100 * c.acc)).join(', ') + ')');
   console.log('       penmind drawings (chance 25 %): ' + line.join(', '));
-  console.log('       penmind drawings, partial memories by moves (reported, not bounded): ' + rep.join('; '));
+  console.log('       penmind drawings, partial memories (scoped, cap ' + pct(PARTIAL_CAP) + '; per level of moves m, pace p, lattice l): ' + rep.join('; '));
   // crossings
   const tab = trainCross(PX, def, TRAIN_PER_COMBO), cl = [];
   for (const k of CROSS_FEATURES) {
@@ -332,10 +355,44 @@ function mutations(t, PX, def, items) {
     const v = def.validate(item);
     t.ok(typeof v === 'string' && pattern.test(v), `validate refuses ${what}` + (typeof v === 'string' && !pattern.test(v) ? ` (said: ${v})` : v === true ? ' (it passed)' : ''));
   }
+  // sets valid but for one rule: two length swaps (the construction that walks below seven moves would need); the
+  // first and last moves in different choice points (remembering those two would pick the drawing)
+  for (const [want, moves, pattern] of [['two swaps', 0, /one flip and one length swap/], ['split ends', 1, /first and last moves/]]) {
+    const it = setWith(PX, def, moves, want), v = it ? def.validate(it) : null;
+    t.ok(it && typeof v === 'string' && pattern.test(v), `validate refuses a set with ${want}` + (it ? ` (said: ${v})` : ' (none found)'));
+  }
   // a walk that meets itself where a drawing's box differs: built by hand, refused for the box
   const st = L.structure([[[1, 0], [0, 1], [2, 0], [0, 2]], [[2, 0], [0, 1], [1, 0], [0, 2]], [[1, 0], [0, 2], [2, 0], [0, 1]], [[2, 0], [0, 2], [1, 0], [0, 1]]]);
   t.ok(st && typeof st === 'object' && st.pairs.length === 2 && st.bits.map((b) => b.join('')).join(' ') === '00 10 01 11', 'the 2 × 2 structure is read from the four move lists alone');
   t.ok(typeof L.structure([[[1, 0], [0, 1], [2, 0], [0, 2]], [[2, 0], [0, 1], [1, 0], [0, 2]], [[1, 0], [0, 2], [2, 0], [0, 1]], [[1, 0], [0, 1], [2, 0], [0, 3]]]) === 'string', 'four lists that are not two exchanges apart are refused');
+}
+
+// A drawing set that is valid but for one rule, found by search: two length swaps (the old construction, which option
+// C replaced), or a flip and a length swap with the first move in one and the last in the other.
+function setWith(PX, def, moves, want) {
+  const L = def.lib, p = { moves, pace: 0, lattice: 0, variant: 'shape' }, n = L.countOf(p), dots = L.LATTICE[0], r = PX.rng(PX.rng.hash('penmind-set-with', want));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (let k = 0; k < 6000; k++) {
+    const w = L.randomWalk(r, dots, n);
+    if (!w) continue;
+    const base = L.trace(dots, w.start, w.moves);
+    if (!base.ok) continue;
+    const c = L.candidates(dots, w.start, w.moves, base.bbox), firsts = want === 'two swaps' ? c.length : c.flip;
+    for (const A of firsts) for (const B of c.length) {
+      if (A === B || A.some((x) => B.includes(x)) || (want === 'split ends') !== L.splitsEnds(A, B, n)) continue;
+      const ms = [w.moves, L.exchanged(w.moves, A), L.exchanged(w.moves, B), L.exchanged(L.exchanged(w.moves, A), B)];
+      const tr = ms.map((m) => L.trace(dots, w.start, m));
+      if (!tr.every((x) => x.ok && same(x.end, base.end) && same(x.bbox, base.bbox)) || new Set(tr.map((x) => JSON.stringify(x.edges))).size < 4) continue;
+      const item = def.generate(PX.rng(1), p);
+      item.start = w.start.slice();
+      item.moves = ms[0].map((m) => m.slice());
+      item.options = ms.map((m) => ({ moves: m.map((x) => x.slice()) }));
+      item.key = 0;
+      item.choice = { pairs: [A.slice(), B.slice()], kinds: [L.kindOf(w.moves[A[0]], w.moves[A[1]]), 'length'], bits: [[0, 0], [1, 0], [0, 1], [1, 1]] };
+      return item;
+    }
+  }
+  return null;
 }
 
 /* ---------- the crossings' cells ---------- */
@@ -381,10 +438,11 @@ function fallbacks(t, PX, def) {
   t.ok(bad === null, 'the fallback is valid for every combination' + (bad ? ` (${bad})` : ''));
 }
 
-// p95 of the CPU time per item at each question's hardest settings, best of three runs.
+// p95 of the CPU time per item at each question's hardest settings (for drawings also seven moves on five dots, where
+// sets with a flip and a length swap are rarest), best of three runs.
 function timing(t, PX, def) {
   t.section('penmind: generation time');
-  for (const p of [{ moves: 5, pace: 3, lattice: 2, variant: 'shape' }, { moves: 5, pace: 3, lattice: 0, variant: 'shape' }, { moves: 5, pace: 3, lattice: 0, variant: 'cross' },
+  for (const p of [{ moves: 0, pace: 0, lattice: 0, variant: 'shape' }, { moves: 5, pace: 3, lattice: 2, variant: 'shape' }, { moves: 5, pace: 3, lattice: 0, variant: 'shape' }, { moves: 5, pace: 3, lattice: 0, variant: 'cross' },
     { moves: 5, pace: 3, lattice: 2, variant: 'cross' }, { moves: 0, pace: 3, lattice: 2, variant: 'cross' }, { moves: 5, pace: 3, lattice: 2, variant: 'where' }]) {
     let wall = Infinity, cpu = Infinity;
     for (let run = 0; run < 3; run++) {
@@ -429,7 +487,7 @@ export function shortcutScores(PX, def, item) {
   const L = def.lib, out = {}, v = item.params.variant;
   if (v === 'shape') {
     for (const k of SHAPE_BOUNDED) out[k] = { hit: L.shapeSolvers[k](item)[item.key], chance: 0.25 };
-    for (const k of SHAPE_REPORTED) out[k] = { hit: L.shapeSolvers[k](item)[item.key], chance: 0.25, info: true }; // partial memories: reported
+    for (const k of SHAPE_SCOPED) out[k] = { hit: L.shapeSolvers[k](item)[item.key], chance: 0.25, info: true }; // partial memories: scoped, capped above
   } else if (v === 'cross') {
     if (!SHORTCUT_MODEL || SHORTCUT_MODEL.PX !== PX) SHORTCUT_MODEL = { PX, tab: trainCross(PX, def, 40) };
     for (const k of CROSS_FEATURES) out[k] = { hit: crossHit(def, SHORTCUT_MODEL.tab, item, k), chance: 0.25 };

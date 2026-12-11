@@ -2,8 +2,9 @@
    docs/research/v1.3/R3-new-exercises.md §4.4). The teaching template (CONTRACT-v1.2 D): the rules card; a Watch (the
    moves played with the pen drawing, then the same moves with the pen invisible, then the line and the answer); the
    "Draw it in your mind" card before Try 1; Try 1 an end-point item with the first move drawn (assist), Try 2 an
-   end-point item, Try 3 a drawing item, Try 4 a crossings item, all at the first level (four moves; seven for
-   crossings), 2 s a move, five dots a side. demo[].kind and every seed are checked in tests/node/penmind.test.mjs.
+   end-point item, Try 3 a drawing item, Try 4 a crossings item, all at the first level (four moves for the end point,
+   seven for drawings and crossings), 2 s a move, five dots a side. demo[].kind and every seed are checked in
+   tests/node/penmind.test.mjs.
    Strategy cards: picturing the line follows the imagery-quality tasks (Burton & Fogarty 2003; image generation from
    verbal directions predicted spatial tests in Poltrock & Brown 1982, R3 §4.1); the tally card is the propositional
    route people use, with or without pictures in the mind's eye (Suggate, Milton & Tree 2026, R3 §4.1), which R3 §4.4
@@ -37,16 +38,17 @@
     strategyFirst: 'imagery',
     // The Watch per question (the player takes the one for the first item's question): the first level, 2 s a move.
     demo: [
-      { params: { moves: 0, pace: 0, lattice: 0, variant: 'shape' }, seed: 17, kind: 'shape' },
+      { params: { moves: 0, pace: 0, lattice: 0, variant: 'shape' }, seed: 5, kind: 'shape' },
       { params: { moves: 0, pace: 0, lattice: 0, variant: 'cross' }, seed: 3, kind: 'cross' },
       { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 3, kind: 'where' },
     ],
-    // Try 1 an end point with the first move drawn (a U); Try 2 an end point; Try 3 a drawing (its answer in another slot
-    // than the Watch's); Try 4 the crossings (seven moves, two crossings; the Watch rings one).
+    // Try 1 an end point with the first move drawn (a U); Try 2 an end point (four moves each); Try 3 a drawing (seven
+    // moves, its answer in another slot than the Watch's); Try 4 the crossings (seven moves, two crossings; the Watch
+    // rings one).
     practice: [
       { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 1, assist: { first: true } },
       { params: { moves: 0, pace: 0, lattice: 0, variant: 'where' }, seed: 7 },
-      { params: { moves: 0, pace: 0, lattice: 0, variant: 'shape' }, seed: 4, tip: 'shape' },
+      { params: { moves: 0, pace: 0, lattice: 0, variant: 'shape' }, seed: 14, tip: 'shape' },
       { params: { moves: 0, pace: 0, lattice: 0, variant: 'cross' }, seed: 6, tip: 'cross' },
     ],
     tips: [

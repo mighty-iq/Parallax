@@ -109,7 +109,10 @@
   .pl-trial.ex-penmind .ex-penmind-stage { width: min(100%, 24rem, calc(100vh - 26rem)); }
   .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"] .ex-penmind-stage { width: min(100%, 26rem, calc(100vh - 19rem)); }
   /* a count item's dots leave room for the new-kind line, the tip and the row of numbers under them */
-  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="cross"] .ex-penmind-stage { width: min(100%, 22rem, calc(100vh - 29rem)); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="cross"] .ex-penmind-stage { width: min(100%, 22rem, calc(100vh - 29.5rem)); }
   .pl-trial.ex-penmind .ex-penmind-num { min-height: 2.25rem; }
   .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, 13rem, calc(100vh - 21rem)); margin: 0 auto; }
+  /* the Watch of a drawing item: the dots and the row of four small drawings stay above the Watch's buttons */
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"][data-phase="demo"] .ex-penmind-stage { width: min(100%, 26rem, calc(100vh - 30rem)); }
+  .pl-trial.ex-penmind .px-choices.ex-penmind-mini .ex-penmind-opt { width: min(100%, 8rem); }
 }
