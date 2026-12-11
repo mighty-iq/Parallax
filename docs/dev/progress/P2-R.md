@@ -121,6 +121,13 @@ Tests: node steer 55/0, reckon 194/0, homing 108/0; harness_steer 40/0 (+ fit an
 harness_reckon v13 and demo 28/0; harness_homing 173/0; fit.py steer at 360x640, 390x844, 640x360, 844x390 and
 1366x768 all pass (the line under Here first overflowed 640 × 360 by 39 px, fixed by the sideways row).
 
+### Steer after fresh-player run g9 (11 Dec 01:31–01:36 UTC; e867341 7c98a84)
+- A ready moment before each flag: 0.7 s of the empty plain (lib.READY_MS), "Look ahead" over the sky and in the phase
+  line, timed from its painted frame (a pause holds it, nothing voids); the flag keeps its full second, counted from
+  the frame it is painted in. estMs adds the 0.7 s.
+- The pad shows from the start of each item, dimmed and resting (is-idle), and wakes when the flag has gone.
+- Tests: node steer 56/0; harness_steer 43/0; fit.py steer at the five sizes 19/0.
+
 ## Commits
 - 75ff8bd Reckon and Homing fit sideways phones from 640 x 360 (item 3)
 - 8a7d17a Reckon version 4: the later rungs in the generator (item 1)
