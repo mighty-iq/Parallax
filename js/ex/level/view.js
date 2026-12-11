@@ -1,7 +1,9 @@
 /* PR-5 Level: view (SVG; ARCHITECTURE.md §6, docs/dev/EXERCISE-GUIDE.md).
-   layout 'stem+options': the stem shows the container upright (how much water, or how the weight
+   layout 'stem+options': the stem shows the container upright (the flask half full, or how the weight
    hangs from its pin) and then tilted and empty; each option shows the tilted container with one
-   candidate line (water: the surface, with the water below it; plumb: the string and its weight).
+   candidate line (water: the surface, a diameter of the flask's round body, with the water below it;
+   plumb: the string and its weight). Version 2 (v1.3): a round flask instead of a tapered glass, so
+   every water line has one length and leaves one amount of water (RV-items-1.3 H1).
    - Everything is drawn from the item: outline, anchor, each option's segment p and bob are page
      coordinates (x right, y up) that validate() re-measures; SVG y = −page y.
    - Option pictures are upright on the page: the page (and the picture's own edges) is the true
@@ -55,9 +57,9 @@
       var a = o.p[0], b = o.p[1], wet = below(item.outline, a, [b[0] - a[0], b[1] - a[1]]);
       if (wet.length > 2) svg.appendChild(S.path(pts(wet), true, { class: 'lv-water' }));
     }
-    svg.appendChild(S.path(pts(item.outline), true, { class: water ? 'lv-glass' : 'lv-frame' }));
+    svg.appendChild(S.path(pts(item.outline), true, { class: water ? 'lv-flask' : 'lv-frame' }));
     if (guide) {
-      var A = item.anchor, L = 1.6;
+      var A = item.anchor, L = water ? lib.FLASK.r + 0.3 : 1.6;
       var g = water ? [[A[0] - L, A[1]], [A[0] + L, A[1]]] : [[A[0], A[1]], [A[0], A[1] - L]];
       svg.appendChild(S.path(pts(g), false, { class: 'lv-guide' }));
     }
@@ -86,9 +88,10 @@
     if (water) {
       var wet = below(up, loc, [1, 0]);
       g1.appendChild(S.path(shift(wet, ax), true, { class: 'lv-water' }));
-      g1.appendChild(S.path(shift(up, ax), true, { class: 'lv-glass' }));
-      var G = lib.GLASS, half = G.base / 2 + (G.top - G.base) / 2 * (loc[1] + G.height / 2) / G.height;
-      g1.appendChild(S.path(shift([[-half, loc[1]], [half, loc[1]]], ax), false, { class: 'lv-line' }));
+      g1.appendChild(S.path(shift(up, ax), true, { class: 'lv-flask' }));
+      // the surface across the round body at the anchor's height (the centre: half full)
+      var Rf = lib.FLASK.r, half = Math.sqrt(Math.max(0, Rf * Rf - loc[1] * loc[1]));
+      g1.appendChild(S.path(shift([[loc[0] - half, loc[1]], [loc[0] + half, loc[1]]], ax), false, { class: 'lv-line' }));
     } else {
       g1.appendChild(S.path(shift(up, ax), true, { class: 'lv-frame' }));
       var bob = [loc[0], loc[1] - lib.FRAME.string];
@@ -103,7 +106,7 @@
     svg.appendChild(S.path([[mid - len, 0], [mid + len, 0]], false, { class: 'lv-arrow' }));
     svg.appendChild(S.path([[mid + len - 0.28, -0.22], [mid + len, 0], [mid + len - 0.28, 0.22]], false, { class: 'lv-arrow' }));
     var g2 = S.el('g', { class: 'lv-tilted' });
-    g2.appendChild(S.path(shift(item.outline, bx), true, { class: water ? 'lv-glass' : 'lv-frame' }));
+    g2.appendChild(S.path(shift(item.outline, bx), true, { class: water ? 'lv-flask' : 'lv-frame' }));
     if (!water) g2.appendChild(S.el('circle', { cx: bx + item.anchor[0], cy: -item.anchor[1], r: 0.045, class: 'lv-pin' }));
     svg.appendChild(g2);
     // Specimen labels inside the drawing, so they stay over their figures at any width.
@@ -130,7 +133,7 @@
   function describe(item) {
     var ms = def.timeLimit(item.params);
     return (item.task === 'water'
-      ? 'A glass, partly full, is tilted. Which of the four pictures shows the water surface correctly?'
+      ? 'A round flask, half full of water, is tilted. Which of the four pictures shows the water surface correctly?'
       : 'A weight hangs on a string from a pin inside a frame, and the frame is tilted. Which of the four pictures shows the string correctly?') +
       ' Keys 1 to 4' + (ms ? '; up to ' + Math.round(ms / 1000) + ' seconds.' : '.');
   }

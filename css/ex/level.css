@@ -1,5 +1,6 @@
 /* PR-5 Level (probe): every rule under .ex-level; tokens from css/base.css, with fallbacks.
-   Drawings are SVG in page units (a glass is 2.4 tall), so stroke widths are in those units.
+   Drawings are SVG in page units (the flask's round body has radius 1, the frame is 2.2 wide), so stroke
+   widths are in those units.
    The water is a light tint below the line; the line itself carries the answer. */
 
 .ex-level { --lv-water: #BFDCEA; }
@@ -23,7 +24,7 @@
 .ex-level .lv-pic { display: block; width: 100%; }
 .ex-level .lv-svg { display: block; width: 100%; height: auto; max-width: 13rem; margin: 0 auto; background: var(--stim-ground, #F7F8F7); }
 .ex-level .lv-water { fill: var(--lv-water); stroke: none; }
-.ex-level .lv-glass { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 0.05; stroke-linejoin: round; }
+.ex-level .lv-flask { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 0.05; stroke-linejoin: round; }
 .ex-level .lv-frame { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 0.11; stroke-linejoin: miter; }
 .ex-level .lv-line { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 0.06; stroke-linecap: round; }
 .ex-level .lv-string { fill: none; stroke: var(--ink, #1A1D21); stroke-width: 0.03; }

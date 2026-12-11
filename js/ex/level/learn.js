@@ -6,23 +6,24 @@
    Shapes as in js/ex/cubematch/learn.js. Wording: about the task, never the person.
    v1.3 (DECISIONS 1 Dec): check-only by default; a player may practise it from its Library page after a warning
    (js/ui/library.js; mode 'probe'), and then `practice` gives the short Try of Watch, Try, Go: items at the easiest
-   level, from the worked example's settings, never logged. The Check itself is unchanged: no feedback there. */
+   level, from the worked example's settings, never logged. The Check itself is unchanged: no feedback there.
+   Version 2 (v1.3, RV-items-1.3 H1): the water task shows a round flask, half full; the foil kinds of gen.js version 2. */
 (function (PX) {
   'use strict';
 
   PX.ex.learn('level', {
     goal: 'Which picture shows the water surface (or the hanging string) correctly?',
     parts: [
-      { id: 'upright', label: 'Upright', text: 'The glass standing upright, partly full (or the frame upright, with a weight hanging on a string from a pin).' },
-      { id: 'tilted', label: 'Tilted', text: 'The same glass or frame, tilted.' },
-      { id: 'options', label: 'Pictures', text: 'Four pictures of the tilted glass or frame, each with a different line.' },
+      { id: 'upright', label: 'Upright', text: 'A round flask standing upright, half full of water (or a frame upright, with a weight hanging on a string from a pin).' },
+      { id: 'tilted', label: 'Tilted', text: 'The same flask or frame, tilted.' },
+      { id: 'options', label: 'Pictures', text: 'Four pictures of the tilted flask or frame, each with a different line.' },
       { id: 'answer', label: 'Answer', text: 'Pick the picture that shows the line correctly: tap it or press 1–4.' },
       { id: 'time', label: 'Time bar', text: 'The bar under the drawing shows the time left for this item.' },
     ],
     instruction: {
       title: 'Level',
       lines: [
-        'A glass with some water in it is tilted; or a frame with a weight hanging inside it is tilted.',
+        'A round flask, half full of water, is tilted; or a frame with a weight hanging inside it is tilted.',
         'Pick the picture that shows the water surface, or the string, the way it would really be.',
         'Some pictures show the line the way people often draw it by mistake.',
         'There is no feedback in this check. Answer as well as you can; a guess is fine when you are unsure.',
@@ -37,12 +38,12 @@
     // of each task
     practice: [{ tilt: 0, task: 0, gap: 0 }, { tilt: 0, task: 1, gap: 0 }],
     captions: {
-      uprightWater: 'Here is the glass upright, partly full of water.',
+      uprightWater: 'Here is the flask upright, half full of water.',
       uprightPlumb: 'Here is the frame upright, with a weight hanging on a string from a pin.',
-      tiltedWater: 'Now the same glass is tilted.',
+      tiltedWater: 'Now the same flask is tilted.',
       tiltedPlumb: 'Now the same frame is tilted; the pin stays where it is.',
       options: 'Each picture shows a different line. Only one is right.',
-      guideWater: 'Water settles level with the ground however the glass is tilted: the dashed line is level.',
+      guideWater: 'Water settles level with the ground however the flask is tilted: the dashed line is level.',
       guidePlumb: 'A weight always hangs straight down: the dashed line goes straight down from the pin.',
       matchWater: 'Picture {a} has its water surface on the level line.',
       matchPlumb: 'Picture {a} has its string on the straight-down line.',
@@ -50,12 +51,10 @@
       tagLevel: 'Level',
       tagDown: 'Straight down',
       kind_frame: 'Lined up with the container',
-      kind_side: 'Square to a side wall',
-      kind_half: 'Halfway',
-      kind_over: 'Turned too far back',
-      kind_beyond: 'Past the container',
-      kind_steep: 'Twice the tilt',
       kind_near: 'Slightly off',
+      kind_over: 'Turned too far back',
+      kind_between: 'Partly turned with the container',
+      kind_past: 'Turned past the container',
       verdictWater: 'Picture {a} shows the level water surface',
       verdictPlumb: 'Picture {a} shows the string hanging straight down',
     },
