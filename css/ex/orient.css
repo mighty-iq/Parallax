@@ -45,6 +45,9 @@
 .ex-orient .ex-orient-word.is-target .ex-orient-badgebox { stroke: var(--right, #2A7239); }
 .ex-orient .ex-orient-word.is-facing .ex-orient-badgebox { stroke: var(--ink-2, #454B52); stroke-dasharray: 1.2 0.9; }
 .ex-orient .ex-orient-name.is-covered { visibility: hidden; } /* another object's name under a role word */
+.ex-orient .ex-orient-leader { stroke: var(--signal, #0B6A86); stroke-width: 0.45; stroke-linecap: round; } /* to a word set apart */
+.ex-orient .ex-orient-word.is-target .ex-orient-leader { stroke: var(--right, #2A7239); }
+.ex-orient .ex-orient-word.is-facing .ex-orient-leader { stroke: var(--ink-2, #454B52); }
 .ex-orient .ex-orient-ring { fill: none; stroke: none; }
 .ex-orient .is-at .ex-orient-ring { fill: var(--signal-wash, #E0EEF2); stroke: var(--signal, #0B6A86); stroke-width: 0.7; }
 .ex-orient .is-facing .ex-orient-ring { stroke: var(--ink-2, #454B52); stroke-width: 0.6; stroke-dasharray: 1.4 1.1; }
@@ -124,6 +127,20 @@
   .pl-trial.ex-orient .ex-orient-q { line-height: 1.45; }
   .pl-trial.ex-orient .ex-orient-stage { max-width: min(100%, calc(var(--pl-avail) - 17.5rem)); }
   .pl-trial.ex-orient .ex-orient-dialbox { width: min(54vw, calc(var(--pl-avail) * 0.33), 16rem); }
+}
+/* A short Try (its goal and tip above the item take their share): when the column leaves the map less than half the
+   width (69 to 87 px at 360 x 640, 11 Dec), view.js sets is-tight and the map goes beside the circle, the answer
+   controls under the circle, the reveal's note under both. */
+@media (max-width: 719px) {
+  .pl-trial.ex-orient .ex-orient-body.is-tight {
+    grid-template-columns: minmax(0, 1fr) min(9rem, 40vw); grid-template-areas: "q q" "map dial" "map ctl" "note note";
+    grid-template-rows: auto auto 1fr auto; justify-items: stretch; align-items: start; column-gap: var(--s3); row-gap: var(--s2);
+  }
+  .pl-trial.ex-orient .is-tight .ex-orient-side { display: contents; }
+  .pl-trial.ex-orient .is-tight .ex-orient-stage, .pl-trial.ex-orient .is-tight .ex-orient-stage.is-scene { width: 100%; max-width: calc(var(--pl-avail) - 6rem); }
+  .pl-trial.ex-orient .is-tight .ex-orient-dialbox { grid-area: dial; width: 100%; max-width: none; margin: 0; }
+  .pl-trial.ex-orient .is-tight .ex-orient-ctl { grid-area: ctl; }
+  .pl-trial.ex-orient .is-tight .ex-orient-note { grid-area: note; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .pl-trial.ex-orient .ex-orient-body {

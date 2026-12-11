@@ -132,16 +132,25 @@
 
   // Name labels go below the symbol if there is room, else above, right or left: the first spot that
   // stays inside the map and clear of other symbols and labels (otherwise the least overlap).
-  var SPOTS = [
-    { pos: 'below', dx: 0, dy: LABEL_DY, anchor: 'middle' }, { pos: 'above', dx: 0, dy: -LABEL_DY, anchor: 'middle' },
-    { pos: 'right', dx: 6.6, dy: 0, anchor: 'start' }, { pos: 'left', dx: -6.6, dy: 0, anchor: 'end' },
-  ];
+  // At text size fs (map units): above and below move out as the text grows (a small map's names are 13 px, far more
+  // than its 3.6 map units: css/ex/orient.css); at 3.6 they are the drawing's own spots.
+  var spotCache = {};
+  function spotsFor(fs) {
+    var key = Math.round(fs * 100);
+    if (!spotCache[key]) {
+      var dn = Math.max(LABEL_DY, RING_R + 0.37 * fs + 0.6), up = Math.max(LABEL_DY, RING_R + 0.58 * fs + 0.6);
+      spotCache[key] = [{ pos: 'below', dx: 0, dy: dn, anchor: 'middle' }, { pos: 'above', dx: 0, dy: -up, anchor: 'middle' },
+        { pos: 'right', dx: 6.6, dy: 0, anchor: 'start' }, { pos: 'left', dx: -6.6, dy: 0, anchor: 'end' }];
+    }
+    return spotCache[key];
+  }
+  var SPOTS = spotsFor(LABEL_FS);
   function overlap(a, b) {
     var w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), hh = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
     return w > 0 && hh > 0 ? w * hh : 0;
   }
-  function boxAt(o, s, w) {
-    var hh = LABEL_FS * 0.62, x0 = s.anchor === 'middle' ? o.x - w / 2 : s.anchor === 'start' ? o.x + s.dx : o.x + s.dx - w;
+  function boxAt(o, s, w, fs) {
+    var hh = fs * 0.62, x0 = s.anchor === 'middle' ? o.x - w / 2 : s.anchor === 'start' ? o.x + s.dx : o.x + s.dx - w;
     return { x0: x0, x1: x0 + w, y0: o.y + s.dy - hh, y1: o.y + s.dy + hh };
   }
   var BADGE_FS = 2.9;   // the role words' drawing size (css/ex/orient.css: 13 px or more on the screen); placed by placeMapWords
@@ -166,13 +175,22 @@
   }
   // The box bw × bh at the candidate (top-left corner, plus its price) that covers least; then nudged by a quarter or
   // half of its size where that covers less (a small slide clears a near touch that no candidate avoids).
-  function wordSpot(cands, W, H, bw, bh, boxes, lines, prev, gap) {
+  function boxDist(b, p) { return Math.hypot(Math.max(b.x0 - p[0], 0, p[0] - b.x1), Math.max(b.y0 - p[1], 0, p[1] - b.y1)); }
+  function wordSpot(cands, W, H, bw, bh, boxes, lines, prev, gap, near) {
     var pad = Math.min(1, bh * 0.1);
     function at(x, y, extra) {
       x = Math.max(pad, Math.min(W - bw - pad, x)); y = Math.max(pad, Math.min(H - bh - pad, y));
       var b = { x0: x, y0: y, x1: x + bw, y1: y + bh }, g = { x0: x - gap, y0: y - gap, x1: x + bw + gap, y1: y + bh + gap }, cost = extra; // kept a gap apart
       boxes.forEach(function (q) { cost += (q.w || 1) * overlap(g, q); });
       lines.forEach(function (s) { cost += 0.5 * bh * crossLen(b, s); });
+      // near: the word belongs to the thing at near.own (whose symbol, near.box, it must not cover); one that sits
+      // nearer another (near.others) misleads, one about as near is unclear (the map draws a leader to a word set apart)
+      if (near) {
+        var d = boxDist(b, near.own), dq = Math.min.apply(null, near.others.map(function (q) { return boxDist(b, q); }).concat([Infinity]));
+        if (dq + 0.5 < d) cost += 0.6 * bw * bh; else if (dq < 1.25 * d + 0.5) cost += 0.15 * bw * bh;
+        if (near.box) cost += 2 * overlap(b, near.box);
+        cost += 0.02 * bw * bh * Math.max(0, d - near.r) / bh;
+      }
       return { b: b, cost: cost, extra: extra };
     }
     var all = cands.map(function (c, k) { var r = at(c[0], c[1], k * 0.01 + (c[2] || 0)); r.k = k; return r; });
@@ -200,7 +218,7 @@
       list.forEach(function (w, i) {
         var boxes = base.slice();
         got.forEach(function (g, j) { if (g && j !== i) boxes.push({ x0: g.b.x0, y0: g.b.y0, x1: g.b.x1, y1: g.b.y1, w: COVER.text }); });
-        got[i] = wordSpot(w.cands, W, H, w.bw, w.bh, boxes, lines, got[i] ? got[i].k : w.prev, gap);
+        got[i] = wordSpot(w.cands, W, H, w.bw, w.bh, boxes, lines, got[i] ? got[i].k : w.prev, gap, w.near || null);
       });
     }
     return got;
@@ -219,13 +237,15 @@
     var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; });
     return { x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys), x1: Math.max.apply(null, xs), y1: Math.max.apply(null, ys), w: w || 1 };
   }
-  function placeLabels(item) {
-    var M = item.map, objs = item.objects, placed = [];
+  // Each name at the first of its spots (spotsFor(fs)) that stays inside the map and clear of the other symbols and
+  // names, else the one that overlaps least: once at the drawing's size, then again at the size the screen shows.
+  function placeLabels(item, fs) {
+    var M = item.map, objs = item.objects, placed = [], spots = spotsFor(fs);
     var discs = objs.map(function (o) { return { x0: o.x - GLYPH_R, x1: o.x + GLYPH_R, y0: o.y - GLYPH_R, y1: o.y + GLYPH_R }; });
     var labels = objs.map(function (o, i) {
-      var w = CHAR_W * LABEL_FS * o.name.length + 0.8, best = null;
-      SPOTS.forEach(function (s, si) {
-        var b = boxAt(o, s, w), cost = 50 * outside(M, b) + si * 0.01;
+      var w = CHAR_W * fs * o.name.length + 0.8, best = null;
+      spots.forEach(function (s, si) {
+        var b = boxAt(o, s, w, fs), cost = 50 * outside(M, b) + si * 0.01;
         discs.forEach(function (d, j) { if (j !== i) cost += 4 * overlap(b, d); });
         placed.forEach(function (q) { cost += 4 * overlap(b, q); });
         if (!best || cost < best.cost) best = { cost: cost, s: s, b: b };
@@ -246,7 +266,7 @@
     var lines = S.el('g', { class: 'ex-orient-lines' }), marks = S.el('g', { class: 'ex-orient-marks' });
     world.appendChild(grid);
     world.appendChild(lines);
-    var spots = placeLabels(item), words = S.el('g', { class: 'ex-orient-words' });
+    var spots = placeLabels(item, LABEL_FS), words = S.el('g', { class: 'ex-orient-words' });
     var objs = item.objects.map(function (o, i) {
       var g = S.el('g', { class: 'ex-orient-obj', transform: 'translate(' + o.x + ' ' + o.y + ')', 'data-name': o.name });
       var up = S.el('g', { class: 'ex-orient-upright' }), s = spots[i];
@@ -259,18 +279,19 @@
       // the role word and its box, in a layer above every symbol, name and mark: placed once a step is drawn
       // (placeMapWords), at the sizes the screen shows
       var wg = S.el('g', { class: 'ex-orient-word', transform: 'translate(' + o.x + ' ' + o.y + ')' }), wu = S.el('g', { class: 'ex-orient-upright' });
-      var bbox = S.el('rect', { class: 'ex-orient-badgebox', visibility: 'hidden' });
+      var bbox = S.el('rect', { class: 'ex-orient-badgebox', visibility: 'hidden' }), leader = S.el('line', { class: 'ex-orient-leader', visibility: 'hidden' });
       var badge = S.text(0, 0, '', { class: 'ex-orient-badge', 'text-anchor': 'middle' });
+      wu.appendChild(leader);
       wu.appendChild(bbox);
       wu.appendChild(badge);
       wg.appendChild(wu);
       words.appendChild(wg);
-      return { g: g, up: up, name: name, wg: wg, wu: wu, badge: badge, bbox: bbox, label: s, label0: s, prev: null };
+      return { g: g, up: up, name: name, wg: wg, wu: wu, badge: badge, bbox: bbox, leader: leader, label: s, label0: s, prev: null };
     });
     world.appendChild(marks);
     world.appendChild(words);
     svg.appendChild(world);
-    return { svg: svg, world: world, lines: lines, marks: marks, objs: objs, uprights: [], rho: 0 };
+    return { svg: svg, world: world, lines: lines, marks: marks, objs: objs, uprights: [], rho: 0, spots: SPOTS };
   }
 
   // k = 0: the map as given; k = 1: turned about A by −heading (B straight up) with A at the centre.
@@ -288,7 +309,7 @@
     var m = st.map;
     m.objs.forEach(function (o) {
       o.g.setAttribute('class', 'ex-orient-obj'); o.wg.setAttribute('class', 'ex-orient-word'); o.name.setAttribute('class', 'ex-orient-name');
-      o.badge.textContent = ''; o.bbox.setAttribute('visibility', 'hidden');
+      o.badge.textContent = ''; o.bbox.setAttribute('visibility', 'hidden'); o.leader.setAttribute('visibility', 'hidden');
       if (o.label !== o.label0) setName(o, o.label0);
     });
     PX.ui.clear(m.lines);
@@ -380,24 +401,6 @@
         prevPt = q;
       }
     }
-    // A's, B's and C's names (when marked) move, for this step, to the spot round their symbol that the marks leave
-    // clearest (on the turned map the sight line to B runs straight up through a name above A, for one)
-    [item.at, item.facing, item.target].forEach(function (ix) {
-      var ob = m.objs[ix];
-      if (!ob.badge.textContent) return;
-      var p = P[ix], w = CHAR_W * fsN * item.objects[ix].name.length + 0.6, best = null;
-      SPOTS.forEach(function (s, si) {
-        var x0 = s.anchor === 'middle' ? p[0] + s.dx - w / 2 : s.anchor === 'start' ? p[0] + s.dx : p[0] + s.dx - w;
-        var bx = { x0: x0, x1: x0 + w, y0: p[1] + s.dy - 0.37 * fsN, y1: p[1] + s.dy + 0.58 * fsN };
-        var cost = (s === ob.label0 ? 0 : 0.05 * w * fsN + si * 0.01) + 50 * outside(M, bx);
-        boxes.forEach(function (q, j) { if (j !== 2 * ix && j !== 2 * ix + 1) cost += (q.w || 1) * overlap(bx, q); });
-        lines.forEach(function (sg) { cost += 0.5 * fsN * crossLen(bx, sg); });
-        if (!best || cost < best.cost) best = { cost: cost, s: s, bx: bx };
-      });
-      if (best.s !== ob.label) setName(ob, best.s);
-      var nb = boxes[2 * ix + 1];
-      nb.x0 = best.bx.x0; nb.x1 = best.bx.x1; nb.y0 = best.bx.y0; nb.y1 = best.bx.y1;
-    });
     var angleBox = null;
     if (m.angle) { // the angle's size: on the bisector just outside the arc, further out or to either side, where it covers least
       var an = m.angle, half = Math.abs(an.bis - item.heading), aw = 0.6 * fsA * an.text.length, ah = 1.1 * fsA, cands = [];
@@ -415,9 +418,31 @@
       ringSpots(p, RING_R + bh, bw, bh, g).forEach(function (c) { cands.push([c[0], c[1], 0.1 * bw * bh]); });
       [[p[0] - bw, p[1] - RING_R - g - bh], [p[0], p[1] - RING_R - g - bh], [p[0] - bw, p[1] + RING_R + g], [p[0], p[1] + RING_R + g]]
         .forEach(function (c) { cands.push([c[0], c[1], 0.03 * bw * bh]); }); // above or below, half a word aside
-      return { cands: cands, bw: bw, bh: bh, prev: null };
+      return { cands: cands, bw: bw, bh: bh, prev: null,
+        near: { own: p, others: P.filter(function (q, j) { return j !== ix; }), r: RING_R + 0.5 * bh, box: { x0: p[0] - RING_R, y0: p[1] - RING_R, x1: p[0] + RING_R, y1: p[1] + RING_R } } };
     });
-    var placed = placeWords(angleEntry ? [angleEntry].concat(list) : list, M.w, M.h, boxes, lines, 0.08 * fsW);
+    // A's, B's and C's names (of the marked objects) are placed with the words and the angle: each at one of its four
+    // spots round its symbol (its own spot free, another at a small price) or slid a little, so that a word with
+    // nowhere else to go can take a name's place and the name moves (and on the turned map the sight line to B no
+    // longer runs through a name above A)
+    var n = item.objects.length, fixed = boxes.filter(function (q, j) { return !(j < 2 * n && j % 2 === 1 && marked.indexOf((j - 1) / 2) >= 0); });
+    var names = marked.map(function (ix) {
+      var ob = m.objs[ix], p = P[ix], w = CHAR_W * fsN * item.objects[ix].name.length + 0.6, h = 0.95 * fsN;
+      return { bw: w, bh: h, prev: null, cands: m.spots.map(function (s, si) {
+        var x0 = s.anchor === 'middle' ? p[0] + s.dx - w / 2 : s.anchor === 'start' ? p[0] + s.dx : p[0] + s.dx - w;
+        return [x0, p[1] + s.dy - 0.37 * fsN, s === ob.label0 ? 0 : 0.05 * w * h + si * 0.01];
+      }) };
+    });
+    var placed = placeWords((angleEntry ? [angleEntry] : []).concat(names, list), M.w, M.h, fixed, lines, 0.08 * fsW);
+    var named = placed.splice(angleEntry ? 1 : 0, names.length);
+    named.forEach(function (best, i) {
+      var ix = marked[i], ob = m.objs[ix], p = P[ix], c = names[i].cands[best.k], b = best.b, s0 = m.spots[best.k];
+      if (Math.abs(b.x0 - c[0]) < 0.01 && Math.abs(b.y0 - c[1]) < 0.01) { if (s0 !== ob.label) setName(ob, s0); }
+      else { // slid or kept inside the map: centred on its box
+        ob.label = null;
+        ob.name.setAttribute('x', f2((b.x0 + b.x1) / 2 - p[0])); ob.name.setAttribute('y', f2(b.y0 + 0.37 * fsN - p[1])); ob.name.setAttribute('text-anchor', 'middle');
+      }
+    });
     if (angleEntry) {
       angleBox = placed.shift().b;
       // back from the screen to the world group's units (the label's group sits inside the turned world)
@@ -437,6 +462,14 @@
       ob.bbox.setAttribute('x', f2(b.x0 - p[0])); ob.bbox.setAttribute('y', f2(b.y0 - p[1]));
       ob.bbox.setAttribute('width', f2(bw)); ob.bbox.setAttribute('height', f2(bh));
       ob.bbox.setAttribute('rx', f2(bh * 0.2)); ob.bbox.setAttribute('visibility', 'visible');
+      // a word set apart from its symbol gets a leader from the symbol's ring to the word's box
+      var cx = Math.max(b.x0, Math.min(b.x1, p[0])), cy = Math.max(b.y0, Math.min(b.y1, p[1])), len = Math.hypot(cx - p[0], cy - p[1]);
+      if (len > RING_R + 0.35 * bh) {
+        var ux = (cx - p[0]) / len, uy = (cy - p[1]) / len;
+        ob.leader.setAttribute('x1', f2(ux * (RING_R + 0.3))); ob.leader.setAttribute('y1', f2(uy * (RING_R + 0.3)));
+        ob.leader.setAttribute('x2', f2(cx - p[0])); ob.leader.setAttribute('y2', f2(cy - p[1]));
+        ob.leader.setAttribute('visibility', 'visible');
+      } else ob.leader.setAttribute('visibility', 'hidden');
     });
   }
 
@@ -549,7 +582,8 @@
       list.push({ bw: bw, bh: bh, prev: moving ? t.prev : null, cands: [[mx - bw / 2, up], [mx - bw / 2, down], [sp.x1 + 2, my - bh / 2], [sp.x0 - bw - 2, my - bh / 2],
         [sp.x0, up], [sp.x1 - bw, up], [sp.x0, down], [sp.x1 - bw, down],
         [sp.x0 - bw - 2, up, aside], [sp.x1 + 2, up, aside], [sp.x0 - bw - 2, down, aside], [sp.x1 + 2, down, aside],
-        [mx - bw / 2, up - bh - 2, far], [mx - bw / 2, down + bh + 2, far]] });
+        [mx - bw / 2, up - bh - 2, far], [mx - bw / 2, down + bh + 2, far]],
+        near: { own: [mx, my], others: spots.filter(function (q, j) { return j !== i; }).map(function (q) { return [(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2]; }), r: (sp.y1 - sp.y0) / 2 + bh + 2 } });
     });
     var placed = placeWords(list, W, H, avoid, lines, 2);
     if (an) { // the angle's size: where it and the words cover least
@@ -871,6 +905,29 @@
     return 0;
   }
 
+  // Phones: when the column leaves the map much less room than a place beside the circle would (a Try's goal and tip
+  // above the item: 69 to 87 px at 360 x 640), the map goes beside the circle (css/ex/orient.css .is-tight; the side
+  // column is min(9rem, 40vw) and a 0.75rem gap). Read once per item, before its first frame.
+  function tighten() {
+    var body = st.root.querySelector('.ex-orient-body');
+    if (!body) return;
+    body.classList.remove('is-tight');
+    try {
+      var w = body.getBoundingClientRect().width, s = st.stage.getBoundingClientRect(), d = st.dialbox.getBoundingClientRect();
+      var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, beside = w - Math.min(9 * rem, 0.4 * w) - 0.75 * rem;
+      if (w && s.width && w < 720 && s.bottom <= d.top + 1 && beside >= 1.3 * s.width) body.classList.add('is-tight');
+    } catch (e) { /* the column stays */ }
+  }
+
+  // A small map shows its names at 13 px, larger than their drawing size: placed again at that size.
+  function namesAtSize(item, u) {
+    var m = st.map, fs = Math.max(LABEL_FS, 13 * (u || 0));
+    m.pxu = u || 0;
+    if (fs <= LABEL_FS + 0.01) return;
+    m.spots = spotsFor(fs);
+    placeLabels(item, fs).forEach(function (s, i) { setName(m.objs[i], s); m.objs[i].label0 = s; });
+  }
+
   function present(item, ctx) {
     if (!st) mount(ctx);
     stopInput();
@@ -889,8 +946,9 @@
     else st.root.style.removeProperty('--plate-ar');
     st.dial = drawDial(item);
     PX.ui.clear(st.dialbox).appendChild(st.dial.svg);
+    tighten();
     if (item.scene) boardState(item, { mine: null });
-    else st.map.pxu = textUnit(st.map.svg); // the map's role words are placed at the sizes the screen shows
+    else namesAtSize(item, textUnit(st.map.svg)); // names and role words are placed at the sizes the screen shows
     textUnit(st.dial.svg);
     bindDial();
     st.readout.textContent = cap('readoutNone');
