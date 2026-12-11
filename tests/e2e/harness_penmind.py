@@ -12,7 +12,10 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_penmind.py   (two browser sl
    is not laid out and a count item's numbers are veiled, and no line is drawn; the view's own timing (exposure()) is
    within 60 ms of its plan without a stutter; show me after a wrong drawing dashes where it differs; reduced motion
    makes show me shorter; pause, step and replay work; the Watch demo plays to the end and leaves the question up
-3. Try 1's assist draws the first move as it shows; the rules card's three pictures draw
+3. Try 1's assist draws the first move as it shows and its caption names it; the rules card's three pictures draw
+3b. a fresh player's findings: the dots stay still when the question comes; a drawing item's legend (ring: start,
+   square: stop) shows with the drawings and not while the moves play; a tap or click 2 px past a card's frame answers
+   that card (the cards' boxes meet); show me after a wrong answer opens on the answer
 4. the harness inlined into a sandboxed srcdoc iframe renders and plays by keyboard
 5. no console errors anywhere
 Screenshots: tests/e2e/out/penmind/penmind_<case>_<viewport>_<theme>[_look|_reveal|_wrong].png """
@@ -270,7 +273,8 @@ def assist_and_rules(b, cons):
     page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=1, p='moves:0,pace:0,lattice:0', v='where', assist=1))
     page.wait_for_function("() => window.__harness && document.querySelectorAll('.ex-penmind-svg .ex-penmind-path.is-assist').length > 0", timeout=60000)
     a = page.evaluate("() => ({ assist: document.querySelectorAll('.ex-penmind-path.is-assist').length, caption: document.querySelector('.ex-caption').textContent, state: __harness.state })")
-    C.ok(a['assist'] == 1 and 'drawn for you' in a['caption'] and a['state'] != 'respond', f'Try 1 (assist): the first move is drawn as it shows ({a})')
+    first = page.evaluate("() => { const m = __harness.item.moves[0], L = PX.ex.get('penmind').lib; return L.arrowOf(m) + ' ' + L.lenOf(m) + ' (' + L.wordOf(m) + ')'; }")
+    C.ok(a['assist'] == 1 and 'drawn for you' in a['caption'] and first in a['caption'] and a['state'] != 'respond', f'Try 1 (assist): the first move is drawn as it shows, and the caption names it ({first}; {a})')
     shot(page, 'penmind_assist_412_light.png')
     page.wait_for_function(READY)
     figs = page.evaluate("""() => { const v = PX.ex.view('penmind'), out = []; const host = document.createElement('div'); host.style.cssText = 'display:flex;gap:8px;background:#fff;padding:8px'; host.id = 'rulefigs'; document.body.prepend(host);
@@ -279,6 +283,84 @@ def assist_and_rules(b, cons):
     C.ok(figs[0] >= 17 and figs[1] > figs[0] and figs[2] > figs[0], f'the rules card draws its three pictures ({figs})')
     page.locator('#rulefigs').screenshot(path=str(SHOTS / 'penmind_rules.png'))
     ctx.close()
+
+
+STAGE_TOP = "() => document.querySelector('.ex-penmind-stage').getBoundingClientRect().top"
+SHOWME_FIRST = """() => ({ state: __harness.state, phase: document.querySelector('.ex-penmind-stem').getAttribute('data-phase'),
+  lines: document.querySelectorAll('.ex-penmind-svg .ex-penmind-path').length, meets: document.querySelectorAll('.ex-penmind-svg .ex-penmind-meet').length,
+  ends: document.querySelectorAll('.ex-penmind-svg .ex-penmind-end').length, x: document.querySelectorAll('.ex-penmind-svg .ex-penmind-x').length,
+  pens: document.querySelectorAll('.ex-penmind-over .ex-penmind-pen').length,
+  caption: Array.from(document.querySelectorAll('.hx-caption, .ex-penmind-stem .ex-caption')).map((e) => e.textContent).join(' ').trim() })"""
+
+
+def fresh_findings(b, cons):
+    """A fresh player's run on a phone (10-11 Dec): the dots stay still when the question comes; a drawing item names its
+    marks (ring: start, square: stop); a tap just past a card's edge counts for that card; show me after a wrong
+    answer opens on the answer."""
+    for vp, tag, kw in [((412, 880), '412', {'device_scale_factor': 2, 'is_mobile': True, 'has_touch': True}), ((1366, 768), '1366', {})]:
+        ctx = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, **kw)
+        page = new_page(ctx, cons)
+        # 1. the dots stay still from the moves to the question (counts, the end point)
+        for v, params, seed in (('where', 'moves:0,pace:3,lattice:0', 7), ('cross', 'moves:0,pace:3,lattice:0', 6)):
+            page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=seed, p=params, v=v))
+            page.wait_for_function("() => window.__harness && document.querySelector('.ex-penmind-arrow') && document.querySelector('.ex-penmind-arrow').textContent !== ''")
+            look = page.evaluate(STAGE_TOP)
+            page.wait_for_function(READY)
+            ask = page.evaluate(STAGE_TOP)
+            C.ok(abs(ask - look) <= 1, f'{tag} {v}: the dots stay still when the question comes ({look:.1f} -> {ask:.1f} px)')
+        # 2. a drawing item's legend: hidden while the moves play, with the drawings after
+        page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=5, p='moves:0,pace:3,lattice:0', v='shape'))
+        page.wait_for_function("() => window.__harness && document.querySelector('.ex-penmind-arrow') && document.querySelector('.ex-penmind-arrow').textContent !== ''")
+        hidden = page.evaluate("() => getComputedStyle(document.querySelector('.ex-penmind-key')).display === 'none'")
+        page.wait_for_function(READY)
+        key = page.evaluate("""() => { const k = document.querySelector('.ex-penmind-key'), r = k.getBoundingClientRect(), g = document.querySelector('.hx-grid .px-choices').getBoundingClientRect();
+            return { shown: getComputedStyle(k).display !== 'none', text: k.textContent, glyphs: k.querySelectorAll('.ex-penmind-glyph .ex-penmind-start, .ex-penmind-glyph .ex-penmind-end').length, above: r.bottom <= g.top + 1 }; }""")
+        C.ok(hidden and key['shown'] and key['glyphs'] == 2 and 'start' in key['text'] and 'stop' in key['text'] and 'ring marks where the pen started' in key['text'] and key['above'],
+             f'{tag}: a drawing item names its marks above the drawings, ring start and square stop, and not while the moves play ({key})')
+        shot(page, f'penmind_key_{tag}_light.png')
+        # 3. a tap (or click) just past a card's frame counts for that card: 2 px below the first card's frame, 2 px above
+        #    the third's (the cards' boxes meet; each frame is drawn inside its box)
+        for idx, dy in ((0, 2), (2, -2)):
+            page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=5, p='moves:0,pace:0,lattice:0', v='shape', fast=1))
+            page.wait_for_function(READY)
+            fr = page.evaluate('(i) => { const c = document.querySelectorAll(".hx-grid .px-choice")[i], r = c.getBoundingClientRect(), b = parseFloat(getComputedStyle(c).borderTopWidth); return { x: r.left + r.width / 2, top: r.top + b, bottom: r.bottom - b, border: b }; }', idx)
+            C.ok(fr['border'] >= 3, f'{tag}: a card\'s box reaches {fr["border"]} px past its frame')
+            x, y = fr['x'], (fr['bottom'] + dy) if dy > 0 else (fr['top'] + dy)
+            hit = page.evaluate('([x, y]) => { const e = document.elementFromPoint(x, y), c = e && e.closest ? e.closest(".px-choice") : null; return c ? +c.getAttribute("data-index") : -1; }', [x, y])
+            if tag == '412':
+                page.touchscreen.tap(x, y)
+            else:
+                page.mouse.click(x, y)
+            page.wait_for_function(STATE, arg='reveal')
+            got = page.evaluate('() => __harness.last.response')
+            C.ok(hit == idx and got == idx, f'{tag}: a {"tap" if tag == "412" else "click"} {abs(dy)} px {"below" if dy > 0 else "above"} the frame of card {idx + 1} answers it ({hit}, {got})')
+            if idx == 0:
+                shot(page, f'penmind_edge_{tag}_light.png')
+        # 4. show me after a wrong answer opens on the answer (no waiting for the replay)
+        for v, params, seed in (('cross', 'moves:0,pace:0,lattice:0', 6), ('where', 'moves:0,pace:0,lattice:0', 7), ('shape', 'moves:0,pace:0,lattice:0', 5)):
+            page.goto(file_url('tests/dev/harness.html', ex='penmind', seed=seed, p=params, v=v, fast=1))
+            page.wait_for_function(READY)
+            page.evaluate('() => { __harness.config.fast = false; }')
+            page.evaluate('() => __harness.answer(false)')
+            page.wait_for_function(STATE, arg='reveal')
+            it = page.evaluate('() => ({ key: __harness.item.key, resp: __harness.last.response })')
+            page.evaluate('() => { __harness.showMe(); }')
+            page.wait_for_function(STATE, arg='showme')
+            page.wait_for_timeout(150)  # inside the first step (1.8-2.4 s)
+            f = page.evaluate(SHOWME_FIRST)
+            if v == 'cross':
+                ok = f['lines'] == 1 and f['meets'] == it['key'] and 'You said' in f['caption']
+            elif v == 'where':
+                ok = f['lines'] == 1 and f['ends'] == 1 and f['x'] == 1 and '✗' in f['caption']
+            else:
+                ok = f['pens'] == 1 and 'from the ring to the square' in f['caption']
+            C.ok(ok, f'{tag} {v}: show me after a wrong answer opens on the answer ({f})')
+            if v == 'shape':
+                shot(page, f'penmind_showme_first_{tag}_light.png')
+            page.keyboard.press('Escape')
+        errs = page.evaluate('() => __harness.errors')
+        C.ok(not errs, f'{tag} fresh findings: no harness errors ({errs})')
+        ctx.close()
 
 
 def sandboxed(b, cons):
@@ -309,6 +391,7 @@ def main():
         desktop_and_phone(b, cons)
         times = real_speed(b, cons)
         assist_and_rules(b, cons)
+        fresh_findings(b, cons)
         sandboxed(b, cons)
         b.close()
     errors = [e for c in cons for e in c.errors()]

@@ -25,7 +25,7 @@
     parts: [
       { id: 'lattice', label: 'Dots', text: 'The dots the pen moves on. It starts on the ringed dot.' },
       { id: 'moves', label: 'Moves', text: 'One move at a time: an arrow and a number of dots (→ 2 is two dots to the right). Each shows for a moment, then the next comes. The pen and its line are never shown.' },
-      { id: 'drawings', label: 'Drawings', text: 'Four drawings on the dots. One is the line the pen made; the others differ in a few places.', variant: 'shape' },
+      { id: 'drawings', label: 'Drawings', text: 'Four drawings on the dots. One is the line the pen made; the others differ in a few places. Each runs from the ring, where the pen started, to the square, where it stopped.', variant: 'shape' },
       { id: 'counts', label: 'Counts', text: 'How many dots the line came back to: where it crossed itself (+) or one part ended on another (T).', variant: 'cross' },
       { id: 'stop', label: 'Stop', text: 'Tap the dot where the pen stopped, or move the ring with the arrow keys and press Enter.', variant: 'where' },
       { id: 'answer', label: 'Answer', text: 'Tap a drawing or a number, or press its key (1–4).' },
@@ -97,6 +97,7 @@
       hidden: 'Now the same moves again, with the pen invisible: picture its line.',
       line: 'This is the line the pen drew.',
       shape: 'Drawing {opt} is that line.',
+      shapeKey: 'Drawing {opt} is the line the pen made, from the ring to the square.',
       notThis: 'Drawing {opt} differs where it is dashed: the moves did not go that way.',
       cross0: 'The line never comes back to a dot it passed: no crossings.',
       crossN: 'The line comes back to {n} dots, ringed: {n} crossings.',
@@ -105,7 +106,7 @@
       where: 'The pen stopped here.',
       tapped: 'Your dot is marked ✗.',
       replay: 'Move {i} of {n}: {move}.',
-      assist: 'The first move is drawn for you.',
+      assist: 'The first move, {move}, is drawn for you.',
     },
     // the question under the dots once the moves have played (the view reads it)
     questions: { shape: 'Which drawing did the pen make?', cross: 'How many times did the line cross or touch itself?', where: 'Tap the dot where the pen stopped.' },

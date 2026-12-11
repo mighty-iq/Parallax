@@ -32,7 +32,7 @@ const SHAPE_SCOPED = ['dirsOnly', 'lensOnly', 'firstLast'];
 const PARTIAL_CAP = 0.55; // the scoped partial memories' cap (DECISIONS, P3-I's scoped exception): 50 % at most on every item
 const CROSS_FEATURES = ['moves', 'rev', 'disp', 'area', 'total', 'revDisp'];
 const WHERE_SOLVERS = ['nearStart', 'centre', 'largestSide', 'lastMove'];
-const CAPTIONS = ['start', 'watch', 'hidden', 'line', 'shape', 'notThis', 'cross0', 'cross1', 'crossN', 'said', 'where', 'replay', 'assist'];
+const CAPTIONS = ['start', 'watch', 'hidden', 'line', 'shape', 'shapeKey', 'notThis', 'cross0', 'cross1', 'crossN', 'said', 'where', 'tapped', 'replay', 'assist'];
 
 export async function run(t) {
   const PX = t.context({ files: FILES }).PX;
@@ -170,6 +170,8 @@ function learnData(t, PX, def) {
     : def.dims.some((dm) => dm.key === tip.when.dim && tip.when.levels.every((lv) => Number.isInteger(lv) && lv >= 0 && lv < dm.levels.length)))), 'tips name real variants or dim levels');
   t.ok(prac.every((p) => !p.tip || tipIds.includes(p.tip)), 'a Try item\'s tip exists');
   t.ok(CAPTIONS.every((k) => typeof (L.captions || {})[k] === 'string' && L.captions[k].length > 3), 'every caption the view reads');
+  t.ok(/\{move\}/.test(L.captions.assist) && /ring/.test(L.captions.shapeKey) && /square/.test(L.captions.shapeKey), 'Try 1\'s caption names the move drawn for the player; show me names the drawings\' marks');
+  t.ok(L.parts.some((p) => p.id === 'drawings' && /ring/.test(p.text) && /square/.test(p.text)), 'the parts say which mark is the start and which the stop');
   t.ok(typeof L.bridge === 'string' && /not been tested/.test(L.bridge) && /experimental/.test(L.bridge), 'the bridge says what has not been tested');
   t.ok(L.checkin && L.checkin.whole && L.checkin.parts && L.checkin.unsure, 'strategy check-in words (picture or count)');
   t.ok(!FORBIDDEN.test(JSON.stringify(L)), 'no IQ, smarter, mastered or promise wording');

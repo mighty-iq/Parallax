@@ -15,9 +15,12 @@
      keys and press Enter. The ring starts on the start dot.
    - reveal: a drawing item's verdict; a count item draws the line on the dots with every dot it meets ringed and
      numbered; an end-point item draws the line, the dot it stops on and a ✗ on a wrong dot.
-   - show me (ctx.play): the moves again, each drawn as its caption names it, then the answer from the same trace the
-     validator makes (lib.trace): a drawing item redraws the key drawing in its own cell and dashes where a wrong pick
-     differs; a count item rings the dots one by one; an end-point item marks the stop.
+   - show me (ctx.play): the answer at once (the player opens show me after a wrong answer, so the answer never waits
+     for the replay; a drawing item's key drawn by the pen in its own cell, then where a wrong pick differs, dashed),
+     then the moves again, each drawn as its caption names it, and the answer again from the same trace the validator
+     makes (lib.trace): rings on the dots a count item's line meets, the stop of an end-point item.
+   - A legend under the question names the drawings' marks (the ring: start; the square: stop) wherever a drawing
+     item's drawings show.
    - demo (Watch): the moves with the pen drawing, the same moves with the pen invisible, the line, the answer.
    - drawRule(el, fig): 'start', 'move', 'line' for the rules card. */
 (function (PX) {
@@ -93,8 +96,11 @@
     var stage = h('div.ex-stage.ex-penmind-stage', boardBox);
     var strip = h('div.ex-penmind-strip', card, pips);
     var caption = h('p.ex-caption', { 'aria-live': 'polite' }), desc = h('p.px-sr'), live = h('p.px-sr', { 'aria-live': 'assertive' });
+    // which end is which on the drawings (shown wherever a drawing item's drawings are: CSS)
+    var key = h('p.ex-penmind-key', h('span.ex-penmind-key-row', { 'aria-hidden': 'true' }, glyph('ring'), h('span', 'start'), glyph('square'), h('span', 'stop')),
+      h('span.px-sr', 'In each drawing the ring marks where the pen started and the square where it stopped.'));
     // the verdict outside the dots: a drawing item's dots give way to its drawings once the question comes
-    var root = h('div.ex-penmind-stem', strip, ask, stage, h('div.ex-penmind-act', here), verdict, caption, desc, live);
+    var root = h('div.ex-penmind-stem', strip, ask, key, stage, h('div.ex-penmind-act', here), verdict, caption, desc, live);
     ctx.host.appendChild(root);
     st = {
       ctx: ctx, root: root, card: card, pips: pips, ask: ask, boardBox: boardBox, here: here, verdict: verdict, stage: stage, caption: caption, desc: desc, live: live,
@@ -105,6 +111,12 @@
     root.addEventListener('pointerdown', onPointer);
   }
   function phase(name) { if (st) st.root.setAttribute('data-phase', name); }
+  // The legend's marks, drawn as the drawings draw them: the start's ring, the stop's square.
+  function glyph(kind) {
+    var g = S.svg(40, 40, { class: 'ex-penmind-glyph', 'aria-hidden': 'true', focusable: 'false' });
+    g.appendChild(kind === 'ring' ? S.el('circle', { class: 'ex-penmind-start', cx: 20, cy: 20, r: 13 }) : S.el('rect', { class: 'ex-penmind-end', x: 8, y: 8, width: 24, height: 24, rx: 4 }));
+    return g;
+  }
   // A drawing item's grid: not laid out while the moves play (the dots take its room), shown with the question.
   function gridMode(mode) {
     if (!st || !st.grid) return;
@@ -213,7 +225,7 @@
     // A Watch demo plays the moves itself (view.demo); the item waits on its dots.
     if (ctx && ctx.demo) { st.ask.textContent = ''; return timing.nextPaint(); }
     var assist = ctx && ctx.assist && ctx.assist.first;
-    if (assist) st.caption.textContent = cap('assist');
+    if (assist) st.caption.textContent = cap('assist', { move: moveWords(item.moves[0]) });
     var scale = ctx && ctx.fast ? 0.02 : 1, tl = lib.timeline(item, scale), half = 8;
     return timing.nextPaint().then(function (t0) {
       return new Promise(function (resolve) {
@@ -412,6 +424,16 @@
     var pts = o.tr.pts;
     var reset = function () { restoreOpts(item); };
     var over = function () { if (!o.over) { o.over = S.el('g', { class: 'ex-penmind-over' }); o.b.svg.appendChild(o.over); } return o.over; };
+    // the answer at once (a wrong pick's differences next), then the moves again from the start
+    out.push({ ms: 1800, caption: cap('shapeKey', { opt: optName(key, st.ctx) }), enter: function () { reset(); focusOpt(key); var g = over(); clear(g); drawLine(g, pts.map(xy), 'ex-penmind-pen'); } });
+    if (typeof response === 'number' && response !== key && response >= 0 && response < 4 && st.opts[response]) {
+      var w = st.opts[response];
+      out.push({ ms: 2600, caption: cap('notThis', { opt: optName(response, st.ctx) }), enter: function () {
+        focusOpt(response);
+        clear(w.b.marks); startRing(w.b, item.start, true); endDot(w.b, w.tr.end);
+        diffEdges(w.tr, o.tr).forEach(function (e) { w.b.marks.appendChild(S.el('line', { class: 'ex-penmind-diff', x1: e[0], y1: e[1], x2: e[2], y2: e[3] })); });
+      } });
+    }
     out.push({ ms: 900, caption: cap('start'), enter: function () { reset(); focusOpt(key); o.b.svg.classList.add('is-tracing'); clear(over()); } });
     item.moves.forEach(function (m, i) {
       out.push({
@@ -422,14 +444,6 @@
       });
     });
     out.push({ ms: 1800, caption: cap('shape', { opt: optName(key, st.ctx) }), enter: function () { focusOpt(key); var g = over(); clear(g); drawLine(g, pts.map(xy), 'ex-penmind-pen'); } });
-    if (typeof response === 'number' && response !== key && response >= 0 && response < 4 && st.opts[response]) {
-      var w = st.opts[response];
-      out.push({ ms: 2600, caption: cap('notThis', { opt: optName(response, st.ctx) }), enter: function () {
-        focusOpt(response);
-        clear(w.b.marks); startRing(w.b, item.start, true); endDot(w.b, w.tr.end);
-        diffEdges(w.tr, o.tr).forEach(function (e) { w.b.marks.appendChild(S.el('line', { class: 'ex-penmind-diff', x1: e[0], y1: e[1], x2: e[2], y2: e[3] })); });
-      } });
-    }
     return out;
   }
   // Every drawing as drawn: no trace, no marks but its start and end.
@@ -455,10 +469,25 @@
     });
     return out;
   }
+  // The answer at once, as the reveal showed it (show me opens on it after a wrong answer, so it never waits for the
+  // replay), with the player's own answer named.
+  function answerFirst(item, response) {
+    var v = variantOf(item), n = st.tr.meets.length;
+    if (v === 'cross') {
+      var wrong = typeof response === 'number' && response !== item.key && response >= 0 && response < 4;
+      var c = (n === 0 ? cap('cross0') : n === 1 ? cap('cross1') : cap('crossN', { n: n })) + (wrong ? ' ' + cap('said', { said: item.options[response] }) : '');
+      return { ms: 2400, caption: c, enter: function () { phase('showme'); showLine(item); setCard(null, -1); st.tr.meets.forEach(function (p, j) { meetRing(st.b, p, n > 1 ? j + 1 : 0); }); focusOpt(item.key); } };
+    }
+    var off = response && typeof response.x === 'number' && (Math.round(response.x) !== item.key.x || Math.round(response.y) !== item.key.y);
+    return { ms: 2200, caption: cap('where') + (off ? ' ' + cap('tapped') : ''), enter: function () {
+      phase('showme'); showLine(item); setCard(null, -1);
+      if (off) cross(st.b, [Math.round(response.x), Math.round(response.y)]);
+    } };
+  }
   function steps(item, response) {
     if (variantOf(item) === 'shape') return shapeSteps(item, response);
     phase('showme');
-    return [{ ms: 900, caption: cap('start'), enter: function () { phase('showme'); clearBoard(); setCard(null, -1); focusOpt(-1); } }]
+    return [answerFirst(item, response), { ms: 900, caption: cap('start'), enter: function () { phase('showme'); clearBoard(); setCard(null, -1); focusOpt(-1); } }]
       .concat(moveSteps(item, 1000, true)).concat(answerSteps(item, response, false));
   }
   function settle(item) {

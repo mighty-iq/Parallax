@@ -20,9 +20,20 @@
 .ex-penmind .ex-penmind-pip.is-past { background: var(--rule, #C9CED3); }
 .ex-penmind .ex-penmind-pip.is-now { background: var(--ink, #1A1D21); border-color: var(--ink, #1A1D21); }
 
-/* the question line, once the moves have played */
+/* the question line, once the moves have played. Where the dots stay (counts, the end point) it takes the card
+   strip's place and height, so the dots do not move when the question comes. */
 .ex-penmind .ex-penmind-ask { margin: 0; max-width: var(--measure, 36rem); text-align: center; color: var(--ink, #1A1D21); font-weight: 500; }
 .ex-penmind .ex-penmind-ask:empty { display: none; }
+.ex-penmind .ex-penmind-stem:not([data-variant="shape"]):is([data-phase="ask"], [data-phase="reveal"]) .ex-penmind-ask { min-height: 3.25rem; display: flex; align-items: center; justify-content: center; }
+
+/* the legend of a drawing item's drawings: the ring is the start, the square the stop */
+.ex-penmind .ex-penmind-key { display: none; margin: 0; font-size: var(--fs-sm, 0.875rem); color: var(--ink-2, #3A4047); }
+.ex-penmind .ex-penmind-stem[data-variant="shape"]:not([data-phase="look"]) .ex-penmind-key { display: block; }
+.ex-penmind .ex-penmind-key-row { display: inline-flex; align-items: center; gap: 0.3rem; }
+.ex-penmind .ex-penmind-key-row > span + .ex-penmind-glyph { margin-left: 0.6rem; }
+.ex-penmind .ex-penmind-glyph { width: 1.25em; height: 1.25em; flex: none; }
+.ex-penmind .ex-penmind-glyph .ex-penmind-start { stroke-width: 4; }
+.ex-penmind .ex-penmind-glyph .ex-penmind-end { stroke-width: 4; }
 
 /* the dots */
 .ex-penmind .ex-penmind-stage { width: min(100%, 24rem); aspect-ratio: 1 / 1; height: auto; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -53,6 +64,22 @@
 .ex-penmind .ex-penmind-stem[data-phase="showme"] .ex-penmind-ask, .ex-penmind .ex-penmind-stem[data-phase="demo"] .ex-penmind-ask,
 .ex-penmind .ex-penmind-stem[data-phase="showme"] .ex-penmind-verdict, .ex-penmind .ex-penmind-stem[data-phase="demo"] .ex-penmind-verdict { display: none; }
 
+/* The answer cards meet: each card's box takes half of the 8 px between the frames as a clear border, and its frame
+   is drawn inside it, so a tap on a card or just past its frame is on the card (the player answers only touch taps
+   inside a card's box, js/ui/play.js; a tap 2-3 px past a frame did nothing in a fresh player's run) */
+.ex-penmind .px-choices, .pl-trial.ex-penmind .px-choices { gap: 0; }
+.ex-penmind .px-choice { border: 4px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--rule-strong, #7B838A); }
+.ex-penmind .px-choice:hover { border-color: transparent; box-shadow: inset 0 0 0 1px var(--ink-2, #454B52); }
+.ex-penmind .px-choices.is-locked .px-choice:hover { border-color: transparent; box-shadow: inset 0 0 0 1px var(--rule-strong, #7B838A); }
+.ex-penmind .px-choice.is-selected { border-color: transparent; box-shadow: inset 0 0 0 2px var(--signal, #0B6A86); }
+.ex-penmind .px-choice.is-right { border-color: transparent; box-shadow: inset 0 0 0 2px var(--right, #2A7239); }
+.ex-penmind .px-choice.is-wrong { border-color: transparent; box-shadow: inset 0 0 0 2px var(--wrong, #B33A2F); }
+.ex-penmind .px-choice.is-missed { border-color: transparent; border-style: solid; box-shadow: none; }
+.ex-penmind .px-choice.is-missed::before { content: ''; position: absolute; inset: 0; border: 1px dashed var(--right, #2A7239); border-radius: inherit; pointer-events: none; }
+.ex-penmind .px-choice.ex-focus, .ex-penmind .px-choice:focus-visible { outline-offset: -2px; }
+@media (forced-colors: active) {
+  .ex-penmind .px-choice, .ex-penmind .px-choice:hover, .ex-penmind .px-choice.is-selected, .ex-penmind .px-choice.is-right, .ex-penmind .px-choice.is-wrong { border-color: Canvas; outline: 1px solid CanvasText; outline-offset: -5px; }
+}
 /* the answers: a drawing item's grid is not laid out while the moves play; a count item's numbers are veiled */
 .ex-penmind .px-choices.ex-penmind-nogrid { display: none; }
 .ex-penmind .px-choices.ex-penmind-veil .px-choice { visibility: hidden; }
@@ -81,13 +108,14 @@
   .pl-trial.ex-penmind .ex-penmind-stem { --pm-room: 4.5rem; gap: var(--s1, 0.25rem); }
   .pl-trial.ex-penmind .ex-penmind-stem[data-variant="cross"] { --pm-room: 9rem; }
   .pl-trial.ex-penmind .ex-penmind-stem[data-variant="where"] { --pm-room: 8.5rem; }
-  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"][data-phase="demo"] { --pm-room: calc(4.5rem + (var(--pl-w, 100vw) - 1.5rem) / 4 + 1.5rem); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"][data-phase="demo"] { --pm-room: calc(6rem + (var(--pl-w, 100vw) - 1.5rem) / 4 + 1.5rem); }
+  .pl-trial.ex-penmind .ex-penmind-stem:not([data-variant="shape"]):is([data-phase="ask"], [data-phase="reveal"]) .ex-penmind-ask { min-height: 3rem; }
   .pl-trial.ex-penmind .ex-penmind-stage { width: min(var(--pl-w, 100%), calc(var(--pl-avail, 100vh) - var(--pm-room) - 2px)); }
   .pl-trial.ex-penmind .ex-penmind-strip { min-height: 3rem; }
   .pl-trial.ex-penmind .ex-penmind-card { height: 3rem; font-size: 1.75rem; }
   .pl-trial.ex-penmind .ex-penmind-ask { font-size: var(--fs-sm, 0.875rem); }
-  /* the four drawings: two rows of two that fit the height left under the question line */
-  .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, calc((var(--pl-avail, 100vh) - 4.5rem) / 2 - 1.25rem)); margin: 0 auto; }
+  /* the four drawings: two rows of two that fit the height left under the question line and the legend */
+  .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, calc((var(--pl-avail, 100vh) - 6rem) / 2 - 1.25rem)); margin: 0 auto; }
 }
 /* held sideways: the dots fill the left column's height; the answers sit on the right (an end point's button too).
    Once a drawing item's question comes its dots give way, so the question and its four drawings take the whole
@@ -95,7 +123,7 @@
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   body.px-item .pl-trial.ex-penmind:has(.ex-penmind-stem[data-variant="shape"]:is([data-phase="ask"], [data-phase="reveal"])) { display: block; }
   body.px-item .pl-trial.ex-penmind:has(.ex-penmind-stem[data-variant="shape"]:is([data-phase="ask"], [data-phase="reveal"])) .px-choices[style*="--px-cols"] { --px-cols: 4 !important; }
-  body.px-item .pl-trial.ex-penmind:has(.ex-penmind-stem[data-variant="shape"]:is([data-phase="ask"], [data-phase="reveal"])) .ex-penmind-opt { width: min(100%, calc(var(--pl-avail, 100vh) - 5.5rem)); }
+  body.px-item .pl-trial.ex-penmind:has(.ex-penmind-stem[data-variant="shape"]:is([data-phase="ask"], [data-phase="reveal"])) .ex-penmind-opt { width: min(100%, calc(var(--pl-avail, 100vh) - 7rem)); }
   .pl-trial.ex-penmind .ex-penmind-stage { width: min(var(--pl-col, 50vw), calc(var(--pl-avail, 100vh) - 3.5rem - 2px)); }
   .pl-trial.ex-penmind .ex-penmind-stem[data-variant="where"] {
     display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; column-gap: var(--s4, 1rem);
@@ -109,10 +137,10 @@
   .pl-trial.ex-penmind .ex-penmind-stage { width: min(100%, 24rem, calc(100vh - 26rem)); }
   .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"] .ex-penmind-stage { width: min(100%, 26rem, calc(100vh - 19rem)); }
   /* a count item's dots leave room for the new-kind line, the tip and the row of numbers under them */
-  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="cross"] .ex-penmind-stage { width: min(100%, 22rem, calc(100vh - 29.5rem)); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="cross"] .ex-penmind-stage { width: min(100%, 22rem, calc(100vh - 31rem)); }
   .pl-trial.ex-penmind .ex-penmind-num { min-height: 2.25rem; }
-  .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, 13rem, calc(100vh - 21rem)); margin: 0 auto; }
+  .pl-trial.ex-penmind .ex-penmind-opt { width: min(100%, 13rem, calc(100vh - 22.5rem)); margin: 0 auto; }
   /* the Watch of a drawing item: the dots and the row of four small drawings stay above the Watch's buttons */
-  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"][data-phase="demo"] .ex-penmind-stage { width: min(100%, 26rem, calc(100vh - 30rem)); }
+  .pl-trial.ex-penmind .ex-penmind-stem[data-variant="shape"][data-phase="demo"] .ex-penmind-stage { width: min(100%, 26rem, calc(100vh - 31.5rem)); }
   .pl-trial.ex-penmind .px-choices.ex-penmind-mini .ex-penmind-opt { width: min(100%, 8rem); }
 }
