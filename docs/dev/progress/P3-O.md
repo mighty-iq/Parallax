@@ -170,3 +170,35 @@ default run; da79ace progress; aa35fc8 requests (E.dims and the view dim).
 - Not built: the comparison principle `tilt` (note §4.7). The comparison rounds draw solved maps (layers-view.js), so
   a board principle would need a board drawing there and its own shortcut check; left for a later round.
 - A fresh-player run of the board's first items (rule 16) is the lead's round after part 3.
+
+## Fix round after the fresh-player run (lead's message of 10 Dec; written 2026-12-11 00:34 UTC)
+Run g7 on the phone (390 x 844). Five findings; what was done:
+1. **The figure seemed to face away from B.** Its placement was right (the drawn tip's screen heading was within 0.2 degrees
+   of A to B on 600 items), but the wide arrowhead under the body stuck out behind it from straight above and read as
+   pointing back. Now an arrow, a shaft and a head, lies wholly ahead of the body on the ground (gen.js ARROW), and no
+   landmark but A's may stand on it ('a landmark stands on the figure's arrow'). Checks: orient.test.mjs projects the
+   drawn arrow with its own camera (the head's tip from the middle of the shaft's back edge, within 2 degrees of A to B,
+   every vertex ahead of A; largest error under 0.01 degrees); harness_orient.py reads the arrow's faces from the page
+   (within 3 degrees, on views 0 and 1). Scene items change for a given seed (redeals); map items do not.
+2. **The board moved after the answer.** The player's marksIntoView scrolls the page (55 px at 390 x 844 for map and
+   board alike); the plate keeps its size (358 x 358 before and after). Sent to the lead (requests.md, 23:57 UTC).
+3. **Role words collided** (struck through by a line, clipped at the edge, over names, over the angle). Causes: the map's
+   words and names were placed for the drawing's sizes (2.9 and 3.6 map units) while the screen shows 13 px (7.7 units
+   on the 168 px map of a phone's Try), and S.text centres text on y (the boxes assumed a baseline). Now, on the map and
+   the board, each word sits on a box of its own in a layer above everything, chosen with the angle's size and A's, B's
+   and C's names (placeWords: candidates round the object, three rounds, then a small slide), clear of names, tags,
+   symbols, pointers, lines and each other, never over its own symbol, nearest its own object (a leader line when set
+   apart); another object's name under a word is hidden while it shows; the map's names are placed again at the size
+   the screen shows; a step's picture is worked out afresh (the spot held before counts only while the board's camera
+   moves). Checks: harness_orient.py words_ok at every reveal and show-me end (map and board, desktop, phone, and a map
+   forced to 168 px: a touch under 3 px allowed there only); 96 small-map and 144 normal cases measured clean.
+4. **The map Try's tip spoke of a board.** The shift tips now come in a map and a board wording (learn.js).
+5. **The new-kind line went under Pause.** The same scroll as 2 (requests.md).
+Also found while looking: at 360 x 640 the Try drew the map 69 to 87 px wide (the goal and tip take their share; the
+same on the part-1 build). The view now puts the map beside the circle when that draws it at least 1.3 times larger
+(.is-tight; 172 px there; 390 x 844 and the sideways layouts unchanged). And the standalone Watch, Try, Go always
+teaches the map (it passes no variant): requests.md, optional.
+Commits: 682bd4a (arrow), 73423e7 (tips), d6965d8, dd4b97c, 5ea9f96 (words, names, angle, Try layout), 592da90 and
+c472150 (requests). Last checks: orient + layers-orient 349/0 (node); harness_orient.py 647/0; fit.py --ex orient at
+360 x 640, 390 x 844, 640 x 360, 844 x 390 and 1366 x 768 19/19 (screenshots tests/e2e/out/p3o_fix5/ looked at); the
+player itself at 390 x 844 and 360 x 640 (Watch, Try, Free play reveals) looked at.
