@@ -1216,6 +1216,9 @@
         var t = (P.grid ? el.grid : el.host).getBoundingClientRect(), f = el.feedback.getBoundingClientRect();
         if (!t.height || t.bottom <= f.top) return;
         var cap = Math.max(0, t.top - 64), by = Math.min(t.bottom - f.top + 12, cap);
+        // v1.3 (fresh-player run g7, Orient's board): the item's "New kind of item" line stays below the sticky header
+        var nk = el.newKind && !el.newKind.hidden ? el.newKind.getBoundingClientRect() : null;
+        if (nk && nk.height && nk.top >= 0) by = Math.min(by, Math.max(0, nk.top - 64));
         var prev = el.root.previousElementSibling, hd = prev && prev.classList && prev.classList.contains('pl-wtg') ? prev.getBoundingClientRect() : null;
         if (hd && hd.height && hd.top >= -1 && by > hd.top + 1 && by < hd.bottom) by = Math.min(Math.ceil(hd.bottom), Math.max(by, cap));
         if (by > 0) win.scrollBy(0, by);
