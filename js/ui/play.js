@@ -3679,7 +3679,9 @@
     wrap.appendChild(h('h1.px-sr', 'Watch, Try, Go: ' + (def.short || def.name)));
     wrap.appendChild(P.el.root);
     var slot = h('div.pl-playtest-slot'); // playtest taps for the tutorial (CONTRACT-v1.2 G)
-    wtg(P, exId, { host: wrap, slot: slot }).then(function (r) {
+    // v1.3 (P3-O): a How to play link may name a variant (Orient's 3D board), whose own Watch and Try then play
+    var rv = (route.params || {}).variant, wv = typeof rv === 'string' && def && Array.isArray(def.variants) && def.variants.indexOf(rv) >= 0 ? rv : undefined;
+    wtg(P, exId, { host: wrap, slot: slot, variant: wv }).then(function (r) {
       if (!alive) return;
       P.destroy();
       setChrome(false);
