@@ -14,7 +14,7 @@
 
   var S = PX.core.svg, timing = PX.core.timing, h = PX.ui.h;
   var DIAL_R = 46, DIAL_BOX = 66, HUB = 7;    // the arrow circle in its own viewBox; taps inside HUB are ignored
-  var LABEL_FS = 3.6, CHAR_W = 0.56, GLYPH_R = 5.2, RING_R = 5.5, LABEL_DY = 8.8, BADGE_DY = 8.4;   // map units (the map is 100 × 100)
+  var LABEL_FS = 3.6, CHAR_W = 0.56, GLYPH_R = 5.2, RING_R = 5.5, LABEL_DY = 8.8;   // map units (the map is 100 × 100)
   var st = null;
 
   function learn() { return PX.ex.learn('orient') || {}; }
@@ -144,15 +144,84 @@
     var hh = LABEL_FS * 0.62, x0 = s.anchor === 'middle' ? o.x - w / 2 : s.anchor === 'start' ? o.x + s.dx : o.x + s.dx - w;
     return { x0: x0, x1: x0 + w, y0: o.y + s.dy - hh, y1: o.y + s.dy + hh };
   }
-  // The badges shown at reveal (you / facing / point to) take another of the four spots, clear of
-  // every name label and symbol (sized for the longest badge).
-  var BADGE_FS = 2.9, BADGE_W = 0.62 * BADGE_FS * 8 + 0.8;
-  function badgeBox(o, s) {
-    var hh = BADGE_FS * 0.62, dy = s.pos === 'below' ? BADGE_DY : s.pos === 'above' ? -BADGE_DY : 0;
-    var x0 = s.anchor === 'middle' ? o.x - BADGE_W / 2 : s.anchor === 'start' ? o.x + s.dx : o.x + s.dx - BADGE_W;
-    return { x0: x0, x1: x0 + BADGE_W, y0: o.y + dy - hh, y1: o.y + dy + hh, dy: dy };
-  }
+  var BADGE_FS = 2.9;   // the role words' drawing size (css/ex/orient.css: 13 px or more on the screen); placed by placeMapWords
   function outside(M, b) { return Math.max(0, -b.x0) + Math.max(0, b.x1 - M.w) + Math.max(0, -b.y0) + Math.max(0, b.y1 - M.h); }
+
+  // Role words ("you", "facing", "point to"), on the map and on the board: each on a box of its own beside its
+  // object, at the candidate spot (moved inside the drawing) that overlaps least with what is drawn (symbols,
+  // name labels and tags, the words placed before, the angle's label, the "you" pointer; boxes with a weight w)
+  // and crosses the least line (sight lines, the answer's ray, the arc: segments, costed as a strip half the
+  // word's height). A spot the word held on the frame before keeps it unless another is clearly better, so it
+  // does not flicker while the camera moves. (Fresh-player run, 10 Dec: the words were placed for the map's
+  // drawing sizes, not the 13 px the screen shows, and collided with labels, lines, the angle and each other.)
+  function crossLen(b, s) {   // the length of segment s ([[x, y], [x, y]]) inside box b (Liang–Barsky)
+    var x0 = s[0][0], y0 = s[0][1], dx = s[1][0] - x0, dy = s[1][1] - y0, t0 = 0, t1 = 1;
+    var p = [-dx, dx, -dy, dy], q = [x0 - b.x0, b.x1 - x0, y0 - b.y0, b.y1 - y0];
+    for (var i = 0; i < 4; i++) {
+      if (p[i] === 0) { if (q[i] < 0) return 0; continue; }
+      var r = q[i] / p[i];
+      if (p[i] < 0) { if (r > t1) return 0; if (r > t0) t0 = r; } else { if (r < t0) return 0; if (r < t1) t1 = r; }
+    }
+    return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) : 0;
+  }
+  // The box bw × bh at the candidate (top-left corner, plus its price) that covers least; then nudged by a quarter or
+  // half of its size where that covers less (a small slide clears a near touch that no candidate avoids).
+  function wordSpot(cands, W, H, bw, bh, boxes, lines, prev, gap) {
+    var pad = Math.min(1, bh * 0.1);
+    function at(x, y, extra) {
+      x = Math.max(pad, Math.min(W - bw - pad, x)); y = Math.max(pad, Math.min(H - bh - pad, y));
+      var b = { x0: x, y0: y, x1: x + bw, y1: y + bh }, g = { x0: x - gap, y0: y - gap, x1: x + bw + gap, y1: y + bh + gap }, cost = extra; // kept a gap apart
+      boxes.forEach(function (q) { cost += (q.w || 1) * overlap(g, q); });
+      lines.forEach(function (s) { cost += 0.5 * bh * crossLen(b, s); });
+      return { b: b, cost: cost, extra: extra };
+    }
+    var all = cands.map(function (c, k) { var r = at(c[0], c[1], k * 0.01 + (c[2] || 0)); r.k = k; return r; });
+    var best = all.reduce(function (a, c) { return c.cost < a.cost ? c : a; });
+    var held = prev !== null && prev !== undefined ? all[prev] : null, pick = held && held.cost <= best.cost + 0.02 * bw * bh ? held : best;
+    if (pick.cost - pick.extra <= 0) return pick;
+    var top = pick;
+    [-0.5, -0.25, 0, 0.25, 0.5].forEach(function (fy) {
+      [-0.3, -0.15, 0, 0.15, 0.3].forEach(function (fx) {
+        if (!fx && !fy) return;
+        var r = at(pick.b.x0 + fx * bw, pick.b.y0 + fy * bh, pick.extra + 0.02 * (Math.abs(fx) + Math.abs(fy)) * bw * bh);
+        if (r.cost < top.cost) { r.k = pick.k; top = r; }
+      });
+    });
+    return top;
+  }
+  // The centre (of cands: [x, y, price]) for a w × h label that covers least, nudged as wordSpot does: the angle's size.
+  function labelSpot(cands, W, H, w, h, boxes, lines) {
+    var bx = cands.map(function (c) { return [c[0] - w / 2, c[1] - h / 2, c[2] || 0]; });
+    var r = wordSpot(bx, W, H, w, h, boxes, lines, null, 0);
+    return { x: (r.b.x0 + r.b.x1) / 2, y: (r.b.y0 + r.b.y1) / 2, b: r.b };
+  }
+  // Several words at once (list: { cands, bw, bh, prev }): placed in order, then two rounds in which each moves to
+  // its best spot given the others, so a word placed early gives way when a later one has nowhere else to go.
+  function placeWords(list, W, H, base, lines, gap) {
+    var got = list.map(function () { return null; });
+    for (var round = 0; round < 3; round++) {
+      list.forEach(function (w, i) {
+        var boxes = base.slice();
+        got.forEach(function (g, j) { if (g && j !== i) boxes.push({ x0: g.b.x0, y0: g.b.y0, x1: g.b.x1, y1: g.b.y1, w: COVER.text }); });
+        got[i] = wordSpot(w.cands, W, H, w.bw, w.bh, boxes, lines, got[i] ? got[i].k : w.prev, gap);
+      });
+    }
+    return got;
+  }
+  // What a role word may cover, from least to most harmful (weights on the area covered): another object's symbol or
+  // name, a ray's head, the role objects' symbols and the "you" pointer, their names and tags, text drawn over it
+  // (the angle's label) or another word.
+  var COVER = { other: 1, head: 1.5, role: 2, name: 3, text: 4 };
+  // The eight places around a ring of radius R at p: above, below, right, left, then the corners.
+  function ringSpots(p, R, bw, bh, g) {
+    var d = R * 0.72;
+    return [[p[0] - bw / 2, p[1] - R - g - bh], [p[0] - bw / 2, p[1] + R + g], [p[0] + R + g, p[1] - bh / 2], [p[0] - R - g - bw, p[1] - bh / 2],
+      [p[0] + d, p[1] - d - bh], [p[0] - d - bw, p[1] - d - bh], [p[0] + d, p[1] + d], [p[0] - d - bw, p[1] + d]];
+  }
+  function boxAround(pts, w) {
+    var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; });
+    return { x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys), x1: Math.max.apply(null, xs), y1: Math.max.apply(null, ys), w: w || 1 };
+  }
   function placeLabels(item) {
     var M = item.map, objs = item.objects, placed = [];
     var discs = objs.map(function (o) { return { x0: o.x - GLYPH_R, x1: o.x + GLYPH_R, y0: o.y - GLYPH_R, y1: o.y + GLYPH_R }; });
@@ -167,17 +236,7 @@
       placed.push(best.b);
       return best.s;
     });
-    return objs.map(function (o, i) {
-      var best = null;
-      SPOTS.forEach(function (s, si) {
-        if (s === labels[i]) return;
-        var b = badgeBox(o, s), cost = 50 * outside(M, b) + si * 0.01;
-        discs.forEach(function (d, j) { if (j !== i) cost += 4 * overlap(b, d); });
-        placed.forEach(function (q) { cost += 4 * overlap(b, q); });
-        if (!best || cost < best.cost) best = { cost: cost, s: s, dy: b.dy };
-      });
-      return { label: labels[i], badge: { dx: best.s.dx, dy: best.dy, anchor: best.s.anchor } };
-    });
+    return labels;
   }
 
   function drawMap(item) {
@@ -190,20 +249,29 @@
     var lines = S.el('g', { class: 'ex-orient-lines' }), marks = S.el('g', { class: 'ex-orient-marks' });
     world.appendChild(grid);
     world.appendChild(lines);
-    var spots = placeLabels(item);
+    var spots = placeLabels(item), words = S.el('g', { class: 'ex-orient-words' });
     var objs = item.objects.map(function (o, i) {
       var g = S.el('g', { class: 'ex-orient-obj', transform: 'translate(' + o.x + ' ' + o.y + ')', 'data-name': o.name });
-      var up = S.el('g', { class: 'ex-orient-upright' }), s = spots[i].label, bs = spots[i].badge;
+      var up = S.el('g', { class: 'ex-orient-upright' }), s = spots[i];
       up.appendChild(circle(RING_R, 'ex-orient-ring'));
       up.appendChild(glyph(o.id));
-      up.appendChild(S.text(s.dx, s.dy, o.name, { class: 'ex-orient-name', 'text-anchor': s.anchor }));
-      var badge = S.text(bs.dx, bs.dy, '', { class: 'ex-orient-badge', 'text-anchor': bs.anchor });
-      up.appendChild(badge);
+      var name = S.text(s.dx, s.dy, o.name, { class: 'ex-orient-name', 'text-anchor': s.anchor });
+      up.appendChild(name);
       g.appendChild(up);
       world.appendChild(g);
-      return { g: g, up: up, badge: badge };
+      // the role word and its box, in a layer above every symbol, name and mark: placed once a step is drawn
+      // (placeMapWords), at the sizes the screen shows
+      var wg = S.el('g', { class: 'ex-orient-word', transform: 'translate(' + o.x + ' ' + o.y + ')' }), wu = S.el('g', { class: 'ex-orient-upright' });
+      var bbox = S.el('rect', { class: 'ex-orient-badgebox', visibility: 'hidden' });
+      var badge = S.text(0, 0, '', { class: 'ex-orient-badge', 'text-anchor': 'middle' });
+      wu.appendChild(bbox);
+      wu.appendChild(badge);
+      wg.appendChild(wu);
+      words.appendChild(wg);
+      return { g: g, up: up, name: name, wg: wg, wu: wu, badge: badge, bbox: bbox, label: s, prev: null };
     });
     world.appendChild(marks);
+    world.appendChild(words);
     svg.appendChild(world);
     return { svg: svg, world: world, lines: lines, marks: marks, objs: objs, uprights: [], rho: 0 };
   }
@@ -216,20 +284,25 @@
     var tx = (M.w / 2 - A.x) * k, ty = (M.h / 2 - A.y) * k;
     m.world.setAttribute('transform', k ? 'translate(' + f2(tx) + ' ' + f2(ty) + ') rotate(' + f2(m.rho) + ' ' + A.x + ' ' + A.y + ')' : '');
     var keep = k ? 'rotate(' + f2(-m.rho) + ')' : '';
-    m.objs.forEach(function (o) { o.up.setAttribute('transform', keep); });
+    m.objs.forEach(function (o) { o.up.setAttribute('transform', keep); o.wu.setAttribute('transform', keep); });
     m.uprights.forEach(function (u) { u.inner.setAttribute('transform', keep); });
   }
   function clearMap() {
     var m = st.map;
-    m.objs.forEach(function (o) { o.g.setAttribute('class', 'ex-orient-obj'); o.badge.textContent = ''; });
+    m.objs.forEach(function (o) {
+      o.g.setAttribute('class', 'ex-orient-obj'); o.wg.setAttribute('class', 'ex-orient-word'); o.name.setAttribute('class', 'ex-orient-name');
+      o.badge.textContent = ''; o.bbox.setAttribute('visibility', 'hidden');
+    });
     PX.ui.clear(m.lines);
     PX.ui.clear(m.marks);
     m.uprights = [];
+    m.angle = null;
   }
   var PART_OF = { at: 'at', facing: 'facing', target: 'target' };
   function markPart(item, part) {
     var o = st.map.objs[item[PART_OF[part]]];
     o.g.classList.add('is-' + part);
+    o.wg.classList.add('is-' + part);
     o.badge.textContent = cap(part === 'at' ? 'badgeAt' : part === 'facing' ? 'badgeFacing' : 'badgeTarget');
     if (part === 'at') {
       // "you": a pointer just outside A's ring, aimed at B (it turns with the map)
@@ -258,13 +331,93 @@
     var A = item.objects[item.at], key = item.key, r = 10.5, right = key <= 180, span = right ? key : 360 - key;
     var a = polar(A.x, A.y, item.heading, r), b = polar(A.x, A.y, item.heading + key, r);
     st.map.marks.appendChild(S.el('path', { d: 'M' + f2(a[0]) + ' ' + f2(a[1]) + 'A' + r + ' ' + r + ' 0 0 ' + (right ? 1 : 0) + ' ' + f2(b[0]) + ' ' + f2(b[1]), class: 'ex-orient-arc' }));
-    var mid = polar(A.x, A.y, item.heading + (right ? span / 2 : -span / 2), r + 5.2);
+    var bis = item.heading + (right ? span / 2 : -span / 2), mid = polar(A.x, A.y, bis, r + 5.2), label = Math.round(span) + '°';
     var outer = S.el('g', { transform: 'translate(' + f2(mid[0]) + ' ' + f2(mid[1]) + ')' }), inner = S.el('g', {});
-    inner.appendChild(S.text(0, 0, Math.round(span) + '°', { class: 'ex-orient-angle' }));
+    inner.appendChild(S.text(0, 0, label, { class: 'ex-orient-angle' }));
     outer.appendChild(inner);
     st.map.marks.appendChild(outer);
     st.map.uprights.push({ inner: inner });
+    st.map.angle = { outer: outer, bis: bis, r: r, text: label };   // placeMapWords may move it out along bis
     inner.setAttribute('transform', st.map.rho ? 'rotate(' + f2(-st.map.rho) + ')' : '');
+  }
+  // The map's role words for a step as drawn (o as scene() takes it): worked out on the map as it stands (turned
+  // by k), at the text sizes the screen shows (--px-u: names and words 13 px or more), then written as offsets
+  // inside each symbol's upright group, so they ride with their symbols while the map turns.
+  function placeMapWords(item, o) {
+    var m = st.map, M = item.map, k = o.k || 0, A = item.objects[item.at], rho = rad(-item.heading * k);
+    var cs = Math.cos(rho), sn = Math.sin(rho), tx = (M.w / 2 - A.x) * k, ty = (M.h / 2 - A.y) * k;
+    function scr(p) { var dx = p[0] - A.x, dy = p[1] - A.y; return [A.x + dx * cs - dy * sn + tx, A.y + dx * sn + dy * cs + ty]; }
+    var u = m.pxu || 0, fsW = Math.max(BADGE_FS, 13 * u), fsN = Math.max(LABEL_FS, 13 * u), fsA = Math.max(3.6, 13 * u);
+    var P = item.objects.map(function (ob) { return scr([ob.x, ob.y]); }), boxes = [], lines = [];
+    item.objects.forEach(function (ob, i) {
+      var p = P[i], s = m.objs[i].label, w = CHAR_W * fsN * ob.name.length + 0.6;
+      var x0 = s.anchor === 'middle' ? p[0] + s.dx - w / 2 : s.anchor === 'start' ? p[0] + s.dx : p[0] + s.dx - w;
+      var role = i === item.at || i === item.facing || i === item.target;
+      boxes.push({ x0: p[0] - RING_R, y0: p[1] - RING_R, x1: p[0] + RING_R, y1: p[1] + RING_R, w: role ? COVER.role : COVER.other });
+      boxes.push({ x0: x0, x1: x0 + w, y0: p[1] + s.dy - 0.37 * fsN, y1: p[1] + s.dy + 0.58 * fsN, w: role ? COVER.name : COVER.other }); // ascenders to descenders (S.text: central baseline; IBM Plex)
+    });
+    function sight(to) {
+      var T = item.objects[to], d = Math.hypot(T.x - A.x, T.y - A.y), b = Math.atan2(T.x - A.x, -(T.y - A.y)) * 180 / Math.PI;
+      lines.push([scr(polar(A.x, A.y, b, RING_R)), scr(polar(A.x, A.y, b, d - RING_R))]);
+    }
+    if (o.ab) sight(item.facing);
+    if (o.ac) sight(item.target);
+    if (o.ray && isNum(st.response)) {
+      var rb = item.heading + st.response;
+      lines.push([scr(polar(A.x, A.y, rb, RING_R)), scr(polar(A.x, A.y, rb, 31.5))]);
+      boxes.push(boxAround([polar(A.x, A.y, rb, 31.5), polar(A.x, A.y, rb - 5.5, 26.8), polar(A.x, A.y, rb + 5.5, 26.8)].map(scr), COVER.head));
+    }
+    if (m.objs[item.at].badge.textContent) { // "you": the pointer beside A's ring (markPart draws it with the word)
+      boxes.push(boxAround([polar(A.x, A.y, item.heading, RING_R + 4.6), polar(A.x, A.y, item.heading - 24, RING_R + 1.4), polar(A.x, A.y, item.heading + 24, RING_R + 1.4)].map(scr), COVER.role));
+    }
+    if (o.arc) {
+      var key = item.key, right = key <= 180, span = right ? key : 360 - key, prevPt = null, r = 10.5;
+      for (var i = 0; i <= 12; i++) {
+        var q = scr(polar(A.x, A.y, item.heading + (right ? 1 : -1) * span * i / 12, r));
+        if (prevPt) lines.push([prevPt, q]);
+        prevPt = q;
+      }
+    }
+    var angleBox = null;
+    if (m.angle) { // the angle's size: on the bisector just outside the arc, further out or to either side, where it covers least
+      var an = m.angle, half = Math.abs(an.bis - item.heading), aw = 0.6 * fsA * an.text.length, ah = 1.1 * fsA, cands = [];
+      [5.2, 8.4, 11.6].forEach(function (d, k) {
+        [0, -0.6, 0.6].forEach(function (f, j) { var q = scr(polar(A.x, A.y, an.bis + f * half, an.r + d)); cands.push([q[0], q[1], (k * 0.05 + (j ? 0.03 : 0)) * aw * ah]); });
+      });
+      var at = labelSpot(cands, M.w, M.h, aw, ah, boxes, lines);
+      // back from the screen to the world group's units (the label's group sits inside the turned world)
+      var dx = at.x - A.x - tx, dy = at.y - A.y - ty;
+      an.outer.setAttribute('transform', 'translate(' + f2(A.x + dx * cs + dy * sn) + ' ' + f2(A.y - dx * sn + dy * cs) + ')');
+      angleBox = at.b;
+      boxes.push({ x0: at.b.x0, y0: at.b.y0, x1: at.b.x1, y1: at.b.y1, w: COVER.text });
+    }
+    var marked = [item.at, item.facing, item.target].filter(function (ix) { return !!m.objs[ix].badge.textContent; });
+    var list = marked.map(function (ix) {
+      var ob = m.objs[ix], p = P[ix], bw = 0.64 * fsW * ob.badge.textContent.length + 0.5 * fsW, bh = 1.3 * fsW, g = 0.15 * fsW;
+      var cands = ringSpots(p, RING_R, bw, bh, g), own = boxes[2 * ix + 1];
+      // beyond the symbol's own name label, on the side away from the symbol; then a ring further out, at a price
+      if (own.y0 >= p[1]) cands.push([p[0] - bw / 2, own.y1 + g]); else if (own.y1 <= p[1]) cands.push([p[0] - bw / 2, own.y0 - g - bh]);
+      ringSpots(p, RING_R + bh, bw, bh, g).forEach(function (c) { cands.push([c[0], c[1], 0.1 * bw * bh]); });
+      [[p[0] - bw, p[1] - RING_R - g - bh], [p[0], p[1] - RING_R - g - bh], [p[0] - bw, p[1] + RING_R + g], [p[0], p[1] + RING_R + g]]
+        .forEach(function (c) { cands.push([c[0], c[1], 0.03 * bw * bh]); }); // above or below, half a word aside
+      return { cands: cands, bw: bw, bh: bh, prev: ob.prev };
+    });
+    var placed = placeWords(list, M.w, M.h, boxes, lines, 0.08 * fsW);
+    // another object's name that a word or the angle had to cover is hidden while they show (never A's, B's or C's)
+    item.objects.forEach(function (ob, i) {
+      if (i === item.at || i === item.facing || i === item.target) return;
+      var lb = boxes[2 * i + 1];
+      if ((angleBox && overlap(angleBox, lb) > 0) || placed.some(function (pw) { return overlap(pw.b, lb) > 0; })) m.objs[i].name.setAttribute('class', 'ex-orient-name is-covered');
+    });
+    placed.forEach(function (best, i) {
+      var ix = marked[i], ob = m.objs[ix], p = P[ix], b = best.b, bw = list[i].bw, bh = list[i].bh;
+      ob.prev = best.k;
+      ob.badge.setAttribute('x', f2((b.x0 + b.x1) / 2 - p[0])); ob.badge.setAttribute('y', f2(b.y0 + bh / 2 - p[1]));
+      ob.badge.setAttribute('text-anchor', 'middle');
+      ob.bbox.setAttribute('x', f2(b.x0 - p[0])); ob.bbox.setAttribute('y', f2(b.y0 - p[1]));
+      ob.bbox.setAttribute('width', f2(bw)); ob.bbox.setAttribute('height', f2(bh));
+      ob.bbox.setAttribute('rx', f2(bh * 0.2)); ob.bbox.setAttribute('visibility', 'visible');
+    });
   }
 
   /* ---------- v1.3 (P3-O): the scene, a board of landmarks drawn from gen.js's projection ---------- */
@@ -287,10 +440,10 @@
     var tags = [item.at, item.facing, item.target].map(function (o) {
       var g = S.el('g', { class: 'ex-orient-tag', 'data-name': item.objects[o].name });
       var box = S.el('rect', { class: 'ex-orient-tagbox', rx: 3, ry: 3 }), text = S.text(0, 0, item.objects[o].name, { class: 'ex-orient-tagtext', 'text-anchor': 'middle' });
-      var badge = S.text(0, 0, '', { class: 'ex-orient-tagbadge', 'text-anchor': 'middle' });
-      g.appendChild(box); g.appendChild(text); g.appendChild(badge);
+      var badge = S.text(0, 0, '', { class: 'ex-orient-tagbadge', 'text-anchor': 'middle' }), bbox = S.el('rect', { class: 'ex-orient-badgebox', rx: 2, ry: 2, visibility: 'hidden' });
+      g.appendChild(box); g.appendChild(text); g.appendChild(bbox); g.appendChild(badge);
       gTags.appendChild(g);
-      return { o: o, g: g, box: box, text: text, badge: badge };
+      return { o: o, g: g, box: box, text: text, badge: badge, bbox: bbox };
     });
     return { svg: svg, gBoard: gBoard, gMarks: gMarks, gThings: gThings, gTags: gTags, gOver: gOver, tags: tags, polys: [], cam: null, scene: true };
   }
@@ -334,14 +487,15 @@
   }
   // Name tags: where the validator placed them for the item's own camera; on any other camera (show me, the
   // Watch) by the same rule for that picture, else above each landmark (a landmark that left the plate).
-  function placeTags(item, cam, roles) {
-    var m = st.map, L = lib(), own = cam === item.scene.cam, boxes = null, moved = null;
+  // marks: what boardMarks drew ({ boxes, lines }, plate units), which the role words keep clear of.
+  function placeTags(item, cam, roles, marks) {
+    var m = st.map, L = lib(), own = cam === item.scene.cam, boxes = null, moved = null, spots = [];
     if (!own) {
       var c = L.camFrame(cam), stand = L.standing(item, item.scene), list = L.screenSolids(c, stand);
       boxes = {};
       list.forEach(function (l) { boxes[l.o] = l.box; });
       moved = L.placeTags(item, list, item.scene.plate.w, item.scene.plate.h);
-    }
+    } else boxes = landmarkBoxes(item);
     m.tags.forEach(function (t, i) {
       var spot = own ? item.scene.tags[i] : moved ? moved[i] : null;
       if (!spot) {
@@ -349,26 +503,55 @@
         spot = { x: (b.x0 + b.x1) / 2 - ref.w / 2, y: b.y0 - 3 - ref.h, w: ref.w, h: ref.h };
       }
       t.box.setAttribute('x', f2(spot.x)); t.box.setAttribute('y', f2(spot.y)); t.box.setAttribute('width', f2(spot.w)); t.box.setAttribute('height', f2(spot.h));
-      t.text.setAttribute('x', f2(spot.x + spot.w / 2)); t.text.setAttribute('y', f2(spot.y + spot.h * 0.7));
+      t.text.setAttribute('x', f2(spot.x + spot.w / 2)); t.text.setAttribute('y', f2(spot.y + spot.h / 2)); // S.text: centred on y
       var role = roles && roles[t.o];
       t.g.setAttribute('class', 'ex-orient-tag' + (role ? ' is-' + role : ''));
-      t.badge.textContent = role ? cap(role === 'at' ? 'tagYou' : role === 'facing' ? 'tagFacing' : 'tagTarget') : '';
-      // the role word sits outside the tag, on the side away from its landmark: above a tag that stands above it,
-      // else below the tag (above it when the plate ends there)
-      var lb = own ? landmarkBox(item, t.o) : boxes[t.o], tagAbove = !lb || spot.y + spot.h <= lb.y0 + 1;
-      var up = tagAbove || spot.y + spot.h + 11 > item.scene.plate.h;
-      t.badge.setAttribute('x', f2(spot.x + spot.w / 2));
-      t.badge.setAttribute('y', f2(up ? spot.y - 3.5 : spot.y + spot.h + 10));
+      spots.push({ x0: spot.x, y0: spot.y, x1: spot.x + spot.w, y1: spot.y + spot.h });
+    });
+    // The role words beside their tags (placeWords): above, below, right or left of the tag, or above or below one
+    // of its ends; clear of every tag, each other, the landmarks (A's, B's, C's and the figure most), the marks'
+    // boxes (the angle's label, the pointers) and lines.
+    var W = item.scene.plate.w, H = item.scene.plate.h, roleOf = {}, avoid = spots.map(function (q) { return { x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1, w: COVER.name }; });
+    [item.at, item.facing, item.target, -1].forEach(function (o) { roleOf[o] = true; });
+    Object.keys(boxes).forEach(function (o) { var b = boxes[o]; if (b) avoid.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, w: roleOf[o] ? COVER.role : 0.7 * COVER.other }); });
+    ((marks && marks.boxes) || []).forEach(function (b) { avoid.push(b); });
+    var lines = (marks && marks.lines) || [];
+    if (marks && marks.angle) { // the angle's size first, at its spot that covers least (tags, landmarks, lines)
+      var an = marks.angle, at = labelSpot(an.spots.map(function (q) { return [q[0], q[1], q[2] * an.w * an.h]; }), W, H, an.w, an.h, avoid, lines);
+      an.el.setAttribute('x', f2(at.x)); an.el.setAttribute('y', f2(at.y));
+      avoid.push({ x0: at.b.x0, y0: at.b.y0, x1: at.b.x1, y1: at.b.y1, w: COVER.text });
+    }
+    var marked = [], list = [];
+    m.tags.forEach(function (t, i) {
+      var role = roles && roles[t.o], sp = spots[i];
+      if (!role) { t.badge.textContent = ''; t.bbox.setAttribute('visibility', 'hidden'); t.prev = null; return; }
+      var word = cap(role === 'at' ? 'tagYou' : role === 'facing' ? 'tagFacing' : 'tagTarget'), bw = BADGE_CW * word.length + 6, bh = BADGE_H;
+      var mx = (sp.x0 + sp.x1) / 2, my = (sp.y0 + sp.y1) / 2, up = sp.y0 - bh - 2, down = sp.y1 + 2;
+      t.badge.textContent = word;
+      marked.push(t);
+      var far = 0.1 * bw * bh, aside = 0.05 * bw * bh; // further out, at a price
+      list.push({ bw: bw, bh: bh, prev: t.prev, cands: [[mx - bw / 2, up], [mx - bw / 2, down], [sp.x1 + 2, my - bh / 2], [sp.x0 - bw - 2, my - bh / 2],
+        [sp.x0, up], [sp.x1 - bw, up], [sp.x0, down], [sp.x1 - bw, down],
+        [sp.x0 - bw - 2, up, aside], [sp.x1 + 2, up, aside], [sp.x0 - bw - 2, down, aside], [sp.x1 + 2, down, aside],
+        [mx - bw / 2, up - bh - 2, far], [mx - bw / 2, down + bh + 2, far]] });
+    });
+    placeWords(list, W, H, avoid, lines, 2).forEach(function (best, i) {
+      var t = marked[i], b = best.b, bw = list[i].bw, bh = list[i].bh;
+      t.prev = best.k;
+      t.badge.setAttribute('x', f2((b.x0 + b.x1) / 2)); t.badge.setAttribute('y', f2(b.y0 + bh / 2)); // S.text: centred on y
+      t.bbox.setAttribute('x', f2(b.x0)); t.bbox.setAttribute('y', f2(b.y0)); t.bbox.setAttribute('width', f2(bw)); t.bbox.setAttribute('height', f2(bh));
+      t.bbox.setAttribute('visibility', 'visible');
     });
   }
+  var BADGE_CW = 7.3, BADGE_H = 15; // a role word: 11-unit mono capitals with spacing, on a box this high (plate units)
   var boxCache = { item: null, boxes: null };
-  function landmarkBox(item, o) {
+  function landmarkBoxes(item) {
     if (boxCache.item !== item) {
       var L = lib(), c = L.camFrame(item.scene.cam), list = L.screenSolids(c, L.standing(item, item.scene));
       boxCache = { item: item, boxes: {} };
       list.forEach(function (l) { boxCache.boxes[l.o] = l.box; });
     }
-    return boxCache.boxes[o];
+    return boxCache.boxes;
   }
   // Ground marks (on the board's top, under the landmarks): sight lines, the answer's ray, the angle at A.
   function groundPts(cam, pts) {
@@ -379,29 +562,44 @@
     var q = groundPts(cam, [a, b]);
     return S.el('line', { x1: f2(q[0][0]), y1: f2(q[0][1]), x2: f2(q[1][0]), y2: f2(q[1][1]), class: cls });
   }
+  // Returns what it drew that the role words keep clear of: { boxes, lines } in plate units.
   function boardMarks(item, cam, o) {
-    var m = st.map, A = item.objects[item.at];
+    var m = st.map, A = item.objects[item.at], out = { boxes: [], lines: [] };
     PX.ui.clear(m.gMarks); PX.ui.clear(m.gOver);
     function toward(to) { var T = item.objects[to], d = Math.hypot(T.x - A.x, T.y - A.y), b = Math.atan2(T.x - A.x, -(T.y - A.y)) * 180 / Math.PI; return [polar(A.x, A.y, b, 3), polar(A.x, A.y, b, d - 3)]; }
-    if (o.ab) { var ab = toward(item.facing); m.gMarks.appendChild(groundLine(cam, ab[0], ab[1], 'ex-orient-ab')); }
-    if (o.ac) { var ac = toward(item.target); m.gMarks.appendChild(groundLine(cam, ac[0], ac[1], 'ex-orient-ac')); }
+    function line(a, b, cls) { out.lines.push(groundPts(cam, [a, b])); return groundLine(cam, a, b, cls); }
+    if (o.ab) { var ab = toward(item.facing); m.gMarks.appendChild(line(ab[0], ab[1], 'ex-orient-ab')); }
+    if (o.ac) { var ac = toward(item.target); m.gMarks.appendChild(line(ac[0], ac[1], 'ex-orient-ac')); }
     if (o.ray && isNum(st.response)) {
       var b = item.heading + st.response, g = S.el('g', { class: 'ex-orient-ray is-' + (st.result && st.result.correct ? 'right' : 'wrong') });
-      g.appendChild(groundLine(cam, polar(A.x, A.y, b, 3), polar(A.x, A.y, b, 28), 'ex-orient-ray-line'));
+      g.appendChild(line(polar(A.x, A.y, b, 3), polar(A.x, A.y, b, 28), 'ex-orient-ray-line'));
       var hd = groundPts(cam, [polar(A.x, A.y, b, 31), polar(A.x, A.y, b - 6, 26), polar(A.x, A.y, b + 6, 26)]);
       g.appendChild(poly(hd, 'ex-orient-ray-head'));
+      out.boxes.push(boxAround(hd, COVER.head));
       m.gMarks.appendChild(g);
     }
     if (o.you) { // where you face: a pointer on the ground at A (the figure does it on its levels)
-      m.gMarks.appendChild(poly(groundPts(cam, [polar(A.x, A.y, item.heading, 8.5), polar(A.x, A.y, item.heading - 26, 4.2), polar(A.x, A.y, item.heading + 26, 4.2)]), 'ex-orient-you'));
+      var yp = groundPts(cam, [polar(A.x, A.y, item.heading, 8.5), polar(A.x, A.y, item.heading - 26, 4.2), polar(A.x, A.y, item.heading + 26, 4.2)]);
+      m.gMarks.appendChild(poly(yp, 'ex-orient-you'));
+      out.boxes.push(boxAround(yp, COVER.role));
     }
     if (o.arc) {
       var key = item.key, right = key <= 180, span = right ? key : 360 - key, r = 11, pts = [];
       for (var i = 0; i <= 24; i++) pts.push(polar(A.x, A.y, item.heading + (right ? 1 : -1) * span * i / 24, r));
-      m.gMarks.appendChild(S.el('polyline', { points: ptsAttr(groundPts(cam, pts)), class: 'ex-orient-arc' }));
-      var mid = groundPts(cam, [polar(A.x, A.y, item.heading + (right ? span / 2 : -span / 2), r + 6.5)])[0];
-      m.gOver.appendChild(S.text(f2(mid[0]), f2(mid[1]), Math.round(span) + '°', { class: 'ex-orient-angle ex-orient-angle-sc', 'text-anchor': 'middle', 'dominant-baseline': 'central' }));
+      var gp = groundPts(cam, pts);
+      m.gMarks.appendChild(S.el('polyline', { points: ptsAttr(gp), class: 'ex-orient-arc' }));
+      for (i = 0; i < 24; i += 3) out.lines.push([gp[i], gp[i + 3]]);
+      // the angle's size: placeTags puts it at one of these spots (on the bisector just outside the arc, further out,
+      // or towards either side), the one that covers least once the tags are placed
+      var bis = item.heading + (right ? span / 2 : -span / 2), label = Math.round(span) + '°', spots = [];
+      [6.5, 10, 13.5].forEach(function (d, k) {
+        [0, -0.3, 0.3].forEach(function (f, j) { spots.push(groundPts(cam, [polar(A.x, A.y, bis + f * span, r + d)])[0].concat([k * 0.05 + (j ? 0.03 : 0)])); });
+      });
+      var el = S.text(f2(spots[0][0]), f2(spots[0][1]), label, { class: 'ex-orient-angle ex-orient-angle-sc', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+      m.gOver.appendChild(el);
+      out.angle = { el: el, spots: spots, w: 8.6 * label.length + 6, h: 20 };
     }
+    return out;
   }
   // The whole board for one step: o as scene() takes it, plus rise, turn and elev (sceneCam).
   function boardState(item, o) {
@@ -410,8 +608,8 @@
     boardFrame(item, cam, parts);
     var roles = {};
     parts.forEach(function (p) { roles[item[PART_OF[p]]] = p; });
-    placeTags(item, cam, roles);
-    boardMarks(item, cam, { ab: o.ab, ac: o.ac, ray: o.ray, arc: o.arc, you: parts.indexOf('at') >= 0 && !item.scene.figure });
+    var marks = boardMarks(item, cam, { ab: o.ab, ac: o.ac, ray: o.ray, arc: o.arc, you: parts.indexOf('at') >= 0 && !item.scene.figure });
+    placeTags(item, cam, roles, marks);
     setArrow(st.dial.key, o.key === true ? item.key : o.key);
     setWedge(o.wedge ? item.key : null, item.tolerance);
     setArrow(st.dial.arrow, o.mine !== undefined ? o.mine : st.done ? st.response : st.value);
@@ -551,6 +749,7 @@
     if (o.ac) sightLine(item, item.target, 'ex-orient-ac');
     if (o.arc) angleArc(item);
     if (o.ray && isNum(st.response)) pointRay(item, st.response, st.result && st.result.correct ? 'right' : 'wrong');
+    placeMapWords(item, o);
     setArrow(st.dial.key, o.key === true ? item.key : o.key);
     setWedge(o.wedge ? item.key : null, item.tolerance);
     setArrow(st.dial.arrow, o.mine !== undefined ? o.mine : st.done ? st.response : st.value);
@@ -641,8 +840,13 @@
   function textUnit(svg) {
     try {
       var r = svg.getBoundingClientRect(), vb = svg.viewBox && svg.viewBox.baseVal;
-      if (r.width && r.height && vb && vb.width && vb.height) svg.style.setProperty('--px-u', String(Math.max(vb.width / r.width, vb.height / r.height)));
+      if (r.width && r.height && vb && vb.width && vb.height) {
+        var u = Math.max(vb.width / r.width, vb.height / r.height);
+        svg.style.setProperty('--px-u', String(u));
+        return u;
+      }
     } catch (e) { /* the labels keep their drawing size */ }
+    return 0;
   }
 
   function present(item, ctx) {
@@ -664,7 +868,7 @@
     st.dial = drawDial(item);
     PX.ui.clear(st.dialbox).appendChild(st.dial.svg);
     if (item.scene) boardState(item, { mine: null });
-    else textUnit(st.map.svg);
+    else st.map.pxu = textUnit(st.map.svg); // the map's role words are placed at the sizes the screen shows
     textUnit(st.dial.svg);
     bindDial();
     st.readout.textContent = cap('readoutNone');

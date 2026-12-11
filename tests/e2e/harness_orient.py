@@ -20,6 +20,11 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/harness_orient.py   (two browser slo
    me never lowers the camera below the item's own view (never A's view), rises to straight down and ends above A
    with B straight up and the arrow at the key; the board's Watch tilts the board to 60° and ends ready to answer;
    the srcdoc harness plays a scene item
+7. (fresh-player run, 10 Dec) on the map and the board, at reveal and at the end of show me, also on a map drawn as
+   small as the player's Try draws it on a 390 × 844 phone (168 px): the role words (you, facing, point to) sit
+   inside the drawing, each on its own box, apart from each other, clear of A's, B's and C's names or tags and of
+   the angle's size, with their letters inside their boxes; on a board with a figure, the figure's arrow as drawn
+   points from A along the screen line to B (within 3°) and lies wholly ahead of A
 Screenshots: tests/e2e/out/orient/orient_<viewport>_<theme>[_reveal|_wrong|_showme].png and orient_scene_*.png """
 import math
 import sys
@@ -134,6 +139,50 @@ def reveal_ok(frame, tag, right):
     C.ok(d['verdict'].startswith(icon) and '°' in d['verdict'], f'{tag}: the error in degrees with an icon ({d["verdict"]!r})')
     C.ok(d['ray'] == 1 and d['ac'] == 1 and d['marked'] == [1, 1, 1], f'{tag}: the map shows the answer, the sight line and you / facing / target ({d})')
     C.ok(('is-right' if right else 'is-wrong') in d['arrowCls'], f'{tag}: the answer arrow is marked {"right" if right else "wrong"}')
+    words_ok(frame, tag, False)
+
+
+# The role words as drawn: inside the drawing, apart, clear of the role objects' names (the map; another object's
+# name under a word is hidden) or tags (the board) and of the angle's size; letters inside their boxes.
+WORDS_JS = """(scene) => {
+    const svg = document.querySelector(scene ? '.ex-orient-scene' : '.ex-orient-map'), R = svg.getBoundingClientRect();
+    const it = __harness.item, roles = [it.at, it.facing, it.target].map((i) => it.objects[i].name);
+    const rect = (e) => { const r = e.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };
+    // a name's letters, ascenders to descenders: its text box is the font's whole height (IBM Plex: 1.31 em)
+    const ink = (e) => { const r = rect(e), h = r.y1 - r.y0; return { x0: r.x0, x1: r.x1, y0: r.y0 + 0.2 * h, y1: r.y0 + 0.95 * h }; };
+    const shown = (e) => getComputedStyle(e).visibility !== 'hidden';
+    const words = Array.from(document.querySelectorAll(scene ? '.ex-orient-tag .ex-orient-badgebox' : '.ex-orient-word .ex-orient-badgebox'))
+        .filter((b) => b.getAttribute('visibility') === 'visible').map((b) => Object.assign(rect(b), { t: rect(b.nextElementSibling), word: b.nextElementSibling.textContent }));
+    const names = scene ? Array.from(document.querySelectorAll('.ex-orient-tagbox')).map(rect)
+        : Array.from(document.querySelectorAll('.ex-orient-obj')).filter((g) => roles.indexOf(g.getAttribute('data-name')) >= 0).map((g) => ink(g.querySelector('.ex-orient-name')));
+    const others = scene ? [] : Array.from(document.querySelectorAll('.ex-orient-obj')).filter((g) => roles.indexOf(g.getAttribute('data-name')) < 0)
+        .map((g) => g.querySelector('.ex-orient-name')).filter(shown).map(ink);
+    const angles = Array.from(document.querySelectorAll(scene ? '.ex-orient-angle-sc' : '.ex-orient-angle')).map(ink);
+    const ov = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w > 0.5 && h > 0.5 ? w * h : 0; };
+    // on letters (measured from the font's height, not their outlines), a touch under 2 px either way does not count
+    const ovInk = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w > 2 && h > 2 ? w * h : 0; };
+    let apart = 0, onName = 0, onOther = 0, onAngle = 0, out = 0, spill = 0, angleOnName = 0;
+    angles.forEach((a) => names.forEach((b) => { if (ovInk(a, b)) angleOnName++; }));
+    words.forEach((a, i) => {
+        if (a.x0 < R.left - 0.5 || a.x1 > R.right + 0.5 || a.y0 < R.top - 0.5 || a.y1 > R.bottom + 0.5) out++;
+        if (a.t.x0 < a.x0 - 0.5 || a.t.x1 > a.x1 + 0.5 || a.t.y0 < a.y0 - 2 || a.t.y1 > a.y1 + 2) spill++;
+        words.forEach((b, j) => { if (j > i && ov(a, b)) apart++; });
+        names.forEach((b) => { if (scene ? ov(a, b) : ovInk(a, b)) onName++; });
+        others.forEach((b) => { if (ovInk(a, b)) onOther++; });
+        angles.forEach((b) => { if (ovInk(a, b)) onAngle++; });
+    });
+    return { words: words.map((w) => w.word), apart, onName, onOther, onAngle, angleOnName, out, spill, size: [Math.round(R.width), Math.round(R.height)] };
+}"""
+
+
+def words_ok(target, tag, scene, n=3):
+    d = target.evaluate(WORDS_JS, scene)
+    C.ok(len(d['words']) == n and d['out'] == 0 and d['apart'] == 0 and d['spill'] == 0,
+         f'{tag}: {n} role words inside the drawing, apart, letters inside their boxes ({d})')
+    C.ok(d['onName'] == 0 and d['onAngle'] == 0 and d['onOther'] == 0,
+         f'{tag}: the role words keep clear of the names{"" if scene else " shown"}, the tags and the angle\'s size ({d})')
+    C.ok(d['angleOnName'] == 0, f'{tag}: the angle\'s size keeps clear of A\'s, B\'s and C\'s {"tags" if scene else "names"} ({d["angleOnName"]})')
+    return d
 
 
 def show_me(frame, tag, page=None, click=None):
@@ -193,6 +242,7 @@ def desktop_and_phone(b, cons):
                 shot(page, name + '_reveal.png')
                 show_me(page, name, page=page)
                 final_geometry(page, name)
+                words_ok(page, name + ' (show me)', False)
                 shot(page, name + '_showme_end.png')
                 page.keyboard.press('Space')  # next
                 page.wait_for_function(READY, timeout=10000)
@@ -407,6 +457,8 @@ def scene_drawn(target, tag, view):
     C.ok(d['px'] >= 12.5, f'{tag}: tags are readable ({d["px"]:.1f} px)')
     C.ok(abs(d['ar'][0] - d['ar'][1]) < 0.03, f'{tag}: the stage keeps the plate\'s shape ({d["ar"][0]:.3f} vs {d["ar"][1]:.3f})')
     C.ok(d['chips'] == 3, f'{tag}: the question shows the three landmarks\' models ({d["chips"]})')
+    if d['figure']:
+        figure_arrow_ok(target, tag)
     C.ok(('from straight above' if view == 0 else 'above the board') in d['desc'], f'{tag}: the description says how the board is seen ({d["desc"][:80]}…)')
     return d
 
@@ -427,6 +479,7 @@ def scene_reveal_ok(frame, tag, right):
     C.ok(d['verdict'].startswith('✓' if right else '✗'), f'{tag}: the error in degrees with an icon ({d["verdict"]!r})')
     C.ok(d['ray'] == 1 and d['ac'] == 1, f'{tag}: the board shows the answer\'s ray and the sight line to the target')
     C.ok(d['tags'] == [1, 1, 1] and d['badges'] == ['you', 'facing', 'point to'] and all(d['faces']), f'{tag}: you / facing / point to on the tags and the landmarks ({d["badges"]})')
+    words_ok(frame, tag, True)
 
 
 def scene_camera(target):
@@ -458,12 +511,68 @@ def scene_show_me(page, tag, normal=False):
     gap = abs((d['key'] - d['itemKey'] + 540) % 360 - 180) if d['key'] is not None else 999
     C.ok(d['elev'] == 90 and abs(d['a'][0]) < 0.05 and abs(d['a'][1]) < 0.05 and abs(d['up']) < 0.05 and gap < 0.05,
          f'{tag}: show me ends looking straight down, A at the centre, B straight up and the arrow at the key ({d})')
+    words_ok(page, tag + ' (show me)', True)
     if normal:
         low = min(e for e, _ in elevs) if elevs else None
         C.ok(elevs and low >= e0 - 0.01 and all(e <= 90.01 and py > 100 for e, py in elevs),
              f'{tag}: the camera stays at or above the item\'s {e0}° and high above the board all through (lowest {low}°, {len(elevs)} samples)')
         C.ok(any(e > e0 + 5 for e, _ in elevs) if e0 < 90 else True, f'{tag}: it rises from {e0}° towards straight down')
     return d
+
+
+def figure_arrow_ok(target, tag):
+    """The figure's arrow as drawn (its faces' points in the picture) points from A along the screen line to B."""
+    d = target.evaluate("""() => {
+        const it = __harness.item, L = PX.ex.get('orient').lib, f = L.camFrame(it.scene.cam);
+        const A = L.project(f, L.worldOf(it.objects[it.at].x, it.objects[it.at].y)), B = L.project(f, L.worldOf(it.objects[it.facing].x, it.objects[it.facing].y));
+        const pts = [];
+        document.querySelectorAll('.ex-orient-things polygon.sc-f-arrow').forEach((pg) => (pg.getAttribute('points') || '').trim().split(/\\s+/).forEach((q) => { const v = q.split(',').map(Number); pts.push(v); }));
+        if (!pts.length) return { none: true };
+        const far = pts.reduce((m, q) => (Math.hypot(q[0] - A[0], q[1] - A[1]) > Math.hypot(m[0] - A[0], m[1] - A[1]) ? q : m));
+        const ang = (q) => Math.atan2(q[0] - A[0], -(q[1] - A[1])) * 180 / Math.PI;
+        const err = Math.abs(((ang(far) - ang(B)) % 360 + 540) % 360 - 180);
+        const ahead = pts.every((q) => (q[0] - A[0]) * (B[0] - A[0]) + (q[1] - A[1]) * (B[1] - A[1]) > 0);
+        return { faces: document.querySelectorAll('.ex-orient-things polygon.sc-f-arrow').length, err: Math.round(err * 100) / 100, ahead };
+    }""")
+    C.ok(not d.get('none') and d['err'] <= 3 and d['ahead'], f'{tag}: the figure\'s arrow points from A to B as drawn ({d})')
+
+
+def small_map_words(b, cons):
+    """The player's Try on a 390 × 844 phone drew the map 168 px wide (fresh-player run, 10 Dec): the role words at
+    13 px on such a map, at reveal and at the end of show me; the board's at 390 × 844."""
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page = ctx.new_page()
+    cons.append(Console(page))
+    page.goto(file_url('tests/dev/harness.html', ex='orient', seed=1, p=PARAMS, fast=1))
+    page.wait_for_function(READY, timeout=30000)
+    page.add_style_tag(content='.ex-orient .ex-orient-stage:not(.is-scene) { width: 168px !important; max-width: 168px !important; }')
+    for seed in range(1, 11):
+        prm = {'shift': seed % 4, 'objects': (seed // 4) % 3, 'tolerance': 1}
+        page.evaluate('([p, s]) => __harness.next(p, s)', [prm, seed])
+        page.wait_for_function(READY, timeout=30000)
+        tag = f'small map seed {seed} ({prm})'
+        key = page.evaluate('() => __harness.key')
+        page.locator('.ex-orient-dial').focus()
+        press_to(page, (key + (60 if seed % 2 else 0)) % 360)
+        page.keyboard.press('Enter')
+        page.wait_for_function(STATE, arg='reveal', timeout=10000)
+        d = words_ok(page, tag, False)
+        if seed == 1:
+            C.ok(d['size'][0] <= 170, f'{tag}: the map is drawn as small as the phone Try draws it ({d["size"]})')
+            shot(page.locator('.ex-orient-stage'), 'orient_small_map_reveal.png')
+        show_me(page, tag)
+        words_ok(page, tag + ' (show me)', False)
+        if seed == 1:
+            shot(page.locator('.ex-orient-stage'), 'orient_small_map_showme.png')
+    for view in (0, 1, 2, 3):
+        page.goto(scene_url(51 + view, view, fast=1))
+        page.wait_for_function(READY, timeout=30000)
+        scene_drawn(page, f'390 board view {view}', view)
+        answer_keyboard_scene(page, f'390 board view {view}')
+        scene_show_me(page, f'390 board view {view}')
+    errs = page.evaluate('() => __harness.errors')
+    C.ok(not errs, f'small map and 390 board: no harness errors ({errs})')
+    ctx.close()
 
 
 def scene_tests(b, cons):
@@ -591,6 +700,7 @@ def main():
             sandboxed(b, cons)
         scene_tests(b, cons)
         scene_sandboxed(b, cons)
+        small_map_words(b, cons)
         b.close()
     errors = [e for c in cons for e in c.errors()]
     C.ok(not errors, f'no console errors ({errors[:5]})')

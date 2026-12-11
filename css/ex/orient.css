@@ -39,6 +39,12 @@
   font-size: 2.9px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
   fill: var(--signal, #0B6A86); stroke-width: 0.9px;
 }
+/* the role word's own box (view.js placeMapWords): lines under it never run through its letters */
+.ex-orient .ex-orient-map .ex-orient-badgebox { fill: var(--surface, #FFFFFF); stroke: var(--signal, #0B6A86); stroke-width: 0.35; }
+.ex-orient .ex-orient-word.is-target .ex-orient-badge { fill: var(--right, #2A7239); }
+.ex-orient .ex-orient-word.is-target .ex-orient-badgebox { stroke: var(--right, #2A7239); }
+.ex-orient .ex-orient-word.is-facing .ex-orient-badgebox { stroke: var(--ink-2, #454B52); stroke-dasharray: 1.2 0.9; }
+.ex-orient .ex-orient-name.is-covered { visibility: hidden; } /* another object's name under a role word */
 .ex-orient .ex-orient-ring { fill: none; stroke: none; }
 .ex-orient .is-at .ex-orient-ring { fill: var(--signal-wash, #E0EEF2); stroke: var(--signal, #0B6A86); stroke-width: 0.7; }
 .ex-orient .is-facing .ex-orient-ring { stroke: var(--ink-2, #454B52); stroke-width: 0.6; stroke-dasharray: 1.4 1.1; }
@@ -171,9 +177,13 @@
 .ex-orient .ex-orient-tag.is-target .ex-orient-tagbox { stroke: var(--right, #2A7239); stroke-width: 1.6; }
 .ex-orient .ex-orient-tagbadge {
   font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace); font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
-  text-transform: uppercase; fill: var(--signal, #0B6A86); paint-order: stroke; stroke: var(--stim-ground, #F7F8F7); stroke-width: 2.5px; stroke-linejoin: round;
+  text-transform: uppercase; fill: var(--signal, #0B6A86);
 }
+/* the role word's own box: lines on the board pass under it, never through its letters */
+.ex-orient .ex-orient-badgebox { fill: var(--surface, #FFFFFF); stroke: var(--signal, #0B6A86); stroke-width: 0.8; }
 .ex-orient .ex-orient-tag.is-target .ex-orient-tagbadge { fill: var(--right, #2A7239); }
+.ex-orient .ex-orient-tag.is-target .ex-orient-badgebox { stroke: var(--right, #2A7239); }
+.ex-orient .ex-orient-tag.is-facing .ex-orient-badgebox { stroke: var(--ink-2, #454B52); stroke-dasharray: 3 2; }
 /* marks on the board's top, in plate units */
 .ex-orient .is-scene .ex-orient-ab { stroke-width: 1.6; stroke-dasharray: 5 4; }
 .ex-orient .is-scene .ex-orient-ac { stroke-width: 2; }
