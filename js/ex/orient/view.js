@@ -189,14 +189,11 @@
     });
     return top;
   }
-  // The centre (of cands: [x, y, price]) for a w × h label that covers least, nudged as wordSpot does: the angle's size.
-  function labelSpot(cands, W, H, w, h, boxes, lines) {
-    var bx = cands.map(function (c) { return [c[0] - w / 2, c[1] - h / 2, c[2] || 0]; });
-    var r = wordSpot(bx, W, H, w, h, boxes, lines, null, 0);
-    return { x: (r.b.x0 + r.b.x1) / 2, y: (r.b.y0 + r.b.y1) / 2, b: r.b };
-  }
-  // Several words at once (list: { cands, bw, bh, prev }): placed in order, then two rounds in which each moves to
-  // its best spot given the others, so a word placed early gives way when a later one has nowhere else to go.
+  // Several words at once (list: { cands, bw, bh, prev }; the angle's size goes in as one more): placed in order, then
+  // two rounds in which each moves to its best spot given the others, so one placed early gives way when a later one
+  // has nowhere else to go. prev (the spot held on the frame before) only while the camera moves: a step's own
+  // picture is worked out afresh, the same whatever came before it.
+  function centred(cands, w, h) { return cands.map(function (c) { return [c[0] - w / 2, c[1] - h / 2, c[2] || 0]; }); }
   function placeWords(list, W, H, base, lines, gap) {
     var got = list.map(function () { return null; });
     for (var round = 0; round < 3; round++) {
@@ -268,7 +265,7 @@
       wu.appendChild(badge);
       wg.appendChild(wu);
       words.appendChild(wg);
-      return { g: g, up: up, name: name, wg: wg, wu: wu, badge: badge, bbox: bbox, label: s, prev: null };
+      return { g: g, up: up, name: name, wg: wg, wu: wu, badge: badge, bbox: bbox, label: s, label0: s, prev: null };
     });
     world.appendChild(marks);
     world.appendChild(words);
@@ -292,11 +289,16 @@
     m.objs.forEach(function (o) {
       o.g.setAttribute('class', 'ex-orient-obj'); o.wg.setAttribute('class', 'ex-orient-word'); o.name.setAttribute('class', 'ex-orient-name');
       o.badge.textContent = ''; o.bbox.setAttribute('visibility', 'hidden');
+      if (o.label !== o.label0) setName(o, o.label0);
     });
     PX.ui.clear(m.lines);
     PX.ui.clear(m.marks);
     m.uprights = [];
     m.angle = null;
+  }
+  function setName(o, s) {
+    o.label = s;
+    o.name.setAttribute('x', s.dx); o.name.setAttribute('y', s.dy); o.name.setAttribute('text-anchor', s.anchor);
   }
   var PART_OF = { at: 'at', facing: 'facing', target: 'target' };
   function markPart(item, part) {
@@ -378,18 +380,31 @@
         prevPt = q;
       }
     }
+    // A's, B's and C's names (when marked) move, for this step, to the spot round their symbol that the marks leave
+    // clearest (on the turned map the sight line to B runs straight up through a name above A, for one)
+    [item.at, item.facing, item.target].forEach(function (ix) {
+      var ob = m.objs[ix];
+      if (!ob.badge.textContent) return;
+      var p = P[ix], w = CHAR_W * fsN * item.objects[ix].name.length + 0.6, best = null;
+      SPOTS.forEach(function (s, si) {
+        var x0 = s.anchor === 'middle' ? p[0] + s.dx - w / 2 : s.anchor === 'start' ? p[0] + s.dx : p[0] + s.dx - w;
+        var bx = { x0: x0, x1: x0 + w, y0: p[1] + s.dy - 0.37 * fsN, y1: p[1] + s.dy + 0.58 * fsN };
+        var cost = (s === ob.label0 ? 0 : 0.05 * w * fsN + si * 0.01) + 50 * outside(M, bx);
+        boxes.forEach(function (q, j) { if (j !== 2 * ix && j !== 2 * ix + 1) cost += (q.w || 1) * overlap(bx, q); });
+        lines.forEach(function (sg) { cost += 0.5 * fsN * crossLen(bx, sg); });
+        if (!best || cost < best.cost) best = { cost: cost, s: s, bx: bx };
+      });
+      if (best.s !== ob.label) setName(ob, best.s);
+      var nb = boxes[2 * ix + 1];
+      nb.x0 = best.bx.x0; nb.x1 = best.bx.x1; nb.y0 = best.bx.y0; nb.y1 = best.bx.y1;
+    });
     var angleBox = null;
     if (m.angle) { // the angle's size: on the bisector just outside the arc, further out or to either side, where it covers least
       var an = m.angle, half = Math.abs(an.bis - item.heading), aw = 0.6 * fsA * an.text.length, ah = 1.1 * fsA, cands = [];
       [5.2, 8.4, 11.6].forEach(function (d, k) {
         [0, -0.6, 0.6].forEach(function (f, j) { var q = scr(polar(A.x, A.y, an.bis + f * half, an.r + d)); cands.push([q[0], q[1], (k * 0.05 + (j ? 0.03 : 0)) * aw * ah]); });
       });
-      var at = labelSpot(cands, M.w, M.h, aw, ah, boxes, lines);
-      // back from the screen to the world group's units (the label's group sits inside the turned world)
-      var dx = at.x - A.x - tx, dy = at.y - A.y - ty;
-      an.outer.setAttribute('transform', 'translate(' + f2(A.x + dx * cs + dy * sn) + ' ' + f2(A.y - dx * sn + dy * cs) + ')');
-      angleBox = at.b;
-      boxes.push({ x0: at.b.x0, y0: at.b.y0, x1: at.b.x1, y1: at.b.y1, w: COVER.text });
+      var angleEntry = { cands: centred(cands, aw, ah), bw: aw, bh: ah, prev: null };
     }
     var marked = [item.at, item.facing, item.target].filter(function (ix) { return !!m.objs[ix].badge.textContent; });
     var list = marked.map(function (ix) {
@@ -400,9 +415,15 @@
       ringSpots(p, RING_R + bh, bw, bh, g).forEach(function (c) { cands.push([c[0], c[1], 0.1 * bw * bh]); });
       [[p[0] - bw, p[1] - RING_R - g - bh], [p[0], p[1] - RING_R - g - bh], [p[0] - bw, p[1] + RING_R + g], [p[0], p[1] + RING_R + g]]
         .forEach(function (c) { cands.push([c[0], c[1], 0.03 * bw * bh]); }); // above or below, half a word aside
-      return { cands: cands, bw: bw, bh: bh, prev: ob.prev };
+      return { cands: cands, bw: bw, bh: bh, prev: null };
     });
-    var placed = placeWords(list, M.w, M.h, boxes, lines, 0.08 * fsW);
+    var placed = placeWords(angleEntry ? [angleEntry].concat(list) : list, M.w, M.h, boxes, lines, 0.08 * fsW);
+    if (angleEntry) {
+      angleBox = placed.shift().b;
+      // back from the screen to the world group's units (the label's group sits inside the turned world)
+      var dx = (angleBox.x0 + angleBox.x1) / 2 - A.x - tx, dy = (angleBox.y0 + angleBox.y1) / 2 - A.y - ty;
+      m.angle.outer.setAttribute('transform', 'translate(' + f2(A.x + dx * cs + dy * sn) + ' ' + f2(A.y - dx * sn + dy * cs) + ')');
+    }
     // another object's name that a word or the angle had to cover is hidden while they show (never A's, B's or C's)
     item.objects.forEach(function (ob, i) {
       if (i === item.at || i === item.facing || i === item.target) return;
@@ -411,7 +432,6 @@
     });
     placed.forEach(function (best, i) {
       var ix = marked[i], ob = m.objs[ix], p = P[ix], b = best.b, bw = list[i].bw, bh = list[i].bh;
-      ob.prev = best.k;
       ob.badge.setAttribute('x', f2((b.x0 + b.x1) / 2 - p[0])); ob.badge.setAttribute('y', f2(b.y0 + bh / 2 - p[1]));
       ob.badge.setAttribute('text-anchor', 'middle');
       ob.bbox.setAttribute('x', f2(b.x0 - p[0])); ob.bbox.setAttribute('y', f2(b.y0 - p[1]));
@@ -488,7 +508,7 @@
   // Name tags: where the validator placed them for the item's own camera; on any other camera (show me, the
   // Watch) by the same rule for that picture, else above each landmark (a landmark that left the plate).
   // marks: what boardMarks drew ({ boxes, lines }, plate units), which the role words keep clear of.
-  function placeTags(item, cam, roles, marks) {
+  function placeTags(item, cam, roles, marks, moving) {
     var m = st.map, L = lib(), own = cam === item.scene.cam, boxes = null, moved = null, spots = [];
     if (!own) {
       var c = L.camFrame(cam), stand = L.standing(item, item.scene), list = L.screenSolids(c, stand);
@@ -516,12 +536,8 @@
     Object.keys(boxes).forEach(function (o) { var b = boxes[o]; if (b) avoid.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, w: roleOf[o] ? COVER.role : 0.7 * COVER.other }); });
     ((marks && marks.boxes) || []).forEach(function (b) { avoid.push(b); });
     var lines = (marks && marks.lines) || [];
-    if (marks && marks.angle) { // the angle's size first, at its spot that covers least (tags, landmarks, lines)
-      var an = marks.angle, at = labelSpot(an.spots.map(function (q) { return [q[0], q[1], q[2] * an.w * an.h]; }), W, H, an.w, an.h, avoid, lines);
-      an.el.setAttribute('x', f2(at.x)); an.el.setAttribute('y', f2(at.y));
-      avoid.push({ x0: at.b.x0, y0: at.b.y0, x1: at.b.x1, y1: at.b.y1, w: COVER.text });
-    }
-    var marked = [], list = [];
+    var an = marks && marks.angle, marked = [], list = [];
+    if (an) list.push({ bw: an.w, bh: an.h, prev: null, cands: centred(an.spots.map(function (q) { return [q[0], q[1], q[2] * an.w * an.h]; }), an.w, an.h) });
     m.tags.forEach(function (t, i) {
       var role = roles && roles[t.o], sp = spots[i];
       if (!role) { t.badge.textContent = ''; t.bbox.setAttribute('visibility', 'hidden'); t.prev = null; return; }
@@ -530,12 +546,18 @@
       t.badge.textContent = word;
       marked.push(t);
       var far = 0.1 * bw * bh, aside = 0.05 * bw * bh; // further out, at a price
-      list.push({ bw: bw, bh: bh, prev: t.prev, cands: [[mx - bw / 2, up], [mx - bw / 2, down], [sp.x1 + 2, my - bh / 2], [sp.x0 - bw - 2, my - bh / 2],
+      list.push({ bw: bw, bh: bh, prev: moving ? t.prev : null, cands: [[mx - bw / 2, up], [mx - bw / 2, down], [sp.x1 + 2, my - bh / 2], [sp.x0 - bw - 2, my - bh / 2],
         [sp.x0, up], [sp.x1 - bw, up], [sp.x0, down], [sp.x1 - bw, down],
         [sp.x0 - bw - 2, up, aside], [sp.x1 + 2, up, aside], [sp.x0 - bw - 2, down, aside], [sp.x1 + 2, down, aside],
         [mx - bw / 2, up - bh - 2, far], [mx - bw / 2, down + bh + 2, far]] });
     });
-    placeWords(list, W, H, avoid, lines, 2).forEach(function (best, i) {
+    var placed = placeWords(list, W, H, avoid, lines, 2);
+    if (an) { // the angle's size: where it and the words cover least
+      var ab = placed.shift().b;
+      list.shift();
+      an.el.setAttribute('x', f2((ab.x0 + ab.x1) / 2)); an.el.setAttribute('y', f2((ab.y0 + ab.y1) / 2));
+    }
+    placed.forEach(function (best, i) {
       var t = marked[i], b = best.b, bw = list[i].bw, bh = list[i].bh;
       t.prev = best.k;
       t.badge.setAttribute('x', f2((b.x0 + b.x1) / 2)); t.badge.setAttribute('y', f2(b.y0 + bh / 2)); // S.text: centred on y
@@ -609,7 +631,7 @@
     var roles = {};
     parts.forEach(function (p) { roles[item[PART_OF[p]]] = p; });
     var marks = boardMarks(item, cam, { ab: o.ab, ac: o.ac, ray: o.ray, arc: o.arc, you: parts.indexOf('at') >= 0 && !item.scene.figure });
-    placeTags(item, cam, roles, marks);
+    placeTags(item, cam, roles, marks, !!o.moving);
     setArrow(st.dial.key, o.key === true ? item.key : o.key);
     setWedge(o.wedge ? item.key : null, item.tolerance);
     setArrow(st.dial.arrow, o.mine !== undefined ? o.mine : st.done ? st.response : st.value);
@@ -971,11 +993,11 @@
     var list = [{ ms: 1700, caption: cap('stand', { at: A.name, facing: B.name }), enter: function () { scene(item, base({})); } }];
     if (e0 < 90) {
       list.push({ ms: 1700, caption: cap('rise'), enter: function () { scene(item, base({})); },
-        update: function (k) { boardState(item, base({ rise: ease(k) })); } });
+        update: function (k) { boardState(item, base({ rise: ease(k), moving: true })); } });
     }
     list.push(
       { ms: Math.round(900 + 1500 * hd / 180), caption: turnCap, enter: function () { scene(item, base({ rise: 1 })); },
-        update: function (k) { boardState(item, base({ rise: 1, turn: ease(k) })); } },
+        update: function (k) { boardState(item, base({ rise: 1, turn: ease(k), moving: true })); } },
       { ms: 2100, caption: cap('read', { target: C.name, deg: s.deg, side: s.side, where: where(item.key) }),
         enter: function () { scene(item, base({ rise: 1, turn: 1, parts: true, ac: true, arc: true })); } },
       { ms: 1600, caption: cap('circle', { deg: s.deg, side: s.side }),
@@ -993,7 +1015,7 @@
     if (e0 === 90) {
       intro.push({ ms: 2000, caption: cap('demoBoard'), enter: function () { scene(item, { mine: null }); } });
       intro.push({ ms: 1900, caption: cap('demoTilt'), enter: function () { scene(item, { mine: null }); },
-        update: function (k) { boardState(item, { elev: 90 - (90 - tilt) * ease(k), mine: null }); } });
+        update: function (k) { boardState(item, { elev: 90 - (90 - tilt) * ease(k), mine: null, moving: true }); } });
     } else intro.push({ ms: 2000, caption: cap('demoTilt'), enter: function () { scene(item, { mine: null }); } });
     var at = e0 === 90 ? { elev: tilt } : {};
     function o(extra) { var r = { mine: null }; for (var k in at) r[k] = at[k]; for (var q in extra) r[q] = extra[q]; return r; }

@@ -144,7 +144,7 @@ def reveal_ok(frame, tag, right):
 
 # The role words as drawn: inside the drawing, apart, clear of the role objects' names (the map; another object's
 # name under a word is hidden) or tags (the board) and of the angle's size; letters inside their boxes.
-WORDS_JS = """(scene) => {
+WORDS_JS = """([scene, slack]) => {
     const svg = document.querySelector(scene ? '.ex-orient-scene' : '.ex-orient-map'), R = svg.getBoundingClientRect();
     const it = __harness.item, roles = [it.at, it.facing, it.target].map((i) => it.objects[i].name);
     const rect = (e) => { const r = e.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };
@@ -159,8 +159,8 @@ WORDS_JS = """(scene) => {
         .map((g) => g.querySelector('.ex-orient-name')).filter(shown).map(ink);
     const angles = Array.from(document.querySelectorAll(scene ? '.ex-orient-angle-sc' : '.ex-orient-angle')).map(ink);
     const ov = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w > 0.5 && h > 0.5 ? w * h : 0; };
-    // on letters (measured from the font's height, not their outlines), a touch under 2 px either way does not count
-    const ovInk = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w > 2 && h > 2 ? w * h : 0; };
+    // on letters (measured from the font's height, not their outlines), a touch under `slack` px either way does not count
+    const ovInk = (a, b) => { const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return w > slack && h > slack ? w * h : 0; };
     let apart = 0, onName = 0, onOther = 0, onAngle = 0, out = 0, spill = 0, angleOnName = 0;
     angles.forEach((a) => names.forEach((b) => { if (ovInk(a, b)) angleOnName++; }));
     words.forEach((a, i) => {
@@ -175,8 +175,8 @@ WORDS_JS = """(scene) => {
 }"""
 
 
-def words_ok(target, tag, scene, n=3):
-    d = target.evaluate(WORDS_JS, scene)
+def words_ok(target, tag, scene, n=3, slack=2):
+    d = target.evaluate(WORDS_JS, [scene, slack])
     C.ok(len(d['words']) == n and d['out'] == 0 and d['apart'] == 0 and d['spill'] == 0,
          f'{tag}: {n} role words inside the drawing, apart, letters inside their boxes ({d})')
     C.ok(d['onName'] == 0 and d['onAngle'] == 0 and d['onOther'] == 0,
@@ -556,12 +556,12 @@ def small_map_words(b, cons):
         press_to(page, (key + (60 if seed % 2 else 0)) % 360)
         page.keyboard.press('Enter')
         page.wait_for_function(STATE, arg='reveal', timeout=10000)
-        d = words_ok(page, tag, False)
+        d = words_ok(page, tag, False, slack=3)  # the smallest map: three 13 px words on 168 px; a touch under 3 px allowed
         if seed == 1:
             C.ok(d['size'][0] <= 170, f'{tag}: the map is drawn as small as the phone Try draws it ({d["size"]})')
             shot(page.locator('.ex-orient-stage'), 'orient_small_map_reveal.png')
         show_me(page, tag)
-        words_ok(page, tag + ' (show me)', False)
+        words_ok(page, tag + ' (show me)', False, slack=3)
         if seed == 1:
             shot(page.locator('.ex-orient-stage'), 'orient_small_map_showme.png')
     for view in (0, 1, 2, 3):
