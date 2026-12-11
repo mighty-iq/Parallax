@@ -3660,7 +3660,7 @@
         router.go('play', prm, { force: true });
       } });
       start.setAttribute('data-free-start', '');
-      form.appendChild(h('div.pl-summary-actions', start, ui.button('How to play', { kind: 'ghost', onClick: function () { howTo(st.exId); } })));
+      form.appendChild(h('div.pl-summary-actions', start, ui.button('How to play', { kind: 'ghost', onClick: function () { howTo(st.exId, st.fixed && st.params ? st.params.variant : null); } })));
     }
     draw();
     return null;
@@ -3754,9 +3754,15 @@
     if (hd) { hd.setAttribute('tabindex', '-1'); try { hd.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
 
-  function watch(exId) { return router.go('play', { mode: 'watch', exId: String(exId) }, { force: true }); }
+  // v1.3: a variant with its own Watch and Try (Orient's 3D board) has its own route (watchScreen passes it on)
+  function watch(exId, variant) {
+    var p = { mode: 'watch', exId: String(exId) };
+    if (typeof variant === 'string' && variant) p.variant = variant;
+    return router.go('play', p, { force: true });
+  }
 
-  function howTo(exId) {
+  // v1.3: with a variant (Free play's pick), the parts of the other variants are left out (fresh-player run g9, Knots)
+  function howTo(exId, variant) {
     var def = PX.ex.get(exId), learn = PX.ex.learn(exId);
     if (!def) return null;
     var body = [h('div.pl-card-spec', specOf(def), tagOf(def) ? h('span.px-tag', tagOf(def)) : null)];
@@ -3766,7 +3772,9 @@
     // v1.3: a Spatial Check task: what its card in the Check says (learn.brief), then its parts and its kinds
     if (probe && learn && Array.isArray(learn.brief)) learn.brief.forEach(function (t) { if (typeof t === 'string') body.push(h('p', t)); });
     if (learn && Array.isArray(learn.parts) && learn.parts.length) {
-      body.push(h('ul.pl-parts', learn.parts.map(function (pt) { return h('li', h('b', pt.label), h('span', pt.text)); })));
+      var vpick = typeof variant === 'string' && Array.isArray(def.variants) && def.variants.indexOf(variant) >= 0 ? variant : null;
+      var shown = learn.parts.filter(function (pt) { return !vpick || !pt || typeof pt.variant !== 'string' || pt.variant === vpick; });
+      body.push(h('ul.pl-parts', (shown.length ? shown : learn.parts).map(function (pt) { return h('li', h('b', pt.label), h('span', pt.text)); })));
     }
     if (probe && learn && isObj(learn.kinds) && Array.isArray(def.variants)) {
       var X = PX.ui.exinfo;

@@ -412,11 +412,11 @@
     if (f && !unavailable(def)) { try { return f(def.id); } catch (e) { if (window.console) console.error('PX.ui.play.howTo failed:', e); } }
     return howToSheet(def);
   }
-  function watch(def) {
+  function watch(def, variant) {
     var why = unavailable(def);
     if (why) { explain(def, why); return; }
     var f = playApi('watch');
-    if (f) { try { f(def.id); return; } catch (e) { if (window.console) console.error('PX.ui.play.watch failed:', e); } }
+    if (f) { try { f(def.id, variant); return; } catch (e) { if (window.console) console.error('PX.ui.play.watch failed:', e); } }
     ui.toast('The demo plays in the trainer, which is not in this build yet. How to play describes it.', { kind: 'info' });
   }
 
@@ -449,6 +449,17 @@
       desc: 'Learn it first: a slow demo with captions, a few practice items that don’t count, then easy items that do.',
       when: 'Right when ' + def.short + ' is new to you, or you want to see how it is solved again.',
       ok: true, run: function () { watch(def); } });
+    // v1.3 (fresh-player run g9: the 3D board's own tutorial was out of reach): a variant with its own Watch and Try
+    // (learn.practice entries with forVariant) gets its own Watch, Try, Go
+    var L0 = PX.ex.learn ? PX.ex.learn(id) : null;
+    (Array.isArray(def.variants) ? def.variants.slice(1) : []).forEach(function (v) {
+      var own = L0 && Array.isArray(L0.practice) && L0.practice.some(function (x) { return x && x.forVariant === v; });
+      if (!own) return;
+      out.push({ id: 'watch-' + v, title: 'Watch, Try, Go: ' + variantName(def, v),
+        desc: 'The tutorial of this form of ' + def.short + ': its own demo and practice items that don’t count.',
+        when: 'Right when you want to learn ' + def.short + '’s ' + variantName(def, v) + ' before it comes up in a session.',
+        ok: true, run: function () { watch(def, v); } });
+    });
     out.push({ id: 'train', title: 'Train, with ' + def.short + ' as focus', primary: !fresh,
       desc: 'A session at your target success: ' + def.short + ' leads, mixed with two other exercises.', when: MODE_WHEN.train,
       ok: true, run: function () { start(def, { mode: 'train', exId: id, pin: id }); } });
