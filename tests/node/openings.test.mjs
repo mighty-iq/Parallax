@@ -377,17 +377,21 @@ function itemScores(L, it, p) {
     add('one of the most alike pair, near fits', bp.includes(key) ? 0.5 : 0, true);
     add('avoid the most alike pair, near fits', bp.includes(key) ? 0 : 1 / 3, true);
   }
-  // v1.3 part 2 (P2-D): an opening that fits inside another of the same box with room to spare (under a turn or
-  // flip). Reported: the too-large foil (SUPERSET, off) would make it find the key whenever it is on; the starter
-  // band's parent and resized siblings nest too (P2-D's measurement: 25 % at foils 0, 35 % at foils 1 on the band)
-  const inside = it.options.map((o, i) => it.options.some((q, j) => j !== i && O[i].some((a) => {
+  // v1.3 part 2 (P2-D; item review RV-items-1.3 H4): containment among the openings. sub[i][j]: opening i, under a
+  // turn or flip, fits inside opening j (same box) with room to spare. "Contains the most others" (the opening the
+  // most others fit inside) found the key 36 % of the time in 1.3's first near-fits build (45 % at two in all and
+  // 1 + 1 + 1), and its converse "fits inside another opening" 34 % on the starter band; since the key is drawn as
+  // one of its parent's children (gen.js build, buildBand) and the chooser holds both, both are bounded
+  const sub = it.options.map((o, i) => it.options.map((q, j) => j !== i && O[i].some((a) => {
     const b = R[j];
     if (a.w !== b.w || a.h !== b.h) return false;
     let more = false;
     for (let n = 0; n < a.r.length; n++) { if (a.r[n] && !b.r[n]) return false; if (b.r[n] && !a.r[n]) more = true; }
     return more;
-  })) ? 1 : 0);
-  add('fits inside another opening (reported)', shareOf(inside, key, true), false);
+  })));
+  const inCount = sub.map((row) => row.filter(Boolean).length), conCount = it.options.map((_, j) => sub.filter((row) => row[j]).length);
+  add('contains the most others', shareOf(conCount, key, true), true);
+  add('fits inside another opening', shareOf(inCount.map((x) => (x > 0 ? 1 : 0)), key, true), true);
   // Partial strategies: checking only the outline on one face of the picture (reported: the keyview
   // dim spreads the key over the faces), or only the most featured profile (bounded at 50 %: it
   // cannot fall to chance while the key's outline carries features; a third of 1 + two thirds of a

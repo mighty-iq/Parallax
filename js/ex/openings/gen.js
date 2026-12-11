@@ -868,15 +868,29 @@
     'corners = a face outline\'s', 'corners = the most featured face\'s', 'box and corners = a face outline\'s',
     // v1.2 (RV-items-1.2 H4): the share of its box an opening fills (the least or the most cut away), 35-43 % at
     // test-range levels against a 30 % bound while only areas were held
-    'least cut away', 'most cut away'];
+    'least cut away', 'most cut away',
+    // version 4 (item review RV-items-1.3 H4): which openings fit inside which (same box after a turn or flip, with
+    // room to spare): the opening the most others fit inside, and one that fits inside another
+    'contains the most others', 'fits inside another'];
+  // Grid a, under some turn or flip, lies inside grid b (same box) and b holds more: a fits inside b.
+  function fitsIn(a, b) {
+    for (var k = 0; k < 8; k++) {
+      var t = tfGrid(a, k);
+      if (t.A !== b.A || t.B !== b.B) continue;
+      var ok = true, more = false;
+      for (var n = 0; n < t.m.length && ok; n++) { if (t.m[n] & ~b.m[n]) ok = false; else if (b.m[n] !== t.m[n]) more = true; }
+      if (ok && more) return true;
+    }
+    return false;
+  }
   function fitsBox(g, W, H, D) {
     var pairs = [[W, H], [W, D], [D, H]];
     return pairs.some(function (p) { return (g.A === p[0] && g.B === p[1]) || (g.A === p[1] && g.B === p[0]); }) ? 1 : 0;
   }
   function boxIs(g, A, B) { return (g.A === A && g.B === B) || (g.A === B && g.B === A); }
-  // set[0] is the key; entries { g, corners, id }; M: distances by id; S: the solid ({ W, H, D, outs:
+  // set[0] is the key; entries { g, corners, id }; M: distances by id; C: fitsIn by id; S: the solid ({ W, H, D, outs:
   // [{ A, B, corners }] per profile, top: indices of the most featured profiles }).
-  function shares(set, S, M) {
+  function shares(set, S, M, C) {
     var ar = set.map(function (o) { return area4(o.g); }), co = set.map(function (o) { return o.corners; });
     var sum = set.map(function (a, i) { var s = 0; set.forEach(function (b, j) { if (i !== j) s += M ? M[a.id][b.id] : dist(a.g, b.g); }); return s; });
     var fit = set.map(function (o) { return fitsBox(o.g, S.W, S.H, S.D); });
@@ -885,10 +899,13 @@
     S.top.forEach(function (t) { topC += pickShare(set.map(function (o) { return o.corners === S.outs[t].corners ? 1 : 0; }), true) / S.top.length; });
     var boxC = set.map(function (o) { return S.outs.some(function (q) { return q.corners === o.corners && boxIs(o.g, q.A, q.B); }) ? 1 : 0; });
     var fill = set.map(function (o, i) { return Mth.round(1e6 * ar[i] / (o.g.A * o.g.B)); });
+    var inside = function (a, b) { return C ? C[a.id][b.id] : fitsIn(a.g, b.g); };
+    var holds = set.map(function (b) { var n = 0; set.forEach(function (a) { if (a !== b && inside(a, b)) n++; }); return n; });
+    var inAny = set.map(function (a) { return set.some(function (b) { return a !== b && inside(a, b); }) ? 1 : 0; });
     return [pickShare(ar, true), pickShare(ar, false), pickShare(co, true), pickShare(co, false), pickShare(sum, false), pickShare(sum, true), pickShare(fit, true),
-      pickShare(anyC, true), topC, pickShare(boxC, true), pickShare(fill, true), pickShare(fill, false)];
+      pickShare(anyC, true), topC, pickShare(boxC, true), pickShare(fill, true), pickShare(fill, false), pickShare(holds, true), pickShare(inAny, true)];
   }
-  var WEIGHTS = [1, 1, 1, 1, 3, 1.5, 1.5, 2.5, 2, 1, 4, 1.5];
+  var WEIGHTS = [1, 1, 1, 1, 3, 1.5, 1.5, 2.5, 2, 1, 4, 1.5, 3, 2];
   // minSame (the starter band): at least that many foils share the key's box, as far as the sample allows.
   // The composition of two of the eight turns and flips (k1 first, then k2), as one of them.
   function tfThen(k1, k2) {
@@ -914,10 +931,33 @@
       if (si < 0) return null;
       if (idx.indexOf(si) < 0) idx[idx.length - 1] = si;
     }
-    var all = [key].concat(idx.map(function (i) { return pool[i]; })), M = [];
-    all.forEach(function (o, i) { o.id = i; M.push([]); });
-    all.forEach(function (a, i) { all.forEach(function (b, j) { M[i][j] = j < i ? M[j][i] : i === j ? 0 : dist(a.g, b.g); }); });
-    var want = SOLVERS.map(function () { return rng.chance(0.2) ? 1 : 0; });
+    var all = [key].concat(idx.map(function (i) { return pool[i]; })), M = [], C = [];
+    all.forEach(function (o, i) { o.id = i; M.push([]); C.push([]); });
+    // every candidate's eight turns and flips once (dist and fitsIn by hand on them: the same answers, fewer grids)
+    var TG = all.map(function (o) { var out = []; for (var k = 0; k < 8; k++) out.push(tfGrid(o.g, k)); return out; }), AR = all.map(function (o) { return area4(o.g); });
+    function pair(i, j) {
+      var b = all[j].g, best = 2000, inside = false;
+      for (var k = 0; k < 8; k++) {
+        var t = TG[i][k];
+        if (t.A !== b.A || t.B !== b.B) continue;
+        var d = 0, sub = AR[i] < AR[j];
+        for (var n = 0; n < t.m.length; n++) { var x = t.m[n] ^ b.m[n]; if (x) { d += (x & 1) + (x >> 1 & 1) + (x >> 2 & 1) + (x >> 3 & 1); if (t.m[n] & ~b.m[n]) sub = false; } }
+        if (d < best) best = d;
+        if (sub && d > 0) inside = true;
+      }
+      return [best, inside];
+    }
+    all.forEach(function (a, i) { all.forEach(function (b, j) {
+      if (i === j) { M[i][j] = 0; C[i][j] = false; return; }
+      var pr = pair(i, j);
+      M[i][j] = j < i ? M[j][i] : pr[0]; C[i][j] = pr[1];
+    }); });
+    // each solver's aim for the key in this item: right (1) about one time in five, so no rule finds it more often or
+    // learns to avoid it. The containment rules (version 4): "contains the most others" never aims at the key and "fits
+    // inside another" one time in ten, because the family's nesting puts the key on top often enough by itself (with one
+    // in five, "contains the most others" stayed near 30 % on the starter band; avoiding the top container then finds
+    // the key a quarter of the time at most)
+    var want = SOLVERS.map(function (_, k) { return rng.chance(k === 12 ? 0 : k === 13 ? 0.1 : 0.2) ? 1 : 0; });
     function same(o) { return o.kind !== 'proportion' && o.g.A === key.g.A && o.g.B === key.g.B; }
     var needSame = Mth.min(minSame || 0, all.slice(1).filter(same).length);
     for (var a = 0; a < idx.length; a++) for (var b = a + 1; b < idx.length; b++) for (var c = b + 1; c < idx.length; c++) for (var d = c + 1; d < idx.length; d++) {
@@ -926,7 +966,7 @@
       if (np !== (needProp ? 1 : 0)) continue;
       if (needSup && set.filter(function (o) { return o.kind === 'superset'; }).length !== 1) continue;
       if (needSame && set.filter(same).length < needSame) continue;
-      var sh = shares([key].concat(set), S, M), score = 0;
+      var sh = shares([key].concat(set), S, M, C), score = 0;
       for (var k = 0; k < sh.length; k++) score += WEIGHTS[k] * Mth.abs(sh[k] - want[k]);
       if (score < bestScore - 1e-9) { bestScore = score; best = set; }
     }
@@ -1033,21 +1073,30 @@
     var dims = rshuffle(rng, DIMS).slice(0, 3), W = dims[0], H = dims[1], D = dims[2];
     var pose = rpick(rng, POSE_SETS[p.pose]), keyAxis = axisFacing(POSES[pose], rpick(rng, KEYVIEW_SETS[p.keyview])), keyProf = PROF_OF[keyAxis];
     var dm = profDims(W, H, D), names = ['F', 'T', 'S'], A = dm[keyProf][0], B = dm[keyProf][1];
-    var kf = bandFeature(rng, A, B, p.edges === 1 ? 'cham' : null);
+    var pf0 = bandFeature(rng, A, B, p.edges === 1 ? 'cham' : null);
     // steps and chamfers sit on a key face of at least 6 × 6 steps, so its outline has two or more
     // relatives of the same kind on its own box
-    if (!kf || (kf.t !== 'notch' && Mth.min(A, B) < 6)) { stats.place++; return null; }
-    var feats = { F: [], T: [], S: [] };
-    feats[keyProf] = [kf];
-    var P = buildProfiles(W, H, D, feats), polys = P && polysOf(P);
-    if (!polys) return null;
-    if (featuresSeen(polys, W, H, D, pose).some(function (s) { return s.hits < SEEN_MIN; })) { stats.unseen++; return null; }
-    var S3 = sils(P);
-    if (!sameGrid(S3.z, P.F) || !sameGrid(S3.y, P.T) || !sameGrid(S3.x, P.S)) { stats.interact++; return null; }
+    if (!pf0 || (pf0.t !== 'notch' && Mth.min(A, B) < 6)) { stats.place++; return null; }
+    // Version 4 (item review RV-items-1.3 H4; build() has the reasons): the feature drawn is the hidden parent's, and
+    // the key's is one of its children, drawn as its siblings are below
+    // (a key whose feature would not show in the picture, or would cut another outline, is drawn again, up to twelve times)
+    var kf = null, feats = { F: [], T: [], S: [] }, P = null, polys = null;
+    for (var kt = 0; kt < 12 && !P; kt++) {
+      kf = bandMutate(rng, pf0, A, B);
+      if (kf && rng.chance(0.4)) kf = bandMutate(rng, kf, A, B) || kf;
+      if (!kf || !profile(A, B, [kf])) continue;
+      feats[keyProf] = [kf];
+      var Q = buildProfiles(W, H, D, feats), ps = Q && polysOf(Q);
+      if (!ps) continue;
+      if (featuresSeen(ps, W, H, D, pose).some(function (s) { return s.hits < SEEN_MIN; })) { stats.unseen++; continue; }
+      var S3 = sils(Q);
+      if (!sameGrid(S3.z, Q.F) || !sameGrid(S3.y, Q.T) || !sameGrid(S3.x, Q.S)) { stats.interact++; continue; }
+      P = Q; polys = ps;
+    }
+    if (!P) return null;
     var crops = { z: P.F, y: P.T, x: P.S }, key = crops[keyAxis], pool = [], admit = admitInto(pool, crops);
     function grid(name, f) { var d = dm[name]; return bandFeatOk(f, d[0], d[1]) ? profile(d[0], d[1], [f]) : null; }
-    var parent = null;
-    for (var t = 0; t < 24 && !parent; t++) { var pf = bandMutate(rng, kf, A, B); if (pf && grid(keyProf, pf)) parent = pf; }
+    var parent = grid(keyProf, pf0) ? pf0 : null;
     if (!parent) return null;
     admit(grid(keyProf, parent), 'feature', keyAxis);
     for (var m = 0; m < 40 && pool.length < 9; m++) {
@@ -1106,28 +1155,50 @@
       }
     }
     if (cham && !names.some(function (nm) { return feats[nm].some(function (x) { return x.t === 'cham'; }); })) return null;
-    var P = buildProfiles(W, H, D, feats), polys = P && polysOf(P);
-    if (!polys) return null;
-    var seen = featuresSeen(polys, W, H, D, pose);
-    if (seen.some(function (s) { return s.hits < SEEN_MIN; })) { stats.unseen++; return null; }
-    // Each silhouette is its own profile: no profile cuts away another's outline (no interactions),
-    // so every outline is a profile polygon spanning its full rectangle.
-    var S3 = sils(P);
-    if (!sameGrid(S3.z, P.F) || !sameGrid(S3.y, P.T) || !sameGrid(S3.x, P.S)) { stats.interact++; return null; }
+    // Version 4 (item review RV-items-1.3 H4): the features placed so far are the hidden parent's; the key is one of
+    // its children, drawn exactly as its siblings are drawn below (one change that keeps the corner count, and a
+    // second one four times in ten), so which openings fit inside which is the same for the key as for any child.
+    // When the key came first and the parent was a change of it, the parent and its children were more often cut
+    // deeper than the key (a feature cannot shrink below its least size), and "the opening the most others fit
+    // inside" found the key 36 % of the time (45 % at two in all). The too-large parent (SUPERSET) keeps the old order.
+    var parent = null, near = p.foils === 2 && SUPERSET, loose = null, kA = dm[keyProf][0], kB = dm[keyProf][1];
+    // The solid: every feature shows in the picture, and each silhouette is its own profile (no profile cuts away
+    // another's outline: no interactions), so every outline is a profile polygon spanning its full rectangle. A key
+    // drawn from the parent that breaks either is drawn once more before the whole solid is (more redraws cost more
+    // time on the hardest levels than they save).
+    var P = null, polys = null;
+    function solidOf(fs) {
+      var Q = buildProfiles(W, H, D, fs), ps = Q && polysOf(Q);
+      if (!ps) return false;
+      if (featuresSeen(ps, W, H, D, pose).some(function (x) { return x.hits < SEEN_MIN; })) { stats.unseen++; return false; }
+      var S3 = sils(Q);
+      if (!sameGrid(S3.z, Q.F) || !sameGrid(S3.y, Q.T) || !sameGrid(S3.x, Q.S)) { stats.interact++; return false; }
+      P = Q; polys = ps;
+      return true;
+    }
+    if (!near) {
+      var kid = null;
+      for (var kt = 0; kt < 2 && !P; kt++) {
+        kid = mutate(rng, feats, keyProf, dm[keyProf], cham, true);
+        if (kid && rng.chance(0.4)) kid = mutate(rng, kid, keyProf, dm[keyProf], cham, true) || kid;
+        if (kid && profile(kA, kB, kid[keyProf])) solidOf(kid);
+      }
+      if (!P) return null;
+      parent = feats; feats = kid;
+    } else if (!solidOf(feats)) return null;
     var crops = { z: P.F, y: P.T, x: P.S }, key = crops[keyAxis], keyL = [polys[keyProf]];
     // Foil candidates: neighbouring solids' outlines (every axis), and resized outlines of the key's family.
     var pool = [], admit = admitInto(pool, crops);
-    // A hidden parent one change away from the key's profile: its other children are foils too, so
+    // The hidden parent, one change away from the key's profile (above): its other children are foils too, so
     // the key is not the centre of the family (the "most like the others" solver).
     // The key's own profile foils are its siblings (other children of the parent), never its children.
     // Most changes keep the corner count (corner counting is not a way to the key).
-    var parent = null, near = p.foils === 2 && SUPERSET, loose = null, kA = dm[keyProf][0], kB = dm[keyProf][1];
     if (near) { // foils level 2 with SUPERSET on: the parent is too large, a strict superset of the key (loosen)
       for (var pz = 0; pz < 24 && !parent; pz++) {
         var lz = loosen(rng, feats[keyProf]), gz = lz && profile(kA, kB, lz.list);
         if (gz && within(key, gz)) { parent = {}; for (var nz in feats) parent[nz] = nz === keyProf ? lz.list : feats[nz]; loose = lz; }
       }
-    } else for (var pt = 0; pt < 24 && !parent; pt++) { var fp = mutate(rng, feats, keyProf, dm[keyProf], cham, rng.chance(0.85)); if (fp && profile(dm[keyProf][0], dm[keyProf][1], fp[keyProf])) parent = fp; }
+    }
     if (!parent) return null;
     var gp = profile(dm[keyProf][0], dm[keyProf][1], parent[keyProf]);
     if (gp) admit(gp, near ? 'superset' : 'feature', keyAxis); // the parent itself: the centre of the key's family
@@ -1302,7 +1373,7 @@
   // the tutorial (params.task 'tutorial': the Watch, the Try items and the worked examples in learn.js)
   // never comes back as a rated item. A rated item whose stem is one of theirs (TUTORIAL: hashes of
   // their stems; the node test recomputes them from learn.js) is drawn again from the seed's stream.
-  var TUTORIAL = [1233018531, 1146957781, 3520260727, 346003597, 3784165992, 2131358731];
+  var TUTORIAL = [790723914, 1125990447, 2003472870, 2359076480, 3247333847, 3370384713];
   function stemSig(item) { return PX.rng.hash('openings-stem', JSON.stringify([item.W, item.H, item.D, item.prof, item.pose])); }
   function generateFresh(rng, params) {
     var item = generate(rng, params), sig;
@@ -1372,7 +1443,7 @@
       tfPoint: tfPoint, tfSize: tfSize, tfGrid: tfGrid, tfPoly: tfPoly, compare: compare, dist: dist, stretch: stretch, mutate: mutate, MAXEXT: MAXEXT, KEYVIEW_SETS: KEYVIEW_SETS, FEATURES: FEATURES,
       pip: pip, rayIntervals: rayIntervals, rayHits: rayHits, inSolid: inSolid, featureRuns: featureRuns, featuresSeen: featuresSeen, tmul: tmul, axisFacing: axisFacing,
       featuresShown: featuresShown, shownRuns: shownRuns, pocketOf: pocketOf, SHOWN_MIN: SHOWN_MIN, SEEN_MIN: SEEN_MIN,
-      surface: surface, edges: edges, raySil: raySil, polyRaster: polyRaster, scanFill: scanFill, tfRaster: tfRaster, rcompare: rcompare, shares: shares, fitsBox: fitsBox,
+      surface: surface, edges: edges, raySil: raySil, polyRaster: polyRaster, scanFill: scanFill, tfRaster: tfRaster, rcompare: rcompare, shares: shares, fitsIn: fitsIn, fitsBox: fitsBox,
       SUPERSET: SUPERSET, loosen: loosen, tighten: tighten, within: within,
       build: build, buildBand: buildBand, fallback: fallback, cleanParams: cleanParams, seenTf: seenTf, cameraTf: cameraTf, bandFeatOk: bandFeatOk, tfThen: tfThen, optionTf: optionTf, validTurn: validTurn, TURN: TURN, LEVEL_TAGS: LEVEL_TAGS,
       // the profiles of an item as quarter grids, from its stored polygons (centroid tests)

@@ -30,13 +30,14 @@
     // first, Try 2 side first. v1.2 (desktop fresh-player run, 22 Nov: turning the outline was first met in Try 3,
     // and Try 3 and 4 went wrong): the Watch's opening is turned a quarter, so its second step turns the outline,
     // and Try 2 practises the turn on one feature with its tip.
-    demo: [{ params: { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1, task: 'tutorial' }, seed: 2, kind: 'side' }],
+    demo: [{ params: { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1, task: 'tutorial' }, seed: 13, kind: 'side' }],
     // Try 3 brings two features (turned openings), after a worked example of a quarter-turned one on a sister item
     // (note D2 addendum C change 4); Try 4 openings turned or flipped (version 3: dim 'turn').
     practice: [
-      { params: { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 0, task: 'tutorial' }, assist: { trace: true }, seed: 104 },
-      { params: { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1, task: 'tutorial' }, tip: 'turned', seed: 14 },
-      { params: { features: 1, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1, task: 'tutorial' }, tip: 'two', seed: 4, example: { seed: 3 } },
+      // seeds chosen again for version 4's generator (the key drawn as a child of its parent)
+      { params: { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 0, task: 'tutorial' }, assist: { trace: true }, seed: 6 },
+      { params: { features: 0, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1, task: 'tutorial' }, tip: 'turned', seed: 2 },
+      { params: { features: 1, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 1, task: 'tutorial' }, tip: 'two', seed: 6, example: { seed: 2 } },
       { params: { features: 1, edges: 0, keyview: 0, pose: 0, foils: 0, turn: 2, task: 'tutorial' }, tip: 'flipped', seed: 5 },
     ],
     tips: [

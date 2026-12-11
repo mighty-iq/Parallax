@@ -337,3 +337,38 @@ Commit: 03c950a (2026-12-10 21:39 UTC).
   session); 21:28 UTC, js/ui/library.js's phrase for 'near fits'.
 - Shard weights (tests/node/run.mjs, the lead's): openings.test.mjs took 353.8 s wall here under a load of about 2.3
   (264 s CPU) against its weight of 116; patfold.test.mjs about 112 s (already set).
+
+## Item 5, follow-up (2026-12-11, from 01:25 UTC): the containment order (item review RV-items-1.3 H4)
+- Finding: "the opening the most other openings fit inside" (same box after a turn or flip, with room to spare) found
+  the key 36 % of the time (45 % at two in all and 1 + 1 + 1, 39.5 % at near fits; bound 30 %).
+- Cause: the key came first and its hidden parent was a change of it. A feature cannot shrink below its least size,
+  so the parent and its children were more often cut deeper than the key, and the key held them.
+- Fix (js/ex/openings/gen.js):
+  - build() and buildBand() draw the parent's features first and the key as one of its children, exactly as the
+    siblings are drawn (one change that keeps the corner count, a second one four times in ten). A key whose solid
+    fails the sight or interaction check is drawn once more (on the band up to twelve times) before the solid is.
+  - The foil chooser holds two more rules: "contains the most others" (weight 3, never aimed at the key) and "fits
+    inside another" (weight 2, aimed at it one time in ten). It computes each candidate's eight turned grids once.
+- Results:
+  - node openings 388/0. "Contains the most others" 10.2 % above the band and 27.5 % on the band; "fits inside
+    another opening" 13.3 % and 25.4 %. Both are now bounded in tests/node/openings.test.mjs (the second was reported).
+  - shortcut-levels (openings) 209/0: every level within chance + 10.
+  - A 1,296-item sample by features level: 30.6 (216 starter items; 27.5 on the test's 1,728, 25.7 on another 648),
+    16.1, 15.3, 8.5, 6.4, 7.1 %; by foils level 9.5, 15.9, 16.6 %.
+  - The starter band stays nearest the bound for a structural reason: a slanted cut's only relative on its own box
+    is the same cut two sizes apart, and the two always nest. On band items with a slanted cut, "contains the most
+    others" is 33 % and "fits inside another" 35 % (324 items each); notches 15 %, steps 25 %.
+  - Generation: 4.07 attempts per item (3.94 before), no fallback in 10,368 items. p95 at the hardest levels is
+    13.8–15.3 ms CPU (bound 20). harness_openings 215/0, phones.py zoom 47/0; section, firstband, formats, overlap 686/0.
+- Items change at every level, foils levels 0 and 1 included (the parent-first order). Version 4 has never been
+  published (test builds 1.3.0-test.1 and .2 carry version 3), so it needs no new version.
+- Tutorial seeds: Watch 13; Try 6, 2, 6 (its worked example 2), 5. lib.TUTORIAL updated. The guide's figure
+  ex14-openings (tools/shots.py, seed 7) shows a new item: reshoot.
+- Superseded above: "fits inside another opening" is no longer only reported.
+
+### Proposed DECISIONS line (item 5, follow-up)
+- 2026-12-11 (P2-D, Openings version 4; item review RV-items-1.3 H4): the key is drawn as one of its hidden
+  parent's children, the same way as its siblings (the parent first), and the foil chooser holds "contains the most
+  others" (never aimed at the key) and "fits inside another" (one time in ten). Both rules are bounded at chance + 10:
+  10.2 and 13.3 % above the starter band, 27.5 and 25.4 % on it (its slanted cuts nest by construction), every level
+  within the bound. Items change at every level of version 4, which has not been published.
