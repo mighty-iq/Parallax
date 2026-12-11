@@ -681,3 +681,5 @@
   variant's writhe sign (600 of 600) is the analytic strategy P3-K's line names, on an experimental explicit pick; the
   board's flat reading matches P3-O's line; three rings' "most over/under changes" (36–42 %) stays under its bound
   (three answers, chance 33 %).
+- 2026-12-11 (P3-S) Routes' maps after RV-items-1.3 H3: the nearest closed street, closed streets within a block, the nearer of the dot and the flag and the open streets at a letter's crossings join the balanced rules (every rank bounded per level); distractors far from barriers get one planted a block away, parallel, off every letter's crossing, kept only when the answer's structure is unchanged (the key's place beside a barrier was the cue: 43 % pooled before, 25 % after).
+- 2026-12-11 (P3-G) Glimpse: at the two top kept levels the observer's check refuses a distractor reading within 10 % of the coverage and unseen-run thresholds (RV-items-1.3 M3; 0.54 % of the pool changes); below them the guaranteed share of every telling part decides. The test's shape-statistics caps move to 78 % and 70 % (M4: a fresh pool must not fail by noise).
