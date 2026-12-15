@@ -411,7 +411,7 @@ export const WEIGHTS = {
   'layers-produce.test.mjs': 60, 'slice.test.mjs': 42, 'otherway.test.mjs': 39, 'angles.test.mjs': 32, 'fold.test.mjs': 30,
   'homing.test.mjs': 28, 'patviews.test.mjs': 26, 'track.test.mjs': 24, 'cubes.test.mjs': 20, 'form.test.mjs': 19,
   'viewmatch.test.mjs': 19, 'rotate.test.mjs': 16, 'patfold.test.mjs': 112, 'views.test.mjs': 8, 'hidden.test.mjs': 7,
-  'firstband.test.mjs': 7,
+  'firstband.test.mjs': 7, 'level.test.mjs': 14, 'wordlinks.test.mjs': 32,
 };
 export function weightOf(f) { return Object.prototype.hasOwnProperty.call(WEIGHTS, f) ? WEIGHTS[f] : 2; }
 export function shardFiles(files, k, n) {

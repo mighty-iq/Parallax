@@ -696,3 +696,31 @@
   logged in the events table (offers-off, offers-on), so pooled exports can tell a missing baseline chosen from one
   never offered. The one limit, in the switch's hint: without a starting point the check cannot show change since
   the player began.
+- 2026-12-15 (F-probes, RV-items-1.3 H1) Level version 2 for everyone: the water task draws a round flask, half full, and every
+  option a diameter of its round body (one length and one amount of water), the plumb string 0.95 long; foils chosen so
+  that no cheap rule finds the key more than 1 time in 3 (the floor set by the always-shown frame foil): the lean class
+  (0, 1, 2 foils against the container) drawn uniformly, then one configuration type per class with the six spacing
+  rules' credits adding to ≤ 1 across the three classes. Version 1's "longest line" 47 %, "most water" 49 %, second
+  against the lean 46 %; version 2 every rule ≤ 34.5 % at every dimension level (32,000 items). Tilt bins 16–18,
+  24–28, 38–42, 46–50: at the 16° gap 19–20° and 29–37° leave no balanced set. Same item model and range; def.past
+  keeps version 1's range; versions never mix (DECISIONS 19 Nov).
+- 2026-12-15 (F-probes, RV-items-1.3 H2) Word Links version 2 for everyone: no C:key pair whose spelling gives the key away
+  (derived names, or a letter pair, first or last letter only the key shares with C); C:key drawn uniformly over the
+  tier's usable pairs; foils balanced on 14 letter and length cues with per-relation calibrated targets; "comes from"
+  and "measure of" no longer asked about (one usable pair; four common ones with long keys). Every cue the review named
+  within chance + 10 per relation and per level except one scoped exception; def.past keeps version 1's range; versions
+  never mix (DECISIONS 19 Nov).
+- 2026-12-15 (F-probes) Scoped exception (rule 5): in "sound of" items "the shortest option" finds the key on 40–43 % (capped at 47 %
+  in tests/node/wordlinks.test.mjs): sounds are the shortest words of most of their pools, and the calibrated targets
+  already put the key shortest as seldom as the pools allow; every other relation and every level stay within 35 %.
+- 2026-12-15 (F-probes, M5) Word Links' pools stay small (6 questions at the concrete, both-less-common settings; median 27): over 12
+  weeks of checks about half of a player's Word Links items are a question met before (version 1 the same); the
+  question-level stemKey keeps repeats out of a single check. A larger table is the remedy (not in 1.3); reported.
+- 2026-12-15 (F-probes) Reported, not bounded: word-class cues of the table (vowels, partner counts, fewest letters shared with C
+  in "part of") and the learned word-role prior (81 %): they need memory of the closed table or of its word classes,
+  not a look at the item's spelling or length.
+- 2026-12-15 (lead, on F-probes' M5): Word Links' small pools stay for 1.3 and go on the list for the next version (a
+  larger word table). Repeats can only lift the control's own scores; the trend model (js/engine/trend.js) reads that
+  rise as the control's familiarity (correlated with the spatial probes' through its prior) or as an occasion state
+  shared with them, both of which lower the spatial gain it reports rather than raise it: the safe direction for a
+  control. The stemKey already keeps a question from repeating inside one check.
