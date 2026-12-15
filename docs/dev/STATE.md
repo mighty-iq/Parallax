@@ -1,6 +1,6 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-15 14:12 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release candidate 1 is built** (0df85e8, version 1.3.0, playtest mode behind its setting) and published on the private test page with the owner's release checklist; the browser suites are running on it. `main` stays at the 1.2 release plus docs until the owner's yes (a fast-forward: main is an ancestor of build).
+Updated 2026-12-15 16:52 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release candidate 2 is verified** (d6d666d, version 1.3.0, playtest mode behind its setting; published on the private test page with the owner's release checklist). Waiting for the owner's checklist and yes. `main` stays at the 1.2 release plus docs until then (a fast-forward: main is an ancestor of build).
 
 ## Phase
 - **v1.2: released** 27 Nov (DECISIONS 27 Nov).
@@ -11,23 +11,22 @@ Updated 2026-12-15 14:12 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release
   - Review round (11 and 15 Dec): RV-code-1.3, RV-items-1.3 (Level 2, Word Links 2, Routes, Openings, Glimpse fixed), RV-guide-1.3, fresh players G7–G11; Form version 4 (one camera per item, isometric wherever sizes decide), "Don't ask again" (setting `measureOffers`), the How to play sheet's form tutorials, Knots' Try items and the ring's own Watch and Try.
 - Owner decisions in force: the standing rules (since 1.2), the DAT-style focus opt-in, no Duolingo-style streaks (the weekly goal keeps its forgiving count), first session = one tutorial, then Baseline 1, then training.
 
-## Release candidate 1 (0df85e8)
-- Switches: px.js and index.html 1.3.0; playtest.js BUILD 'release'; js/engine/daily.js epoch 3 `from: '2026-12-16'` and CHANGELOG "1.3.0 · 2026-12-16" (the planned merge day: move both to the merge day if it differs, then rerun node game and daily, rebuild dist).
-- Guide: 73 pages (docs/Parallax-Guide.pdf), What's new in 1.3, version 1.3.0 and December 2026; figures retaken (83). dist/Parallax.html 6,295 KiB.
-- Published: the private test page (version 1797343619-4457) and the 1.3 checklist page; links in BRIEF.md and the project status note.
+## Release candidates
+- RC1 0df85e8, RC2 d6d666d (RC2 adds "Don't ask again" at a tutorial's end and on the first-run card). Switches: px.js and index.html 1.3.0; playtest.js BUILD 'release'; js/engine/daily.js epoch 3 `from: '2026-12-16'` and CHANGELOG "1.3.0 · 2026-12-16" (the planned merge day: move both to the merge day if it differs, then rerun node game and daily, rebuild dist, rerun single.py).
+- Guide 73 pages (What's new in 1.3; 1.3.0, December 2026); figures retaken; dist/Parallax.html 6,296 KiB.
+- Published privately: the test page (RC2) and the 1.3 checklist page; links in BRIEF.md and the project status note.
 
-## Verified so far
-- Node: the full suite on b86b1ff (code-complete RC): 9,097 checks, 0 failed (73 files, 54 min). After it, the touched files on RC1's code: form 190/0, formats 76/0, chimera 107/0, firstband 21/0, wave3 69/0, knots 458/0 (with knots-b); P2-D's shortcut levels for Form 209/0; P3-K's harness_knots 625/0.
-- Browser on RC1 so far: variants.py 7/0; harness_form 263/0, fit.py Form and Knots, phones.py dat (builders' runs).
-- Fresh players: G10 Form (before the isometric change: 3/4 practice, 3/5 scored); G11 Orient's board (3/3, 5/5) and Knots (0/3 practice before the fix, 5/5 scored; ring 2/5 before its tutorial).
-
-## In progress
-- Browser suite chunk A (harnesses) on /tmp/lead/snap_rc13 -> /tmp/lead/rc13_e2e_a.txt; then chunk B (app files), long runs (phone, desktop, srcdoc), single, twotabs, sw; privacy `--history build main` and the zip; fresh player G12 (Form isometric, Knots after the fix); docs/dev/VERIFY-v1.3.md (draft).
+## Verified (docs/dev/VERIFY-v1.3.md has the tables)
+- Node: full suite 9,097/0 (73 files) on the code-complete candidate, then every file touched after it.
+- Browser: RC1 55 files (two failures: a load flake passing alone, a stale count in a test, fixed); RC2 reruns of the touched files pass (play, check, flows, single).
+- Long runs on RC2: phone 21/0, desktop with srcdoc 33/0, 0 voided.
+- Privacy: `--history build main` (947 commits), `--tree` and the release zip clean.
+- Fresh players G7–G12: every new exercise and form passes the two-minute start except what screenshots cannot judge (Steer's motion: the owner's checklist line); minor findings in docs/dev/PLAN-v1.4.md.
 
 ## Next three steps
-1. Finish the suites on RC1; fix and cut RC2 if anything real fails (rerun timing-sensitive failures alone first).
-2. VERIFY-v1.3.md filled; the project notes (status, brief) synced.
-3. The owner's checklist and yes; then the merge per the lead's release runbook (kept outside the repository): date check, push build, push build:main, Pages and CI, Discord text, build log, playbook.
+1. The owner's checklist answers (saved word for word in BRIEF.md) and his yes; fix any Fail first.
+2. The merge: date check (epoch 3 and the CHANGELOG to the merge day), push build, then `git push origin build:main` (fast-forward), the Pages deployment and CI.
+3. The owner gets the single file, the PDF and the Discord text; build log and playbook lessons in the project; STATE and the status note.
 
 Open owner items: the 1.2 tags and the GitHub Support purge from the 27 Nov rewrite; papers he may send (ACCESS.md).
 
@@ -42,3 +41,4 @@ Open owner items: the 1.2 tags and the GitHub Support purge from the 27 Nov rewr
 - **Tags, the GitHub refs and Pages write APIs, and fetching github.io from the shell** are blocked through the proxy. Branch pushes and `gh run`/deployment reads work.
 - **A tappable question blocks the lead's turn** until the owner answers: ask in a message when other work can go on.
 - **`git commit -- docs/shots` commits tracked files only:** new figures need `git add` first (the 1.3 figures of the new exercises sat untracked until 7f02635).
+- **The privacy check refuses home-folder paths in committed files:** name private notes generically (a STATE line naming one was rewritten locally before the push, 15 Dec).
