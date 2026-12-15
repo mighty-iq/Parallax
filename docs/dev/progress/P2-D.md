@@ -372,3 +372,52 @@ Commit: 03c950a (2026-12-10 21:39 UTC).
   others" (never aimed at the key) and "fits inside another" (one time in ten). Both rules are bounded at chance + 10:
   10.2 and 13.3 % above the starter band, 27.5 and 25.4 % on it (its slanted cuts nest by construction), every level
   within the bound. Items change at every level of version 4, which has not been published.
+
+## Form version 4: one camera height per item (the lead's job of 2026-12-15; written 13:02 UTC)
+- Finding (a player's screenshot): on a starter item the key, seen from 60°, looked flatter than the pattern, and a
+  wrong-size solid beside it, seen from 35°, looked closer to the pattern's proportions. randomView drew each
+  picture's height on its own; upright edges show at 0.82 of their length from 35° and at half from 60°.
+  74–77 % of starter items mixed the two heights, and in about a third the key was at 60° beside a wrong-size solid
+  at 35° (the lead's count, 500 seeds per cell).
+- Change (js/ex/form/gen.js, version 3 → 4; dims and levels unchanged, so stored levels need no rebase):
+  - keyView draws the key's picture and with it the item's one height; every other picture uses it (randomView
+    takes the height).
+  - Wherever a wrong-size solid is dealt (sizeFoils: the starter band, the plain kind, the marked kinds' foil level
+    0) the height is 35°. The one exception is a solid with no clear 35° picture at the level (every view tried,
+    anyView): then the whole item is seen from 60°. An upright wedge has a clear 35° picture in only 16 of 100
+    solids; with 35° strictly, marked wedge-and-pyramid items at foil level 0 needed the fallback (2 in 1,008 items).
+  - Elsewhere (marked kinds, foil level 1) the item draws 35° or 60°, and the other height if the first gives no
+    picture.
+  - The validator checks both rules: one height per item; 35° at those levels unless the solid has no clear 35°
+    picture.
+- Results on the test's 10,080 items:
+  - One height in every item.
+  - At the levels with wrong-size solids, 353 of 6,480 items (5.4 %) are seen from 60°, all of them solids
+    without a clear 35° picture: upright wedges and pyramids 327, upright triangular prisms 23, L-, T- and
+    U-prisms 3.
+  - Starter band at 60°: 11 of 360 (boxes and prisms), 55 of 360 (wedges and pyramids), 0 and 1 of 360 above that.
+  - Marked kinds at foil level 1: 47.5 % at 60°.
+  - No fallback in the test's 10,080 items.
+- Tests:
+  - node form 189/0, which covers the band's 2 × 2, the camera checks and timing (formats 76/0 in the same run).
+  - shortcut-levels (form) 209/0. One cell was flagged inside two standard errors: "the smallest solid" on the
+    plain kind at L-, T- and U-prisms, +11.7 on 360 items. It is 33.7 % on 900 items now and 33.3 % before the
+    change, so it is not new.
+  - Generation p95 at most 10.0 ms (8.7 before).
+  - harness_form 263/0 (show me's fold-up lands on the key's picture, as it uses the key's own height);
+    fit.py --ex form 16/0; phones.py dat 33/0.
+  - Screenshots at 390 × 844 of six starter items and one plain item, all 35°. In the two viewed (a triangular
+    prism and a box), the key and the same-size mark foil read at the pattern's proportions, and the wrong-size
+    solids read clearly longer or shorter.
+- Tutorial: the Watch (5) and Try 1, 2 and 4 (12, 14, 250) keep their seeds. Try 3 33 → 5 and its example 51 → 14
+  (wrong sizes twice the pattern's, two other kinds each showing a face the pattern lacks). Every tutorial picture
+  is from 35°. lib.TUTORIAL is updated.
+- Figure to reshoot: ex19-form (tools/shots.py, seed 7, solid 1, marks 2, view 1, foil 1): its item changes.
+
+### Proposed DECISIONS line (Form version 4)
+- 2026-12-15 (P2-D, Form version 4; a player's screenshot): every picture of an item is seen from one camera
+  height. Before, each picture drew its own (35° or 60°), which mixed the heights in 74–77 % of starter items and
+  showed the key at 60° beside a wrong-size solid at 35° in about a third. The height is 35° wherever a wrong-size
+  solid is dealt (starter band, plain kind, marked kinds at foil level 0), unless the solid has no clear 35° picture
+  (then 60° for the whole item: 5.4 % of those items, mostly upright wedges). It is 35° or 60° per item elsewhere.
+  The validator checks both rules. Shortcut levels and the band's 2 × 2 are unchanged within noise.

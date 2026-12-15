@@ -21,7 +21,8 @@
    left out: with one tone on six squares only two nets give one right picture, and the count of
    shaded faces seen in proportion to the pattern names it every time (DECISIONS).
    Options: four pictures of solids, each turned its own way (dim 'view': upright, on a side, upside
-   down), showing at least three faces clearly. Foils (dim 'foil', 'clear' or 'close'): on marked
+   down), showing at least three faces clearly, all seen from one camera height (version 4: 35° wherever a
+   wrong-size solid is dealt and the solid has a clear picture from there, else 35° or 60° per item; keyView). Foils (dim 'foil', 'clear' or 'close'): on marked
    kinds above the band, at level 0 one proportion foil (one size off by at least a quarter) with two
    mark foils; at level 1 three mark foils. The plain kind: at level 0 two kinds of solid, two of each
    (one length apart by half again or more within each pair); at level 1 the pattern's kind four
@@ -622,19 +623,41 @@
   // A view of the level's kind showing at least three faces clearly and one mark; no face sits near
   // the threshold, so what counts as seen never hangs on rounding.
   // Non-convex prisms (version 3): a marked face shows wholly or not at all, and three faces show wholly.
-  function randomView(rng, s, m, level) {
-    var nc = isNC(s);
-    for (var t = 0; t < (nc ? 40 : 24); t++) {
-      var v = { yaw: rint(rng, 0, 11), tilt: rpick(rng, TILT_SETS[level]), el: rint(rng, 0, 1) }, c = facing(s, v);
-      if (c.some(function (x) { return x > SEEN - BAND && x < SEEN + BAND; })) continue;
-      if (nc) {
-        var vis = visible(s, v);
-        if (m && m.some(function (x, f) { return x && vis[f] > VIS_NONE && vis[f] < VIS_SEEN; })) continue;
-        if (seenFaces(s, v).length < 3) continue;
-      }
-      if (c.filter(function (x) { return x >= SEEN; }).length >= 3 && (!m || !m.some(function (x) { return x; }) || markedSeen(s, m, v) >= 1) && looksSolid(s, v)) return v;
+  // el: the item's one camera height (version 4, keyView): every picture of an item is seen from it.
+  function viewOk(s, m, v) {
+    var c = facing(s, v);
+    if (c.some(function (x) { return x > SEEN - BAND && x < SEEN + BAND; })) return false;
+    if (isNC(s)) {
+      var vis = visible(s, v);
+      if (m && m.some(function (x, f) { return x && vis[f] > VIS_NONE && vis[f] < VIS_SEEN; })) return false;
+      if (seenFaces(s, v).length < 3) return false;
+    }
+    return c.filter(function (x) { return x >= SEEN; }).length >= 3 && (!m || !m.some(function (x) { return x; }) || markedSeen(s, m, v) >= 1) && looksSolid(s, v);
+  }
+  function randomView(rng, s, m, level, el) {
+    for (var t = 0; t < (isNC(s) ? 40 : 24); t++) {
+      var v = { yaw: rint(rng, 0, 11), tilt: rpick(rng, TILT_SETS[level]), el: el || 0 };
+      if (viewOk(s, m, v)) return v;
     }
     return null;
+  }
+  // Every view of the level's kind from height el (twelve turns about the vertical times the level's tilts), in
+  // random order (rng) or in order (no rng): the first that passes, or null.
+  function anyView(rng, s, m, level, el) {
+    var all = [];
+    for (var y = 0; y < 12; y++) TILT_SETS[level].forEach(function (t) { all.push({ yaw: y, tilt: t, el: el || 0 }); });
+    if (rng) all = rshuffle(rng, all);
+    for (var i = 0; i < all.length; i++) if (viewOk(s, m, all[i])) return all[i];
+    return null;
+  }
+  // The key's picture, and with it the item's one camera height (version 4). Wherever a wrong-size solid is dealt
+  // (sizeFoils) it is 35°, unless the key's solid has no clear picture from there at all (every view of the level
+  // tried): then 60°, for every picture of the item (an upright wedge mostly: 16 in 100 have a clear 35° view).
+  // Elsewhere 35° or 60° at random, the other when the first gives no picture.
+  function keyView(rng, S, m, p) {
+    if (sizeFoils(p)) return randomView(rng, S, m, p.view, 0) || anyView(rng, S, m, p.view, 0) || randomView(rng, S, m, p.view, 1);
+    var e = rint(rng, 0, 1);
+    return randomView(rng, S, m, p.view, e) || randomView(rng, S, m, p.view, 1 - e);
   }
   // The faces a mark may take on solid s in the key's picture v: on a non-convex prism, none that shows
   // only in part.
@@ -702,6 +725,15 @@
   var FOILS = ['shape', 'marks'];
   function lvl(params, k, n) { var x = params ? params[k] : 0; return Number.isInteger(x) && x >= 0 && x < n ? x : 0; }
   function cleanParams(params) { return { solid: lvl(params, 'solid', 4), marks: lvl(params, 'marks', 7), view: lvl(params, 'view', 3), foil: lvl(params, 'foil', 2) }; }
+  // Version 4 (a player's screenshot, 15 Dec: on a starter item the key, seen from 60°, looked flatter than the
+  // pattern, and a wrong-size solid seen from 35° looked closer to the pattern's proportions): one camera height
+  // per item, for every picture, since the format asks for sizes to be compared. Upright edges show at 0.82 of
+  // their length from 35° and at half from 60°; with heights drawn per picture, 74 to 77 % of starter items mixed
+  // the two, and in about a third the key was seen from 60° beside a wrong-size solid seen from 35°. Wherever a
+  // wrong-size solid is dealt (the starter band, the plain kind, the marked kinds' foil level 0) the height is 35°,
+  // the clearer view for comparing sizes with the flat pattern, except for a solid with no clear picture from
+  // there (keyView); elsewhere (marked kinds, foil level 1) the item draws 35° or 60°, so the views still vary.
+  function sizeFoils(p) { return p.marks <= 1 || p.foil === 0; }
   /* ------------------------------------------------------------ the starter band (v1.2) */
   // One shaded face and no half mark (note D2 §3.5). With one shade a mark foil can only move it to a
   // face of another shape (on these solids a turn carries every face onto each congruent one), so face
@@ -744,7 +776,7 @@
     var kind = rpick(rng, BAND_KINDS[p.solid]), S = build(kind, randomDims(rng, kind)), net = null;
     for (var t = 0; t < 12 && !net; t++) net = unfold(rng, S);
     if (!net) { stats.nets++; return null; }
-    var all1 = S.faces.map(function () { return 1; }), kv = randomView(rng, S, isNC(S) ? null : all1, p.view);
+    var all1 = S.faces.map(function () { return 1; }), kv = keyView(rng, S, isNC(S) ? null : all1, p), el = kv && kv.el;
     if (!kv) { stats.noView++; return null; }
     var M = randomMarks(rng, S, MARKS[0], seenFaces(S, kv), markable(S, kv));
     if (!M) { stats.noMarks++; return null; }
@@ -760,7 +792,7 @@
     if (!others.length) { stats.fewOrbits++; return null; }
     function withView(solid, list, kindName, orbit) {
       for (var q = 0; q < list.length; q++) for (var r = 0; r < 3; r++) {
-        var v = randomView(rng, solid, list[q], p.view);
+        var v = randomView(rng, solid, list[q], p.view, el);
         if (v && !possible(S, M, solid, list[q], v, solid === S ? maps : null)) return { kind: kindName, solid: solid, marks: list[q], view: v, orbit: orbit };
       }
       return null;
@@ -852,14 +884,14 @@
     var kind = rpick(rng, KINDS[p.solid]), S = build(kind, randomDims(rng, kind)), net = null;
     for (var t = 0; t < 12 && !net; t++) net = unfold(rng, S, true);
     if (!net) { stats.nets++; return null; }
-    var M = S.faces.map(function () { return 0; }), kv = randomView(rng, S, null, p.view);
+    var M = S.faces.map(function () { return 0; }), kv = keyView(rng, S, null, p), el = kv && kv.el;
     if (!kv) { stats.noView++; return null; }
     var pool = [], seenSolid = {};
     function add(solid, kindName) {
       if (!solid) return;
       var sk = solid.kind + solid.dims.join(',');
       if (seenSolid[sk] || sk === S.kind + S.dims.join(',')) return;
-      var zero = solid.faces.map(function () { return 0; }), v = randomView(rng, solid, null, p.view);
+      var zero = solid.faces.map(function () { return 0; }), v = randomView(rng, solid, null, p.view, el);
       if (!v || possible(S, M, solid, zero, v)) return;
       seenSolid[sk] = 1;
       pool.push({ kind: kindName, solid: solid, marks: zero, view: v, orbit: sk });
@@ -931,7 +963,7 @@
     var kind = rpick(rng, kinds), S = build(kind, randomDims(rng, kind)), net = null;
     for (var t = 0; t < 12 && !net; t++) net = unfold(rng, S, true);
     if (!net) { stats.nets++; return null; }
-    var all1 = S.faces.map(function () { return 1; }), kv = randomView(rng, S, isNC(S) ? null : all1, p.view);
+    var all1 = S.faces.map(function () { return 1; }), kv = keyView(rng, S, isNC(S) ? null : all1, p), el = kv && kv.el;
     if (!kv) { stats.noView++; return null; }
     var shadedKind = p.marks === 2 || p.marks === 3, apart = p.marks === 3;
     var M = shadedKind ? shadePair(rng, S, net, kv, apart) : randomMarks(rng, S, setup, seenFaces(S, kv), markable(S, kv));
@@ -967,7 +999,7 @@
         // apart: a wrong solid whose shades meet shows both, as the right one does (the marks a picture
         // shows never tell them apart); a lure may show any
         var v = null;
-        for (var tv = 0; tv < (apart ? 4 : 1) && !v; tv++) { var vv = randomView(rng, S, reps[r], p.view); if (vv && (!apart || !meets(reps[r]) || markedSeen(S, reps[r], vv) === 2)) v = vv; }
+        for (var tv = 0; tv < (apart ? 4 : 1) && !v; tv++) { var vv = randomView(rng, S, reps[r], p.view, el); if (vv && (!apart || !meets(reps[r]) || markedSeen(S, reps[r], vv) === 2)) v = vv; }
         if (v && !possible(S, M, S, reps[r], v, maps)) {
           // the lure: its shades in view do not meet (one in view, or two apart), as the false rule expects
           var sv = seenFaces(S, v).filter(function (g) { return reps[r][g]; }), lure = apart && !(sv.length === 2 && adjS[Mth.min(sv[0], sv[1]) + ',' + Mth.max(sv[0], sv[1])]);
@@ -980,7 +1012,7 @@
     // the marks a picture shows nor its sizes single out the right solid among the other three
     if (p.foil === 0) for (var s = 0; s < 3; s++) {
       var st = stretched(rng, S), sv = null;
-      for (var tw = 0; tw < (apart ? 6 : 1) && st && !sv; tw++) { var vw = randomView(rng, st, M, p.view); if (vw && (!apart || markedSeen(st, M, vw) < 2)) sv = vw; }
+      for (var tw = 0; tw < (apart ? 6 : 1) && st && !sv; tw++) { var vw = randomView(rng, st, M, p.view, el); if (vw && (!apart || markedSeen(st, M, vw) < 2)) sv = vw; }
       if (sv && !possible(S, M, st, M, sv)) pool.push({ kind: 'shape', solid: st, marks: M, view: sv, orbit: 'shape' + s, lure: apart });
     }
     var nShape = pool.filter(function (o) { return o.kind === 'shape'; }).length, nOrb = {};
@@ -1295,6 +1327,10 @@
         if (i !== item.key && ok) return 'option ' + i + ' could also be the folded net';
       }
       if (!picturesApart(item)) return 'two options draw the same picture';
+      // version 4: one camera height for every picture of an item, 35° wherever a wrong-size solid is dealt
+      var el0 = item.options[0].view.el, pv = cleanParams(item.params);
+      if (item.options.some(function (o) { return o.view.el !== el0; })) return 'the pictures are seen from different heights';
+      if (sizeFoils(pv) && el0 !== 0 && anyView(null, item.solid, null, pv.view, 0)) return 'a level with solids of other sizes is seen from 35° wherever the solid has a clear picture from there';
       if (lv === 0) return validBand(item);
       if (lv === 1) return validPlain(item);
       if (lv === 2 || lv === 3) return validShaded(item);
@@ -1440,7 +1476,7 @@
   // the tutorial (params.task 'tutorial': the Watch, the Try items and the worked examples in learn.js)
   // never comes back as a rated item. A rated item whose stem is one of theirs (TUTORIAL: hashes of
   // their stems; the node test recomputes them from learn.js) is drawn again from the seed's stream.
-  var TUTORIAL = [1543916583, 3094203016, 203963846, 3870123101, 3655275672, 2728848427];
+  var TUTORIAL = [2493637145, 2728848427, 2737295426, 3331395760, 3725622798, 4184995801];
   function stemSig(item) { return PX.rng.hash('form-stem', JSON.stringify([item.solid.kind, item.solid.verts, item.net, item.marks])); }
   function generateFresh(rng, params) {
     var item = generate(rng, params), sig;
@@ -1479,7 +1515,7 @@
   // step's 0.5 on); the band's wrong sizes are twice or half (foil 0), 1.5 to 2 times (foil 1). Hand-set, to be refitted from pooled
   // exports. The range grows to −3.7 … 2.3 (the new top); js/engine/rebase.js re-bases stored levels.
   PX.ex.define({
-    id: 'form', version: 3, code: 'EX-19', name: 'Form', short: 'Form',
+    id: 'form', version: 4, code: 'EX-19', name: 'Form', short: 'Form',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train', answer: 'choice', nOptions: 4, pat: true,
     bet: 'format', format: 'form:pattern-to-solid', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     starter: { dim: 'marks', levels: 1 },
@@ -1503,7 +1539,7 @@
     generate: generateFresh, extraParams: ['task'], validate: validate, score: score,
     lib: {
       LEVEL_TAGS: LEVEL_TAGS, rangeOf: rangeOf, plainFolds: plainFolds, MARK_LABELS: MARK_LABELS, BAND_RATIO: BAND_RATIO, looksSolid: looksSolid, pictureKey: pictureKey, picturesApart: picturesApart, LOOK_DET: LOOK_DET, LOOK_MIN: LOOK_MIN, LOOK_MAX: LOOK_MAX, okDims: okDims,
-      buildPlain: buildPlain, buildMarked: buildMarked, volume: volume, resized: resized, sizeDist: sizeDist, plainFeats: plainFeats,
+      sizeFoils: sizeFoils, keyView: keyView, anyView: anyView, viewOk: viewOk, buildPlain: buildPlain, buildMarked: buildMarked, volume: volume, resized: resized, sizeDist: sizeDist, plainFeats: plainFeats,
       plainShares: plainShares, PLAIN_SOLVERS: PLAIN_SOLVERS, pairedSizes: pairedSizes, touchesOffHinge: touchesOffHinge, sharedRun: sharedRun, enclosesHole: enclosesHole, cutInside: cutInside, sizeOff: sizeOff, validPlain: validPlain, validShaded: validShaded,
       TUTORIAL: TUTORIAL, stemSig: stemSig, generateRaw: generate, sigOf: sigOf, fewStems: fewStems,
       KINDS: KINDS, VIEW: VIEW, VIEWS: VIEWS, YAW: YAW, TILTS: TILTS, TILT_SETS: TILT_SETS, SEEN: SEEN, SOLVERS: SOLVERS, MARKS: MARKS, stats: stats,

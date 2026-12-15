@@ -41,7 +41,7 @@ const pk = (p) => `${p.solid}${p.marks}${p.view}${p.foil}`;
 
 function testDefinition(t, PX, def) {
   t.eq([def.id, def.version, def.code, def.abilities, def.role, def.answer, def.nOptions, def.pat],
-    ['form', 3, 'EX-19', ['Vz'], 'train', 'choice', 4, true], 'definition fields (a PAT-format exercise; version 3: the test\'s kinds of item)');
+    ['form', 4, 'EX-19', ['Vz'], 'train', 'choice', 4, true], 'definition fields (a PAT-format exercise; version 3: the test\'s kinds of item; version 4: one camera height per item)');
   t.eq(def.dims.map((d) => [d.key, d.levels.length]), [['solid', 4], ['marks', 7], ['view', 3], ['foil', 2]], 'dims');
   t.eq(def.dims[0].levels[3], 'L-, T- and U-prisms', 'a fourth solid level: the non-convex prisms (O51)');
   t.eq(def.dims[3].levels, ['clear', 'close'], 'foils: clear (another kind, a size well off, or the marks) or close (the pattern\'s kind in every option); no level names marks, which the plain kind lacks');
@@ -213,7 +213,12 @@ function testItems(t, PX, def, L, pool) {
   let nPlain = 0, plainOk = 0, nShaded = 0, shadedOk = 0, shadedOther = 0, shadedFoils = 0, nLines = 0, linesOk = 0, dashedTouch = 0;
   let nJoined = 0, joinedOk = 0, nApart = 0, apartOk = 0, apartTwo = 0;
   let nNC = 0, noHole = 0, nPaint = 0, paintOk = 0, ncMarks = 0, ncMarksOk = 0;
+  // version 4 (a player's screenshot, 15 Dec): one camera height per item, 35° wherever wrong-size solids are dealt
+  let oneHeight = 0, nSizeLvl = 0, low35 = 0, nFree = 0, high60 = 0, size60 = 0;
   for (const { p, it } of pool) {
+    const els = new Set(it.options.map((o) => o.view.el));
+    if (els.size === 1) oneHeight++;
+    if (p.marks <= 1 || p.foil === 0) { nSizeLvl++; if (els.size === 1 && (els.has(0) || !L.anyView(null, it.solid, null, p.view, 0))) low35++; if (els.has(1)) size60++; } else { nFree++; if (els.has(1)) high60++; }
     if (p.solid === 3) { // L-, T- and U-prisms (version 3, O51)
       nNC++;
       if (!holeIn(it.net)) noHole++;
@@ -313,6 +318,9 @@ function testItems(t, PX, def, L, pool) {
     it.options.forEach((o, i) => { if (i !== it.key) kinds[o.kind] = (kinds[o.kind] || 0) + 1; });
   }
   const N = pool.length;
+  t.eq(oneHeight, N, 'every picture of an item is seen from one camera height (version 4: the pictures compare sizes)');
+  t.eq(low35, nSizeLvl, `where wrong-size solids are dealt (the starter band, the plain kind, marked kinds at foil 0) every picture is seen from 35°, unless the solid has no clear picture from there (${size60} of ${nSizeLvl} items at 60°)`);
+  t.ok(nFree > 1000 && high60 / nFree > 0.35 && high60 / nFree < 0.65, `marked kinds at foil 1: 35° or 60° per item (60° in ${(100 * high60 / nFree).toFixed(1)} % of ${nFree})`);
   t.ok(nNC >= 1000 && noHole === nNC, `L-, T- and U-prisms: no pattern closes round a gap (${noHole}/${nNC})`);
   t.eq(ncMarksOk, ncMarks, `L-, T- and U-prisms: a mark on a face turned toward the viewer shows wholly or not at all (the validator's rays; ${ncMarks} marks)`);
   t.eq(paintOk, nPaint, `L-, T- and U-prisms: faces painted in lib.drawOrder show what rays from each face find (${nPaint} pictures)`);
