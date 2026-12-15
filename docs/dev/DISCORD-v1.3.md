@@ -4,14 +4,14 @@ Free visuospatial trainer, built by the Chimera community: https://mighty-iq.git
 
 What's new:
 • **Glimpse**: name an everyday object from a few pieces of its outline, seen for a moment (closure speed).
-• **Routes**: follow one wire through a tangle, then find the shortest way through a street map with roadblocks (spatial scanning).
-• **Steer** (experimental): a flag shows for a second, then you steer to where it stood with nothing to steer by. Its own rating, apart from Reckon's.
+• **Routes**: follow one wire through a tangle, then the shortest way through a street map with roadblocks (spatial scanning).
+• **Steer** (experimental): a flag shows for a second, then you steer to where it stood with nothing to steer by.
 • **Pen in mind** (experimental): an invisible pen moves on the dots; picture its line and pick the drawing it made.
-• **Orient in 3D**: a tabletop board seen at a slant, dealt as a bet trial so we can test whether it carries over.
+• **Orient in 3D**: a tabletop board at a slant, dealt as a bet trial to test whether it carries over.
 • **Knots**: a rope through a ring (now in training), three rings, a mirror-image variant and a tube look in Free play.
-• **Reckon**: stops on the way and curved legs, plus a panel that shows how your drift changes week by week.
-• **Spatial Check tasks** (the gears one too) are now in the Library: practise any of them after a warning, and the Check stops counting it, for good.
-• **DAT-style formats**: fairer wrong answers in Hole Punch, Painted Cubes and Openings, and a "near fits" level.
+• **Reckon**: stops, curved legs, and a panel showing how your drift changes week by week.
+• **Spatial Check tasks** (the gears one too) are now in the Library: practise any of them after a warning, and the Check stops counting it, for good. Its card at session start now has "Don't ask again".
+• **DAT-style formats**: fairer wrong answers in Hole Punch, Painted Cubes and Openings, a "near fits" level, and Form's pictures seen from one height, so sizes compare fairly.
 • **Library**: a "New in 1.3" row at the top, and every level bar says what it means.
 
 Your 1.2 progress carries over automatically.
