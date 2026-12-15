@@ -8,7 +8,7 @@ Parallax is a free, open-source web app that trains visuospatial ability: pictur
 
 Come and say hi in the [Chimera Discord](https://discord.gg/chmr): share your results and your pooled exports, and suggest exercises you would like to train.
 
-The full user guide, with the research behind every design choice, is [docs/Parallax-Guide.pdf](docs/Parallax-Guide.pdf). What changed in version 1.2 is in [CHANGELOG.md](CHANGELOG.md).
+The full user guide, with the research behind every design choice, is [docs/Parallax-Guide.pdf](docs/Parallax-Guide.pdf). What changed in version 1.3 is in [CHANGELOG.md](CHANGELOG.md).
 
 ## What it trains
 
