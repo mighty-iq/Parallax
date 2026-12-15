@@ -38,6 +38,7 @@
   function rec() { return store().state; }
   function now() { return Date.now(); }
   function isNum(x) { return typeof x === 'number' && isFinite(x); }
+  function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
   function save() { try { store().save(); } catch (e) { /* the next save writes it */ } }
   function log(m, e) { if (win.console) console.error('PX.ui.measure: ' + m, e || ''); }
   function nameOf(def) { return def ? def.short || def.name : ''; }
@@ -52,6 +53,16 @@
 
   try { A().wire(); } catch (e) { log('wire failed', e); } // the measure container's repair, merge and events, before the first load
   try { store().setting('measureWeek', { def: false, type: 'bool' }); } catch (e) { log('the measureWeek setting', e); }
+  // v1.3 (the owner's request, 15 Dec): "Don't ask again" on a check's card turns this off; sessions then never open
+  // with a check, and the Spatial Check waits on its own page (Settings turns the asking back on)
+  try { store().setting('measureOffers', { def: true, type: 'bool' }); } catch (e) { log('the measureOffers setting', e); }
+  function offersOn(r) { return !(r && isObj(r.settings) && r.settings.measureOffers === false); }
+  function offersOff(r, kind) {
+    r.settings.measureOffers = false;
+    try { E().events.add(r, 'measure', null, { what: 'offers-off', kind: kind || null }, now()); } catch (e) { log('event failed', e); }
+    save();
+    PX.bus.emit('settings', { key: 'measureOffers', value: false });
+  }
   try {
     store().header('probes', function (ctx) {
       var M = E().config.measure, rung = {}, out = {};
@@ -398,13 +409,18 @@
     out.kind = nm.kind; out.due = nm.due; out.when = nm.when;
     var name = NAMES[nm.kind] || 'Check', m = minutes(nm.minutes);
     var route = 'play?mode=check&kind=' + nm.kind;
-    if (nm.kind === 'B1') {
+    var asks = offersOn(r);
+    if (nm.kind === 'B1' && !asks) {
+      out.title = 'Starting point not measured yet';
+      out.text = 'Whenever you choose: ' + m + ' of short tasks you have not practised, without feedback, so later changes have something to stand on. Sessions don’t ask for it (Settings).';
+      out.label = 'Take baseline 1 now'; out.route = route;
+    } else if (nm.kind === 'B1') {
       out.title = 'Starting point not measured yet';
       out.text = nm.when === 'after-tutorial' ? 'Your first tutorial ends with it: ' + m + ' of short tasks you have not practised, without feedback, so later changes have something to stand on.' :
         'Your next session opens with it: ' + m + ' of short tasks you have not practised, without feedback.' + (nm.late ? ' It comes after some training, so the report says so.' : '');
       out.label = 'Take baseline 1 now'; out.route = route;
     } else if (nm.kind === 'B2' || nm.kind === 'B3') {
-      out.title = nm.due ? name + ' opens your next session' : name + ' from ' + when(nm.at);
+      out.title = nm.due ? name + (asks ? ' opens your next session' : ' is due') : name + ' from ' + when(nm.at);
       out.text = 'A second starting point, ' + m + ': the first one also measured getting used to the tasks.';
       if (nm.due) { out.label = 'Take ' + name.toLowerCase() + ' now'; out.route = route; }
     } else if (nm.kind === 'block') {
@@ -415,7 +431,7 @@
       out.text = 'One block a day, ' + m + ', on the four days before your 4-weekly verdict, in place of the check.';
       if (nm.due) { out.label = 'Start today’s block'; out.route = route; }
     } else {
-      out.title = nm.due ? name + (nm.when === 'session-start' ? ' opens your next session' : ' is due') : name + ' from ' + when(nm.at);
+      out.title = nm.due ? name + (nm.when === 'session-start' && asks ? ' opens your next session' : ' is due') : name + ' from ' + when(nm.at);
       out.text = nm.why;
       if (nm.due) { out.label = 'Take the ' + name.toLowerCase() + ' now'; out.route = route; }
     }
@@ -506,10 +522,16 @@
     else if (full) lines.push('No feedback, and the items adapt to you: roughly 6 to 8 in 10 right on most tasks, a third to a half of the patterns exact in Pattern Memory (it counts every square). It is not practice time.');
     else lines.push('No feedback; it is not practice time.');
     var actions = nm.kind === 'block' ? [{ label: 'Skip this time', value: 'skip' }, { label: 'Start', value: 'start', primary: true }] :
-      [{ label: 'Later', value: 'later' }, { label: 'Start', value: 'start', primary: true }];
+      [{ label: 'Don’t ask again', value: 'off' }, { label: 'Later', value: 'later' }, { label: 'Start', value: 'start', primary: true }];
+    if (!asked && !offersOn(rec())) return Promise.resolve(null);
     var ask = asked ? Promise.resolve('start') : ctx.card({ id: 'measure-offer', title: name + ' · ' + m, lines: lines, actions: actions });
     return ask.then(function (v) {
       if (v === 'closed') return null;
+      if (v === 'off') {
+        offersOff(rec(), nm.kind);
+        try { ui.toast('Sessions won’t ask for the Spatial Check again. It waits on its page under Progress; Settings brings the asking back.', { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+        return null;
+      }
       if (v !== 'start') {
         try { A().later(rec(), nm.kind, now()); save(); } catch (e) { log('later failed', e); }
         return null;
@@ -805,6 +827,27 @@
     return { el: p.el, after: 'training' };
   }, { id: 'measure.settings', order: 40 });
 
+  // v1.3 (the owner's request): sessions ask for the Spatial Check, or leave it on its page
+  PX.ui.hooks.on('settings:sections', function (ctx) {
+    var K = PX.ui.kit, s = (ctx && ctx.rec && ctx.rec.settings) || {};
+    var p = K.panel({ title: 'Spatial Check', className: 'px-settings-section' });
+    p.el.setAttribute('data-section', 'measureoffers');
+    p.body.appendChild(K.toggle({
+      key: 'measureOffers', label: 'Sessions ask for the Spatial Check', checked: s.measureOffers !== false,
+      hint: 'On: a session opens with your starting point, and later with the next check, when one is due. Off: they wait on the Spatial Check page under Progress until you start them; without a starting point the check cannot show your change since you began.',
+      onChange: function (on) {
+        var S = store(), r = S.state;
+        if (on) {
+          r.settings.measureOffers = true;
+          try { E().events.add(r, 'measure', null, { what: 'offers-on' }, Date.now()); } catch (e) { log('event failed', e); }
+          S.save();
+          PX.bus.emit('settings', { key: 'measureOffers', value: true });
+        } else offersOff(r, null);
+      },
+    }));
+    return { el: p.el, after: 'measureweek' };
+  }, { id: 'measure.offers', order: 41 });
+
   PX.ui.hooks.on('lab:panels', function (ctx) {
     var K = PX.ui.kit, rep = A().report(ctx.rec, ctx.now);
     var p = K.panel({ title: 'The transfer ladder', className: 'px-lab-section px-ms-ladder' });
@@ -875,6 +918,6 @@
   }, { id: 'measure.balance', order: 42 });
 
   PX.ui.measure = { quiet: false, play: play, status: status, names: NAMES, words: WORDS, meterEl: meterEl, rangeRows: rangeRows, balanceRuns: balanceRuns, balanceMinutes: balanceMinutes,
-    minutesOf: minutesOf, aboutMinutes: aboutMinutes, apartEl: apartEl, emptyRungsEl: emptyRungsEl,
+    minutesOf: minutesOf, aboutMinutes: aboutMinutes, apartEl: apartEl, emptyRungsEl: emptyRungsEl, offersOn: offersOn,
     _: { limitRange: limitRange, sessions: SESSIONS, askExpect: askExpect, askOverlap: askOverlap, offer: offer } };
 })(window.PX);

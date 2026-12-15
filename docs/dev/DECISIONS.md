@@ -688,3 +688,11 @@
   its own "Watch, Try, Go: <variant>" in the Library's Practise sheet and route (the 3D board's tutorial was out of
   reach); Free play's How to play shows only the picked variant's parts; Steer opens each item on 0.7 s of empty plain
   ("Look ahead") with the pad shown dimmed, so the one-second flag is not missed.
+- 2026-12-15 (lead, the owner's request): the Spatial Check's offer card has "Don't ask again" beside Later and Start
+  (full checks; the measurement week's short blocks keep "Skip this time"). It switches off a new setting,
+  `measureOffers` (on by default; Settings → Spatial Check: "Sessions ask for the Spatial Check"): sessions then never
+  open with a check, tutorial ends stop pushing Baseline 1, and Today and Progress say the check waits until chosen.
+  "Later" alone brought Baseline 1 back at every session start, which the owner found annoying. Both switches are
+  logged in the events table (offers-off, offers-on), so pooled exports can tell a missing baseline chosen from one
+  never offered. The one limit, in the switch's hint: without a starting point the check cannot show change since
+  the player began.

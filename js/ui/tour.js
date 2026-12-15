@@ -67,6 +67,8 @@
   // Baseline 1 as the check says it (W2-measure: PX.ui.measure.status and minutesOf), or null when it is not next.
   function baseline1() {
     var Mq = PX.ui.measure, st = null, mins = null;
+    // v1.3: when the player said "Don't ask again" (setting measureOffers), no tutorial end pushes the check
+    if (Mq && typeof Mq.offersOn === 'function' && !Mq.offersOn(store.state)) return null;
     try { st = Mq && Mq.status ? Mq.status(store.state, Date.now()) : null; } catch (e) { log('status failed', e); }
     if (!st || st.kind !== 'B1' || !st.due) return null;
     try { mins = Mq.minutesOf ? Mq.minutesOf('B1', store.state) : null; } catch (e) { mins = null; }

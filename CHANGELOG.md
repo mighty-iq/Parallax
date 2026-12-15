@@ -106,6 +106,8 @@ The first part of the third update, built by the Chimera community on Discord (h
   looks down on the board first, then turns it as on the map. The board shares Orient's level. For players in the bet
   trials it also comes as about 3 in 10 of Orient's target items in Train and Path in some periods and not in others
   (a new add-on, a look), never in the Daily, the Climb or the Check; the Lab's bets screen counts the board items.
+- **The Spatial Check asks less:** its card at the start of a session has "Don't ask again". After that, sessions never
+  open with a check; it waits on its page under Progress, and Settings → Spatial Check brings the asking back.
 - **Daily and Climb:** from the 1.3 release day the Daily starts a new epoch with the same exercises, because Central
   Point's items now come from version 2, in the Climb and in past Dailies from the archive too. A Daily that
   Parallax 1.2 saved on or after that day stays in your log but earns no points again; one left part-way starts

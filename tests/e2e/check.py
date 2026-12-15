@@ -448,12 +448,80 @@ def first_tasks(b, C, w, hgt):
     ctx.close()
 
 
+def offers_off(b, C, w, hgt):
+    """v1.3 (the owner's request): "Don't ask again" on the check's card; sessions then never open with a check,
+    Today says it waits, and Settings brings the asking back."""
+    tag = f'offers {w}x{hgt}'
+    ctx = b.new_context(viewport={'width': w, 'height': hgt}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    con = Console(page)
+    boot(page)
+    page.evaluate('PX.ui.hooks.mute(false)')
+    go(page, {'mode': 'train'})
+    page.wait_for_function('!!document.querySelector("[data-card-box]")', timeout=10000)
+    if card(page) == 'wtg-offer':
+        click_card(page, 'skip')
+    until_card(page, 'measure-offer')
+    box = page.locator('[data-card-box="measure-offer"]')
+    C.ok(box.locator('[data-card="off"]').count() == 1 and 'ask again' in box.inner_text(), f'{tag}: the card offers "Don\u2019t ask again"')
+    page.screenshot(path=str(OUT / f'offers_card_{w}.png'))
+    click_card(page, 'off')
+    ok = to_item(page)
+    st = page.evaluate("(() => { const r = PX.core.store.state; return { off: r.settings.measureOffers === false, n: (r.assess || []).length }; })()")
+    C.ok(ok and st['off'] and st['n'] == 0, f'{tag}: the session goes on to its first item, no check taken, the setting saved ({st})')
+    # the next session opens without the card
+    go(page, {'mode': 'train'})
+    cards, reached = [], False
+    for _ in range(200):
+        c = card(page)
+        if c and (not cards or cards[-1] != c):
+            cards.append(c)
+        if page.evaluate('__play.state') == 'respond' and not c:
+            reached = True
+            break
+        if c == 'wtg-offer':
+            click_card(page, 'skip')
+        elif c and c != 'measure-offer':
+            prim = page.locator('[data-card-box] .px-btn--primary')
+            if prim.count():
+                prim.first.click()
+        elif c == 'measure-offer':
+            break
+        page.wait_for_timeout(150)
+    C.ok(reached and 'measure-offer' not in cards, f'{tag}: the next session asks for no check and reaches its item ({cards})')
+    page.evaluate('void PX.core.router.go("home")')
+    page.wait_for_selector('.px-today', timeout=8000)
+    slot = page.locator('.px-today > [data-measure]')
+    C.ok(slot.count() == 1 and 'Whenever you choose' in slot.inner_text(), f'{tag}: Today says the starting point waits until chosen')
+    # Settings brings the asking back
+    page.evaluate('void PX.core.router.go("settings")')
+    page.wait_for_selector('[data-section="measureoffers"]', timeout=8000)
+    page.locator('[data-section="measureoffers"]').first.scroll_into_view_if_needed()
+    tg = page.locator('[data-section="measureoffers"] input[type="checkbox"]').first
+    C.ok(not tg.is_checked(), f'{tag}: Settings shows the switch off')
+    page.locator('[data-section="measureoffers"] .px-switch').first.click()
+    page.wait_for_timeout(200)
+    evs = page.evaluate("PX.engine.events.list(PX.core.store.state, { kind: 'measure' }).map((e) => e.data.what)")
+    C.ok('offers-off' in evs and 'offers-on' in evs, f'{tag}: both switches are in the events table ({evs})')
+    C.ok(page.evaluate('PX.core.store.state.settings.measureOffers') is True, f'{tag}: switched back on')
+    page.screenshot(path=str(OUT / f'offers_settings_{w}.png'))
+    go(page, {'mode': 'train'})
+    page.wait_for_function('!!document.querySelector("[data-card-box]")', timeout=10000)
+    if card(page) == 'wtg-offer':
+        click_card(page, 'skip')
+    until_card(page, 'measure-offer')
+    C.ok(card(page) == 'measure-offer', f'{tag}: sessions ask again')
+    C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:2]}')
+    ctx.close()
+
+
 def main():
     C = Checks('check')
     with sync_playwright() as p:
         b = launch(p)
         state = desktop(b, C)
         phones(b, C, state)
+        offers_off(b, C, 390, 844)
         first_tasks(b, C, 390, 844)
         first_tasks(b, C, 360, 640)
         balance_lab(b, C, 360, 640, 12)
