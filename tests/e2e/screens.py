@@ -283,7 +283,7 @@ def run_tutorial_entry(b):
     logs = attach_console(page)
     page.goto(INDEX.as_uri()); ready(page); dismiss(page)
     ids = page.evaluate("PX.ex.list('train').map(d => d.id)")
-    C.ok(len(ids) == 20, f'{tag}: twenty training exercises {len(ids)}')
+    C.ok(len(ids) == 24, f'{tag}: twenty-four training exercises (1.3) {len(ids)}')
     bad, started = [], []
     for i, ex in enumerate(ids):
         go(page, 'library')
