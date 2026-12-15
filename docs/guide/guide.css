@@ -309,3 +309,5 @@ table.small td.num { text-align: right; white-space: nowrap; }
 #knots-proof h2 { margin-bottom: 1.4mm; }
 .app-fig.croptop { margin-top: 4mm; }
 .app-fig.croptop .shot img { display: block; width: 46mm; height: 56.5mm; object-fit: cover; object-position: top; }
+/* v1.3: a card that has grown past the two-per-page height gets a page of its own and takes the height its text needs */
+.ex-page.solo .ex-card { height: auto; }

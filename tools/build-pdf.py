@@ -30,11 +30,11 @@ from common import Console, launch  # noqa: E402
 
 HTML = ROOT / 'docs' / 'guide' / 'guide.html'
 PDF = ROOT / 'docs' / 'Parallax-Guide.pdf'
-PAGES_OK = (52, 66)   # v1.2: 57 sheets (W3-voice, milestone 10); 1.1 had 50
+PAGES_OK = (52, 80)   # v1.3: 73 sheets (the new exercises' cards take a page each); v1.2: 57; 1.1 had 50
 META = {
     '/Title': 'Parallax: user guide',
     '/Author': 'the Chimera community (https://discord.gg/chmr)',
-    '/Subject': 'What Parallax does, how to use it, and the research behind it. Version 1.2.0.',
+    '/Subject': 'What Parallax does, how to use it, and the research behind it. Version 1.3.0.',
     '/Keywords': 'Parallax, visuospatial, spatial ability, mental rotation, training, transfer, Chimera',
     '/Creator': 'tools/build-pdf.py (Chromium via Playwright)',
 }
