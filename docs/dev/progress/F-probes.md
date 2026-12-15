@@ -9,7 +9,10 @@ tests/node/wordlinks.test.mjs, tests/node/probe-upgrade.mjs (new, shared by the 
 - 2026-12-11 00:36 started; reviewer's scripts copied to /tmp/fprobes (read only at /tmp/rvitems).
 - 2026-12-11 01:26 Level version 2 built and tested (below); committed ceadb0b. Browser harness 83/0; screenshots looked at
   (flask and frame on desktop and phone, reveal tags).
-- 2026-12-11 02:01 Word Links version 2 built and tested (below). Browser harness 103/0; screenshots looked at.
+- 2026-12-11 02:01 Word Links version 2 built and tested (below); committed 9e06f67. Browser harness 103/0; screenshots
+  looked at (the new worked example, an abstract item with its reveal tags on a phone). Stopped there (usage limit).
+- 2026-12-15 12:49 resumed: guide figures checked (below), this note completed, requests filed; both harnesses again
+  (level 83/0, wordlinks 103/0); `node tests/node/run.mjs level wordlinks assess measure trend pooled record4` (below).
 
 ## Level (PR-5) version 2
 
@@ -85,6 +88,21 @@ likeness only (8 draws).
 - Worked example: seed 29, horse : foal :: cow : ? (calf; moo, chew, run). Same item model (range −2 … 2.3);
   def.past { 1: −2 … 2.3 }. Generation p95 4.2 ms (version 1 about 1 ms).
 
+### Before and after (the review's cells; version 2 from 16,200 items, distinct seeds per level combination)
+| Cue (where) | review, version 1 | version 2 |
+|---|---|---|
+| letter pairs shared with C, "young of" | 68.9 % | 20 % |
+| letter pairs shared with C, "place of work" | 58.8 % | 32 % |
+| letter pairs shared with C, "comes from" / "measure of" | 52.3 / 42.9 % | not asked |
+| length nearest C, "home of" / "tool for" / "kind of" | 68.7 / 49.3 / 41 % | 24 / 28 / 29 % |
+| length nearest B, "action of" / "tool for" | 45.0 / 41 % | 35 / 27 % |
+| same first letter as C, "home of" / "young of" / "place of work" | 54.7 / 53.9 / 50.0 % | 21 / 27 / 27 % |
+| same first letter as C, "comes from" | 47.9 % | not asked |
+| C's last letter, "home of" (my battery) | 71–73 % | 35 % |
+| level: length nearest C, functional tier | 40.9 % | 28.3 % |
+| level: length nearest B, functional tier | 40.1 % | 29.2 % |
+| level: same first letter as C, concrete tier | 38.5 % | 19.8 % |
+
 ### Numbers after (tests/node/wordlinks.test.mjs, 10,125 items; out of sample 10,800 and 16,200)
 Every cue of the brief within 35 % (+ 2 SE) in every relation and at every dimension level, except one, pool-limited and
 scoped: "the shortest" in "sound of" 40–43 % (cap 47 %; sounds are the shortest words in most of their sets: moo, baa,
@@ -102,18 +120,41 @@ foil level; the spelling rule removes the derived and letter-sharing rare pairs)
 (version 1: 17 smallest, median 32). Simulated players (3 per ability, the real engine and assess.freshItem; B1, B2, two
 4-weekly checks, four blocks a week for 12 weeks): about 116 Word Links items each over 4–18 settings. A question met
 before: 45 % of items at θ −1 … 1, 51 % at θ 2.5, 66 % at θ −2.5 (the easiest settings); most within 28 days; inside one
-check 0–2 per 348 items (version 1: 42–66 %, inside one check 1–10). **Repeats are likely in both versions**: the table
-(662 pairs; 135 usable as C:key in version 2, after 33 letter-salient pairs and the two dropped relations) is the bound, not the foil choice. Making them unlikely needs a table several times
-larger (content work; a later version), or accepting that the control's familiarity includes some memory of items.
+check 0–2 per 348 items (version 1: 42–66 %, inside one check 1–10). **Repeats are likely in both versions**: the
+table (662 pairs; 135 usable as C:key in version 2, after 33 letter-salient pairs and the two dropped relations) is the
+bound, not the foil choice. Against the pools: a player meets about 116 items in 12 weeks; the settings a player of
+middle ability uses hold 16–46 questions each, the concrete both-less-common ones 6. Making repeats unlikely needs a
+table several times larger (content work, a later version), or accepting that the control's familiarity includes some
+memory of items (it then reads a little high, which makes the spatial gains judged against it conservative).
 
-## Requests for the lead (also in docs/dev/v1.3/requests.md)
-- Guide: Level's figure (pr5-level.png, tools/shots.py seed 7, tilt:2,task:0,gap:1) shows the glass: reshoot; alt text
-  "a tilted glass" → "a tilted round flask"; any glass wording on the Level card.
-- Guide/About: Word Links asks about 12 relations, no longer "comes from" or "measure of" (if a text lists them).
-- tests/node/run.mjs WEIGHTS: level.test.mjs about 12 s, wordlinks.test.mjs about 30 s (were about 2 and 5).
-- DECISIONS lines below; CHANGELOG lines below.
+## Figures to reshoot (tools/shots.py, then tools/build-pdf.py)
+- docs/shots/pr5-level.png ('level', 'pr5', seed 7, tilt:2,task:0,gap:1): now a round flask tilted 41°, half full, four
+  water lines. guide.html (the PR-5 figure) alt text "Level: a tilted glass and four pictures of the water line" →
+  "Level: a tilted round flask and four pictures of the water line".
+- docs/shots/pr0-wordlinks.png ('wordlinks', 'pr0', seed 7, relation:1,words:0,foils:1): now "builder : build :: eagle : ?"
+  (soar; chick, sow, bird). guide.html (the PR-0 figure) alt text "Word Links: needle is to sew as key is to what?" →
+  "Word Links: builder is to build as eagle is to what?".
 
-## Proposed DECISIONS lines (Word Links)
+## Requests for the lead (filed in docs/dev/v1.3/requests.md)
+- tests/node/run.mjs WEIGHTS: 'level.test.mjs': 14, 'wordlinks.test.mjs': 32 (were the 2 s default).
+- The two figures above, their alt texts, and the PDF.
+- guide.html, the 1.3 record note ("Since 1.3 the record is in format 5 …"): add "Level and Word Links ask new items in
+  1.3: each new version is a probe of its own, as Cube Match's was in 1.2, so a record measured under 1.2 starts their
+  familiarity curves again."
+- guide.html, the rule-5 scoped exceptions paragraph: add "Word Links' 'sound of' items, where the shortest word is the
+  answer about 4 times in 10 (sounds are short words: moo, baa, caw), capped at 47 %."
+- The Level card or task text, if it names a glass: "a round flask, half full of water".
+- DECISIONS and CHANGELOG lines below.
+
+## Proposed DECISIONS lines
+- (F-probes, RV-items-1.3 H1) Level version 2 for everyone: the water task draws a round flask, half full, and every
+  option a diameter of its round body (one length and one amount of water), the plumb string 0.95 long; foils chosen so
+  that no cheap rule finds the key more than 1 time in 3 (the floor set by the always-shown frame foil): the lean class
+  (0, 1, 2 foils against the container) drawn uniformly, then one configuration type per class with the six spacing
+  rules' credits adding to ≤ 1 across the three classes. Version 1's "longest line" 47 %, "most water" 49 %, second
+  against the lean 46 %; version 2 every rule ≤ 34.5 % at every dimension level (32,000 items). Tilt bins 16–18,
+  24–28, 38–42, 46–50: at the 16° gap 19–20° and 29–37° leave no balanced set. Same item model and range; def.past
+  keeps version 1's range; versions never mix (DECISIONS 19 Nov).
 - (F-probes, RV-items-1.3 H2) Word Links version 2 for everyone: no C:key pair whose spelling gives the key away
   (derived names, or a letter pair, first or last letter only the key shares with C); C:key drawn uniformly over the
   tier's usable pairs; foils balanced on 14 letter and length cues with per-relation calibrated targets; "comes from"
@@ -130,30 +171,16 @@ larger (content work; a later version), or accepting that the control's familiar
   in "part of") and the learned word-role prior (81 %): they need memory of the closed table or of its word classes,
   not a look at the item's spelling or length.
 
-## CHANGELOG text (Word Links)
+## CHANGELOG text (1.3.0)
+- "Level (a Spatial Check task) is version 2: the water task shows a round flask, half full, and every picture's water
+  line has the same length and leaves the same amount of water, so only its angle tells; the wrong lines are spread so
+  that no rule of thumb about their order or spacing finds the right one more than one time in three. Earlier Level
+  results stay as version 1 and are never mixed with version 2's."
 - "Word Links (the Spatial Check's word control) is version 2: no question's answer can be found by its spelling (a
   word built from the third word, such as duckling for duck) or by its length, letters or first and last letters; two
   relations with too few usable pairs ('comes from', 'measure of') are no longer asked about. Earlier Word Links results
   stay as version 1 and are never mixed with version 2's."
 
-## For the lead (requests; not my files; Level)
-- Guide (docs/guide/guide.html, "PR-5 · Level" figure): alt text "a tilted glass" → "a round flask"; reshoot
-  pr5-level.png (tools/shots.py, seed 7, tilt:2,task:0,gap:1) after the change; any text that says glass.
-- tests/node/run.mjs WEIGHTS: level.test.mjs now takes about 12–14 s (was about 2).
-
-## Proposed DECISIONS lines
-- (F-probes, RV-items-1.3 H1) Level version 2 for everyone: the water task draws a round flask, half full, and every
-  option a diameter of its round body (one length and one amount of water), the plumb string 0.95 long; foils chosen so
-  that no cheap rule finds the key more than 1 time in 3 (the floor set by the always-shown frame foil): the lean class
-  (0, 1, 2 foils against the container) drawn uniformly, then one configuration type per class with the six spacing
-  rules' credits adding to ≤ 1 across the three classes. Version 1's "longest line" 47 %, "most water" 49 %, second
-  against the lean 46 %; version 2 every rule ≤ 34.5 % at every dimension level (32,000 items). Tilt bins 16–18,
-  24–28, 38–42, 46–50: at the 16° gap 19–20° and 29–37° leave no balanced set. Same item model and range; def.past
-  keeps version 1's range; versions never mix (DECISIONS 19 Nov).
-
-## Guide and CHANGELOG text the change needs
-- CHANGELOG (1.3.0): "Level (a Spatial Check task) is version 2: the water task shows a round flask, half full, and
-  every picture's water line has the same length and leaves the same amount of water, so only its angle tells; the
-  wrong lines are spread so that no rule of thumb about their order or spacing finds the right one more than one time
-  in three. Earlier Level results stay as version 1 and are never mixed with version 2's."
-- Guide, the Level card: "a round flask, half full of water" for "a glass partly full".
+## Last runs (2026-12-15)
+- Browser: harness_level.py 83/0, harness_wordlinks.py 103/0.
+- Node: `node tests/node/run.mjs level wordlinks assess measure trend pooled record4`: 937 checks, 0 failed (load 205, level 149, measure 163, pooled 29, record4 144, shortcut-levels 70 (matched by "level"; 528 s), trend 71, wordlinks 106; "assess" matches no file: assess.js is covered by measure and the upgrade checks).
