@@ -213,12 +213,31 @@ function testItems(t, PX, def, L, pool) {
   let nPlain = 0, plainOk = 0, nShaded = 0, shadedOk = 0, shadedOther = 0, shadedFoils = 0, nLines = 0, linesOk = 0, dashedTouch = 0;
   let nJoined = 0, joinedOk = 0, nApart = 0, apartOk = 0, apartTwo = 0;
   let nNC = 0, noHole = 0, nPaint = 0, paintOk = 0, ncMarks = 0, ncMarksOk = 0;
-  // version 4 (a player's screenshot, 15 Dec): one camera height per item, 35° wherever wrong-size solids are dealt
-  let oneHeight = 0, nSizeLvl = 0, low35 = 0, nFree = 0, high60 = 0, size60 = 0;
+  // version 4 (a player's screenshot and a fresh player, 15 Dec): one camera per item; wherever wrong-size solids are
+  // dealt, isometric where the solid allows it, and no solid of other sizes drawn nearer the pattern's proportions
+  // than the right one (own computation: extents along the solid's axes, each times its drawn length)
+  const drawnLogs = (o) => {
+    const V = L.VIEWS[o.view.el || 0], h = Math.hypot(V[0], V[2]), R = [V[2] / h, 0, -V[0] / h], U = [R[1] * V[2] - R[2] * V[1], R[2] * V[0] - R[0] * V[2], R[0] * V[1] - R[1] * V[0]];
+    const M = L.viewMatrix(o.view), ext = [0, 1, 2].map((i) => Math.max(...o.solid.verts.map((q) => q[i])) - Math.min(...o.solid.verts.map((q) => q[i])));
+    const l = [0, 1, 2].map((i) => { const w = [M[i], M[3 + i], M[6 + i]]; return Math.log(ext[i] * Math.hypot(w[0] * R[0] + w[1] * R[1] + w[2] * R[2], w[0] * U[0] + w[1] * U[1] + w[2] * U[2])); });
+    const a = (l[0] + l[1] + l[2]) / 3; return l.map((x) => x - a);
+  };
+  const trueLogs = (S) => { const l = [0, 1, 2].map((i) => Math.log(Math.max(...S.verts.map((q) => q[i])) - Math.min(...S.verts.map((q) => q[i])))), a = (l[0] + l[1] + l[2]) / 3; return l.map((x) => x - a); };
+  const off = (o, T) => drawnLogs(o).reduce((t, x, i) => t + Math.abs(x - T[i]), 0);
+  let oneHeight = 0, nSizeLvl = 0, isoOk = 0, nIso = 0, nFree = 0, high60 = 0, freeNoIso = 0, nearer = 0;
   for (const { p, it } of pool) {
     const els = new Set(it.options.map((o) => o.view.el));
     if (els.size === 1) oneHeight++;
-    if (p.marks <= 1 || p.foil === 0) { nSizeLvl++; if (els.size === 1 && (els.has(0) || !L.anyView(null, it.solid, null, p.view, 0))) low35++; if (els.has(1)) size60++; } else { nFree++; if (els.has(1)) high60++; }
+    if (p.marks <= 1 || p.foil === 0) {
+      nSizeLvl++;
+      if (els.has(L.ISO)) nIso++;
+      if (els.size === 1 && (els.has(L.ISO) ? it.options.every((o) => o.view.yaw % 3 === 0) : !L.anyView(null, it.solid, null, p.view, L.ISO))) isoOk++;
+      const T = trueLogs(it.solid), k = off(it.options[it.key], T);
+      // a solid of other sizes and other proportions: drawn farther from the pattern's than the right one by 0.1, or by
+      // half its own difference when that is less (internal sizes only, such as an arm's width, leave proportions alone)
+      const tOff = (S2) => { const c = trueLogs(S2); return c.reduce((t2, x, i) => t2 + Math.abs(x - T[i]), 0); };
+      if (it.options.some((o, i) => { if (i === it.key || o.solid.kind !== it.solid.kind || o.solid.dims.join() === it.solid.dims.join()) return false; const t2 = tOff(o.solid); return t2 > 1e-6 && off(o, T) < k + Math.min(0.1, t2 / 2) - 1e-6; })) nearer++;
+    } else { nFree++; if (els.has(1)) high60++; if (els.has(L.ISO)) freeNoIso++; }
     if (p.solid === 3) { // L-, T- and U-prisms (version 3, O51)
       nNC++;
       if (!holeIn(it.net)) noHole++;
@@ -319,8 +338,9 @@ function testItems(t, PX, def, L, pool) {
   }
   const N = pool.length;
   t.eq(oneHeight, N, 'every picture of an item is seen from one camera height (version 4: the pictures compare sizes)');
-  t.eq(low35, nSizeLvl, `where wrong-size solids are dealt (the starter band, the plain kind, marked kinds at foil 0) every picture is seen from 35°, unless the solid has no clear picture from there (${size60} of ${nSizeLvl} items at 60°)`);
-  t.ok(nFree > 1000 && high60 / nFree > 0.35 && high60 / nFree < 0.65, `marked kinds at foil 1: 35° or 60° per item (60° in ${(100 * high60 / nFree).toFixed(1)} % of ${nFree})`);
+  t.eq(isoOk, nSizeLvl, `where wrong-size solids are dealt (the starter band, the plain kind, marked kinds at foil 0) every picture is isometric, at quarter turns, unless the solid has no clear isometric picture at the level (${nIso} of ${nSizeLvl} items isometric)`);
+  t.eq(nearer, 0, `there, no solid of other sizes and proportions is drawn as near the pattern's proportions as the right one (by 0.1, or half its own difference; centred log extents as drawn; ${nSizeLvl} items)`);
+  t.ok(nFree > 1000 && freeNoIso === 0 && high60 / nFree > 0.35 && high60 / nFree < 0.65, `marked kinds at foil 1: 35° or 60° per item, never isometric (60° in ${(100 * high60 / nFree).toFixed(1)} % of ${nFree})`);
   t.ok(nNC >= 1000 && noHole === nNC, `L-, T- and U-prisms: no pattern closes round a gap (${noHole}/${nNC})`);
   t.eq(ncMarksOk, ncMarks, `L-, T- and U-prisms: a mark on a face turned toward the viewer shows wholly or not at all (the validator's rays; ${ncMarks} marks)`);
   t.eq(paintOk, nPaint, `L-, T- and U-prisms: faces painted in lib.drawOrder show what rays from each face find (${nPaint} pictures)`);

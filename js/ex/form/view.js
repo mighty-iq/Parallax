@@ -40,8 +40,8 @@
 
   /* ---------- projection of an option ---------- */
   function project(o) {
-    var M = lib.viewMatrix(o.view), dir = lib.VIEWS[o.view.el || 0], up = cross(dir, RIGHT);
-    var P = o.solid.verts.map(function (v) { var w = lib.mvec(M, v); return [dot(w, RIGHT), -dot(w, up)]; });
+    var M = lib.viewMatrix(o.view), dir = lib.VIEWS[o.view.el || 0], rt = lib.RIGHTS ? lib.RIGHTS[o.view.el || 0] : RIGHT, up = cross(dir, rt);
+    var P = o.solid.verts.map(function (v) { var w = lib.mvec(M, v); return [dot(w, rt), -dot(w, up)]; });
     var faces = o.solid.faces.map(function (F, f) {
       var n = lib.mvec(M, lib.faceNormal(o.solid, f)), c = dot(n, dir);
       return { f: f, c: c, light: dot(n, [0.32, 0.86, 0.4]), pts: F.map(function (i) { return P[i]; }) };
@@ -428,8 +428,8 @@
     function frame(p, q, r) { var e1 = unit3(sub3(q, p)), e2 = unit3(cross(sub3(q, p), sub3(r, p))); return mat3([e1, e2, cross(e2, e1)]); }
     var Fw = frame(where[a], where[b], where[c]), Fs = frame(V[a], V[b], V[c]);
     var R = mm3([Fs[0], Fs[3], Fs[6], Fs[1], Fs[4], Fs[7], Fs[2], Fs[5], Fs[8]], Fw); // Fsᵀ · Fw: folded → solid
-    var dir = lib.VIEWS[key.view.el || 0], up = cross(dir, RIGHT), Mv = lib.viewMatrix(key.view);
-    var C2 = mm3(mm3(mat3([RIGHT, up, dir]), Mv), R);
+    var dir = lib.VIEWS[key.view.el || 0], rt = lib.RIGHTS ? lib.RIGHTS[key.view.el || 0] : RIGHT, up = cross(dir, rt), Mv = lib.viewMatrix(key.view);
+    var C2 = mm3(mm3(mat3([rt, up, dir]), Mv), R);
     var nb = netBox(item.net), netC = [(nb[0] + nb[2]) / 2, -(nb[1] + nb[3]) / 2, 0], solidC = [0, 0, 0];
     S.verts.forEach(function (_, v) { solidC = [solidC[0] + where[v][0] / V.length, solidC[1] + where[v][1] / V.length, solidC[2] + where[v][2] / V.length]; });
     return { C0: [1, 0, 0, 0, 1, 0, 0, 0, 1], C1: camRows(SLANT), C2: C2, netC: netC, solidC: solidC };

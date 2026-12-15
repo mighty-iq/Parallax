@@ -32,14 +32,15 @@
     demo: [{ params: { solid: 0, marks: 0, view: 0, foil: 0, task: 'tutorial' }, seed: 5, kind: 'box' }],
     practice: [
       { params: { solid: 0, marks: 0, view: 0, foil: 0, task: 'tutorial' }, assist: { letters: true }, seed: 12 },
-      { params: { solid: 0, marks: 0, view: 0, foil: 0, task: 'tutorial' }, seed: 14 }, // v1.2 (19 Nov): the Try answers in four places
+      { params: { solid: 0, marks: 0, view: 0, foil: 0, task: 'tutorial' }, seed: 1 }, // v1.2 (19 Nov): the Try answers in four places (seed again for version 4)
       // v1.2 (fresh-player run, 19 Nov: three wrong-size picks in a row): every Try item and the worked example
-      // has its wrong size twice or half the pattern's (Try 1, 2 and the Watch by the band's rule; Try 3, 5, the
-      // example, 14, and Try 4, 250: twice), and Try 4's two shaded faces both show on the right solid (seeds again
-      // on 22 Nov, after RV-items-1.2 M4 changed the foil choice, so the answers sit in four places; Try 3 and its
-      // example again for version 4, one camera height per item, every tutorial picture from 35°)
-      { params: { solid: 0, marks: 1, view: 0, foil: 0, task: 'tutorial' }, tip: 'plain', seed: 5, example: { seed: 14 } },
-      { params: { solid: 0, marks: 2, view: 0, foil: 0, task: 'tutorial' }, tip: 'shaded', seed: 250 },
+      // has its wrong size twice or half the pattern's (Try 1, 2 and the Watch by the band's rule; Try 3, 3, the
+      // example, 7, and Try 4, 137: twice), and Try 4's two shaded faces both show on the right solid (seeds again
+      // on 22 Nov, after RV-items-1.2 M4 changed the foil choice, so the answers sit in four places; Try 3, its
+      // example and Try 4 again for version 4: one camera per item, isometric wherever wrong sizes are dealt, so every
+      // tutorial picture is isometric but Try 2's, an upright prism on a triangle, which has no clear isometric picture)
+      { params: { solid: 0, marks: 1, view: 0, foil: 0, task: 'tutorial' }, tip: 'plain', seed: 3, example: { seed: 7 } },
+      { params: { solid: 0, marks: 2, view: 0, foil: 0, task: 'tutorial' }, tip: 'shaded', seed: 137 },
     ],
     tips: [
       { id: 'one', when: { dim: 'marks', levels: [0] }, text: 'Starter items: one shaded face. First drop the solids of the wrong size, then check that the shaded face has the shape it has in the pattern.' },

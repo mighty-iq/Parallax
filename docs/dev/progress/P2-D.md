@@ -421,3 +421,58 @@ Commit: 03c950a (2026-12-10 21:39 UTC).
   solid is dealt (starter band, plain kind, marked kinds at foil level 0), unless the solid has no clear 35° picture
   (then 60° for the whole item: 5.4 % of those items, mostly upright wedges). It is 35° or 60° per item elsewhere.
   The validator checks both rules. Shortcut levels and the band's 2 × 2 are unchanged within noise.
+
+## Form version 4, part 2: isometric pictures wherever wrong sizes are dealt (the lead's job of 2026-12-15; written 13:36 UTC)
+- Finding (fresh player g10): one height per item still lost a starter item. Each picture had its own turn, and 30°
+  off an axis the two level axes are drawn at 0.91 and 0.71 of their length; seen end-on, the key looked shorter
+  than the pattern while a longer wrong-size solid looked nearer to it.
+- Measured first (480 items each; the share where a same-kind wrong-size solid is drawn nearer the pattern's
+  proportions than the key: the three extents along the solid's axes as drawn, centred log ratios against the
+  pattern's, summed). Version 4 as committed (281db25): band 9.2 %, plain 17.9 %, marked kinds at foil 0 22.5 %; the
+  key's mean distance 0.34. Now: 0, 0 and 0 %; the key's mean distance 0.08 to 0.10.
+- Change (js/ex/form/gen.js, view.js; Form stays version 4):
+  - A third camera, ISO: azimuth 45°, elevation 35.26°, used only at quarter turns. All three axes are drawn at
+    0.816 of their length. Each camera has its own right-hand vector (RIGHTS; the view's drawing and fold-up use it).
+  - Wherever a wrong-size solid is dealt (sizeFoils), every picture of the item is isometric.
+  - Not followed from the proposal (a solid with no clear isometric picture gets another foil kind instead): the
+    starter band's 2 × 2 and the plain kind are built from wrong sizes. Upright prisms on a triangle, pyramids and
+    wedges show two faces, not three, from the isometric camera at every quarter turn (100 %, 100 % and 93 % of
+    them), so dropping them would leave no upright wedges or pyramids on the band and no prism for Try 2.
+  - Instead, such a solid is drawn from a 35° or 60° turn near its own proportions (truestView: random among the clear
+    views within 0.1 of the best). Every wrong-size solid of its kind whose proportions differ is then drawn farther
+    from the pattern's proportions than the key, by 0.1 or half its own difference (sizeGap). The validator checks
+    isometric where the solid allows it, quarter turns, and that gap.
+  - The plain kind: the isometric pictures pushed "the smallest solid" to 38 % on L-, T- and U-prisms (32 % before;
+    small sizes had more room to grow than to shrink). resized() now grows or shrinks as often, and the plain
+    chooser weighs "most like the others in its sizes" 4 (was 1).
+- Results on the test's 10,080 items:
+  - 83.9 % of the 6,480 items with wrong sizes are isometric. The rest: upright wedges 339, pyramids on a side 194,
+    upright pyramids 178, upright prisms on a triangle 153, prisms on a triangle on a side 93 and upside down 60,
+    upside-down trapezoid prisms 14, upright U-prisms 10.
+  - No fallback (at most 20 attempts). Generation p95 at most 11.4 ms.
+- Tests:
+  - node form 190/0 (with formats 471/0), which covers the band's 2 × 2, the camera, isometric and gap checks.
+  - shortcut-levels (form) 209/0, with no cell inside two standard errors. The plain kind's highest cells on
+    1,800 or 900 items: "most like the others in its sizes" at foil 1 34.2 % (33.1 before), "least like the others
+    in its sizes" at foil 0 32.2 %, "the smallest solid" on L-, T- and U-prisms 31.6 % (32.4).
+  - harness_form 263/0 (the fold-up lands on the key's picture), fit.py --ex form 16/0, phones.py dat 33/0.
+  - Screenshots at 390 × 844: isometric boxes read at their own proportions. A starter prism on a triangle is drawn
+    near end-on, and its wrong-size solids side-on, clearly longer.
+- What is left: on upright prisms on a triangle the clear views are near end-on, so the key's own length still reads
+  short beside the pattern, although every wrong-size solid is drawn farther off. To end that, allow a two-face
+  isometric picture for those solids (against "three faces seen") or keep them off the levels with wrong sizes
+  (changes Try 2). That is the lead's call.
+- Tutorial seeds: the Watch 5 and Try 1 12 (isometric boxes); Try 2 14 → 1 (the band's prism, at its nearest clear
+  view); Try 3 → 3 with its example → 7; Try 4 → 137 (isometric). lib.TUTORIAL is updated.
+- Texts for the lead: the CHANGELOG and guide lines on Form version 4 ("one camera height per item") should say:
+  every picture of an item shares one camera, isometric wherever wrong sizes are dealt. ex19-form (marked kind, foil
+  1) keeps version 4's views.
+
+### Proposed DECISIONS line (Form version 4; extends this morning's)
+- 2026-12-15 (P2-D, Form version 4; a fresh player): wherever wrong-size solids are dealt, every picture of an
+  item is isometric (azimuth 45°, elevation 35.26°, quarter turns), so the key is drawn at the pattern's own
+  proportions. A solid with no three-face isometric picture (upright prisms on a triangle, pyramids, wedges; 16 % of
+  those items) is drawn near its own proportions, and every wrong-size solid of its kind is drawn farther off than
+  the key. Items with a wrong-size solid drawn nearer the pattern's proportions than the key: 9.2, 17.9 and 22.5 % on
+  the band, the plain kind and the marked kinds' foil level 0 before, 0 % after. The plain kind's resizes grow or
+  shrink as often.
