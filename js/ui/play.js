@@ -2664,6 +2664,11 @@
       if (cfg && isObj(cfg.set) && cfg.set.n > 1) t = cfg.set.n + ' questions about this figure, one at a time.';
       else if (g) t = g.charAt(0).toLowerCase() + g.slice(1);
       else t = answerType(def, item) === 'multi' ? 'pick ' + nCorrect(def, item) + ', then confirm.' : 'answer on the item itself.';
+      // v1.3 (fresh-player run g11, Knots' ring): a form with a Watch and Try of its own says where they are
+      var Lk = PX.ex.learn(def.id), vk = variantOf(item, def);
+      if (typeof vk === 'string' && Lk && Array.isArray(Lk.practice) && Lk.practice.some(function (x) { return isObj(x) && x.forVariant === vk; })) {
+        t += ' Its own Watch and Try: How to play on ' + (def.short || def.name) + '’s page in the Library.';
+      }
       return 'New kind of item: ' + t;
     }
     // Met before: a practice item showed it (rec.ui.seen), or the log has an answer of it (its variant decoded from
@@ -3557,8 +3562,9 @@
     // Human labels from the Library's wording (PX.ui.exinfo: '10 cubes', 'board turned 90°',
     // 'same or mirror'); without it, numbers show at most 3 significant digits.
     var X = PX.ui.exinfo || {};
-    function label(def, d, v) {
-      if (typeof X.dimText === 'function') { try { return X.dimText(def, d, v); } catch (e) { /* plain text below */ } }
+    // params (v1.3): the level's own settings, so a form's words fit it (Knots' ring: "7 crossings, 4 with the ring")
+    function label(def, d, v, params) {
+      if (typeof X.dimText === 'function') { try { return X.dimText(def, d, v, params); } catch (e) { /* plain text below */ } }
       return typeof v === 'number' ? Number(v.toPrecision(3)) + (d.unit || '') : String(v);
     }
     function variantLabel(def, v) {
@@ -3622,13 +3628,18 @@
             var t = tagOfVariant(def, v);
             return h('option', { value: v, selected: v === st.params.variant, disabled: !!(st.range && t && t !== 'test') }, variantLabel(def, v) + tagText(t));
           }));
-          vs.addEventListener('change', function () { st.params.variant = vs.value; });
+          vs.addEventListener('change', function () { // the levels' words follow the form (v1.3, fresh-player run g11)
+            st.params.variant = vs.value; draw();
+            var nv = form.querySelector('[data-free="variant"]');
+            if (nv) { try { nv.focus(); } catch (e) { /* focus is a courtesy */ } }
+          });
           grid.appendChild(h('label.px-field', h('span.px-field-label', 'Variant'), vs));
         }
         def.dims.forEach(function (d) {
           var s = h('select.px-select', { 'aria-label': d.label, 'data-free': d.key }, d.levels.map(function (v, i) {
             var t = tagOfLevel(def, d, i);
-            return h('option', { value: String(i), selected: i === st.params[d.key], disabled: !!(st.range && t && t !== 'test'), 'data-range': t || null }, label(def, d, v) + tagText(t));
+            var lp = Object.assign({}, st.params); lp[d.key] = i;
+            return h('option', { value: String(i), selected: i === st.params[d.key], disabled: !!(st.range && t && t !== 'test'), 'data-range': t || null }, label(def, d, v, lp) + tagText(t));
           }));
           s.addEventListener('change', function () { st.params[d.key] = Number(s.value) || 0; });
           grid.appendChild(h('label.px-field', h('span.px-field-label', d.label), s));
