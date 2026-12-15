@@ -128,20 +128,33 @@
     var c = (learn().clips || {})[name];
     return c && c.seed === item.seed && JSON.stringify(c.params) === JSON.stringify(item.params) ? c : null;
   }
-  function clipFrame(clip, k) {
+  // The knot's clip draws in on the rope's middle as it tightens (the knot that holds); the copy's keeps the whole rope
+  // in view as its ends run out (v1.3, fresh-player run g11: drawn in, the copy's last frames showed one huge arc, not
+  // a rope pulled straight), easing from the plate's own frame into the frame that fits the rope.
+  function clipFrame(clip, k, fit) {
     clearG(st.ropeG); clearG(st.markG);
     st.tagG.style.display = 'none';
-    var P = lib.clipPoly(clip, k), m = P.x.length, a = Math.floor(m * 0.3), b = Math.ceil(m * 0.7), cx = 0, cy = 0, i;
-    for (i = a; i < b; i++) { cx += P.x[i]; cy += P.y[i]; }
-    cx /= b - a; cy /= b - a;
-    var e = ease(Math.max(0, Math.min(1, (k - 0.35) / 0.65))), sc = 1 + 0.45 * e, h0 = P_ / 2;
+    var P = lib.clipPoly(clip, k), m = P.x.length, cx = 0, cy = 0, i, e, sc, h0 = P_ / 2;
+    if (fit) {
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (i = 0; i < m; i++) { x0 = Math.min(x0, P.x[i]); x1 = Math.max(x1, P.x[i]); y0 = Math.min(y0, P.y[i]); y1 = Math.max(y1, P.y[i]); }
+      var fs = Math.min(1, (P_ - 48) / Math.max(x1 - x0, y1 - y0, 1));
+      e = ease(Math.max(0, Math.min(1, k)));
+      cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; sc = 1 + (fs - 1) * e;
+    } else {
+      var a = Math.floor(m * 0.3), b = Math.ceil(m * 0.7);
+      for (i = a; i < b; i++) { cx += P.x[i]; cy += P.y[i]; }
+      cx /= b - a; cy /= b - a;
+      e = ease(Math.max(0, Math.min(1, (k - 0.35) / 0.65))); sc = 1 + 0.45 * e;
+    }
     var g = el('g', { class: 'ex-knots-clip', transform: 'translate(' + h0 + ' ' + h0 + ') scale(' + f1(sc * 100) / 100 + ') translate(' + f1(-(cx * e + h0 * (1 - e))) + ' ' + f1(-(cy * e + h0 * (1 - e))) + ')' });
     drawTubes(g, [P], function () { return ''; }, { r: 2 * TR, piece: 4, arrows: false });
     st.ropeG.appendChild(g);
   }
-  // label, copy: the plate's label during the clip ("Your rope", or the copy's label on its dashed plate)
+  // label, copy: the plate's label during the clip ("Your rope", or the copy's label on its dashed plate; the copy's
+  // clip keeps the whole rope in view)
   function clipStep(clip, ms, caption, label, copy) {
-    return { ms: ms, caption: caption, enter: function () { setLabel(label || '', !!copy); clipFrame(clip, 0); }, update: function (k) { clipFrame(clip, k); }, exit: function () { clipFrame(clip, 1); } };
+    return { ms: ms, caption: caption, enter: function () { setLabel(label || '', !!copy); clipFrame(clip, 0, !!copy); }, update: function (k) { clipFrame(clip, k, !!copy); }, exit: function () { clipFrame(clip, 1, !!copy); } };
   }
   // The look the item is drawn in: 'diagram' (gaps), or 'tube' (a Free play look, R3 §3.6: the player sets
   // ctx.settings.ropeLook; setLook sets a default for the dev harness and the tests).

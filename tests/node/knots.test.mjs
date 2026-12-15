@@ -931,13 +931,32 @@ function testLearn(t, PX, def, H) {
     }
     t.ok(d.kind === 'knot' && pair >= 0, `the pull Watch demo is a knot with a minimal pair (crossing ${pair})`);
   }
-  const pp = (L.practice || []).map((e) => (e && e.params ? e.params : e)); // entries may be { params, seed } (v1.2)
-  t.ok(Array.isArray(L.practice) && L.practice.length >= 3 && L.practice.length <= 5 && pp.every(valid), '3–5 practice params');
-  t.ok(pp.every((p, i) => i === 0 || def.difficulty(p) >= def.difficulty(pp[i - 1]) - 1e-9), 'practice items easiest first');
+  // entries may be { params, seed } (v1.2), with forVariant (v1.3: that form's own Try, js/ui/play.js practiceFor)
+  const entries = (L.practice || []).map((e) => (e && e.params ? e : { params: e })), forms = {};
+  entries.forEach((e) => { const k = typeof e.forVariant === 'string' ? e.forVariant : ''; (forms[k] = forms[k] || []).push(e); });
+  const pp = (forms[''] || []).map((e) => e.params);
+  t.ok(Array.isArray(L.practice) && Object.values(forms).every((f) => f.length >= 3 && f.length <= 5) && entries.every((e) => valid(e.params)), `3–5 practice params per form (${Object.entries(forms).map(([k, f]) => (k || 'every form') + ' ' + f.length).join(', ')})`);
+  t.ok(Object.entries(forms).every(([k, f]) => f.every((e, i) => (!k || e.params.variant === k) && (i === 0 || def.difficulty(e.params) >= def.difficulty(f[i - 1].params) - 1e-9))), 'practice items easiest first, a form\'s own Try of that form');
+  t.ok(Object.keys(forms).every((k) => !k || L.demo.some((d) => d.params.variant === k)), 'a form with a Try of its own has a Watch of its own (learn.demo)');
+  // v1.3 (fresh-player run g11): the pinned Try items are short next steps: Try 2 falls open in at most four moves, Try 3
+  // (marked crossings) falls open in at most four once its key is switched; ring's Try 1 comes free in at most three
+  // moves and its Try 2 stays caught after one, neither the Watch's own item
+  {
+    const at = (e) => (Number.isInteger(e.seed) ? def.generate(PX.rng(e.seed), e.params) : null);
+    const t2 = at(forms[''][1]), t3 = at(forms[''][2]), R2 = t2 && H.replay(H.curvesOf(t2), t2.over, {});
+    t.ok(!!t2 && !t2.fallback && t2.key === false && R2 && R2.reached && R2.steps.length <= 4, `Try 2 (seed ${forms[''][1].seed}) falls open in ${R2 && R2.steps.length} moves`);
+    let R3 = null;
+    if (t3) { const o3 = t3.over.slice(); o3[t3.tags[t3.key]] = !o3[t3.tags[t3.key]]; R3 = H.replay(H.curvesOf(t3), o3, {}); }
+    t.ok(!!t3 && !t3.fallback && t3.variant === 'untie' && R3 && R3.reached && R3.steps.length <= 4, `Try 3 (seed ${forms[''][2].seed}) falls open in ${R3 && R3.steps.length} moves once ${'ABCD'[t3 && t3.key]} is switched`);
+    const rd = L.demo.find((x) => x.params.variant === 'ring'), r1 = at(forms.ring[0]), r2 = at(forms.ring[1]);
+    const Q1 = r1 && H.replay(H.curvesOf(r1), r1.over, { split: true }), Q2 = r2 && H.replay(H.curvesOf(r2), r2.over, {});
+    t.ok(!!r1 && !r1.fallback && r1.key === false && Q1 && Q1.reached && Q1.steps.length <= 3 && forms.ring[0].seed !== rd.seed, `ring's Try 1 (seed ${forms.ring[0].seed}) comes free in ${Q1 && Q1.steps.length} moves`);
+    t.ok(!!r2 && !r2.fallback && r2.key === true && Q2 && Q2.steps.length === 1 && forms.ring[1].seed !== rd.seed, `ring's Try 2 (seed ${forms.ring[1].seed}) stays caught after ${Q2 && Q2.steps.length} move`);
+  }
   // v1.2 (W3-exfix, fresh-player test g3): Try 1 is no harder than the Watch demo: the same level, no more show-me
   // moves, a rope no longer and no more spread out on the plate
   {
-    const d = L.demo.find((x) => x.params.variant === 'pull'), e = L.practice[0];
+    const d = L.demo.find((x) => x.params.variant === 'pull'), e = forms[''][0];
     const shape = (it) => {
       const R = H.replay(H.curvesOf(it), it.over, {}), dg = H.diagramOf(H.curvesOf(it), it.over), P0 = H.PLATE, pts = it.pts;
       let len = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -965,7 +984,8 @@ function testLearn(t, PX, def, H) {
     const okV = !w.variant || [].concat(w.variant).includes(p.variant), okD = !w.dim || (w.levels || []).includes(p[w.dim]);
     return (w.variant || w.dim) && okV && okD;
   });
-  t.ok(pp.every((p) => (firstTip(p) || {}).id === (p.variant === 'pull' ? 'slide-off' : p.variant)), `each Try item's tip fits its format (${pp.map((p) => (firstTip(p) || {}).id).join(', ')})`);
+  const allP = entries.map((e) => e.params);
+  t.ok(allP.every((p) => (firstTip(p) || {}).id === (p.variant === 'pull' ? 'slide-off' : p.variant)), `each Try item's tip fits its format (${allP.map((p) => (firstTip(p) || {}).id).join(', ')})`);
   t.ok(/letter/.test((L.tips.find((x) => x.id === 'untie') || {}).text || ''), 'the untie tip says what the letters are');
   t.eq((L.strategies || []).map((s) => s.id), ['imagery', 'analytic', 'switch'], 'strategy cards: imagery, analytic, when to switch');
   t.ok(L.strategies.every((s) => s.title && s.text && Array.isArray(s.steps) && s.steps.length >= 2 && s.when), 'every card has a title, a text, steps and when to use it');

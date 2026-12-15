@@ -55,10 +55,18 @@
     // long and as spread as the demo's (tests/node/knots.test.mjs measures both). Drawn at random it was most often
     // a rope that falls open, since Try prefers another answer than the demo's, and at 5 crossings those take four
     // moves.
+    // v1.3 (fresh-player run g11: Try 0 of 3 at first try): Try 1 is a knot like the demo's whose long strand lies on
+    // top (seed 310's ran under three crossings in a row and read as eight crossings); Try 2 a rope that falls open in
+    // four moves (the other answer); Try 3 a marked-crossing rope that falls open in four moves once its key is switched.
+    // Ring has its own Watch (its first demo) and Try (forVariant: play.js practiceFor): a rope that comes free in three
+    // moves, one that stays caught after one move, then a rope one rung up (tests/node/knots.test.mjs checks all).
     practice: [
-      { params: { rope: 0, spacing: 0, variant: 'pull' }, seed: 310 },
-      { rope: 1, spacing: 0, variant: 'pull' },
-      { rope: 0, spacing: 0, variant: 'untie' },
+      { params: { rope: 0, spacing: 0, variant: 'pull' }, seed: 1528 },
+      { params: { rope: 1, spacing: 0, variant: 'pull' }, seed: 921 },
+      { params: { rope: 0, spacing: 0, variant: 'untie' }, seed: 679 },
+      { params: { rope: 0, spacing: 0, variant: 'ring' }, seed: 800, forVariant: 'ring' },
+      { params: { rope: 0, spacing: 0, variant: 'ring' }, seed: 18, forVariant: 'ring' },
+      { params: { rope: 1, spacing: 0, variant: 'ring' }, forVariant: 'ring' },
     ],
     // The player shows the first tip whose trigger fits (Try shows one every time): the format tips
     // come first, so a marked-crossing item gets the line that explains the marks.

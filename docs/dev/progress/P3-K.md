@@ -87,3 +87,12 @@ Tests (node, knots-c.test.mjs at full size, 541 s): rings 10,020 items, 0 fallba
 
 - Commits: 1d01a0c, 6034b80, 4aabf23, 2693882, 72b9194, 0b89cb7, 56c61a7, e8fa69a, 0996fad, 01a7d68, 9157063, bd812ef, bc744f8.
 - Open: three rings and the mirror variant are explicit picks (Free play, the Library); ring is in Train. The mirror variant has two knot types (the trefoil and the cinquefoil, either handedness); 5_2, 6_1 and 6_2 need 3D forms of their own (R3 §3.5 lists them). Three rings' generation p95 about 104 ms (after Next, never during a stimulus). The guide's Knots page needs the lines above.
+
+## Fix round from fresh-player run g11 (15 Dec, on the 1.3.0 candidate)
+
+- Try 1 was the pinned item (seed 310, unchanged since 1.2: 5 crossings, one move, as easy as the Watch by the test), but its long strand ran under three crossings in a row and read as about eight crossings. Now seed 1528: the same kind of knot with its long strand on top, like the Watch's. Try 2 is pinned to a rope that falls open in four moves (seed 921, the other answer) and Try 3 to a marked-crossing rope that falls open in four moves once its key is switched (seed 679).
+- Ring has its own Watch (its first demo, seed 3) and Try (forVariant 'ring': seed 800 comes free in three moves, seed 18 stays caught after one, then a rung-1 rope), so the Library and How to play offer "Watch, Try, Go: Ring". In play.js (d178be5, alone): a form with its own Watch and Try says where they are on its first item ("Its own Watch and Try: How to play on Knots' page in the Library."), and Free play's level words follow the picked form ("7 crossings, 4 with the ring" where it said "5 crossings").
+- The Watch's copy, pulled straight: the view now keeps the whole rope in view (easing from the plate's frame to one that fits the rope) instead of drawing in on its middle, so it ends as one smooth rope; the knot's clip still draws in on the knot.
+- Not changed: the stub-like shapes after "lift it off" are the replay's geometry (a moved strand runs beside the strand it passed, LIFT 12 px, less where room is short); a wider LIFT changed little there (room-limited) and would change every show me, so it waits.
+- Ring rung 0 has 7 crossings (4 with the ring), the fewest that give a matched caught and free pair; the "5 crossings" the tester saw was Free play's pull wording.
+- Tests: knots.test.mjs 253/0 (per-form practice; Try 2, Try 3 and ring's Try checked); harness_knots.py 625/0; fit.py --ex knots 16/0; variants.py 7/0.
