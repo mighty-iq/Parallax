@@ -93,7 +93,8 @@ The first part of the third update, built by the Chimera community on Discord (h
   turned) are picks in Free play and the Library. Free play can draw the rope as tubes (never rated), and the pull
   Watch ends with the rope pulled tight in 3D. The Daily and the Climb keep 1.2's four kinds.
 - **Steer's tutorial:** the first practice item keeps the flag in view while you steer, the Watch's walk is a step of
-  its own, and show me is one step.
+  its own, and show me is one step. Each item now opens with 0.7 seconds of the empty plain ("Look ahead") with the
+  steering pad shown dimmed, so the flag's full second starts on a plain you are already looking at.
 - **The Library:** a "New in 1.3" row beside Jump to, one tap to each new exercise's card.
 - **Pen in mind (EX-24, experimental), new:** an invisible pen starts on a ringed dot of a lattice of 5 to 7 dots a
   side; its moves come one at a time (an arrow and a number of dots, every 2.0, 1.5, 1.1 or 0.8 seconds) and its line
@@ -106,8 +107,33 @@ The first part of the third update, built by the Chimera community on Discord (h
   looks down on the board first, then turns it as on the map. The board shares Orient's level. For players in the bet
   trials it also comes as about 3 in 10 of Orient's target items in Train and Path in some periods and not in others
   (a new add-on, a look), never in the Daily, the Climb or the Check; the Lab's bets screen counts the board items.
-- **The Spatial Check asks less:** its card at the start of a session has "Don't ask again". After that, sessions never
-  open with a check; it waits on its page under Progress, and Settings → Spatial Check brings the asking back.
+- **The Spatial Check asks less:** the card that offers a baseline or a full check has "Don't ask again". After that,
+  sessions never open with a check and the tutorial's end stops offering one; it waits on its page under Progress,
+  and Settings → Spatial Check (Sessions ask for the Spatial Check) brings the asking back.
+- **Level is version 2** (a Spatial Check task): the water task shows a round flask, half full, and every picture's
+  water line has the same length and leaves the same amount of water, so only its angle tells; the wrong lines are
+  spread so that no rule of thumb about their order or spacing finds the right one more than one time in three.
+  Earlier Level results stay as version 1 and are never mixed with version 2's; it starts its familiarity curve
+  again, as Cube Match's new version did in 1.2.
+- **Word Links is version 2** (the Spatial Check's word control): no question's answer can be found by its spelling
+  (a word built from the third word, such as duckling for duck) or by its length, letters or first and last
+  letters; two relations with too few usable pairs ("comes from", "measure of") are no longer asked about. Earlier
+  Word Links results stay as version 1 and are never mixed with version 2's. A player meets some questions again
+  over weeks of checks (its table is small); the control stays a control, and the repeats make it read a little high,
+  which keeps the judged gains conservative.
+- **After the item review:** Routes' wrong letters no longer give the answer away by standing beside a barrier or
+  nearer the dot or flag; Openings' right opening is drawn as one of its hidden parent's cuts, as the wrong ones are,
+  so that "the opening the most others fit inside" finds it no more often than chance plus 10 points; Glimpse refuses,
+  at its two sparsest levels, a wrong reading that comes near a fit (56 of 10,350 pool items changed). These
+  exercises are new or rebuilt in 1.3, so they keep their versions.
+- **Orient's 3D board, after a fresh-player run:** the figure's arrow lies on the ground ahead of it, so it no longer
+  seems to point backwards; role words and names are placed clear of lines, symbols and each other at the size the
+  screen shows; a short Try on a phone puts the map beside the circle. Pen in mind's dots stay still between the
+  moves and the question, its cards meet so that a tap between two counts, show me opens on the answer, and a legend
+  names the ring and the square. Knots' two "Marks" parts have their own labels (untie, tie).
+- **Tutorials of a form:** where a form of an exercise has a tutorial of its own (Orient's 3D board), the Library's
+  practise sheet lists "Watch, Try, Go" for it, and Free play's How to play lists only the parts of the form you
+  picked.
 - **Daily and Climb:** from the 1.3 release day the Daily starts a new epoch with the same exercises, because Central
   Point's items now come from version 2, in the Climb and in past Dailies from the archive too. A Daily that
   Parallax 1.2 saved on or after that day stays in your log but earns no points again; one left part-way starts
