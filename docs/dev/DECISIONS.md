@@ -734,3 +734,14 @@
   from the exercise page a button per form with its own Watch and Try beside the exercise's own; from Free play with
   such a form picked, its tutorial alone. The tester had looked for the board's tutorial under How to play first.
   tests/e2e/variants.py (7 checks).
+- 2026-12-15 (P2-D, Form version 4; a fresh player): wherever wrong-size solids are dealt, every picture of an
+  item is isometric (azimuth 45°, elevation 35.26°, quarter turns), so the key is drawn at the pattern's own
+  proportions. A solid with no three-face isometric picture (upright prisms on a triangle, pyramids, wedges; 16 % of
+  those items) is drawn near its own proportions, and every wrong-size solid of its kind is drawn farther off than
+  the key. Items with a wrong-size solid drawn nearer the pattern's proportions than the key: 9.2, 17.9 and 22.5 % on
+  the band, the plain kind and the marked kinds' foil level 0 before, 0 % after. The plain kind's resizes grow or
+  shrink as often.
+- 2026-12-15 (lead, on P2-D's question): kept as built: on upright prisms on a triangle the key's length may still
+  look a little short beside the pattern, but every wrong-size solid is drawn farther off, so the key is always the
+  nearest-looking option. A two-face isometric picture would break the rule that three faces show; keeping those
+  solids off the levels with wrong sizes would empty the band's prisms.
