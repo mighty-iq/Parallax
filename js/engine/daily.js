@@ -76,7 +76,7 @@
         variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
       // v1.3: Central Point version 2 changes its items in this pool, so the rule and pool begin again from the release
       // day of v1.3 ('YYYY-MM-DD', set at release as epoch 2's was); null keeps the epoch off (test builds)
-      { n: 3, from: null, ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
+      { n: 3, from: '2026-12-16', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
         variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
     ],
     max: 36,     // 1 + 2 + … + 8

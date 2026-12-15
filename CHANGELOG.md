@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 · unreleased
+## 1.3.0 · 2026-12-16
 
 The third update, built by the Chimera community on Discord (https://discord.gg/chmr).
 
