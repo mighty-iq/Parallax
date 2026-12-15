@@ -2,7 +2,7 @@
 
 ## 1.3.0 · unreleased
 
-The first part of the third update, built by the Chimera community on Discord (https://discord.gg/chmr).
+The third update, built by the Chimera community on Discord (https://discord.gg/chmr).
 
 - **Your level, in words:** the level bar on every exercise page and card says "Your level" and names its range
   as the likely range. One line under the Path row says how a Path stage relates to it: a stage is a tenth of the
@@ -75,6 +75,9 @@ The first part of the third update, built by the Chimera community on Discord (h
 - **Openings version 4:** a "near fits" level beyond the test range, where one opening is only a step too long or too
   short; the other levels deal the same items as before, and stored levels convert once. On phones the solid is
   lightly shaded with firmer edges, so it reads as a solid at 360 and 390 pixels.
+- **Form version 4:** the four solids of an item are pictured from one height. Before, each picture had its own (low
+  or high), so a right answer seen from above could look flatter than its pattern beside a wrong size seen from low.
+  Wherever wrong sizes are dealt the pictures are low, unless a solid has no clear low view (then all four are high).
 - **Glimpse (EX-22), new:** an everyday object is drawn as a line picture with most of its outline missing; at the
   first level it stays until you answer, at the others it shows for 3, 1.5, 0.8 or 0.5 seconds and a mask covers it;
   then four names appear and you pick the object. It trains closure speed and bets on variety: forty objects in ten

@@ -724,3 +724,9 @@
   rise as the control's familiarity (correlated with the spatial probes' through its prior) or as an occasion state
   shared with them, both of which lower the spatial gain it reports rather than raise it: the safe direction for a
   control. The stemKey already keeps a question from repeating inside one check.
+- 2026-12-15 (P2-D, Form version 4; a player's screenshot): every picture of an item is seen from one camera
+  height. Before, each picture drew its own (35° or 60°), which mixed the heights in 74–77 % of starter items and
+  showed the key at 60° beside a wrong-size solid at 35° in about a third. The height is 35° wherever a wrong-size
+  solid is dealt (starter band, plain kind, marked kinds at foil level 0), unless the solid has no clear 35° picture
+  (then 60° for the whole item: 5.4 % of those items, mostly upright wedges). It is 35° or 60° per item elsewhere.
+  The validator checks both rules. Shortcut levels and the band's 2 × 2 are unchanged within noise.
