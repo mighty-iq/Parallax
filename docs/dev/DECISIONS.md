@@ -745,3 +745,8 @@
   look a little short beside the pattern, but every wrong-size solid is drawn farther off, so the key is always the
   nearest-looking option. A two-face isometric picture would break the rule that three faces show; keeping those
   solids off the levels with wrong sizes would empty the band's prisms.
+- 2026-12-15 (lead, fresh-player run g12): "Don't ask again" also on the two other places that offer Baseline 1: a
+  tutorial's end (Watch, Try, Go's Go or ready screen, beside "now, the check later") and the first-run tutorial's
+  starting-point card. Each switches the same setting off and starts training at once; the default first session
+  (the owner's choice A) is unchanged while the asking is on. check.py offers-go scenario; play.py's first-run check
+  expects the three buttons.

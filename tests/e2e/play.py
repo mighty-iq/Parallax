@@ -1621,7 +1621,7 @@ def run_firstrun(b, C):
       rows: PX.core.store.state.trials.length, tour: PX.core.store.state.tour.done, ui: PX.core.store.state.ui.tour }))()""")
     C.ok(end['h1'] == 'Go: Spin for real' and end['go'] and end['rows'] == 0 and end['tour'] is True and end['ui']['done'] == ['spin'],
          f'{tag}: the end screen is Go, nothing logged, the flags set ({end["h1"]!r}; {end["ui"]})')
-    C.ok(end['btns'] == [['later', 'Later'], ['now', f'Measure now ({b1t} min)']] and f'About {b1t} minutes, no feedback' in end['card'] and 'next session opens with the check' in end['card'],
+    C.ok(end['btns'] == [['off', 'Don\u2019t ask again'], ['later', 'Later'], ['now', f'Measure now ({b1t} min)']] and f'About {b1t} minutes, no feedback' in end['card'] and 'next session opens with the check' in end['card'],
          f'{tag}: the starting point with its honest time and Later ({end["btns"]})')
     small = page.evaluate(TARGETS_JS)
     C.ok(end['invite'] == 1 and end['over'] <= 0 and not small, f'{tag}: the Chimera invite at the tutorial\'s end; no sideways scroll; targets 44 px ({end["over"]}; {small[:3]})')

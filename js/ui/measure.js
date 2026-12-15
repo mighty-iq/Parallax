@@ -63,6 +63,15 @@
     save();
     PX.bus.emit('settings', { key: 'measureOffers', value: false });
   }
+  var OFF_TOAST = 'Sessions won’t ask for the Spatial Check again. It waits on its page under Progress; Settings brings the asking back.';
+  // v1.3 (fresh-player run g12): the tutorial's Go screen and the first-run card offer "Don't ask again" too
+  function askNoMore(kind) {
+    var r = rec();
+    if (!r || !isObj(r.settings)) return false;
+    offersOff(r, kind || 'B1');
+    try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+    return true;
+  }
   try {
     store().header('probes', function (ctx) {
       var M = E().config.measure, rung = {}, out = {};
@@ -529,7 +538,7 @@
       if (v === 'closed') return null;
       if (v === 'off') {
         offersOff(rec(), nm.kind);
-        try { ui.toast('Sessions won’t ask for the Spatial Check again. It waits on its page under Progress; Settings brings the asking back.', { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+        try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ }
         return null;
       }
       if (v !== 'start') {
@@ -918,6 +927,6 @@
   }, { id: 'measure.balance', order: 42 });
 
   PX.ui.measure = { quiet: false, play: play, status: status, names: NAMES, words: WORDS, meterEl: meterEl, rangeRows: rangeRows, balanceRuns: balanceRuns, balanceMinutes: balanceMinutes,
-    minutesOf: minutesOf, aboutMinutes: aboutMinutes, apartEl: apartEl, emptyRungsEl: emptyRungsEl, offersOn: offersOn,
+    minutesOf: minutesOf, aboutMinutes: aboutMinutes, apartEl: apartEl, emptyRungsEl: emptyRungsEl, offersOn: offersOn, askNoMore: askNoMore,
     _: { limitRange: limitRange, sessions: SESSIONS, askExpect: askExpect, askOverlap: askOverlap, offer: offer } };
 })(window.PX);

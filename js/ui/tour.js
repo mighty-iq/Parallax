@@ -136,9 +136,13 @@
         lines: [about.charAt(0).toUpperCase() + about.slice(1) + ', no feedback: short tasks kept out of training, plus a word task as a control.',
           'Later checks are compared with this starting point, so you can see whether practice changes anything beyond familiarity with the tasks.',
           'Training follows either way. Later starts it now, and your next session opens with the check.'],
-        actions: [{ label: 'Later', value: 'later' }, { label: 'Measure now' + (b1.text ? ' (' + b1.text + ' min)' : ''), value: 'now', primary: true }],
+        actions: [{ label: 'Don’t ask again', value: 'off' }, { label: 'Later', value: 'later' }, { label: 'Measure now' + (b1.text ? ' (' + b1.text + ' min)' : ''), value: 'now', primary: true }],
       }).then(function (v) {
-        if (!alive || (v !== 'now' && v !== 'later')) return; // the screen was left with the card open
+        if (!alive) return;
+        // v1.3 (the owner's request): switch the asking off and train at once; the check waits on its page
+        var MQ = PX.ui.measure;
+        if (v === 'off' && MQ && typeof MQ.askNoMore === 'function' && MQ.askNoMore('B1')) { t.baseline = 'off'; save(); router.go('play', train, { force: true }); return; }
+        if (v !== 'now' && v !== 'later') return; // the screen was left with the card open
         t.baseline = v;
         if (v === 'later') { try { PX.engine.assess.later(store.state, 'B1', Date.now()); } catch (e) { log('later failed', e); } }
         save();

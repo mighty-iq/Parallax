@@ -448,6 +448,35 @@ def first_tasks(b, C, w, hgt):
     ctx.close()
 
 
+def offers_go(b, C, w, hgt):
+    """v1.3 (fresh-player run g12): a tutorial's end (Watch, Try, Go skipped: the "ready" screen) offers the check
+    with "Don't ask again" beside "now, the check later"; it switches the asking off and starts the session at once."""
+    tag = f'offers-go {w}x{hgt}'
+    ctx = b.new_context(viewport={'width': w, 'height': hgt}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    con = Console(page)
+    boot(page)
+    page.evaluate('PX.ui.hooks.mute(false)')
+    go(page, {'mode': 'watch', 'exId': 'rotate'})
+    page.wait_for_timeout(600)
+    for _ in range(40):  # Skip the tutorial to its "ready" screen (the same buttons as Go)
+        if page.locator('[data-card="off"]').count():
+            break
+        sk = page.get_by_role('button', name='Skip', exact=True)
+        if sk.count():
+            sk.first.click()
+        page.wait_for_timeout(250)
+    btns = page.evaluate("[...document.querySelectorAll('.pl-summary-actions [data-card]')].map((x) => x.getAttribute('data-card'))")
+    C.ok(btns == ['session', 'later', 'off'], f'{tag}: the end screen offers the check, the check later and Don\u2019t ask again ({btns})')
+    page.screenshot(path=str(OUT / f'offers_go_{w}.png'), full_page=True)
+    page.locator('[data-card="off"]').first.click()
+    ok = to_item(page)
+    st = page.evaluate("(() => { const r = PX.core.store.state; return { off: r.settings.measureOffers === false, n: (r.assess || []).length, ex: window.__play ? __play.exId : null }; })()")
+    C.ok(ok and st['off'] and st['n'] == 0, f'{tag}: the setting is off, no check taken, the session reaches its first item ({st})')
+    C.ok(not con.errors(), f'{tag}: no console errors ({con.errors()[:2]})')
+    ctx.close()
+
+
 def offers_off(b, C, w, hgt):
     """v1.3 (the owner's request): "Don't ask again" on the check's card; sessions then never open with a check,
     Today says it waits, and Settings brings the asking back."""
@@ -522,6 +551,7 @@ def main():
         state = desktop(b, C)
         phones(b, C, state)
         offers_off(b, C, 390, 844)
+        offers_go(b, C, 390, 844)
         first_tasks(b, C, 390, 844)
         first_tasks(b, C, 360, 640)
         balance_lab(b, C, 360, 640, 12)

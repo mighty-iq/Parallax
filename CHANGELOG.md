@@ -112,7 +112,8 @@ The third update, built by the Chimera community on Discord (https://discord.gg/
   looks down on the board first, then turns it as on the map. The board shares Orient's level. For players in the bet
   trials it also comes as about 3 in 10 of Orient's target items in Train and Path in some periods and not in others
   (a new add-on, a look), never in the Daily, the Climb or the Check; the Lab's bets screen counts the board items.
-- **The Spatial Check asks less:** the card that offers a baseline or a full check has "Don't ask again". After that,
+- **The Spatial Check asks less:** the card that offers a baseline or a full check, a tutorial's end and the first
+  tutorial's starting-point card have "Don't ask again". After that,
   sessions never open with a check and the tutorial's end stops offering one; it waits on its page under Progress,
   and Settings → Spatial Check (Sessions ask for the Spatial Check) brings the asking back.
 - **Level is version 2** (a Spatial Check task): the water task shows a round flask, half full, and every picture's

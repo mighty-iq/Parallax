@@ -3727,7 +3727,11 @@
       start.setAttribute('data-card', 'session');
       var later = b1 ? ui.button(name + ' now, the check later', { kind: 'secondary', onClick: function () { goTo('later'); } }) : null;
       if (later) later.setAttribute('data-card', 'later');
-      wrap.appendChild(h('div.pl-summary-actions', start, later,
+      // v1.3 (the owner's request; fresh-player run g12): the check's offer here can be switched off too
+      var MQ = PX.ui.measure;
+      var never = b1 && MQ && typeof MQ.askNoMore === 'function' ? ui.button('Don’t ask again', { kind: 'ghost', onClick: function () { if (MQ.askNoMore('B1')) goTo(null); } }) : null;
+      if (never) never.setAttribute('data-card', 'off');
+      wrap.appendChild(h('div.pl-summary-actions', start, later, never,
         ui.button('Free play', { kind: 'secondary', onClick: function () { router.go('play', { mode: 'free', exId: exId }, { force: true }); } }),
         ui.button('Back to the Library', { kind: 'ghost', go: 'library' })));
       wrap.appendChild(slot);
