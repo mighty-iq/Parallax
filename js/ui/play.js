@@ -3810,11 +3810,26 @@
     }
     if (learn && learn.bridge) body.push(h('p.px-meta', learn.bridge));
     if (!canRun(def, true)) body.push(h('p.px-notice', 'This exercise cannot be shown on this device yet.'));
+    // v1.3 (fresh-player run g11: the 3D board's tutorial was found only under Practise): the forms of an exercise
+    // with a Watch and Try of their own (learn.practice entries with forVariant). Opened for one of them (Free play's
+    // pick), the sheet's button plays that form's tutorial; opened from the Library, a button per form follows.
+    var ownV = (Array.isArray(def.variants) ? def.variants.slice(1) : []).filter(function (v) {
+      return learn && Array.isArray(learn.practice) && learn.practice.some(function (x) { return x && x.forVariant === v; });
+    });
+    var runV = typeof variant === 'string' && ownV.indexOf(variant) >= 0 ? variant : null;
+    var canW = canRun(def, true) && (!probe || practised), XI = PX.ui.exinfo;
+    var vName = function (v) { try { return XI && XI.kindName ? XI.kindName(def, v) : v; } catch (e) { return v; } };
+    var acts = [{ label: 'Close', kind: 'secondary', value: 'close' }];
+    if (canW && !runV) ownV.forEach(function (v) { acts.push({ label: 'Watch, Try, Go: ' + vName(v), kind: 'secondary', value: 'watch:' + v }); });
+    // a check task's tutorial is practice: offered once the task is marked practised (v1.3)
+    if (canW) acts.push({ label: runV ? 'Watch, Try, Go: ' + vName(runV) : 'Watch, Try, Go', kind: 'primary', value: runV ? 'watch:' + runV : 'watch' });
     var close = ui.modal({
       title: 'How to play ' + (def.short || def.name), className: 'pl-howto', body: body,
-      // a check task's tutorial is practice: offered once the task is marked practised (v1.3)
-      actions: [{ label: 'Close', kind: 'secondary', value: 'close' }, canRun(def, true) && (!probe || practised) ? { label: 'Watch, Try, Go', kind: 'primary', value: 'watch' } : null],
-      onClose: function (v) { if (v === 'watch') watch(exId); },
+      actions: acts,
+      onClose: function (v) {
+        if (v === 'watch') watch(exId);
+        else if (typeof v === 'string' && v.indexOf('watch:') === 0) watch(exId, v.slice(6));
+      },
     });
     // A long sheet opens at its title (focusing the bottom button had scrolled it to the end).
     try {

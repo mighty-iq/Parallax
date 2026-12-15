@@ -730,3 +730,7 @@
   solid is dealt (starter band, plain kind, marked kinds at foil level 0), unless the solid has no clear 35° picture
   (then 60° for the whole item: 5.4 % of those items, mostly upright wedges). It is 35° or 60° per item elsewhere.
   The validator checks both rules. Shortcut levels and the band's 2 × 2 are unchanged within noise.
+- 2026-12-15 (lead, fresh-player run g11): the How to play sheet offers a form's own tutorial too (Orient's 3D board):
+  from the exercise page a button per form with its own Watch and Try beside the exercise's own; from Free play with
+  such a form picked, its tutorial alone. The tester had looked for the board's tutorial under How to play first.
+  tests/e2e/variants.py (7 checks).
