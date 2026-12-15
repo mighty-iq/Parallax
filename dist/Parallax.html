@@ -88467,9 +88467,13 @@ void main() {
         lines: [about.charAt(0).toUpperCase() + about.slice(1) + ', no feedback: short tasks kept out of training, plus a word task as a control.',
           'Later checks are compared with this starting point, so you can see whether practice changes anything beyond familiarity with the tasks.',
           'Training follows either way. Later starts it now, and your next session opens with the check.'],
-        actions: [{ label: 'Later', value: 'later' }, { label: 'Measure now' + (b1.text ? ' (' + b1.text + ' min)' : ''), value: 'now', primary: true }],
+        actions: [{ label: 'Don’t ask again', value: 'off' }, { label: 'Later', value: 'later' }, { label: 'Measure now' + (b1.text ? ' (' + b1.text + ' min)' : ''), value: 'now', primary: true }],
       }).then(function (v) {
-        if (!alive || (v !== 'now' && v !== 'later')) return; // the screen was left with the card open
+        if (!alive) return;
+        // v1.3 (the owner's request): switch the asking off and train at once; the check waits on its page
+        var MQ = PX.ui.measure;
+        if (v === 'off' && MQ && typeof MQ.askNoMore === 'function' && MQ.askNoMore('B1')) { t.baseline = 'off'; save(); router.go('play', train, { force: true }); return; }
+        if (v !== 'now' && v !== 'later') return; // the screen was left with the card open
         t.baseline = v;
         if (v === 'later') { try { PX.engine.assess.later(store.state, 'B1', Date.now()); } catch (e) { log('later failed', e); } }
         save();
@@ -92230,7 +92234,11 @@ void main() {
       start.setAttribute('data-card', 'session');
       var later = b1 ? ui.button(name + ' now, the check later', { kind: 'secondary', onClick: function () { goTo('later'); } }) : null;
       if (later) later.setAttribute('data-card', 'later');
-      wrap.appendChild(h('div.pl-summary-actions', start, later,
+      // v1.3 (the owner's request; fresh-player run g12): the check's offer here can be switched off too
+      var MQ = PX.ui.measure;
+      var never = b1 && MQ && typeof MQ.askNoMore === 'function' ? ui.button('Don’t ask again', { kind: 'ghost', onClick: function () { if (MQ.askNoMore('B1')) goTo(null); } }) : null;
+      if (never) never.setAttribute('data-card', 'off');
+      wrap.appendChild(h('div.pl-summary-actions', start, later, never,
         ui.button('Free play', { kind: 'secondary', onClick: function () { router.go('play', { mode: 'free', exId: exId }, { force: true }); } }),
         ui.button('Back to the Library', { kind: 'ghost', go: 'library' })));
       wrap.appendChild(slot);
@@ -94310,6 +94318,15 @@ void main() {
     save();
     PX.bus.emit('settings', { key: 'measureOffers', value: false });
   }
+  var OFF_TOAST = 'Sessions won’t ask for the Spatial Check again. It waits on its page under Progress; Settings brings the asking back.';
+  // v1.3 (fresh-player run g12): the tutorial's Go screen and the first-run card offer "Don't ask again" too
+  function askNoMore(kind) {
+    var r = rec();
+    if (!r || !isObj(r.settings)) return false;
+    offersOff(r, kind || 'B1');
+    try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+    return true;
+  }
   try {
     store().header('probes', function (ctx) {
       var M = E().config.measure, rung = {}, out = {};
@@ -94776,7 +94793,7 @@ void main() {
       if (v === 'closed') return null;
       if (v === 'off') {
         offersOff(rec(), nm.kind);
-        try { ui.toast('Sessions won’t ask for the Spatial Check again. It waits on its page under Progress; Settings brings the asking back.', { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+        try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ }
         return null;
       }
       if (v !== 'start') {
@@ -95165,7 +95182,7 @@ void main() {
   }, { id: 'measure.balance', order: 42 });
 
   PX.ui.measure = { quiet: false, play: play, status: status, names: NAMES, words: WORDS, meterEl: meterEl, rangeRows: rangeRows, balanceRuns: balanceRuns, balanceMinutes: balanceMinutes,
-    minutesOf: minutesOf, aboutMinutes: aboutMinutes, apartEl: apartEl, emptyRungsEl: emptyRungsEl, offersOn: offersOn,
+    minutesOf: minutesOf, aboutMinutes: aboutMinutes, apartEl: apartEl, emptyRungsEl: emptyRungsEl, offersOn: offersOn, askNoMore: askNoMore,
     _: { limitRange: limitRange, sessions: SESSIONS, askExpect: askExpect, askOverlap: askOverlap, offer: offer } };
 })(window.PX);
 
