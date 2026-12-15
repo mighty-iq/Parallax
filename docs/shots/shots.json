@@ -1,6 +1,6 @@
 {
  "app-about-hygiene": {
-  "h": 1037,
+  "h": 1109,
   "w": 1104
  },
  "app-check": {
@@ -12,7 +12,7 @@
   "w": 720
  },
  "app-goal": {
-  "h": 758,
+  "h": 810,
   "w": 1704
  },
  "app-homing-phone": {
@@ -175,6 +175,14 @@
   "h": 1058,
   "w": 1440
  },
+ "ex08-orient-board": {
+  "h": 1058,
+  "w": 1440
+ },
+ "ex08-orient-board-showme": {
+  "h": 1088,
+  "w": 1440
+ },
  "ex08-orient-feedback": {
   "h": 1088,
   "w": 1440
@@ -215,6 +223,14 @@
   "h": 1266,
   "w": 1440
  },
+ "ex13-knots-ring": {
+  "h": 1266,
+  "w": 1440
+ },
+ "ex13-knots-ring-showme": {
+  "h": 1358,
+  "w": 1440
+ },
  "ex13-knots-showme": {
   "h": 1284,
   "w": 1440
@@ -248,7 +264,7 @@
   "w": 1440
  },
  "ex19-form": {
-  "h": 1114,
+  "h": 1052,
   "w": 1440
  },
  "ex20-centralpoint": {
@@ -257,6 +273,34 @@
  },
  "ex20-centralpoint-feedback": {
   "h": 1178,
+  "w": 1440
+ },
+ "ex21-steer": {
+  "h": 1016,
+  "w": 1440
+ },
+ "ex21-steer-feedback": {
+  "h": 1016,
+  "w": 1440
+ },
+ "ex22-glimpse": {
+  "h": 1046,
+  "w": 1440
+ },
+ "ex22-glimpse-showme": {
+  "h": 1046,
+  "w": 1440
+ },
+ "ex23-routes": {
+  "h": 1116,
+  "w": 1440
+ },
+ "ex23-routes-showme": {
+  "h": 1116,
+  "w": 1440
+ },
+ "ex24-penmind": {
+  "h": 604,
   "w": 1440
  },
  "pr0-wordlinks": {
@@ -276,7 +320,7 @@
   "w": 1440
  },
  "pr4-patterns": {
-  "h": 1178,
+  "h": 1162,
   "w": 1440
  },
  "pr5-level": {
