@@ -1,6 +1,6 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-15 16:52 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release candidate 2 is verified** (d6d666d, version 1.3.0, playtest mode behind its setting; published on the private test page with the owner's release checklist). Waiting for the owner's checklist and yes. `main` stays at the 1.2 release plus docs until then (a fast-forward: main is an ancestor of build).
+Updated 2026-12-16 07:29 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release candidate 2 was verified** (d6d666d); on 16 Dec the owner asked for one more change before the release: "Your Train mix" (docs/dev/v1.3/MIX.md), being built now; then release candidate 3 and the owner's yes. `main` stays at the 1.2 release plus docs until then (a fast-forward: main is an ancestor of build).
 
 ## Phase
 - **v1.2: released** 27 Nov (DECISIONS 27 Nov).
@@ -23,8 +23,11 @@ Updated 2026-12-15 16:52 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release
 - Privacy: `--history build main` (947 commits), `--tree` and the release zip clean.
 - Fresh players G7–G12: every new exercise and form passes the two-minute start except what screenshots cannot judge (Steer's motion: the owner's checklist line); minor findings in docs/dev/PLAN-v1.4.md.
 
+## In progress
+- "Your Train mix" (docs/dev/v1.3/MIX.md): a builder adds the Settings section, the Library page switch, the form switches and their tests (progress note docs/dev/progress/MIX.md). After it: texts and the guide, release candidate 3, the full node suite (the scheduler changes) and the browser files it touches, a phone long run of Train.
+
 ## Next three steps
-1. The owner's checklist answers (saved word for word in BRIEF.md) and his yes; fix any Fail first.
+1. Release candidate 3 with the Train mix, verified; then the owner's checklist answers (saved word for word in BRIEF.md) and his yes.
 2. The merge: date check (epoch 3 and the CHANGELOG to the merge day), push build, then `git push origin build:main` (fast-forward), the Pages deployment and CI.
 3. The owner gets the single file, the PDF and the Discord text; build log and playbook lessons in the project; STATE and the status note.
 
