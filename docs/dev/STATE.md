@@ -1,20 +1,24 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-16 10:03 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release candidate 3 is verified** (3ba7bc4: RC2 plus "Your Train mix", the owner's request of 16 Dec; published on the private test page with the checklist). Waiting for the owner's yes. `main` stays at the 1.2 release plus docs until then (a fast-forward: main is an ancestor of build).
+Updated 2026-12-16 10:27 UTC. **v1.3 is RELEASED** (16 Dec 2026, on the owner's go): `main` = `build`, fast-forwarded from the 1.2 release plus docs; GitHub Pages serves 1.3.0. Release candidate 3 (3ba7bc4) is the released app; later commits are docs. Nothing is being built; the next version waits for the owner's word (backlog docs/dev/PLAN-v1.4.md).
 
 ## Phase
 - **v1.2: released** 27 Nov (DECISIONS 27 Nov).
-- **v1.3: phase 3 (review, fix and release).** Parts 1 to 3 built (docs/dev/v1.3/PART1.md, PART2.md, PART3.md); the owner chose on 10 Dec to build all of 1.3 before a release, and on 15 Dec asked to look into a player's Form screenshot and for a "don't show this again" on the baseline check.
+- **v1.3: released** 16 Dec (DECISIONS 16 Dec). Parts 1 to 3 built (docs/dev/v1.3/PART1.md, PART2.md, PART3.md); the owner chose on 10 Dec to build all of 1.3 before a release, and on 15 Dec asked to look into a player's Form screenshot and for a "don't show this again" on the baseline check.
   - Part 1 (4 Dec): check tasks practisable after a warning, the level caption, fit and layout, the Daily and Climb guard, Missing View 4, Reckon 3.
   - Part 2 (10 Dec): Reckon 4 (stops, curved legs, drift panel) and Steer (EX-21, experimental), Central Point 2 (weights), Hole Punch 4, Painted Cubes 5, Openings 4, Daily epoch 3.
   - Part 3 (10–11 Dec): Glimpse (EX-22), Routes (EX-23), Pen in mind (EX-24, experimental), Orient's 3D board (the `look` bet layer), Knots' ring, three rings, mirror and tube look.
   - Review round (11 and 15 Dec): RV-code-1.3, RV-items-1.3 (Level 2, Word Links 2, Routes, Openings, Glimpse fixed), RV-guide-1.3, fresh players G7–G11; Form version 4 (one camera per item, isometric wherever sizes decide), "Don't ask again" (setting `measureOffers`), the How to play sheet's form tutorials, Knots' Try items and the ring's own Watch and Try.
 - Owner decisions in force: the standing rules (since 1.2), the DAT-style focus opt-in, no Duolingo-style streaks (the weekly goal keeps its forgiving count), first session = one tutorial, then Baseline 1, then training.
 
+## Release (16 Dec)
+- The owner's yes at 10:14 UTC (no checklist answers); `main` 6fad831 -> 6a0bfb1 at 10:20 UTC, a fast-forward through the pre-push privacy check; Pages deployed 6a0bfb1 and the live page reports 1.3.0. The merge day matched the dates the candidate carries (Daily epoch 3 and the CHANGELOG: 2026-12-16).
+- Delivered to the owner: dist/Parallax.html, docs/Parallax-Guide.pdf, the Discord post (docs/dev/DISCORD-v1.3.md); build log and playbook lessons in the project.
+
 ## Release candidates
-- RC1 0df85e8, RC2 d6d666d (RC2 adds "Don't ask again" at a tutorial's end and on the first-run card). Switches: px.js and index.html 1.3.0; playtest.js BUILD 'release'; js/engine/daily.js epoch 3 `from: '2026-12-16'` and CHANGELOG "1.3.0 · 2026-12-16" (the planned merge day: move both to the merge day if it differs, then rerun node game and daily, rebuild dist, rerun single.py).
-- Guide 73 pages (What's new in 1.3; 1.3.0, December 2026); figures retaken; dist/Parallax.html 6,296 KiB.
-- Published privately: the test page (RC2) and the 1.3 checklist page; links in BRIEF.md and the project status note.
+- RC1 0df85e8, RC2 d6d666d (RC2 adds "Don't ask again" at a tutorial's end and on the first-run card). Switches: px.js and index.html 1.3.0; playtest.js BUILD 'release'; js/engine/daily.js epoch 3 `from: '2026-12-16'` and CHANGELOG "1.3.0 · 2026-12-16" (the merge day).
+- Guide 73 pages (What's new in 1.3; 1.3.0, December 2026); figures retaken; dist/Parallax.html 6,336 KiB (RC3).
+- Published privately: the test page (RC3) and the 1.3 checklist page; links in BRIEF.md and the project status note.
 
 ## Verified (docs/dev/VERIFY-v1.3.md has the tables)
 - Node: full suite 9,097/0 (73 files) on the code-complete candidate, then every file touched after it.
@@ -28,11 +32,11 @@ Updated 2026-12-16 10:03 UTC. **v1.2 is RELEASED** (27 Nov 2026). **v1.3 release
 - Verified: full node 9,205/0 (74 files) on its code; the browser files it touches (mix, check, play, flows, practise, overlap, variants, harness_rotate, shell, screens, bets, plateau, game, single, twotabs) all pass; phone long run 24/0; `--tree` and the zip clean. Guide 73 pages; dist 6,336 KiB.
 
 ## Next three steps
-1. The owner's checklist answers (saved word for word in BRIEF.md) and his yes; fix any Fail first.
-2. The merge: date check (epoch 3 and the CHANGELOG to the merge day), push build, then `git push origin build:main` (fast-forward), the Pages deployment and CI.
-3. The owner gets the single file, the PDF and the Discord text; build log and playbook lessons in the project; STATE and the status note.
+1. Wait for the owner's word on the next version; when it comes, start from docs/dev/PLAN-v1.4.md (the known misses and minor findings of 1.3).
+2. Read players' feedback the owner forwards; small fixes go on `build` and reach `main` only with his yes.
+3. Refit hand-set difficulty steps (Glimpse, Pen in mind and the older ones) when pooled community exports arrive.
 
-Open owner items: the 1.2 tags and the GitHub Support purge from the 27 Nov rewrite; papers he may send (ACCESS.md).
+Open owner items: tags v1.1.0, v1.2.0 and v1.3.0 (his taps under Releases; the proxy refuses tags); the GitHub Support purge from the 27 Nov rewrite; papers he may send (ACCESS.md). Unchecked by a person: Steer's motion, the sound, the feel on a real phone (the 1.3 checklist was not answered).
 
 ## Privacy (standing rules, binding since 17 Nov)
 - Every push runs tools/privacy_check.py through the pre-push hook (`git config core.hooksPath tools/githooks`; private values in the git-ignored `.privacy.local`). Commit with `TZ=UTC`, no session-link line, keep `Co-Authored-By`. Times written in files come from `date -u` at that moment (a stamp later than its commit blocks the push).

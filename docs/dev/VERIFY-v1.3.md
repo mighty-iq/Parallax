@@ -83,11 +83,11 @@ The testers play from screenshots, so their counts run slower than a person's, a
 ## Deliverables
 | Deliverable | Where | Status |
 |---|---|---|
-| Repository ready for GitHub Pages | `build`; `main` receives it with the owner's yes (a fast-forward) | Ready after his yes |
+| Repository ready for GitHub Pages | `main` = `build` (fast-forward 6fad831 -> 6a0bfb1 on 16 Dec after the owner's yes) | Released; Pages deployed 6a0bfb1, the live page reports 1.3.0 |
 | One self-contained HTML file | dist/Parallax.html (RC3, 6,336 KiB) | single.py 17/0 |
 | PDF guide | docs/Parallax-Guide.pdf (73 pages, no overflow; metadata names the Chimera community, dates in UTC) | Built on RC3 |
-| Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.3.md (1,943 characters) | Draft, on the checklist page |
-| Build log and playbook lessons | project docs | At release |
+| Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.3.md (1,943 characters) | Sent to the owner at release |
+| Build log and playbook lessons | project docs (the v1.3 build log; lessons merged into the playbook) | Written at release |
 
 ## Suites on the release candidates
 | Suite | Where | Result |
@@ -105,7 +105,7 @@ The testers play from screenshots, so their counts run slower than a person's, a
 | Privacy | RC3 | every push checked by the hook since RC2's full-history pass; `--tree` and the release zip clean |
 
 ## For the owner
-- His release checklist (a page of pass or fail taps), then his yes to merge; `main` is an ancestor of `build`, so the merge is a fast-forward. The Daily's epoch 3 and the CHANGELOG say 2026-12-16 and move to the merge day if it differs.
+- He said yes on 16 Dec without answering the release checklist (as at 1.2); the merge was a fast-forward on the day the Daily's epoch 3 and the CHANGELOG already name (2026-12-16), so nothing moved. Not checked by a person: Steer's motion, the sound, the feel on a real phone.
 - Known misses to accept: Steer's one-second flag and the walk cannot be judged from screenshots (his checklist line); Form's proportion-only choices stay hard at 390 px, and Knots' ring has no counting rule in its tutorial (both in PLAN-v1.4); Word Links' small word pools repeat over months (safe for a control, PLAN-v1.4); the scoped shortcut exceptions in rule 5's row; Glimpse's and Pen in mind's difficulty steps are hand-set for the pooled exports to refit; 1.2's known misses stand (VERIFY-v1.2.md).
 - Tags: v1.1.0, v1.2.0 and v1.3.0 are his taps under Releases (the proxy refuses tags). The GitHub Support purge of the commits replaced on 27 Nov is still open (IDs in the project status note).
 - Not run: the O45 search for a randomised path-integration training study, so Reckon's and Steer's wording about training effects stays modest.
