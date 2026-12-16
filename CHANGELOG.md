@@ -4,6 +4,11 @@
 
 The third update, built by the Chimera community on Discord (https://discord.gg/chmr).
 
+- **Your Train mix:** Settings lists the training exercises by ability, each with a switch and a line on what it
+  trains, and All on and All off per group; the same switch is on each exercise's page. Switched off, an exercise
+  stays out of Train, Today's plan and the beginner order, and stays in the Library, Free play and Path; the Daily,
+  the Climb and the Check stay the same for everyone. Orient's 3D board (a bet trial) and Knots' ring have switches
+  of their own; the DAT-style group is the DAT-style focus. At least three stay on. Nothing changes until you use it.
 - **Your level, in words:** the level bar on every exercise page and card says "Your level" and names its range
   as the likely range. One line under the Path row says how a Path stage relates to it: a stage is a tenth of the
   exercise's range and passes at about 8 in 10 right (8.5 with four options, 9 for yes or no, 8.7 for Rotate)
