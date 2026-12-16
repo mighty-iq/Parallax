@@ -1,6 +1,6 @@
 # VERIFY v1.3: the owner's asks, the standing rules, Parallax's rules and the parts' acceptance, checked against the built files
 
-Release candidates: RC1 0df85e8 and RC2 d6d666d (1.3.0, BUILD 'release'; RC2 adds "Don't ask again" at a tutorial's end and on the first-run card, and nothing else in the app). The browser suite ran on RC1; the files RC2's change touches were rerun on RC2. Every row names its evidence; known misses are listed again under "For the owner".
+Release candidates: RC1 0df85e8, RC2 d6d666d and RC3 3ba7bc4 (1.3.0, BUILD 'release'; RC2 adds "Don't ask again" at a tutorial's end and on the first-run card; RC3 adds "Your Train mix", the owner's request of 16 Dec). The browser suite ran on RC1; the files RC2's and RC3's changes touch were rerun on them. Every row names its evidence; known misses are listed again under "For the owner".
 Fresh-player times are from agents that see only screenshots of the app (see the two-minute table).
 
 ## The owner's asks for 1.3 (BRIEF.md has his words; paraphrased here)
@@ -11,6 +11,7 @@ Fresh-player times are from agents that see only screenshots of the app (see the
 | 3 | 4 Dec: at least a fifth of 1.3 now | part 1 (docs/dev/v1.3/PART1.md), published as test builds 1.3.0-test.1 and test.2 with playtest mode | the private test page; RV-part1-1.3 | Done |
 | 4 | 10 Dec: keep building the rest | parts 2 and 3 (PART2.md, PART3.md): Reckon 4 and Steer, Central Point 2, the DAT-style fixes, Glimpse, Routes, Pen in mind, Orient's 3D board, Knots' rings | the rows below | Done |
 | 5 | 15 Dec: look into a player's Form screenshot (the right answer did not look like the pattern) | the key was right (two independent checks agree), but the four pictures of an item were drawn from two camera heights at random (mixed in 74–77 % of starter items). Form version 4 draws them with one camera, isometric wherever sizes decide: items where a wrong size is drawn nearer the pattern's proportions than the key fell from 9.2 / 17.9 / 22.5 % (band, plain, marked foil 0) to 0 % | P2-D's note; form.test.mjs 190/0; shortcut levels for Form 209/0; fresh players G10 and G12 | Done |
+| 7 | 16 Dec: before the release, a player's feedback: let players pick which trainings they get, as another trainer's settings do | "Your Train mix" (docs/dev/v1.3/MIX.md): Settings lists the training exercises by ability group, a switch and one line each, "N of M on", All on and All off; the same switch on each exercise's page; switches for Orient's 3D board (a bet trial, logged) and Knots' ring; at least three stay on; the DAT-style group is the DAT-style focus; the Daily, the Climb, Free play, Path and the Check unaffected; a record without the setting deals exactly as RC2 | mix.test.mjs 100/0 (4 × 200 Train picks identical to RC2's); mix.py 88/0 at 360 × 640, 390 × 844 and 1366 × 768 | Done |
 | 6 | 15 Dec: a "don't show this again" button for the baseline check | "Don't ask again" on the Spatial Check's card at session start; Settings → Spatial Check, "Sessions ask for the Spatial Check", brings it back; tutorial ends stop pushing Baseline 1 while it is off; both switches go into the events table | check.py offers scenario (9/0, e6c1509); measure.test.mjs 163/0 | Done |
 
 ## The standing rules (RULES.md)
@@ -36,7 +37,7 @@ Fresh-player times are from agents that see only screenshots of the app (see the
 | 1 | Chimera | node chimera 107/0 (every tutorial end and share text, the new exercises included); shell.py on RC1 | Done |
 | 2 | Wording | RV-guide-1.3 (0 high, 3 medium, 7 low, all fixed, c3bf005); T1's rounds | Done |
 | 3 | Test hygiene | every item generated; the DAT-style formats follow the formats only, with the ADA line | Done |
-| 4 | Solver-verified items | the full node suite on the code-complete candidate: 9,097 checks in 73 files, 0 failed; the files touched after it on RC1's code (form 190/0, knots 458/0, firstband, wave3, chimera, formats); RV-items-1.3 checked keys on every new and changed generator | Done |
+| 4 | Solver-verified items | the full node suite: 9,097 checks in 73 files on RC1's code, 9,205 in 74 files on RC3's, 0 failed; the files touched after it on RC1's code (form 190/0, knots 458/0, firstband, wave3, chimera, formats); RV-items-1.3 checked keys on every new and changed generator | Done |
 | 5 | Shortcut solvers ≤ chance + 10 | shortcut-levels 70/0 in the full run, and Form's cells 209/0 after its isometric change; scoped exceptions with DECISIONS lines and per-cell tests (Glimpse's shape statistics, Pen in mind's partial memories, Word Links' "sound of", Hole Punch's seven settings, Steer's bearing) | Done, with the scoped exceptions |
 | 6 | Runs everywhere | single.py 17/0 on RC2's single file; sw.py and twotabs.py on RC1; the long run's srcdoc host | Done |
 | 7 | Timing validity | clock.py in its full mode (5-minute real-time sessions, 26 minutes) on RC1; every harness's void checks; Steer's ready moment and flag timed from their painted frames | Done |
@@ -83,9 +84,9 @@ The testers play from screenshots, so their counts run slower than a person's, a
 | Deliverable | Where | Status |
 |---|---|---|
 | Repository ready for GitHub Pages | `build`; `main` receives it with the owner's yes (a fast-forward) | Ready after his yes |
-| One self-contained HTML file | dist/Parallax.html (RC2, 6,296 KiB) | single.py 17/0 |
-| PDF guide | docs/Parallax-Guide.pdf (73 pages, no overflow; metadata names the Chimera community, dates in UTC) | Built on RC2 |
-| Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.3.md (1,944 characters) | Draft, on the checklist page |
+| One self-contained HTML file | dist/Parallax.html (RC3, 6,336 KiB) | single.py 17/0 |
+| PDF guide | docs/Parallax-Guide.pdf (73 pages, no overflow; metadata names the Chimera community, dates in UTC) | Built on RC3 |
+| Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.3.md (1,943 characters) | Draft, on the checklist page |
 | Build log and playbook lessons | project docs | At release |
 
 ## Suites on the release candidates
@@ -98,6 +99,10 @@ The testers play from screenshots, so their counts run slower than a person's, a
 | Browser, files RC2's change touches | RC2 | play 328/0, check 111/0, flows 72/0, single 17/0 |
 | Long runs (a bot playing every mode, 150+ items each) | RC2's app | phone 21/0 (Train, Path, Speed, Threshold, Free play, Daily, a check: about 940 answered items, 0 voided); desktop with the sandboxed srcdoc host 33/0 (about 990 items, 0 voided) |
 | Privacy | RC2 | `--history build main` clean (947 commits); `--tree` clean; the release zip clean |
+| Node, full | RC3's code (38aa3ed; later commits texts, figures, PDF and the single file only) | 9,205 checks in 74 files, 0 failed |
+| Browser, files RC3's change touches | RC3 | mix 88/0, check 111/0, play 328/0, flows 72/0, practise 57/0, overlap 58/0, variants 7/0, harness_rotate 91/0, shell 274/0, screens 388/0, bets 387/0, plateau 30/0, game 155/0, single 17/0, twotabs 11/0 |
+| Long run, phone | RC3 | 24/0 (Train, Path, Speed, Threshold, Free play, Daily, a check: about 680 answered items, 2 voided while the node suite ran beside it) |
+| Privacy | RC3 | every push checked by the hook since RC2's full-history pass; `--tree` and the release zip clean |
 
 ## For the owner
 - His release checklist (a page of pass or fail taps), then his yes to merge; `main` is an ancestor of `build`, so the merge is a fast-forward. The Daily's epoch 3 and the CHANGELOG say 2026-12-16 and move to the merge day if it differs.
