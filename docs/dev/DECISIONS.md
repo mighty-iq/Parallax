@@ -750,3 +750,15 @@
   starting-point card. Each switches the same setting off and starts training at once; the default first session
   (the owner's choice A) is unchanged while the asking is on. check.py offers-go scenario; play.py's first-run check
   expects the three buttons.
+- 2026-12-16 (MIX builder, the owner's request passed on from a player): "Your Train mix": a player may switch training
+  exercises, and two forms Train deals by default (Orient's 3D board, a bet trial; Knots' ring), out of every
+  automatic choice. One gate (schedule.auto through E.trainmix.inMix); a form is kept out by lruVariant, modes'
+  autoFilter with the record, plateau's variants, the bets look hook and a pick hook at order 89 (dims.scoped stays
+  last; no switchable form has scoped cells). Explicit picks, Free play, the Daily, the Climb and the Spatial Check
+  are unaffected. At least three stay on, counting the DAT-style focus; rest days and test pauses do not count
+  (Train runs with what is left). The DAT-style group and the focus are one setting (focus on with no format off =
+  all on; a format on turns the focus on and leaves the others off; the last off turns it off). Every change is a
+  'mix' event, so pooled exports can leave out the periods without the board. Groups are Progress's ability groups;
+  the list waits behind "Choose exercises"; the section sits above DAT-style formats. A record without the setting
+  deals exactly as RC2 (mix-baseline.json: 4 × 200 Train picks from 68f70ed). The lead shortened the list's
+  "Also trained" line (no CHC jargon in Settings) and pointed both DAT-style focus hints at the mix.

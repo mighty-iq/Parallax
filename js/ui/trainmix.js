@@ -175,7 +175,7 @@
 
     var rows = [], heads = [], notGvShown = false, wasLocked = null;
     groups().forEach(function (g) {
-      if (!g.gv && !notGvShown) { notGvShown = true; list.appendChild(h('p.px-meta.px-mix-other', 'Also trained, not among the CHC Gv narrow abilities:')); }
+      if (!g.gv && !notGvShown) { notGvShown = true; list.appendChild(h('p.px-meta.px-mix-other', 'Also trained:')); }
       var countEl = h('span.px-mix-count.px-num', { 'data-mix': 'count' });
       var allOn = null, allOff = null;
       if (g.defs.length > 1) {

@@ -691,7 +691,7 @@
     // round 9 (DAT-style fresh run): the group's head says in one line that the formats are opt-in, with the switch
     var sw = O ? K.toggle({
       key: 'patFocus', label: 'DAT-style focus', checked: rec.settings.patFocus === true,
-      hint: 'On: these formats join Train and Today’s plan. Off: they stay here, in Free play and in Section practice.',
+      hint: 'On: these formats join Train and Today’s plan (Your Train mix, in Settings, can leave any of them out). Off: they stay here, in Free play and in Section practice.',
       onChange: function (on) {
         O.setFocus(store.state, on, Date.now());
         store.save();
