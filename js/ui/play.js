@@ -3884,7 +3884,8 @@
     t = isNum(t) ? t : now();
     var doneMs = todayPracticeMs(r, t);
     var key = [r.rev, (r.trials || []).length, (r.sessions || []).length, U.dayKey(t), r.settings.sessionMin, Math.floor(t / 3600000), Object.keys(r.tour && r.tour.seen || {}).length,
-      r.settings.patFocus === true, JSON.stringify(r.settings.testPause || null), Math.round(doneMs / 1000)].join(':');
+      r.settings.patFocus === true, JSON.stringify(r.settings.testPause || null), Math.round(doneMs / 1000),
+      JSON.stringify(r.settings.trainMix || null)].join(':'); // v1.3: "Your Train mix" (js/ui/trainmix.js)
     if (planCache.key === key) return planCache.val;
     var val = null;
     try {

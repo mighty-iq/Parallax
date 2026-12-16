@@ -632,6 +632,9 @@
   function pickHook(plan, rec, def, o, ctx) {
     if (!inModes(plan) || !def) return null;
     var now = ctx && isNum(ctx.now) ? ctx.now : plan.lastAt, extra = null, lv = ctx && ctx.kind === 'target' ? lookOf(def) : null;
+    // v1.3 (docs/dev/v1.3/MIX.md): a look the player switched off in "Your Train mix" is never dealt (that player
+    // leaves its bet trial; the switch is a 'mix' event, so pooled exports can leave those periods out)
+    if (lv && E.trainmix && !E.trainmix.formOn(rec, def.id, lv)) lv = null;
     if (lv && active(rec, def.id, 'look', now) && E.select.rng(rec, 'bets:look:' + plan.id + ':' + plan.pos).chance(cfg().lookShare)) {
       var stage = plan.mode === 'path' && typeof ctx.runFilter === 'function' ? ctx.runFilter : null;
       var inLook = function (c) { return c.params.variant === lv && (!stage || stage(c)); };

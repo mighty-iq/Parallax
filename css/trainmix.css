@@ -1,0 +1,40 @@
+/* "Your Train mix" (v1.3; docs/dev/v1.3/MIX.md; js/ui/trainmix.js): the Settings section (its groups of switches,
+   counts, All on and All off, the guard line) and the "In your Train mix" block on an exercise's page.
+   Tokens and the switch come from base.css; no colours of its own. */
+
+/* ---------- Settings ---------- */
+.px-mix-intro { margin: 0 0 var(--s3); }
+.px-mix-summary { margin: 0; color: var(--ink-2); }
+.px-mix-summary b { font-weight: 600; color: var(--ink); }
+.px-mix-list { display: grid; gap: var(--s5); margin-top: var(--s4); }
+.px-mix-list[hidden] { display: none; }
+.px-mix-other { margin: 0; }
+.px-mix-group { display: grid; gap: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--rule-strong); }
+.px-mix-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.px-mix-group-name { margin: 0; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; color: var(--ink); }
+.px-mix-code { font-family: var(--font-mono); font-size: var(--fs-xs); }
+.px-mix-count { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink-3); }
+.px-mix-all { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
+.px-mix-note, .px-mix-guard { margin: 0; max-width: var(--measure); }
+.px-mix-guard { padding-left: var(--s3); border-left: 3px solid var(--rule-strong); color: var(--ink-2); }
+.px-mix-guard[hidden] { display: none; }
+.px-mix-head .px-mix-guard { margin: var(--s1) 0 0; }
+.px-mix-group .px-overlap-legal { margin: 0; }
+/* the rows sit closer than Settings' own settings: a hairline between them, not a section rule; the line under a
+   switch follows its 44 px label at once */
+.px-setting.px-mix-row { gap: 0; }
+.px-mix .px-setting.px-mix-row + .px-setting.px-mix-row { margin-top: var(--s1); padding-top: var(--s1); border-top: 1px solid var(--rule); }
+.px-mix-row .px-field-hint { margin: 0; }
+.px-setting.px-mix-form { padding-left: var(--s5); }
+.px-mix .px-setting.px-mix-row + .px-setting.px-mix-row.px-mix-form { border-top: 0; margin-top: 0; padding-top: 0; }
+.px-mix-form .px-switch-label { font-weight: 500; }
+
+/* a switch the guard holds: drawn as a disabled control, and it says so (aria-describedby: the guard line) */
+.px-switch.is-locked { cursor: not-allowed; }
+.px-switch input:disabled { cursor: not-allowed; }
+.px-switch input:disabled + .px-switch-track { opacity: 0.45; }
+
+/* ---------- the exercise page (inside the Practise panel) ---------- */
+.px-mix-page { display: grid; gap: var(--s2); margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--rule); }
+.px-mix-page .px-setting + .px-setting { margin-top: var(--s1); padding-top: 0; border-top: 0; }
+.px-mix-page .px-data-row { margin-top: 0; }

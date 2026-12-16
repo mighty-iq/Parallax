@@ -748,7 +748,8 @@
     if (focus) window.setTimeout(function () { jumpTo('curves'); }, 0);
   }
 
-  PX.ui.progress = { jumpTo: jumpTo, _: { domain: domain, abilities: abilities, signed: signed, reckonSection: reckonSection } };
+  PX.ui.progress = { jumpTo: jumpTo, ABILITY: ABILITY, NOT_GV: NOT_GV, // v1.3: the ability groups' names (js/ui/trainmix.js groups by them)
+    _: { domain: domain, abilities: abilities, signed: signed, reckonSection: reckonSection } };
   PX.ui.screens = PX.ui.screens || {};
   PX.ui.screens.progress = { title: 'Progress', render: render };
 })(window.PX);

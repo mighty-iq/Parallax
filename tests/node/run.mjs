@@ -66,6 +66,7 @@ const MANIFEST_ALL = [
   'js/engine/game.js',       // v1.2 milestone 5 (W3-game): the game layer, the Climb, field notes
   'js/engine/climb.js',
   'js/engine/fieldnotes.js',
+  'js/engine/trainmix.js',   // v1.3 (docs/dev/v1.3/MIX.md): "Your Train mix"
   // ENGINE end
   'js/ex/registry.js',
 ];
@@ -412,6 +413,7 @@ export const WEIGHTS = {
   'homing.test.mjs': 28, 'patviews.test.mjs': 26, 'track.test.mjs': 24, 'cubes.test.mjs': 20, 'form.test.mjs': 19,
   'viewmatch.test.mjs': 19, 'rotate.test.mjs': 16, 'patfold.test.mjs': 112, 'views.test.mjs': 8, 'hidden.test.mjs': 7,
   'firstband.test.mjs': 7, 'level.test.mjs': 14, 'wordlinks.test.mjs': 32,
+  'mix.test.mjs': 6, // v1.3 "Your Train mix"
 };
 export function weightOf(f) { return Object.prototype.hasOwnProperty.call(WEIGHTS, f) ? WEIGHTS[f] : 2; }
 export function shardFiles(files, k, n) {

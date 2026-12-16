@@ -186,7 +186,7 @@
   function noSession() {
     var p = PX.ui.kit.panel({ title: 'Today’s session', level: 'h2', className: 'px-slot px-slot--session' });
     p.head.querySelector('.px-panel-title').classList.add('px-session-title');
-    p.body.appendChild(h('p.px-slot-text', { 'data-plan': 'none' }, 'No session can be planned right now. Exercises paused before a test, and exercises this browser cannot show, stay out of the plan; the Library shows the state of each one.'));
+    p.body.appendChild(h('p.px-slot-text', { 'data-plan': 'none' }, 'No session can be planned right now. Exercises paused before a test or switched off in your Train mix, and exercises this browser cannot show, stay out of the plan; the Library shows the state of each one.'));
     p.body.appendChild(h('div.px-session-actions', ui.button('Open the Library', { kind: 'primary', go: 'library' })));
     return p.el;
   }

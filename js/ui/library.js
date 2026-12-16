@@ -569,6 +569,8 @@
     else if (why) out.push({ text: 'not available here', kind: 'warn' });
     if (!lv.n && NEW_IN[def.id] && !why) out.push({ text: 'new in ' + NEW_IN[def.id], kind: null });
     if (lv.n && due && due.due) out.push({ text: 'review due', kind: null });
+    var mix = PX.ui.trainmix && PX.ui.trainmix.tagOf ? PX.ui.trainmix.tagOf(def) : null; // v1.3: switched off in "Your Train mix"
+    if (mix) out.push(mix);
     return out;
   }
 
@@ -981,7 +983,8 @@
       ]),
       lv.n ? h('div.px-data-row', ui.button('Learning curve', { kind: 'ghost', small: true, go: 'progress?ex=' + def.id }), ui.button('Trials in the Log', { kind: 'ghost', small: true, go: 'log?ex=' + def.id })) : null,
     ].concat(exerciseLines(def, rec, now)), { 'data-section': 'level' });
-    var prPanel = section('Practise', [optionList(def, rec, now)], { 'data-section': 'practise' });
+    // v1.3 (docs/dev/v1.3/MIX.md): the "In your Train mix" switch under the ways to practise (js/ui/trainmix.js)
+    var prPanel = section('Practise', [optionList(def, rec, now), PX.ui.trainmix ? PX.ui.trainmix.pageSwitch(def) : null], { 'data-section': 'practise' });
     top.appendChild(lvPanel);
     top.appendChild(prPanel);
     host.appendChild(top);

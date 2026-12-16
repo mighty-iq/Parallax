@@ -405,6 +405,12 @@
     if (!def.variants || def.variants.length < 2) return null;
     return isArray(def.trainVariants) && def.trainVariants.length ? def.trainVariants : def.variants;
   }
+  // v1.3 (docs/dev/v1.3/MIX.md): for this player, without the forms switched off in "Your Train mix", so a change
+  // never names one (a swap to the least used variant would pick it: it is never dealt)
+  function playerVariants(rec, def) {
+    var tv = trainVariants(def);
+    return tv && E.trainmix ? E.trainmix.keep(rec, def, tv) : tv;
+  }
   function variantFilter(def, extra) {
     var tv = trainVariants(def);
     if (!tv || tv.length >= def.variants.length) return extra || null;
@@ -414,7 +420,7 @@
 
   // The rating predicts more than the target on the hardest settings of the pool (in its train variants).
   function atCeiling(rec, def, st) {
-    var tv = trainVariants(def), pool = M.pool(def), top = null;
+    var tv = playerVariants(rec, def), pool = M.pool(def), top = null;
     for (var i = 0; i < pool.length; i++) {
       var c = pool[i];
       if (tv && tv.indexOf(c.params.variant) < 0) continue;
@@ -495,7 +501,7 @@
     var out = { tried: tried(rec, def.id) }, S = CFG.signal, i;
     SIGNALS.forEach(function (id) { out[id] = null; });
     var rows = det && det._rows, fit = det && det._fit, cx = det && det._cx;
-    var style = styleOf(rec), k = M.styleK(style), tv = trainVariants(def);
+    var style = styleOf(rec), k = M.styleK(style), tv = playerVariants(rec, def);
     var stage = E.schedule.stage(rec, def.id, style), minStage = style === 'stretch' ? C.stages.stretchStart : 1;
     var st = E.est.get(rec, def, { display: det && det.disp ? det.disp : undefined });
     if (!rows || !fit || !rows.length) {

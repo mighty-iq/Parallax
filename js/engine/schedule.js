@@ -158,6 +158,8 @@
   // without a chosen exercise) only with the PAT focus on; exercises paused before a test
   // (settings.testPause: { ids, until: 'YYYY-MM-DD' }) stay out of them through that local day.
   // Explicit picks (Library, Free play, a chosen Path, Section, pins) are never filtered.
+  // v1.3 (docs/dev/v1.3/MIX.md): exercises the player switched off in "Your Train mix" stay out too
+  // (E.trainmix.inMix: always true without the setting).
   function patFocus(rec) { return !!(rec && isObj(rec.settings) && rec.settings.patFocus === true); }
   function testPaused(rec, exId, now) {
     var tp = rec && isObj(rec.settings) ? rec.settings.testPause : null;
@@ -165,7 +167,8 @@
     return E.day(now) <= tp.until && tp.ids.indexOf(exId) >= 0;
   }
   function auto(rec, def, now) {
-    return !!def && (def.pat !== true || patFocus(rec)) && !testPaused(rec, def.id, now) && !excluded(rec, def, now);
+    return !!def && (def.pat !== true || patFocus(rec)) && !testPaused(rec, def.id, now) && !excluded(rec, def, now) &&
+      (!E.trainmix || E.trainmix.inMix(rec, def));
   }
 
   /* ---------- exclude hooks (v1.2 wave 2; docs/dev/CONTRACT-v1.2.md Q) ----------
@@ -419,6 +422,8 @@
     var e = rec.ex && rec.ex[def.id], lru = e && isObj(e.lru) ? e.lru : {};
     // v1.2: automatic choices keep to def.trainVariants (all variants unless the exercise says so)
     var vs = isArray(def.trainVariants) && def.trainVariants.length ? def.trainVariants : def.variants;
+    // v1.3 (MIX.md): a form the player switched off (Knots' ring) never opens a run
+    if (E.trainmix) vs = E.trainmix.keep(rec, def, vs);
     var best = vs[0], at = Infinity;
     vs.forEach(function (v) {
       var a = isNum(lru['variant=' + v]) ? lru['variant=' + v] : -1;

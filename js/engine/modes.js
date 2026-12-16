@@ -319,8 +319,14 @@
 
   // v1.2: automatic choices keep to the exercise's trainVariants (Central Point's Exact form is an
   // explicit pick: Free play and the Library). extra: another filter that must hold too.
-  function autoFilter(def, extra) {
+  // v1.3 (docs/dev/v1.3/MIX.md): with the record (Train and Path), the forms the player switched off in "Your
+  // Train mix" leave them too (E.trainmix.keep: the same list when none is off).
+  function autoFilter(def, extra, rec) {
     var tv = def && def.trainVariants;
+    if (rec && def && isArray(def.variants) && E.trainmix) {
+      var all = isArray(tv) && tv.length ? tv : def.variants, kept = E.trainmix.keep(rec, def, all);
+      if (kept !== all) return function (c) { return kept.indexOf(c.params.variant) >= 0 && (!extra || extra(c)); };
+    }
     if (!def || !def.variants || !isArray(tv) || tv.length >= def.variants.length) return extra || null;
     return function (c) { return tv.indexOf(c.params.variant) >= 0 && (!extra || extra(c)); };
   }
@@ -579,14 +585,14 @@
           kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: run, recent: recent, deck: plan.deck.slice(), share: share });
           var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
           var runFilter = run.variant !== undefined ? function (c) { return c.params.variant === run.variant; } : null;
-          var filter = autoFilter(def, runFilter);
+          var filter = autoFilter(def, runFilter, rec);
           var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: filter, weak: weakList, rng: plan.rng };
           // ... and pick hooks the select options and the step's fields
           extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: run, runFilter: runFilter, share: share });
           if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind;
           if (kind === 'stretch' && early(st)) { r = earlyStretch(def, st, o, o.recent); kind = o.kind = r ? 'stretch1' : 'target'; }
           if (!r) r = E.select.pick(def, st, o);
-          if (!r && filter) { o.filter = autoFilter(def, null); r = E.select.pick(def, st, o); }
+          if (!r && filter) { o.filter = autoFilter(def, null, rec); r = E.select.pick(def, st, o); }
           if (!r && o.filter) { o.filter = null; r = E.select.pick(def, st, o); }
         }
         if (!r) { // an exercise that cannot produce items leaves the session; never a dead end
@@ -865,7 +871,7 @@
         kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: null, recent: recent, deck: plan.deck.slice(), share: share });
         filter = kind === 'warmup' || kind === 'easy' || kind === 'last' ? upTo(def, s) : kind === 'stretch' ? stretchOf(def, s) : inStage(def, s);
       }
-      var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: autoFilter(def, filter), rng: plan.rng }, r = null;
+      var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: autoFilter(def, filter, rec), rng: plan.rng }, r = null;
       // a recheck (no pick hooks) is rated on the player's own difficulty too (v1.2 wave 2, PLAN milestone 7)
       if (rc && E.dims) o.pool = E.dims.pool(rec, def, plan.display);
       if (!rc) {
@@ -875,10 +881,10 @@
       if (kind === 'stretch' && early(st)) {
         r = earlyStretch(def, st, o, o.recent);
         if (r) kind = o.kind = 'stretch1';
-        else { kind = o.kind = 'target'; o.filter = autoFilter(def, inStage(def, s)); }
+        else { kind = o.kind = 'target'; o.filter = autoFilter(def, inStage(def, s), rec); }
       }
       if (!r) r = E.select.pick(def, st, o);
-      if (!r) { o.filter = autoFilter(def, null); r = E.select.pick(def, st, o); }
+      if (!r) { o.filter = autoFilter(def, null, rec); r = E.select.pick(def, st, o); }
       if (!r && o.filter) { o.filter = null; r = E.select.pick(def, st, o); }
       if (!r) return null;
       var watch = false;
