@@ -762,3 +762,7 @@
   the list waits behind "Choose exercises"; the section sits above DAT-style formats. A record without the setting
   deals exactly as RC2 (mix-baseline.json: 4 × 200 Train picks from 68f70ed). The lead shortened the list's
   "Also trained" line (no CHC jargon in Settings) and pointed both DAT-style focus hints at the mix.
+- 2026-12-16 (lead): 1.3.0 released on the owner's go (16 Dec), without his tap-through checklist (unanswered, as at
+  1.2). The merge day is the release day the candidate already carries (Daily epoch 3 and the CHANGELOG say
+  2026-12-16), so the release is release candidate 3 (3ba7bc4) with docs commits after it; `main` moves to `build` by
+  a fast-forward.
