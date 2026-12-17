@@ -70,9 +70,10 @@
   }
 
   function describe(item) {
-    return item.variant === 'samediff'
-      ? 'Two flat shapes of ' + item.shape.n + ' squares. Is the right one the left one turned, or its mirror image?'
-      : 'A reference shape of ' + item.shape.n + ' squares and four options: two are the reference turned, two are its mirror image turned.';
+    var tag = item.elite ? 'Elite item. ' : '';
+    if (item.variant === 'samediff') return tag + 'Two flat shapes of ' + item.shape.n + ' squares. Is the right one the left one turned, or its mirror image?';
+    if (item.nOptions === 5) return tag + 'A reference shape of ' + item.shape.n + ' squares and five options: one to three are the reference turned, the others its mirror image turned. Pick every turned copy.';
+    return tag + 'A reference shape of ' + item.shape.n + ' squares and four options: two are the reference turned, two are its mirror image turned.';
   }
 
   /* ---------- view functions ---------- */
@@ -85,12 +86,13 @@
     var verdict = h('div.ex-verdict.ex-spin-verdict', { hidden: true, role: 'status' });
     var caption = h('p.ex-caption', { 'aria-live': 'polite' });
     var desc = h('p.px-sr');
-    stage.appendChild(pair); stage.appendChild(labels.ref); stage.appendChild(labels.cmp);
+    var eliteTag = h('span.ex-elite-tag', { hidden: true, 'aria-hidden': 'true' }, 'Elite'); // 1.4 (css/elite.css)
+    stage.appendChild(pair); stage.appendChild(labels.ref); stage.appendChild(labels.cmp); stage.appendChild(eliteTag);
     root.appendChild(stage);
     root.appendChild(h('div.ex-spin-under', caption, verdict));
     root.appendChild(desc);
     ctx.host.appendChild(root);
-    st = { ctx: ctx, root: root, stage: stage, pair: pair, labels: labels, verdict: verdict, caption: caption, desc: desc,
+    st = { ctx: ctx, root: root, stage: stage, pair: pair, labels: labels, verdict: verdict, caption: caption, desc: desc, eliteTag: eliteTag,
       item: null, optItem: null, ref: null, probe: null, opts: [] };
   }
 
@@ -107,6 +109,8 @@
     newItem(item);
     st.item = item;
     st.root.setAttribute('data-variant', item.variant);
+    st.root.setAttribute('data-options', String(item.nOptions || ''));
+    st.eliteTag.hidden = !item.elite;
     st.root.classList.remove('is-revealed');
     st.verdict.hidden = true;
     st.verdict.textContent = '';
@@ -151,11 +155,13 @@
     if (item.variant === 'samediff') return i === 0 ? 'Same shape, turned' : 'Mirror image';
     return 'Option ' + (i + 1);
   }
-  // Four options in a row on wide screens; 2 × 2 on phones, so each figure stays large enough.
+  // Four options in a row on wide screens; 2 × 2 on phones, so each figure stays large enough. Five (elite): one row,
+  // or three columns (3 + 2) on phones (css/elite.css).
   function gridCols(item) {
     if (item.variant === 'samediff') return 2;
     var w = 1024;
     try { w = window.innerWidth || w; } catch (e) { /* default */ }
+    if (item.nOptions === 5) return 5; // css/elite.css: three columns on narrow and sideways phones
     return w < 600 ? 2 : 4;
   }
 

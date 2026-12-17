@@ -45,7 +45,20 @@
            shapes: [cells, mirrorCells], diff: [refIdx[], mirrorIdx[]],
            ref: { s, q }, figs: [{ s, q, deg, ax }], key, fallback? }
      cells are integer [x, y, z] in path order; q is a unit quaternion [x, y, z, w] (THREE order);
-     s indexes shapes; deg/ax: the turn applied to the reference (for mirrors, before the flip). */
+     s indexes shapes; deg/ax: the turn applied to the reference (for mirrors, before the flip).
+
+   Elite levels (1.4; docs/dev/v1.4/ELITE.md, docs/research/v1.4/R-items.md §9.1): params.elite e = 1 … 5 (an
+   extraParam; the engine deals them only to a player who switched elite levels on, js/engine/elite.js). Each level
+   keeps the ones below it and starts from the hardest ordinary settings (oblique axis, 12 cubes; the angle stays free):
+     1 double-oblique turns: the axis at least 30° from the scene's vertical, the line of sight, the horizontal and
+       every lattice axis (arm direction) of the reference pose, besides the oblique rule (Pani et al. 1995)
+     2 14 cubes          3 16 cubes; a fifth arm may join (four bends)
+     4 equal end arms (Caissie et al. 2009: figures whose end arms match are harder)
+     5 the pick form with five options: 1 to 3 turned copies, the rest mirror images, right only for exactly the
+       copies; the number of copies is drawn so that every set of 1 to 3 options is equally likely (chance 1/25)
+   Elite items carry elite, arms (4 or 5), ends (equal end arms), and with five options nPick [1, 3]: the player may
+   pick one to three before confirming. They are built and validated by their own functions (buildElite,
+   checkElite), so every ordinary item is drawn exactly as before. */
 (function (PX) {
   'use strict';
 
@@ -227,8 +240,9 @@
     return out;
   }
 
-  // Structure rules, checked from the cells alone (validate uses this).
-  function checkShape(cells, n) {
+  // Structure rules, checked from the cells alone (validate uses this). counts: the arm counts allowed (default [4];
+  // elite 16-cube figures may have a fifth arm).
+  function checkShape(cells, n, counts) {
     if (!Array.isArray(cells) || cells.length !== n) return 'figure has ' + (cells && cells.length) + ' cubes, expected ' + n;
     var seen = {}, i, j;
     for (i = 0; i < cells.length; i++) {
@@ -247,9 +261,9 @@
         if (m < 2) return 'cubes ' + i + ' and ' + j + ' touch face to face but are not neighbours';
       }
     }
-    var A = arms(cells), used = [0, 0, 0], longest = maxArm(n);
-    if (A.length !== 4) return 'figure has ' + A.length + ' arms, expected 4';
-    for (i = 0; i < 4; i++) {
+    var A = arms(cells), used = [0, 0, 0], longest = maxArm(n), want = counts || [4];
+    if (want.indexOf(A.length) < 0) return 'figure has ' + A.length + ' arms, expected ' + want.join(' or ');
+    for (i = 0; i < A.length; i++) {
       if (A[i].to - A[i].from > longest) return 'arm ' + i + ' is longer than half the figure (' + (A[i].to - A[i].from) + ' steps)';
       used[A[i].dir[0] ? 0 : A[i].dir[1] ? 1 : 2] = 1;
       if (i && A[i].dir[0] * A[i - 1].dir[0] + A[i].dir[1] * A[i - 1].dir[1] + A[i].dir[2] * A[i - 1].dir[2] !== 0) return 'arms ' + (i - 1) + ' and ' + i + ' do not meet at 90°';
@@ -756,21 +770,31 @@
     return item;
   }
 
+  // Elite params (1.4) keep the base dims of the ladder (axis oblique, 12 cubes) and an elite level; five options
+  // belong to the pick form, so a same-or-mirror item tops out at level 4.
   function norm(params) {
     params = params || {};
     function lv(k, count) { var v = params[k]; return Number.isInteger(v) && v >= 0 && v < count ? v : 0; }
-    return {
+    var out = {
       angle: lv('angle', ANGLES.length), axis: lv('axis', AXES.length), cubes: lv('cubes', CUBES.length),
       variant: VARIANTS.indexOf(params.variant) >= 0 ? params.variant : VARIANTS[0],
     };
+    var e = eliteOf(params);
+    if (e) {
+      out.axis = 3;
+      out.cubes = 3;
+      out.elite = eliteFive(e) && out.variant !== 'pick' ? e - 1 : e;
+    }
+    return out;
   }
+  function make(rng, p) { return p.elite ? buildElite(rng, p) : build(rng, p); }
 
   // Never throws. 50 forked attempts; then a fixed-seed search that the node tests run for
   // every params combination (a construction known to be valid).
   function generate(rng, params) {
     var p = norm(params), item, i;
     for (i = 0; i < 50; i++) {
-      item = build(i === 0 ? rng : rng.fork('retry' + i), p);
+      item = make(i === 0 ? rng : rng.fork('retry' + i), p);
       if (item && validate(item) === true) { item.seed = rng.seed; return item; }
     }
     item = fallback(p);
@@ -779,9 +803,9 @@
   }
 
   function fallback(p) {
-    var r0 = PX.rng(PX.rng.hash('rotate-fallback', p.angle, p.axis, p.cubes, p.variant)), last = null;
+    var r0 = PX.rng(p.elite ? PX.rng.hash('rotate-fallback-elite', p.angle, p.variant, p.elite) : PX.rng.hash('rotate-fallback', p.angle, p.axis, p.cubes, p.variant)), last = null;
     for (var i = 0; i < 400; i++) {
-      var it = build(r0.fork('fb' + i), p);
+      var it = make(r0.fork('fb' + i), p);
       if (!it) continue;
       last = it;
       if (validate(it) === true) { it.fallback = true; return it; }
@@ -880,13 +904,272 @@
   }
 
   function validate(item) {
-    try { return check(item); } catch (e) { return 'validate threw: ' + (e && e.message); }
+    try { return item && item.params && eliteOf(item.params) ? checkElite(item) : check(item); } catch (e) { return 'validate threw: ' + (e && e.message); }
+  }
+
+  /* ---------- elite levels (1.4; docs/research/v1.4/R-items.md §9.1) ---------- */
+
+  // The ladder: each level keeps the ones below it. step: logits over the level below, hand-set (R-items §9.1) and
+  // logged with every trial for the refits from pooled exports.
+  var ELITE = [
+    { key: 'oblique2', label: 'double-oblique turns', step: 0.40 },
+    { key: 'cubes14', label: '14 cubes', step: 0.25 },
+    { key: 'cubes16', label: '16 cubes', step: 0.25 },
+    { key: 'ends', label: 'equal end arms', step: 0.30 },
+    { key: 'five', label: 'the copies among five', step: 0.50, variants: ['pick'] },
+  ];
+  var ELITE_CUM = [0];
+  ELITE.forEach(function (L, i) { ELITE_CUM.push(ELITE_CUM[i] + L.step); });
+  var COS30 = 0.8660254037844387;
+  var D_OBL = 0.86; // the generator keeps |u·d| ≤ 0.86 for each direction d (≥ 30.7°); the validator allows cos 30°
+  function eliteOf(p) { var e = p ? p.elite : 0; return Number.isInteger(e) && e >= 1 && e <= ELITE.length ? e : 0; }
+  function eliteCubes(e) { return e >= 3 ? 16 : e >= 2 ? 14 : 12; }
+  function eliteArms(e) { return e >= 3 ? [4, 5] : [4]; }
+  function eliteEnds(e) { return e >= 4; }
+  function eliteFive(e) { return e >= 5; }
+
+  // Compositions of n − 1 steps into k arms of 1 … (n − 1)/2 steps.
+  var COMPS_K = {};
+  function compositionsK(n, k) {
+    var key = n + ':' + k;
+    if (COMPS_K[key]) return COMPS_K[key];
+    var hi = maxArm(n), out = [];
+    (function rec(prefix, left, parts) {
+      if (parts === 1) { if (left >= 1 && left <= hi) out.push(prefix.concat([left])); return; }
+      for (var a = 1; a <= hi && a <= left - (parts - 1); a++) rec(prefix.concat([a]), left - a, parts - 1);
+    })([], n - 1, k);
+    return (COMPS_K[key] = out);
+  }
+  function endsEqual(cells) { var A = arms(cells); return A.length >= 2 && A[0].to - A[0].from === A[A.length - 1].to - A[A.length - 1].from; }
+  // A random k-arm walk with n cubes for an elite level (equal end arms when asked) that passes checkShape for k arms
+  // and is chiral without symmetry; or null.
+  function makeShapeElite(rng, n, k, ends) {
+    var comps = compositionsK(n, k).filter(function (c) { return !ends || c[0] === c[k - 1]; });
+    for (var attempt = 0; attempt < 80; attempt++) {
+      var lens = rng.pick(comps), dirs = [rng.int(0, 5)], j, d;
+      for (j = 1; j < k; j++) {
+        var prevAxis = dirs[j - 1] >> 1, choices = [];
+        for (d = 0; d < 6; d++) if ((d >> 1) !== prevAxis) choices.push(d);
+        dirs.push(rng.pick(choices));
+      }
+      var cells = [[0, 0, 0]], p = [0, 0, 0];
+      for (j = 0; j < k; j++) {
+        for (var s = 0; s < lens[j]; s++) {
+          p = [p[0] + DIRS[dirs[j]][0], p[1] + DIRS[dirs[j]][1], p[2] + DIRS[dirs[j]][2]];
+          cells.push(p);
+        }
+      }
+      if (checkShape(cells, n, [k]) !== true) { STATS.shapeRule++; continue; }
+      var lat = lattice(cells);
+      if (lat.canon === lat.mirror || lat.sym !== 1) { STATS.shapeSym++; continue; }
+      return cells;
+    }
+    return null;
+  }
+
+  // A double-oblique axis (Pani et al. 1995): oblique (≥ 0.3 on every camera axis) and at least 30° (|u·d| ≤ lim)
+  // from the scene's vertical seen from every reference elevation, from the line of sight, from the screen's
+  // horizontal and from every lattice axis of the reference pose Q0 (its columns: the arms' directions).
+  function axisOk2(u, Q0, lim) {
+    var ax = Math.abs(u[0]), ay = Math.abs(u[1]), az = Math.abs(u[2]);
+    if (ax < 0.3 || ay < 0.3 || az < 0.3 || ax > lim || az > lim) return false;
+    for (var i = 0; i < ELS.length; i++) if (Math.abs(u[1] * ELS[i][1] + u[2] * ELS[i][0]) > lim) return false;
+    for (var c = 0; c < 3; c++) if (Math.abs(u[0] * Q0[c] + u[1] * Q0[3 + c] + u[2] * Q0[6 + c]) > lim) return false;
+    return true;
+  }
+  function axisDouble(rng, Q0) {
+    for (var t = 0; t < 400; t++) {
+      var v = [rng.float(-1, 1), rng.float(-1, 1), rng.float(-1, 1)];
+      var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+      if (l > 1 || l < 0.05) continue;
+      v = [v[0] / l, v[1] / l, v[2] / l];
+      if (axisOk2(v, Q0, D_OBL)) return v;
+    }
+    return null;
+  }
+  // Candidate turns for an elite pick item: magnitudes A − 20 … A + 20 as turnPool's, each about its own
+  // double-oblique axis, two at exactly A first; null when no axis is found.
+  function turnPoolElite(rng, A, Q0, nOpt) {
+    var mags = [A - 20, A - 10, A, A + 10, A + 20].filter(inRange), first = [], rest = [];
+    if (A === 20) mags.push(50, 60);
+    if (A === 180) mags.unshift(140, 150);
+    var others = mags.filter(function (m) { return m !== A; }), total = nOpt >= 5 ? 24 : 16;
+    for (var i = 0; i < total; i++) {
+      var u = axisDouble(rng, Q0);
+      if (!u) return null;
+      (i < 2 ? first : rest).push({ deg: i < 2 ? A : rng.pick(others), u: u });
+    }
+    return rng.shuffle(first).concat(rng.shuffle(rest));
+  }
+  // Copies among five: 1, 2 or 3 in the proportions 5 : 10 : 10 (the numbers of such sets), so every set of one to
+  // three options is the answer equally often and guessing one set is right 1 time in 25.
+  function copiesFive(rng) { var x = rng.int(0, 24); return x < 5 ? 1 : x < 15 ? 2 : 3; }
+
+  // One attempt at an elite item; null when a rule fails (generate retries with a forked stream).
+  function buildElite(rng, p) {
+    var e = eliteOf(p), A = ANGLES[p.angle], n = eliteCubes(e), pick = p.variant === 'pick', five = pick && eliteFive(e);
+    var counts = eliteArms(e), k = counts.length > 1 && rng.chance(0.5) ? 5 : 4;
+    var cells = makeShapeElite(rng, n, k, eliteEnds(e));
+    if (!cells) { STATS.noShape++; return null; }
+    var radius = radiusOf(cells), nOpt = pick ? (five ? 5 : 4) : 1;
+    var nextPose = refPoses(rng, cells, radius, 20), refl = null, pose = null, figs = null, key, i, t, r, Q0;
+    for (var pi = 0; pi < 3 && !figs; pi++) {
+      pose = nextPose();
+      if (!pose) { if (!pi) { STATS.noPose++; return null; } break; }
+      if (!refl) refl = bestReflection(cells);
+      Q0 = pose.M;
+      if (pick) {
+        var nc = five ? copiesFive(rng) : 2, rl = [];
+        for (i = 0; i < nOpt; i++) rl.push(i < nc ? 0 : 1);
+        var roles = rng.shuffle(rl), pool = turnPoolElite(rng, A, Q0, nOpt), chosen = [];
+        if (!pool) continue;
+        for (i = 0; i < pool.length && chosen.length < nOpt; i++) {
+          var M = mul(rotAxis(pool[i].u, pool[i].deg), Q0);
+          if (armsReadable(cells, M, radius) !== true) continue;
+          var role = roles[chosen.length], pr = project(cells, M, radius), pic = role === 0 ? pr : flipped(pr);
+          if (role === 1 && picDistance(pose.r, pic) < SIMILAR) { STATS.similar++; continue; }
+          if (chosen.some(function (c) { return picDistance(c.r, pic) < SIMILAR; })) { STATS.similar++; continue; }
+          r = raster(cells, M, radius, RASTER);
+          if (visibility(cells, M, radius, r) !== true) continue;
+          chosen.push({ s: role, M: role === 0 ? M : mirrorOf(M, refl), deg: pool[i].deg, ax: pool[i].u, r: pic });
+        }
+        if (chosen.length < nOpt) continue;
+        figs = rng.shuffle(chosen);
+        key = [];
+        for (i = 0; i < nOpt; i++) if (figs[i].s === 0) key.push(i);
+      } else {
+        var same = rng.chance(0.5), fig = null;
+        for (t = 0; t < 6 && !fig; t++) {
+          var u = axisDouble(rng, Q0);
+          if (!u) break;
+          var M2 = mul(rotAxis(u, A), Q0);
+          if (armsReadable(cells, M2, radius) !== true) continue;
+          var pr2 = project(cells, M2, radius);
+          if (!same && picDistance(pose.r, flipped(pr2)) < SIMILAR) { STATS.similar++; continue; }
+          r = raster(cells, M2, radius, RASTER);
+          if (visibility(cells, M2, radius, r) !== true) continue;
+          fig = { s: same ? 0 : 1, M: same ? M2 : mirrorOf(M2, refl), deg: A, ax: u, r: same ? pr2 : flipped(pr2) };
+        }
+        if (!fig) continue;
+        figs = [fig];
+        key = same;
+      }
+    }
+    if (!figs) { STATS.noTurns++; return null; }
+    Q0 = pose.M;
+    var shown = [{ s: 0, M: Q0, r: pose.r }].concat(figs), ras = shown.map(function (f) { return f.r; });
+    for (i = 0; i < shown.length; i++) {
+      for (t = i + 1; t < shown.length; t++) {
+        if (i === 0 && shown[t].s === 0) continue;
+        if (picDistance(ras[i], ras[t]) < SIMILAR) { STATS.similarLate++; return null; }
+      }
+    }
+    var item = {
+      ex: 'rotate', v: 1, seed: 0, params: { angle: p.angle, axis: 3, cubes: 3, variant: p.variant, elite: e },
+      variant: p.variant, answer: pick ? 'multi' : 'yesno', nOptions: pick ? nOpt : 2,
+      angle: A, axis: 'double-oblique', n: n, radius: radius, shapes: [cells, refl.cells], diff: refl.diff,
+      ref: { s: 0, q: toQuat(Q0) },
+      figs: figs.map(function (f) { return { s: f.s, q: toQuat(f.M), deg: f.deg, ax: f.ax }; }),
+      key: key, elite: e, arms: arms(cells).length, ends: eliteEnds(e),
+    };
+    if (pick) item.nCorrect = key.length;
+    if (five) item.nPick = [1, 3];
+    STATS.built++;
+    return item;
+  }
+
+  // The elite validator: the ordinary rules re-derived from the cells and quaternions, with the elite settings.
+  function checkElite(item) {
+    var p = item.params || {}, e = eliteOf(p), A = ANGLES[p.angle];
+    if (!e || p.axis !== 3 || p.cubes !== 3 || !A || VARIANTS.indexOf(p.variant) < 0) return 'params are not valid elite rotate params';
+    var pick = p.variant === 'pick', five = eliteFive(e), n = eliteCubes(e), nOpt = pick ? (five ? 5 : 4) : 1;
+    if (five && !pick) return 'five options belong to the pick form';
+    if (item.elite !== e || item.angle !== A || item.axis !== 'double-oblique' || item.variant !== p.variant || item.n !== n || item.ends !== eliteEnds(e)) return 'item fields do not match its elite params';
+    if (item.answer !== (pick ? 'multi' : 'yesno') || item.nOptions !== (pick ? nOpt : 2)) return 'answer format does not match the variant';
+    if (five ? !(Array.isArray(item.nPick) && item.nPick.length === 2 && item.nPick[0] === 1 && item.nPick[1] === 3) : item.nPick !== undefined) return 'the number of picks allowed does not match';
+    var shapes = item.shapes, counts = eliteArms(e);
+    if (!Array.isArray(shapes) || shapes.length !== 2) return 'item needs the figure and its mirror image';
+    var ok = checkShape(shapes[0], n, counts);
+    if (ok !== true) return ok;
+    if (item.arms !== arms(shapes[0]).length) return 'the arm count does not match the figure';
+    if (eliteEnds(e) && !endsEqual(shapes[0])) return 'the end arms are not equally long';
+    var lat0 = lattice(shapes[0]);
+    if (lat0.canon === lat0.mirror) return 'the figure is not chiral: its mirror image is one of its 24 rotations';
+    if (lat0.sym !== 1) return 'the figure has a rotational symmetry (the angle would be ambiguous)';
+    ok = checkShape(shapes[1], n, counts);
+    if (ok !== true) return 'mirror figure: ' + ok;
+    var cRef = lat0.canon, cMir = lat0.mirror, cs = [cRef, canon(shapes[1])];
+    if (cs[1] !== cMir) return 'the second figure is not the mirror image of the first';
+    var radius = radiusOf(shapes[0]);
+    if (!near(item.radius, radius, 1e-9)) return 'radius does not match the figure';
+    if (!item.ref || item.ref.s !== 0 || !unitQuat(item.ref.q)) return 'the reference must show the figure at a unit quaternion';
+    var figs = item.figs;
+    if (!Array.isArray(figs) || figs.length !== nOpt) return 'wrong number of shown figures';
+    var Mref = fromQuat(item.ref.q), copies = [], i, j;
+    for (i = 0; i < figs.length; i++) {
+      var f = figs[i];
+      if (!f || !shapes[f.s] || !unitQuat(f.q)) return 'figure ' + i + ' is malformed';
+      var c = cs[f.s];
+      if (c === cRef) copies.push(i);
+      else if (c !== cMir) return 'figure ' + i + ' is neither a turned copy nor a mirror image (no structural distractors)';
+    }
+    if (pick) {
+      var lo = five ? 1 : 2, hi = five ? 3 : 2;
+      if (copies.length < lo || copies.length > hi) return 'pick needs ' + (five ? 'one to three' : 'exactly two') + ' turned copies, found ' + copies.length;
+      if (!Array.isArray(item.key) || item.key.length !== copies.length || item.key.some(function (k, q) { return k !== copies[q]; })) return 'key does not match the turned copies';
+      if (item.nCorrect !== copies.length) return 'nCorrect does not match the copies';
+    } else if (item.key !== (copies.length === 1)) return 'key does not match the shown figures';
+    var degs = [];
+    for (i = 0; i < figs.length; i++) {
+      var g = figs[i], u = g.ax;
+      if (!(g.deg >= 20 && g.deg <= 180 && g.deg % 10 === 0)) return 'figure ' + i + ' has an invalid turn angle';
+      if (!Array.isArray(u) || u.length !== 3 || !near(u[0] * u[0] + u[1] * u[1] + u[2] * u[2], 1, 1e-6)) return 'figure ' + i + ' has an invalid turn axis';
+      if (!axisOk2(u, Mref, COS30 + 1e-9)) return 'figure ' + i + ' is not turned about a double-oblique axis';
+      var RM = mul(rotAxis(u, g.deg), Mref), Mf = fromQuat(g.q);
+      if (g.s === 0) {
+        for (j = 0; j < 9; j++) if (!near(Mf[j], RM[j], 1e-6)) return 'figure ' + i + ' is not the reference turned by its stated turn';
+      } else {
+        var wa = world(shapes[1], Mf), wb = world(shapes[0], RM);
+        for (j = 0; j < n; j++) {
+          if (!near(wa[j][0], -wb[j][0], 1e-6) || !near(wa[j][1], wb[j][1], 1e-6) || !near(wa[j][2], wb[j][2], 1e-6)) return 'mirror ' + i + ' is not the left–right flip of a turned copy';
+        }
+      }
+      degs.push(g.deg);
+    }
+    if (!pick && degs[0] !== A) return 'the turn is not the angle of the params';
+    if (pick && (Math.max.apply(null, degs) - Math.min.apply(null, degs) > 40 || degs.some(function (d) { return Math.abs(d - A) > 40; }))) return 'option angles differ by more than 40°';
+    var shown = [{ s: 0, M: Mref }].concat(figs.map(function (h) { return { s: h.s, M: fromQuat(h.q) }; }));
+    var ras = [];
+    for (i = 0; i < shown.length; i++) {
+      var r = raster(shapes[shown[i].s], shown[i].M, radius, RASTER);
+      ok = visibility(shapes[shown[i].s], shown[i].M, radius, r);
+      if (ok !== true) return (i ? 'figure ' + (i - 1) : 'reference') + ': ' + ok;
+      ras.push(r);
+    }
+    for (i = 0; i < shown.length; i++) {
+      for (j = i + 1; j < shown.length; j++) {
+        if (i === 0 && shown[j].s === 0) continue;
+        if (picDistance(ras[i], ras[j]) < SIMILAR) return 'pictures ' + i + ' and ' + j + ' look the same';
+      }
+    }
+    return true;
+  }
+
+  // Display values of an elite combination (js/engine/elite.js settingsAt): its axis and cubes, and the settings that
+  // are no dim (equal end arms, five options).
+  function eliteShow(params) {
+    var e = eliteOf(params), extra = [];
+    if (!e) return null;
+    if (eliteEnds(e)) extra.push({ key: 'ends', label: 'End arms', value: 'equal', text: 'equal end arms' });
+    if (eliteFive(e)) extra.push({ key: 'five', label: 'Options', value: 5, text: 'the copies among five' });
+    return { axis: 'double-oblique', cubes: eliteCubes(e), extra: extra };
   }
 
   /* ---------- scoring ---------- */
 
   // samediff: response true (same) / false (mirror). pick: sorted array of two option indices;
-  // right only if they are exactly the two copies; value = how many copies were picked.
+  // right only if they are exactly the two copies; value = how many copies were picked. Elite five options
+  // (nPick [1, 3]): right only if the picks are exactly the copies, however many there are.
   function score(item, response) {
     if (item.answer === 'yesno') {
       var okYN = typeof response === 'boolean' && response === item.key;
@@ -896,11 +1179,16 @@
       return Number.isInteger(x) && x >= 0 && x < item.nOptions && a.indexOf(x) === k;
     }).sort(function (a, b) { return a - b; }) : [];
     var hits = picked.filter(function (x) { return item.key.indexOf(x) >= 0; }).length;
-    var correct = Array.isArray(response) && response.length === 2 && picked.length === 2 && hits === 2;
+    var correct = Array.isArray(item.nPick)
+      ? Array.isArray(response) && response.length === picked.length && picked.length === item.key.length && hits === item.key.length
+      : Array.isArray(response) && response.length === 2 && picked.length === 2 && hits === 2;
     return { correct: correct, value: hits, detail: { picked: picked, key: item.key.slice() } };
   }
 
   /* ---------- definition ---------- */
+
+  // The dims' steps in one place: the definition's dims and its difficulty() read the same numbers.
+  var DIMS_FOR_B = [{ key: 'angle', step: 0.30 }, { key: 'axis', step: 0.40 }, { key: 'cubes', step: 0.20 }];
 
   PX.ex.define({
     id: 'rotate', version: 1, code: 'EX-02', name: 'Mental Rotation', short: 'Rotate',
@@ -919,13 +1207,27 @@
     // Range 4.2 logits. base −1.75: a beginner at θ = 0 (the store default) gets the easiest
     // same/mirror pair right 0.5 + 0.47·σ(1.75) ≈ 90 % of the time (pick, same b: ≈ 85 %).
     dims: [
-      { key: 'angle', label: 'Angle', levels: ANGLES.slice(), step: 0.30, unit: '°' },
-      { key: 'axis', label: 'Axis', levels: AXES.slice(), step: 0.40 },
-      { key: 'cubes', label: 'Cubes', levels: CUBES.slice(), step: 0.20 },
+      { key: 'angle', label: 'Angle', levels: ANGLES.slice(), step: DIMS_FOR_B[0].step, unit: '°' },
+      { key: 'axis', label: 'Axis', levels: AXES.slice(), step: DIMS_FOR_B[1].step },
+      { key: 'cubes', label: 'Cubes', levels: CUBES.slice(), step: DIMS_FOR_B[2].step },
     ],
     base: -1.75,
     variants: VARIANTS.slice(),
-    chance: function (params) { return params && params.variant === 'pick' ? 1 / 6 : 0.5; },
+    // 1.4: an elite item (params.elite, js/engine/elite.js) adds the steps of its ladder to the difficulty of its base
+    // combination; an ordinary combination's difficulty is computed exactly as the registry's default (base + step ×
+    // level, dim by dim), so its value, the range and every level stay the same to the last bit.
+    difficulty: function (params) {
+      var b = -1.75, dims = DIMS_FOR_B;
+      for (var i = 0; i < dims.length; i++) {
+        var ix = params ? params[dims[i].key] : 0;
+        b += dims[i].step * (Number.isInteger(ix) ? ix : 0);
+      }
+      var e = eliteOf(params);
+      return e ? b + ELITE_CUM[e] : b;
+    },
+    chance: function (params) { return params && params.variant === 'pick' ? (eliteFive(eliteOf(params)) ? 1 / 25 : 1 / 6) : 0.5; },
+    extraParams: ['elite'],
+    elite: { base: { axis: 3, cubes: 3 }, levels: ELITE, show: eliteShow },
     generate: generate,
     validate: validate,
     score: score,
@@ -940,6 +1242,10 @@
       picDistance: picDistance, features: features, bestReflection: bestReflection, project: project, armsReadable: armsReadable,
       armShares: armShares, bendCos: bendCos, BEND_COS: BEND_COS, outline: outline, unionOutline: unionOutline, frameTan: frameTan, turnOutlines: turnOutlines, ZOOM_MAX: ZOOM_MAX, compositions: compositions, maxArm: maxArm,
       lattice: lattice, makeShape: makeShape, build: build, fallback: fallback, norm: norm, STATS: STATS,
+      // 1.4 elite levels: the ladder and its builders, for the view and tests/node/elite.test.mjs
+      ELITE: ELITE, ELITE_CUM: ELITE_CUM, eliteOf: eliteOf, eliteCubes: eliteCubes, eliteArms: eliteArms, eliteEnds: eliteEnds, eliteFive: eliteFive,
+      compositionsK: compositionsK, makeShapeElite: makeShapeElite, endsEqual: endsEqual, axisOk2: axisOk2, axisDouble: axisDouble, COS30: COS30,
+      buildElite: buildElite, checkElite: checkElite, copiesFive: copiesFive, make: make,
     },
   });
 })(window.PX);

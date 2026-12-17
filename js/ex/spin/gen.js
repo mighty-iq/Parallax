@@ -64,7 +64,17 @@
    direction, snapped to the lattice and filled; the cells' lattice forms give each figure's class (copy
    or mirror of the reference) and its exact turn; then it checks the chirality, the key, the turns
    against the level, that pick options are pairwise distinct and within 40° of each other, the pair
-   symmetry rule, and that nothing is degenerate (simple outline, area = cells, concave corners). */
+   symmetry rule, and that nothing is degenerate (simple outline, area = cells, concave corners).
+
+   Elite levels (1.4; docs/dev/v1.4/ELITE.md, docs/research/v1.4/R-items.md §9.2): params.elite e = 1 … 3 (an
+   extraParam, dealt only to a player who switched elite levels on; js/engine/elite.js). The offer names Speed mode
+   first (S+0: speeded rotation keeps growing there); then, each level keeping the ones below it, from 9 cells: 1 ten
+   cells, 2 eleven cells (the concave-corner table goes on: 4–7 corners, within 5 cells either way, so the drawing stays
+   as large as at 9), 3 the pick form with five options, 1 to 3 copies (every set of 1 to 3 equally likely: chance
+   1/25). Elite shapes never rest their handedness on a single cell: a mirror image differs from the figure in at least
+   two cells however it is laid over it (R-items §9.2 keeps such a search for a detail out). Elite items carry elite,
+   and with five options nPick [1, 3]; buildElite and checkElite build and check them, so every ordinary item is
+   drawn exactly as before. */
 (function (PX) {
   'use strict';
 
@@ -306,13 +316,21 @@
   var NOTCH = 6;                        // samediff: no turn within 6° of a quarter turn (see the header)
 
   function clampInt(x, n) { x = Number.isInteger(x) ? x : 0; return x < 0 ? 0 : x >= n ? n - 1 : x; }
+  // Elite params (1.4) keep the ladder's base (9 cells) and an elite level; five options belong to the pick form,
+  // so a same-or-mirror item tops out at level 2.
   function normParams(params) {
     var p = params || {};
-    return {
+    var out = {
       angle: clampInt(p.angle, ANGLES.length),
       cells: clampInt(p.cells, SHAPES.length),
       variant: VARIANTS.indexOf(p.variant) >= 0 ? p.variant : VARIANTS[0],
     };
+    var e = eliteOf(p);
+    if (e) {
+      out.cells = SHAPES.length - 1;
+      out.elite = eliteFive(e) && out.variant !== 'pick' ? e - 1 : e;
+    }
+    return out;
   }
   function angleRange(p) {
     var A = ANGLES[p.angle];
@@ -486,10 +504,10 @@
   function generate(rng, params) {
     var p = normParams(params), item = null;
     for (var i = 0; i < 50 && !item; i++) {
-      var it = build(i === 0 ? rng : rng.fork('retry' + i), p);
+      var it = p.elite ? buildElite(i === 0 ? rng : rng.fork('retry' + i), p) : build(i === 0 ? rng : rng.fork('retry' + i), p);
       if (it && validate(it) === true) item = it;
     }
-    if (!item) { item = fallback(rng, p); item.fallback = true; } // ARCHITECTURE §5: the engine voids fallback trials
+    if (!item) { item = p.elite ? fallbackElite(rng, p) : fallback(rng, p); item.fallback = true; } // ARCHITECTURE §5: the engine voids fallback trials
     item.seed = rng.seed;
     return item;
   }
@@ -573,7 +591,7 @@
   }
 
   function validate(item) {
-    try { return check(item); } catch (e) { return 'validate threw: ' + (e && e.message); }
+    try { return item && item.params && eliteOf(item.params) ? checkElite(item) : check(item); } catch (e) { return 'validate threw: ' + (e && e.message); }
   }
   function check(item) {
     if (!item || item.ex !== 'spin') return 'not a spin item';
@@ -638,7 +656,184 @@
     return true;
   }
 
+  /* ------------------------------------------------------------ elite levels (1.4; R-items §9.2) */
+  // The ladder past level 100: each level keeps the ones below it. step: logits over the level below (hand-set,
+  // R-items §9.2; logged with every trial for the refits).
+  var ELITE = [
+    { key: 'cells10', label: '10 cells', step: 0.35 },
+    { key: 'cells11', label: '11 cells', step: 0.35 },
+    { key: 'five', label: 'the copies among five', step: 0.50, variants: ['pick'] },
+  ];
+  var ELITE_CUM = [0];
+  ELITE.forEach(function (L, i) { ELITE_CUM.push(ELITE_CUM[i] + L.step); });
+  var SHAPES_ELITE = [
+    { n: 10, cmin: 4, cmax: 7, ext: 5, eps: 18 },
+    { n: 11, cmin: 4, cmax: 7, ext: 5, eps: 18 },
+  ];
+  var SPREAD5 = [-16, -8, 0, 8, 16];    // five options: turns around the item angle (± 1° each), at least 6° apart
+  var SPREAD5_JITTER = 1;
+  var MIRROR_DIFF = 2;                  // an elite mirror image differs from the figure in at least two cells
+  var FIXED_ELITE = [                   // known-good shapes (checked by tests/node/elite.test.mjs), mirrors 3 cells apart
+    [[0, 0], [0, 1], [0, 2], [0, 3], [1, 2], [2, 1], [2, 2], [2, 3], [2, 4], [3, 3]],
+    [[0, 2], [1, 1], [1, 2], [2, 1], [2, 2], [3, 0], [3, 1], [3, 2], [3, 3], [4, 1], [4, 3]],
+  ];
+  function eliteOf(p) { var e = p ? p.elite : 0; return Number.isInteger(e) && e >= 1 && e <= ELITE.length ? e : 0; }
+  function eliteShape(e) { return SHAPES_ELITE[e >= 2 ? 1 : 0]; }
+  function eliteFive(e) { return e >= 3; }
+  // How many cells a mirror image differs in from the figure at best: n − the most cells one of the four reflections
+  // keeps in place under some translation (1: the handedness rests on a single cell).
+  function mirrorDiff(cells) {
+    var n = cells.length, best = 0;
+    for (var t = 4; t < 8; t++) {
+      var f = xform(cells, t), cnt = {};
+      for (var i = 0; i < n; i++) {
+        for (var j = 0; j < n; j++) {
+          var k = Math.round(cells[i][0] - f[j][0]) + ',' + Math.round(cells[i][1] - f[j][1]);
+          cnt[k] = (cnt[k] || 0) + 1;
+          if (cnt[k] > best) best = cnt[k];
+        }
+      }
+    }
+    return n - best;
+  }
+  function makeShapeElite(r, lv) {
+    for (var i = 0; i < 1500; i++) {
+      var cells = grow(r, lv.n);
+      if (!cells || !quickOk(cells, lv)) continue;
+      var a = analyse(cells);
+      if (shapeOk(a, lv) && mirrorDiff(a.cells) >= MIRROR_DIFF) return a;
+    }
+    return null;
+  }
+  // Copies among five: 1, 2 or 3 in the proportions 5 : 10 : 10, so every set of one to three options is the answer
+  // equally often and guessing one set is right 1 time in 25.
+  function copiesFive(r) { var x = r.int(0, 24); return x < 5 ? 1 : x < 15 ? 2 : 3; }
+
+  function buildElite(r, p, shape) {
+    var e = eliteOf(p), lv = eliteShape(e), pick = p.variant === 'pick', five = pick && eliteFive(e);
+    shape = shape || makeShapeElite(r.fork('shape'), lv);
+    if (!shape) return null;
+    var theta = drawAngle(r, p), dir = r.chance(0.5) ? 1 : -1;
+    var item = {
+      ex: 'spin', params: { angle: p.angle, cells: SHAPES.length - 1, variant: p.variant, elite: e }, variant: p.variant,
+      answer: pick ? 'multi' : 'yesno', nOptions: pick ? (five ? 5 : 4) : 2,
+      key: null, angle: theta, dir: dir, shape: shapeOut(shape), elite: e,
+    };
+    if (!pick) {
+      var same = r.chance(0.5), turn = r2(norm180(dir * theta));
+      if (turn === -180) turn = 180;
+      var beta = pickBeta(r, shape, [turn]);
+      item.ref = figure(shape, beta, false);
+      item.probe = figure(shape, beta + turn, !same);
+      item.probe.turn = turn;
+      item.key = same;
+      return item;
+    }
+    var spread = five ? SPREAD5 : SPREAD, jit = five ? SPREAD5_JITTER : SPREAD_JITTER, m = spread.length, i;
+    var turns = spread.map(function (d) {
+      var t = r2(norm180(dir * (theta + d + r.float(-jit, jit))));
+      return t === -180 ? 180 : t;
+    });
+    var idx = [];
+    for (i = 0; i < m; i++) idx.push(i);
+    var nc = five ? copiesFive(r) : 2, slots = r.shuffle(idx.slice()), copy = {};
+    for (i = 0; i < nc; i++) copy[slots[i]] = true;
+    var b2 = pickBeta(r, shape, turns), order = r.shuffle(idx.slice()), key = [];
+    item.ref = figure(shape, b2, false);
+    item.options = order.map(function (slot, k) {
+      var f = figure(shape, b2 + turns[slot], !copy[slot]);
+      f.turn = turns[slot];
+      if (copy[slot]) key.push(k);
+      return f;
+    });
+    item.key = key;
+    item.nCorrect = key.length;
+    if (five) item.nPick = [1, 3];
+    return item;
+  }
+  function fallbackElite(rng, p) {
+    stats.fallbacks++;
+    var e = eliteOf(p), shape = analyse(FIXED_ELITE[e >= 2 ? 1 : 0]);
+    for (var i = 0; i < 50; i++) {
+      var it = buildElite(rng.fork('fallback' + i), p, shape);
+      if (it && validate(it) === true) return it;
+    }
+    return buildElite(rng.fork('fallback'), p, shape); // unreachable for the fixed shapes (tested)
+  }
+
+  // The elite validator: the ordinary rules, from the drawn polygons alone, at the elite level's cells and options.
+  function checkElite(item) {
+    var p = item.params, e = eliteOf(p);
+    if (!e || p.cells !== SHAPES.length - 1 || !Number.isInteger(p.angle) || p.angle < 0 || p.angle >= ANGLES.length) return 'params are not valid elite spin params';
+    if (VARIANTS.indexOf(p.variant) < 0 || item.variant !== p.variant) return 'unknown or inconsistent variant';
+    var pick = p.variant === 'pick', five = eliteFive(e), nOpt = pick ? (five ? 5 : 4) : 1;
+    if (five && !pick) return 'five options belong to the pick form';
+    if (item.elite !== e) return 'item.elite does not match its params';
+    if (item.answer !== (pick ? 'multi' : 'yesno') || item.nOptions !== (pick ? nOpt : 2)) return 'answer format does not match the variant';
+    if (five ? !(Array.isArray(item.nPick) && item.nPick.length === 2 && item.nPick[0] === 1 && item.nPick[1] === 3) : item.nPick !== undefined) return 'the number of picks allowed does not match';
+    var lv = eliteShape(e), ar = angleRange(p);
+    if (!(item.angle >= ar[0] - 1e-9 && item.angle <= ar[1] + 1e-9)) return 'item angle outside the level';
+    if (item.dir !== 1 && item.dir !== -1) return 'dir must be ±1';
+    var others = pick ? item.options : [item.probe];
+    if (!Array.isArray(others) || others.length !== nOpt) return 'wrong number of options';
+    var ref = readFigure(item.ref, lv);
+    if (typeof ref === 'string') return 'reference: ' + ref;
+    var f = forms(ref.cells);
+    if (distinctCount(f) !== 8) return 'the figure has a symmetry (it must be chiral, with no rotational symmetry)';
+    if (mirrorDiff(ref.cells) < MIRROR_DIFF) return 'the figure’s handedness rests on a single cell';
+    if (!item.shape || !Array.isArray(item.shape.cells) || f.slice(0, 4).indexOf(canon(item.shape.cells)) < 0) return 'shape.cells is not the drawn figure';
+    if (!Array.isArray(item.shape.outline) || Math.abs(Math.abs(areaOf(item.shape.outline)) - lv.n) > 0.01) return 'shape.outline is not the outline of the cells';
+    var copies = [], derived = [], i;
+    for (i = 0; i < others.length; i++) {
+      var fig = others[i], g = readFigure(fig, lv);
+      if (typeof g === 'string') return 'option ' + i + ': ' + g;
+      var k = f.indexOf(g.form);
+      if (k < 0) return 'option ' + i + ' is neither a turned copy nor a turned mirror of the reference';
+      var isCopy = k < 4, turn;
+      if (isCopy) {
+        turn = norm180(g.phi - ref.phi + 90 * k);
+        if (Math.abs(norm180(turn - fig.turn)) > 0.05) return 'option ' + i + ': its turn is ' + r2(turn) + '°, not ' + fig.turn + '°';
+        copies.push(i);
+      } else {
+        if (offGrid(g.phi - ref.phi - fig.turn, 90) > 0.05) return 'option ' + i + ': mirror edges do not match its turn';
+        var axis = 90 + (ref.phi + g.phi + 90 * (k - 4)) / 2;
+        if (offGrid(axis, 90) < PAIR_AXIS_MIN - 0.01) return 'option ' + i + ' is the reference reflected across a near-vertical or near-horizontal line';
+      }
+      if (!!fig.mirror === isCopy) return 'option ' + i + ': the mirror flag does not match the geometry';
+      derived.push(fig.turn);
+    }
+    if (!pick) {
+      if (item.key !== (copies.length === 1)) return 'the key does not match the probe';
+      if (Math.abs(Math.abs(item.probe.turn) - item.angle) > 0.011) return 'probe turn does not match the item angle';
+      if (Math.abs(item.angle - 90) < NOTCH - 0.011) return 'a same-or-mirror turn within ' + NOTCH + '° of a quarter turn';
+      if (item.angle > 0 && item.angle < 180 && Math.sign(item.probe.turn) !== item.dir) return 'probe turn has the wrong direction';
+      return true;
+    }
+    var lo = five ? 1 : 2, hi = five ? 3 : 2;
+    if (copies.length < lo || copies.length > hi) return 'pick needs ' + (five ? 'one to three' : 'exactly 2') + ' copies (found ' + copies.length + ')';
+    if (!Array.isArray(item.key) || item.key.length !== copies.length || item.key.some(function (x, q) { return x !== copies[q]; })) return 'the key is not the sorted list of the copies';
+    if (item.nCorrect !== copies.length) return 'nCorrect does not match the copies';
+    var centre = item.dir * item.angle;
+    for (i = 0; i < nOpt; i++) {
+      if (Math.abs(norm180(derived[i] - centre)) > SPAN_MAX / 2 + 0.01) return 'option ' + i + ' is more than 20° from the item angle';
+      for (var j = i + 1; j < nOpt; j++) {
+        var d = Math.abs(norm180(derived[i] - derived[j]));
+        if (d > SPAN_MAX + 0.01) return 'options ' + i + ' and ' + j + ' are more than 40° apart';
+        if (d < DISTINCT_MIN) return 'options ' + i + ' and ' + j + ' are at nearly the same angle';
+      }
+    }
+    return true;
+  }
+  // Display values of an elite combination (js/engine/elite.js settingsAt): its cells, and five options.
+  function eliteShow(params) {
+    var e = eliteOf(params);
+    if (!e) return null;
+    return { cells: eliteShape(e).n, extra: eliteFive(e) ? [{ key: 'five', label: 'Options', value: 5, text: 'the copies among five' }] : [] };
+  }
+
   /* ------------------------------------------------------------ scoring */
+  // Elite five options (nPick [1, 3]): right only if the picks are exactly the copies, however many there are (the
+  // ordinary rule, which compares with the key position by position, says the same).
   function score(item, response) {
     if (item.answer === 'yesno') {
       if (typeof response !== 'boolean') return { correct: false, detail: { invalid: true } };
@@ -654,6 +849,9 @@
     return { correct: ok, value: hits, detail: { picked: resp.length, hits: hits } };
   }
 
+  // The dims' steps in one place: the definition's dims and its difficulty() read the same numbers.
+  var DIMS_FOR_B = [{ key: 'angle', step: 0.33 }, { key: 'cells', step: 0.35 }];
+
   PX.ex.define({
     id: 'spin', version: 1, code: 'EX-03', name: '2D speeded rotation', short: 'Spin',
     abilities: ['SR'], cell: 'intrinsic-dynamic', role: 'train',
@@ -663,12 +861,26 @@
     answer: 'multi', nOptions: 4, nCorrect: 2,
     answers: { samediff: 'yesno', pick: 'multi' },
     dims: [
-      { key: 'angle', label: 'Angle', levels: ANGLES, step: 0.33, unit: '°' },
-      { key: 'cells', label: 'Cells', levels: CELLS, step: 0.35 },
+      { key: 'angle', label: 'Angle', levels: ANGLES, step: DIMS_FOR_B[0].step, unit: '°' },
+      { key: 'cells', label: 'Cells', levels: CELLS, step: DIMS_FOR_B[1].step },
     ],
     base: -1.75,
     variants: VARIANTS,
-    chance: function (params) { return params && params.variant === 'pick' ? 1 / 6 : 0.5; },
+    // 1.4: an elite item (params.elite, js/engine/elite.js) adds the steps of its ladder to the difficulty of its base
+    // combination; an ordinary combination's difficulty is computed exactly as the registry's default (base + step ×
+    // level, dim by dim), so its value, the range and every level stay the same to the last bit.
+    difficulty: function (params) {
+      var b = -1.75;
+      for (var i = 0; i < DIMS_FOR_B.length; i++) {
+        var ix = params ? params[DIMS_FOR_B[i].key] : 0;
+        b += DIMS_FOR_B[i].step * (Number.isInteger(ix) ? ix : 0);
+      }
+      var e = eliteOf(params);
+      return e ? b + ELITE_CUM[e] : b;
+    },
+    chance: function (params) { return params && params.variant === 'pick' ? (eliteFive(eliteOf(params)) ? 1 / 25 : 1 / 6) : 0.5; },
+    extraParams: ['elite'],
+    elite: { base: { cells: SHAPES.length - 1 }, levels: ELITE, show: eliteShow },
     generate: generate,
     validate: validate,
     score: score,
@@ -679,6 +891,10 @@
       xform: xform, canon: canon, forms: forms, grow: grow, outlineOf: outlineOf, analyse: analyse, shapeOk: shapeOk,
       figure: figure, quickOk: quickOk, reflect: reflect, rotate: rotate, areaOf: areaOf, cellsFromPoly: cellsFromPoly,
       build: build, fallback: fallback, normParams: normParams,
+      // 1.4 elite levels: the ladder and its builders, for the view and tests/node/elite.test.mjs
+      ELITE: ELITE, ELITE_CUM: ELITE_CUM, SHAPES_ELITE: SHAPES_ELITE, FIXED_ELITE: FIXED_ELITE, SPREAD5: SPREAD5, MIRROR_DIFF: MIRROR_DIFF,
+      eliteOf: eliteOf, eliteShape: eliteShape, eliteFive: eliteFive, mirrorDiff: mirrorDiff, makeShapeElite: makeShapeElite,
+      buildElite: buildElite, fallbackElite: fallbackElite, checkElite: checkElite, copiesFive: copiesFive,
     },
   });
 })(window.PX);

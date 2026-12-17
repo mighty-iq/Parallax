@@ -153,9 +153,10 @@
   }
 
   function describe(item) {
-    return item.variant === 'samediff'
-      ? 'Two figures of ' + item.n + ' cubes each. Is the right one the left one turned, or its mirror image?'
-      : 'A reference figure of ' + item.n + ' cubes and four options. Two options are the reference turned; two are its mirror image.';
+    var tag = item.elite ? 'Elite item, turned about a tilted axis. ' : '';
+    if (item.variant === 'samediff') return tag + 'Two figures of ' + item.n + ' cubes each. Is the right one the left one turned, or its mirror image?';
+    if (item.nOptions === 5) return tag + 'A reference figure of ' + item.n + ' cubes and five options. One to three options are the reference turned; the others are its mirror image. Pick every turned copy.';
+    return tag + 'A reference figure of ' + item.n + ' cubes and four options. Two options are the reference turned; two are its mirror image.';
   }
 
   /* ---------- view functions ---------- */
@@ -168,16 +169,18 @@
       cmp: h('span.ex-label.ex-rotate-label--cmp', 'Compare'),
     };
     var divider = h('span.ex-rotate-divider', { 'aria-hidden': 'true' });
+    // 1.4: an elite item says so on the stage (a word, never colour alone; css/elite.css)
+    var eliteTag = h('span.ex-elite-tag', { hidden: true, 'aria-hidden': 'true' }, 'Elite');
     var verdict = h('div.ex-verdict.ex-rotate-verdict', { hidden: true, role: 'status' });
     var caption = h('p.ex-caption', { 'aria-live': 'polite' });
     var desc = h('p.px-sr');
-    stage.appendChild(labels.ref); stage.appendChild(labels.cmp); stage.appendChild(divider);
+    stage.appendChild(labels.ref); stage.appendChild(labels.cmp); stage.appendChild(divider); stage.appendChild(eliteTag);
     // Under the stage, never over the figures: the caption (show me) and the verdict (reveal).
     root.appendChild(stage);
     root.appendChild(h('div.ex-rotate-under', caption, verdict));
     root.appendChild(desc);
     ctx.host.appendChild(root);
-    st = { ctx: ctx, root: root, stage: stage, labels: labels, verdict: verdict, caption: caption, desc: desc,
+    st = { ctx: ctx, root: root, stage: stage, labels: labels, verdict: verdict, caption: caption, desc: desc, eliteTag: eliteTag,
       v3: null, tiles: [], opt: null, item: null, optItem: null, opts: [], offs: [], mode: 'trial', boxItem: null, boxes: null,
       band: 0, bandH: -1 };
     if (!S3.available()) {
@@ -203,6 +206,8 @@
     st.item = item;
     st.mode = 'trial';
     st.root.setAttribute('data-variant', item.variant);
+    st.root.setAttribute('data-options', String(item.nOptions || ''));
+    st.eliteTag.hidden = !item.elite;
     st.verdict.hidden = true;
     st.verdict.textContent = '';
     st.caption.textContent = '';
@@ -260,7 +265,8 @@
     if (item.variant === 'samediff') return i === 0 ? 'Same figure, turned' : 'Mirror image';
     return 'Option ' + (i + 1);
   }
-  function gridCols(item) { return item.variant === 'samediff' ? 2 : 4; }
+  // five options (elite): one row on wide screens; css/elite.css sets three columns on narrow ones
+  function gridCols(item) { return item.variant === 'samediff' ? 2 : item.nOptions === 5 ? 5 : 4; }
 
   /* ---------- reveal: the truth in place, ≤ 700 ms ---------- */
 

@@ -352,7 +352,10 @@ function testLearn(t, PX, def) {
   t.ok(Array.isArray(L.tips) && L.tips.length >= 3, 'just-in-time tips');
   for (const tip of L.tips || []) {
     const tr = tip.when || {};
-    const dimOk = !tr.dim || def.dims.some((d) => d.key === tr.dim && (tr.levels || []).every((l) => l >= 0 && l < d.levels.length));
+    // 1.4: a tip may trigger on an elite level (params.elite, 1 … the ladder's length; js/engine/elite.js)
+    const eliteOk = tr.dim === 'elite' && def.elite && Array.isArray(def.elite.levels) && (tr.levels || []).length > 0 &&
+      tr.levels.every((l) => Number.isInteger(l) && l >= 1 && l <= def.elite.levels.length);
+    const dimOk = !tr.dim || eliteOk || def.dims.some((d) => d.key === tr.dim && (tr.levels || []).every((l) => l >= 0 && l < d.levels.length));
     const varOk = !tr.variant || def.variants.indexOf(tr.variant) >= 0;
     t.ok(tip.id && tip.text && dimOk && varOk && (tr.dim || tr.variant), `tip ${tip.id} has a valid trigger`);
   }

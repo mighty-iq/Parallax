@@ -39,6 +39,12 @@
       { angle: 1, axis: 0, cubes: 1, variant: 'pick' },
     ],
     tips: [
+      // 1.4 elite levels (params.elite; first, so an elite item shows its own tip before an older one): each elite item
+      // keeps the settings of the levels below it, so a tip covers every level from its own up
+      { id: 'elite-five', when: { dim: 'elite', levels: [5] }, text: 'Elite: five options, and one, two or three of them are turned copies. Pick every copy, then confirm: only exactly the copies count.' },
+      { id: 'elite-axis', when: { dim: 'elite', levels: [1, 2, 3, 4, 5] }, text: 'Elite: the turn is about an axis tilted against the screen, the floor and the figure itself, so it lines up with nothing. Fix one arm, follow it round, then check the next.' },
+      { id: 'elite-cubes', when: { dim: 'elite', levels: [2, 3, 4, 5] }, text: 'Longer figures now: 14 cubes, then 16, sometimes with a fifth arm. Compare where the arms point, not how many cubes they have.' },
+      { id: 'elite-ends', when: { dim: 'elite', levels: [4, 5] }, text: 'Both end arms are equally long now, so their length cannot tell the ends apart: find each end by the bend next to it.' },
       { id: 'depth', when: { dim: 'axis', levels: [0, 1] }, text: 'This turn goes in depth: parts of the figure swing towards you or away. Watch where the end arms go.' },
       { id: 'picture', when: { dim: 'axis', levels: [2] }, text: 'This turn stays flat on the screen, like a clock hand. Turn it back in your mind and compare.' },
       { id: 'oblique', when: { dim: 'axis', levels: [3] }, text: 'This turn is about a slanted axis. Line up one arm first, then check where the others point.' },
