@@ -11,6 +11,7 @@ on:
     paths:
       - 'server/**'
       - 'tools/deploy-server.mjs'
+      - 'js/engine/daily.js' # a release that starts a Daily epoch gives the Worker its new epoch table
   workflow_dispatch:
     inputs:
       task:

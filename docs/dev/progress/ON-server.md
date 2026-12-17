@@ -34,6 +34,15 @@ Times are UTC.
   (the lead's note). Node: 7 online test files, 597 checks with the load check; integration 49/49 again.
   STATUS: part A1 done; waiting for the lead (requests.md items 5, 7, 9, 12).
 
+- 2026-12-17 22:48 UTC: the lead's follow-ups (ONLINE.md "Changes" 2026-12-17). Item 9: server/src/cache.js, signed-out
+  board and community reads through the Cache API for 60 s (key = origin + path; any Authorization header bypasses;
+  200 only; stored without CORS; caller's copy no-store with X-Parallax-Cache), tests/node/online-cache.test.mjs, one
+  line in docs/privacy.md. Item 12: server/src/epochs.js; the Worker's DAILY_EPOCHS (written by the deploy from the
+  engine; server.yml also deploys when js/engine/daily.js changes); `POST /results` → 409 `old-version` for a Daily
+  dealt under an older epoch; status `old-version` (off boards, profiles, the community goal; `me.status`); the verify
+  job marks older-epoch Dailies, and replay failures from older app versions, old-version. requests.md items 14–17.
+  Node: 8 online test files, 657 checks with the load check. Integration: 55/55 (the cache hit seen in local mode).
+
 ## How to run
 - Node tests (no packages, no wrangler; part of `npm test` and CI): `node tests/node/run.mjs online-`.
 - Local integration (needs `npm install` for the pinned wrangler): `node tests/online/run.mjs` (`--keep` keeps the

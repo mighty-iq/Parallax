@@ -83,8 +83,12 @@ export async function walk(X) {
   check(out.body.total === 3 && out.body.top.length === 3 && !('near' in out.body) && !('me' in out.body), 'signed out: the total and the top 3, no neighbourhood');
   check(out.body.top.every((e, i) => e.rank >= 1 && (i === 0 || e.score <= out.body.top[i - 1].score) && e.nickname && e.id && e.rid), 'entries in order, with ranks, nicknames and ids');
   check(Array.isArray(out.body.scores) && out.body.scores.reduce((s, x) => s + x.n, 0) === 3, 'the histogram (no names) adds up to the total');
+  check(out.headers.get('x-parallax-cache') === 'miss' && out.headers.get('cache-control') === 'no-store', 'the first signed-out read runs the Worker (edge cache miss)');
+  const out2 = await call('GET', '/v1/boards/daily/' + day + '?again=1', { origin: null });
+  check(out2.headers.get('x-parallax-cache') === 'hit' && out2.body.total === 3, 'the next comes from the edge cache (60 s; the query string ignored)', out2.headers.get('x-parallax-cache'));
   const inn = await call('GET', '/v1/boards/daily/' + day, { token: bob.token });
   check(inn.body.me && inn.body.me.shown && inn.body.near.some((e) => e.id === bob.id), 'signed in: me and the neighbourhood', inn.body.me);
+  check(inn.headers.get('x-parallax-cache') === null, 'a signed-in read never goes through the cache');
   const cl = await call('GET', '/v1/boards/climb/' + week, { origin: null });
   check(cl.body.total === 2 && cl.body.top[0].score >= cl.body.top[1].score, 'the Climb board: height first');
   const com = await call('GET', '/v1/community/' + week);
@@ -110,20 +114,31 @@ export async function walk(X) {
   const rl = await call('GET', '/v1/admin/reports', { token: mira.token });
   check(rl.status === 200 && rl.body.reports.length === 1 && rl.body.reports[0].about.player.nickname === 'Cyan', 'the admin sees the report and what it is about', rl.body);
   await call('POST', '/v1/admin/hide', { token: mira.token, body: { kind: 'player', id: cyan.id, hidden: true } });
-  check((await call('GET', '/v1/boards/daily/' + day)).body.total === 2 && (await call('GET', '/v1/players/' + cyan.id)).status === 404, 'a hidden player leaves the boards and has no profile');
+  check((await call('GET', '/v1/boards/daily/' + day, { token: bob.token })).body.total === 2 && (await call('GET', '/v1/players/' + cyan.id)).status === 404, 'a hidden player leaves the boards and has no profile');
   await call('POST', '/v1/admin/hide', { token: mira.token, body: { kind: 'player', id: cyan.id, hidden: false } });
-  check((await call('GET', '/v1/boards/daily/' + day)).body.total === 3, 'shown again');
+  check((await call('GET', '/v1/boards/daily/' + day, { token: bob.token })).body.total === 3, 'shown again');
 
   section('limits');
   let last = null;
   for (let i = 0; i < 21; i++) last = await call('POST', '/v1/challenges', { token: dee.token, body: { spec } });
   check(last.status === 429 && last.body.error === 'limit', 'the 21st challenge of the day: 429', last.body);
 
+  section('an app that has not updated (old-version)');
+  const curEp = PX.engine.daily.epoch(day).n, stale = X.simulateDaily(PX, day, 0.7, 'dee');
+  stale.detail.ep = curEp - 1;
+  const so = await post(dee, stale);
+  check(so.status === 409 && so.body.error === 'old-version', 'a Daily dealt under an older epoch than the date\'s: 409 old-version (the app asks for a reload)', so.body);
+  const dd = await post(dee, X.simulateDaily(PX, day, 0.7, 'dee'));
+  sql(S, "UPDATE results SET detail = json_set(detail, '$.ep', " + (curEp - 1) + ") WHERE id = '" + dd.body.id + "'");
+  check(dd.status === 201, 'one that reached the server before it knew the epoch is set up for the verify job');
+
   section('the verify job against the local D1');
   const v = node(['tools/online-verify.mjs', '--local', S.state, '--config', S.config]);
-  check(v.status === 0 && /7 results re-scored: 6 ok, 1 flagged/.test(v.stdout), 'it re-scores the seven results: Cyan\'s flagged', (v.stdout + v.stderr).slice(-400));
+  check(v.status === 0 && /8 results re-scored: 6 ok, 1 flagged, 1 old-version/.test(v.stdout), 'it re-scores the eight results: Cyan\'s flagged, Dee\'s old-version', (v.stdout + v.stderr).slice(-400));
   const after = await call('GET', '/v1/boards/daily/' + day, { token: cyan.token });
   check(after.body.total === 2 && after.body.me && after.body.me.status === 'flagged', 'the flagged result leaves the board; Cyan sees why', after.body.me);
+  const deeView = await call('GET', '/v1/boards/daily/' + day, { token: dee.token });
+  check(deeView.body.me && deeView.body.me.shown === false && deeView.body.me.status === 'old-version', 'the old-version one is off the board too; Dee sees why', deeView.body.me);
 
   section('export and delete');
   const exp = await call('GET', '/v1/me/export', { token: mira.token });
@@ -134,5 +149,5 @@ export async function walk(X) {
   const left = sql(S, q2).map((r, i) => [PLAYER_COLUMNS[i].join('.'), r[0].n]).filter((x) => x[1] > 0);
   check(left.length === 0, 'no table holds a row about her', left);
   check((await call('GET', '/v1/me', { token: mira.token })).status === 401, 'her token is dead');
-  check((await call('GET', '/v1/boards/daily/' + day)).body.total === 1, 'the boards forget her');
+  check((await call('GET', '/v1/boards/daily/' + day, { token: bob.token })).body.total === 1, 'the boards forget her');
 }

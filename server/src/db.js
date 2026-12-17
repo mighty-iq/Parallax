@@ -63,7 +63,8 @@ export function insertResult(db, r) {
 export const resultById = (db, id) => db.prepare('SELECT * FROM results WHERE id = ?1').bind(id).first();
 export const setHiddenResult = (db, id, hidden) => db.prepare('UPDATE results SET hidden = ?2 WHERE id = ?1').bind(id, hidden ? 1 : 0);
 
-const VISIBLE = "r.hidden = 0 AND r.status <> 'flagged' AND p.hidden = 0 AND p.post_results = 1 AND p.nickname IS NOT NULL";
+// On boards, profiles and the community goal: not hidden, not flagged, not from an app that had not updated.
+const VISIBLE = "r.hidden = 0 AND r.status NOT IN ('flagged', 'old-version') AND p.hidden = 0 AND p.post_results = 1 AND p.nickname IS NOT NULL";
 
 // The statements that rebuild a player's board rows: one board (kind, key) or all of the player's boards.
 export function refreshEntries(db, pid, kind, key) {

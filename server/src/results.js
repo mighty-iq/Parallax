@@ -6,6 +6,7 @@ import { requirePlayer, sessionOf } from './auth.js';
 import { spend } from './limits.js';
 import { resultBody, isDayKey, mondayOf, dayNum, keyOf, utcDay } from './validate.js';
 import { sortHist, totalOf, rankOf, withRanks, nearWindow, improvedBoard, community } from './rank.js';
+import { parseEpochs, dailyEpochState } from './epochs.js';
 import * as D from './db.js';
 
 export function parseJson(s, fallback = null) { try { return JSON.parse(s); } catch (e) { return fallback; } }
@@ -16,8 +17,17 @@ function whyHidden(res, player) {
   if (player.hidden) return 'account-hidden';
   if (!player.post_results) return 'posting-off';
   if (res.hidden) return 'hidden';
+  if (res.status === 'old-version') return 'old-version';
   if (res.status === 'flagged') return 'flagged';
   return 'not-shown';
+}
+
+// The Worker's DAILY_EPOCHS, parsed once per value (tools/deploy-server.mjs writes it from the app's engine).
+let epochMemo = { text: null, list: [] };
+function epochsOf(env) {
+  const text = String((env && env.DAILY_EPOCHS) || '');
+  if (epochMemo.text !== text) epochMemo = { text, list: parseEpochs(text) };
+  return epochMemo.list;
 }
 
 // { kind, key, total, scores, top, near, me }: scores is the board's histogram (no names), so the app can say
@@ -55,6 +65,10 @@ export async function post(request, env) {
   if (!p.nickname) fail(403, 'nickname-needed', 'Pick a nickname before posting results.');
   if (!p.post_results) fail(403, 'posting-off', 'Posting results is switched off in your settings.');
   if (p.hidden) fail(403, 'account-hidden', 'Your account is hidden after a report, so results are not posted.');
+  // a Daily dealt under an older epoch than its date's: the app has not updated (ONLINE.md "Changes", 2026-12-17)
+  if (v.value.kind === 'daily' && dailyEpochState(epochsOf(env), v.value.key, v.value.detail.ep) === 'old') {
+    fail(409, 'old-version', 'This Daily was played on an older version of Parallax, so it cannot join the board. Reload Parallax to update it.');
+  }
   await spend(env, p, 'results', now);
   let id = null;
   for (let i = 0; i < 2 && !id; i++) {

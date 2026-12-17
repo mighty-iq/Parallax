@@ -17,6 +17,8 @@ enabled = false
 
 [vars]
 DISCORD_CLIENT_ID = "__DISCORD_CLIENT_ID__"
+# The Daily's epochs from the app's engine (js/engine/daily.js), filled in by the deploy: [{ "n": 1, "from": "YYYY-MM-DD" }, …]
+DAILY_EPOCHS = '__DAILY_EPOCHS__'
 
 [[d1_databases]]
 binding = "DB"

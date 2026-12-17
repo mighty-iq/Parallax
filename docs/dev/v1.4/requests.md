@@ -77,3 +77,27 @@ contract the app builder needs.
 13. **Donations and the free plan's CPU:** a request has 10 ms of CPU; parsing a 1 MB export takes about 6 ms here
     (the body is stored as sent, without a second stringify), so 1 MB is near the edge. Sending at most about 512 KB
     (the newest trials first) would leave room; the server's ceiling stays the 1 MB ONLINE.md names.
+
+## 2026-12-17 22:48 UTC, ON-server (the lead's follow-ups to items 9 and 12: done)
+
+14. **Error list, one more code (add to item 3):** `POST /results` answers **409 `old-version`** to a Daily dealt under an
+    older epoch than its date's current one (the message says to reload Parallax). For the app (ON-app): show "A new
+    version of Parallax is out: reload to post your results", and drop that result from the queue (it can never be
+    posted: the scored attempt is spent). A board's `me.status` can now also be `old-version` (a result the verify job
+    found to come from an older version): say "played on an older version, so it is not on the board".
+15. **Old versions in the verify job:** a Daily with an older `ep` than its date's is marked `old-version` (off boards,
+    profiles and the community goal; not flagged; not a report). I also applied the same status to a Daily or Climb
+    result that fails its replay when the app version it was posted with is older than the verify job's engine (the
+    Climb carries no epoch, and a release that changes an exercise of the pool changes that week's rungs). Posting an
+    old version gains nothing: old-version never shows. Results from an app newer than the engine stay flagged.
+16. **Where the server learns the epochs:** tools/deploy-server.mjs reads them from the app's own engine
+    (js/engine/daily.js) into the Worker's `DAILY_EPOCHS` variable, and server.yml now also deploys on pushes that
+    change js/engine/daily.js, so a release that starts an epoch gives the Worker the new table in the same push.
+17. **Edge cache (item 9):** signed-out GETs of the three boards and the community goal go through the Cache API for
+    60 s (server/src/cache.js); the answer carries `X-Parallax-Cache: hit | miss` and `Cache-Control: no-store`. Any
+    Authorization header bypasses it, so the app sees fresh boards whenever it is signed in. Caveat: Cloudflare
+    documents the Cache API as working for Workers on custom domains and does not list workers.dev, so on the workers.dev
+    address it may do nothing (every read then runs as before; check `X-Parallax-Cache` on two signed-out reads after
+    the first deploy). If it stays `miss`, the alternative that works on workers.dev is Workers Cache (`[cache] enabled =
+    true` in the template; it skips requests with an Authorization header by itself); the stored copies would then
+    need `Cache-Control: public, s-maxage=60` and `Vary: Origin` on those answers. Not switched on: your call.

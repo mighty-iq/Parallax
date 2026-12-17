@@ -68,6 +68,26 @@ export async function run(t) {
   await go('POST', '/v1/admin/hide', { token: A.token, body: { kind: 'player', id: B.id, hidden: false } });
   t.eq((await go('GET', '/v1/boards/daily/' + today())).body.total, 2, 'shown again');
 
+  t.section('an app that has not updated (old-version)');
+  const eenv = testEnv(db, { DAILY_EPOCHS: '[{"n":1,"from":"2026-11-01"},{"n":2,"from":"2026-11-27"},{"n":3,"from":"2026-12-16"},{"n":4,"from":"' + today() + '"}]' });
+  const F = await devPlayer(handle, eenv, 'fin', 'Fin');
+  const ov = await call(handle, eenv, 'POST', '/v1/results', { token: F.token, body: dailyBody(12, 3) }); // dealt under epoch 3 on epoch 4's first day
+  t.eq([ov.status, ov.body.error, /Reload Parallax/.test(ov.body.message)], [409, 'old-version', true], 'a Daily dealt under an older epoch: 409 old-version, "reload"');
+  t.eq(db.raw.prepare('SELECT COUNT(*) AS n FROM results WHERE pid = ?1').get(F.id).n, 0, 'nothing is stored');
+  const cur = dailyBody(12, 3); cur.detail.ep = 4;
+  t.eq((await call(handle, eenv, 'POST', '/v1/results', { token: F.token, body: cur })).status, 201, 'the date\'s own epoch posts');
+  const G = await devPlayer(handle, env, 'gil', 'Gil');
+  const pg = await go('POST', '/v1/results', { token: G.token, body: dailyBody(14, 4) });
+  t.eq(pg.status, 201, 'without an epoch table nothing is refused');
+  db.raw.prepare("UPDATE results SET status = 'old-version', reason = 'epoch' WHERE id = ?1").run(pg.body.id);
+  db.raw.exec("DELETE FROM entries WHERE pid = '" + G.id + "'");
+  db.raw.exec("INSERT INTO entries (kind, key, pid, rid, score, misses) SELECT r.kind, r.key, r.pid, r.id, r.score, r.misses FROM results r WHERE r.pid = '" + G.id + "' AND r.status NOT IN ('flagged', 'old-version')");
+  const gb = await go('GET', '/v1/boards/daily/' + today(), { token: G.token });
+  t.eq([gb.body.me.shown, gb.body.me.status], [false, 'old-version'], 'its player sees why it is not on the board');
+  await go('PATCH', '/v1/me', { token: G.token, body: { publicProfile: true } });
+  t.eq((await go('GET', '/v1/players/' + G.id)).body.daily, [], 'nor on the profile');
+  t.eq((await go('GET', '/v1/admin/reports', { token: A.token })).body.reports.filter((r) => r.about && r.about.id === pg.body.id), [], 'and it is no report for the admin');
+
   t.section('limits');
   const D = await devPlayer(handle, env, 'dee', 'Dee');
   for (let i = 0; i < 20; i++) await go('POST', '/v1/challenges', { token: D.token, body: { spec } });
@@ -125,7 +145,8 @@ export async function run(t) {
   t.eq((await go('GET', '/v1/me', { token: C.token })).status, 401, 'the token is dead');
   t.eq((await go('GET', '/v1/challenges/' + cmk.body.id)).status, 404, 'their challenge is gone');
   t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM results WHERE kind = 'challenge' AND key = ?1").get(cmk.body.id).n, 1, 'other players\' results on it stay theirs');
-  t.eq((await go('GET', '/v1/boards/daily/' + today())).body.top.map((e) => e.nickname), ['Bob'], 'and the board forgets them');
+  const left2 = (await go('GET', '/v1/boards/daily/' + today())).body.top.map((e) => e.nickname);
+  t.ok(left2.includes('Bob') && !left2.includes('Cat'), 'and the board forgets them');
 
   t.section('CORS, origins and bodies');
   const pre = await go('OPTIONS', '/v1/results', { origin: ORIGIN });

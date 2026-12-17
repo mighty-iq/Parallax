@@ -21,7 +21,11 @@ export async function run(t) {
   }
   t.ok(/\[observability\]\s*\nenabled = false/.test(tpl), 'Workers Logs off');
   const id = '12345678-90ab-4cde-8f01-234567890abc', out = Dp.render(tpl, id, '123456789012345678');
-  t.ok(out.includes('database_id = "' + id + '"') && out.includes('DISCORD_CLIENT_ID = "123456789012345678"') && !/__[A-Z_]+__/.test(out), 'render fills both placeholders');
+  t.ok(out.includes('database_id = "' + id + '"') && out.includes('DISCORD_CLIENT_ID = "123456789012345678"') && !/__[A-Z_]+__/.test(out), 'render fills the placeholders');
+  const ep = JSON.parse(Dp.dailyEpochs());
+  t.eq(ep, t.PX.engine.config.daily2.epochs.filter((e) => typeof e.from === 'string').map((e) => ({ n: e.n, from: e.from })), 'DAILY_EPOCHS: the epochs with a start day, from the app\'s engine');
+  t.ok(ep.length >= 3 && out.includes("DAILY_EPOCHS = '" + JSON.stringify(ep) + "'"), 'written into the config as a literal string');
+  t.throws(() => Dp.render(tpl, id, '123456789012345678', '[]'), 'epochs', 'a config without epochs is refused');
   t.throws(() => Dp.render(tpl + '\nDEV = "1"\n', id, '123456789012345678'), 'refused', 'a config with DEV is refused');
   t.throws(() => Dp.render(tpl.replace('[vars]', '[vars]\nDEV_LOGIN = "1"'), id, '123456789012345678'), 'refused', 'a config with DEV_LOGIN is refused');
   t.throws(() => Dp.render(tpl, 'not-an-id', '123456789012345678'), 'does not look like an id', 'a database id must look like one');
@@ -47,7 +51,8 @@ export async function run(t) {
   t.ok(a.status === 1 && /needs a nickname/.test(a.stderr), '--admin checks the nickname first');
 
   t.section('the workflow');
-  t.ok(/push:\s*\n\s*branches: \[build, main\]\s*\n\s*paths:\s*\n\s*- 'server\/\*\*'\s*\n\s*- 'tools\/deploy-server\.mjs'/.test(wf), 'deploys on pushes to build or main that touch server/ or the deploy script');
+  t.ok(/push:\s*\n\s*branches: \[build, main\]\s*\n\s*paths:\s*\n\s*- 'server\/\*\*'\s*\n\s*- 'tools\/deploy-server\.mjs'\s*\n\s*- 'js\/engine\/daily\.js'/.test(wf),
+    'deploys on pushes to build or main that touch server/, the deploy script or the Daily\'s epochs');
   t.ok(/schedule:\s*\n\s*- cron:/.test(wf) && /node tools\/online-verify\.mjs/.test(wf), 'the verify job runs on a schedule');
   t.ok(/run: node tools\/deploy-server\.mjs\n/.test(wf), 'the deploy step runs the script');
   // the text of every run: (one line, or a block indented under it)

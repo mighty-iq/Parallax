@@ -124,6 +124,17 @@ export async function run(t) {
   t.eq(V.snapshot({ climbBest: 21 }).code, 'snapshot-climbBest', 'the Climb best is a height');
   t.eq(V.snapshot({ check: 1 }).code, 'snapshot', 'a snapshot with nothing to show is refused');
 
+  t.section('Daily epochs and app versions (server/src/epochs.js)');
+  const EP = await serverModule('epochs.js');
+  const eps = EP.parseEpochs('[{"n":3,"from":"2026-12-16"},{"n":1,"from":"2026-11-01"},{"n":2,"from":"2026-11-27"}]');
+  t.eq(eps.map((e) => e.n), [1, 2, 3], 'the table is read and sorted by start day');
+  t.eq([EP.parseEpochs(''), EP.parseEpochs('nope'), EP.parseEpochs('[{"n":1}]'), EP.parseEpochs('{}')], [[], [], [], []], 'a missing or malformed table refuses nothing');
+  t.eq([EP.epochAt(eps, '2026-11-26').n, EP.epochAt(eps, '2026-11-27').n, EP.epochAt(eps, '2026-12-17').n, EP.epochAt(eps, '2026-10-31')], [1, 2, 3, null], 'the epoch of a date');
+  t.eq(['2026-12-17', '2026-12-16', '2026-12-15'].map((k) => EP.dailyEpochState(eps, k, 2)), ['old', 'old', 'current'], 'epoch 2 is old from epoch 3\'s first day');
+  t.eq([EP.dailyEpochState(eps, '2026-12-17', 3), EP.dailyEpochState(eps, '2026-12-17', 4), EP.dailyEpochState([], '2026-12-17', 1)], ['current', 'newer', 'unknown'], 'current, newer (accepted), unknown');
+  t.eq([EP.compareVersions('1.3.0', '1.4.0'), EP.compareVersions('1.4.0', '1.4.0'), EP.compareVersions('1.10.0', '1.9.2'), EP.compareVersions('1.4.0-test.2', '1.4.0'),
+    EP.compareVersions('1.4.0-test.10', '1.4.0-test.9'), EP.compareVersions('x', '1.4.0')], [-1, 0, 1, -1, 1, null], 'app versions compare by number; a test build is older than its release');
+
   t.section('reports, hides, PATCH /me');
   t.eq(V.reportBody({ kind: 'player', id: 'abcdefghjkmn', reason: '  rude\n name ' }).value.reason, 'rude name', 'the reason is one line');
   t.eq(V.reportBody({ kind: 'player', id: 'abcdefghjkmn', reason: 'x'.repeat(201) }).code, 'reason', 'at most 200 characters');

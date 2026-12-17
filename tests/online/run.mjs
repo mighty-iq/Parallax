@@ -13,9 +13,11 @@
      sign-in with "Discord" through the real OAuth redirects (start → authorize → callback → login code → exchange),
      the stored rows hold no Discord id, name or token; dev sign-ins for more players; nickname rules; Daily and
      Climb results made by simulated players with the app's engine (tools/online-verify.mjs), one of them tampered;
-     boards signed in and out; a challenge round trip; a report, the admin flag set by tools/deploy-server.mjs
-     --admin, the admin's list and hide; the daily limits; the verify job against the local D1 (the tampered result
-     flagged and gone from the board); export; delete (every table checked: nothing left); CORS; logout.
+     boards signed in and out, with the edge cache for signed-out reads (a miss, then a hit; never with a token); a
+     challenge round trip; a report, the admin flag set by tools/deploy-server.mjs --admin, the admin's list and hide;
+     the daily limits; a Daily from an app that has not updated (409 old-version); the verify job against the local D1
+     (the tampered result flagged, an older-epoch one old-version, both gone from the board); export; delete (every
+     table checked: nothing left); CORS; logout.
    Needs: Node 22, the ports it picks free on 127.0.0.1, and nothing from the network (wrangler may try to reach
    Cloudflare for update checks; those failures are harmless). */
 import fs from 'node:fs';
@@ -27,6 +29,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startDiscordMock } from './discord-mock.mjs';
 import { loadEngine, simulateDaily, simulateClimb, simulateChallenge } from '../../tools/online-verify.mjs';
+import { dailyEpochs } from '../../tools/deploy-server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const KEEP = process.argv.includes('--keep');
@@ -51,7 +54,7 @@ function freePort() {
 
 function setup(dir, mockBase, secrets) {
   const tpl = fs.readFileSync(path.join(ROOT, 'server/wrangler.template.toml'), 'utf8');
-  const cfg = tpl.replaceAll('__DATABASE_ID__', '00000000-0000-4000-8000-000000000000').replaceAll('__DISCORD_CLIENT_ID__', CLIENT_ID)
+  const cfg = tpl.replaceAll('__DATABASE_ID__', '00000000-0000-4000-8000-000000000000').replaceAll('__DISCORD_CLIENT_ID__', CLIENT_ID).replaceAll('__DAILY_EPOCHS__', dailyEpochs())
     .replace('main = "src/index.js"', 'main = ' + JSON.stringify(path.join(ROOT, 'server/src/index.js')))
     .replace('migrations_dir = "migrations"', 'migrations_dir = ' + JSON.stringify(path.join(ROOT, 'server/migrations')));
   fs.writeFileSync(path.join(dir, 'wrangler.toml'), cfg);

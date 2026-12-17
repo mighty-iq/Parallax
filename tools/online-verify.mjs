@@ -26,6 +26,7 @@ import { createContext } from '../tests/node/run.mjs';
 import * as DB from '../server/src/db.js';
 import { GAME, TTL, DAY } from '../server/src/config.js';
 import { ID_RE } from '../server/src/crypto.js';
+import { compareVersions } from '../server/src/epochs.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MAX_SKIPS = 3; // a run with more rungs skipped (display failures) than this is flagged for a look
@@ -39,6 +40,9 @@ export function loadEngine() {
 const parse = (s) => { if (s && typeof s === 'object') return s; try { return JSON.parse(s); } catch (e) { return null; } };
 const ok = (reason = null, extra = {}) => ({ status: 'ok', reason, ...extra });
 const flag = (reason, extra = {}) => ({ status: 'flagged', reason, ...extra });
+// A replay that does not match: flagged, unless the app that posted it is older than this engine (then old-version).
+const mismatch = (reason, extra = {}) => ({ status: 'flagged', reason, replay: true, ...extra });
+const oldVersion = (reason) => ({ status: 'old-version', reason });
 function gen(PX, def, seed, params) { try { return def.generate(PX.rng(seed >>> 0), params); } catch (e) { return null; } }
 function right(def, item, r) {
   if (!item || item.fallback || r === null || r === undefined) return false; // the app voids fallback items: never answered
@@ -52,21 +56,23 @@ export function verifyDaily(PX, row) {
   if (!d || !Array.isArray(d.items)) return flag('detail');
   const ep = E.daily.epoch(row.key);
   if (!ep) return flag('epoch: the date has no Daily');
-  if (d.ep !== ep.n) return flag('epoch: posted ' + d.ep + ', the date is ' + ep.n);
+  // dealt under an older epoch than the date's: an app that had not updated (ONLINE.md "Changes", 2026-12-17)
+  if (d.ep < ep.n) return oldVersion('epoch: dealt under ' + d.ep + ', the date is ' + ep.n);
+  if (d.ep > ep.n) return flag('epoch: ' + d.ep + ' is newer than this engine\'s ' + ep.n);
   const bySeed = new Map(E.daily.items(row.key).map((it) => [it.seed, it]));
   let last = -1, nRight = 0, points = 0;
   for (const x of d.items) {
     const it = bySeed.get(x.s);
-    if (!it) return flag('item: a seed that is not one of the date\'s');
-    if (it.index <= last) return flag('order: items out of the date\'s order');
+    if (!it) return mismatch('item: a seed that is not one of the date\'s');
+    if (it.index <= last) return mismatch('order: items out of the date\'s order');
     last = it.index;
     const def = PX.ex.get(it.exId);
     if (!def) return flag('exercise: ' + it.exId);
     if (right(def, gen(PX, def, x.s, it.params), x.r)) { nRight += 1; points += it.points; }
   }
   const expected = ep.ramp ? points : nRight;
-  if (row.score !== expected) return flag('score: posted ' + row.score + ', re-scored ' + expected, { expected });
-  if (d.right !== nRight) return flag('right: posted ' + d.right + ', re-scored ' + nRight, { expected });
+  if (row.score !== expected) return mismatch('score: posted ' + row.score + ', re-scored ' + expected, { expected });
+  if (d.right !== nRight) return mismatch('right: posted ' + d.right + ', re-scored ' + nRight, { expected });
   return ok(null, { expected });
 }
 
@@ -83,18 +89,18 @@ export function verifyClimb(PX, row) {
   if (skipped.size > MAX_SKIPS) return flag('skips: ' + skipped.size + ' rungs skipped');
   let rung = 1, height = 0, misses = 0;
   for (const st of d.steps) {
-    if (rung > R || misses > S) return flag('steps: answers after the run ended');
+    if (rung > R || misses > S) return mismatch('steps: answers after the run ended');
     while (st.rung > rung && skipped.has(rung)) rung += 1; // a rung skipped after its voids (v1.3): passed with no height
-    if (st.rung !== rung || st.m !== misses) return flag('steps: expected rung ' + rung + ' after ' + misses + ' misses');
+    if (st.rung !== rung || st.m !== misses) return mismatch('steps: expected rung ' + rung + ' after ' + misses + ' misses');
     const it = E.climb.item(row.key, d.attempt, rung, misses, can), def = it && PX.ex.get(it.exId);
-    if (!def) return flag('item: rung ' + rung);
+    if (!def) return mismatch('item: rung ' + rung);
     if (right(def, gen(PX, def, it.seed, it.params), st.r)) { cleared.add(rung); height += 1; rung += 1; } else misses += 1;
   }
   while (rung <= R && skipped.has(rung)) rung += 1;
-  for (const s of skipped) if (s >= rung || cleared.has(s)) return flag('skips: rung ' + s + ' was not passed by a skip');
-  if (height !== row.score) return flag('height: posted ' + row.score + ', re-scored ' + height, { expected: height });
-  if (misses !== d.misses || misses !== row.misses) return flag('misses: posted ' + d.misses + ', re-scored ' + misses, { expected: height });
-  if (!(rung > R || height >= R || misses > S)) return flag('unfinished: the run had not ended', { expected: height });
+  for (const s of skipped) if (s >= rung || cleared.has(s)) return mismatch('skips: rung ' + s + ' was not passed by a skip');
+  if (height !== row.score) return mismatch('height: posted ' + row.score + ', re-scored ' + height, { expected: height });
+  if (misses !== d.misses || misses !== row.misses) return mismatch('misses: posted ' + d.misses + ', re-scored ' + misses, { expected: height });
+  if (!(rung > R || height >= R || misses > S)) return mismatch('unfinished: the run had not ended', { expected: height });
   return ok(null, { expected: height });
 }
 
@@ -129,6 +135,9 @@ export function verifyRow(PX, row) {
   } catch (e) {
     v = flag('error: ' + String(e && e.message).slice(0, 80));
   }
+  // An app older than this engine may have dealt other items (a release changed an exercise of the pool): its result is
+  // left off the boards as old-version, not flagged. Nothing is gained by posting an old version: old-version never shows.
+  if (v.replay && (row.kind === 'daily' || row.kind === 'climb') && compareVersions(row.app, PX.version) === -1) v = oldVersion('app ' + row.app + ': ' + v.reason);
   return { id: row.id, kind: row.kind, key: row.key, pid: row.pid, status: v.status, reason: v.reason ? String(v.reason).slice(0, 200) : null };
 }
 
@@ -157,8 +166,8 @@ export function plan(decisions, inactive, now) {
   }
   // an ok with a note (a challenge that could not be checked) keeps its note
   for (const x of good.filter((x) => x.reason)) out.push(inline('UPDATE results SET reason = ?2 WHERE id = ?1', [x.id, x.reason]));
-  for (const x of decisions.filter((x) => x.status === 'flagged' && ID_RE.test(x.id))) {
-    out.push(inline("UPDATE results SET status = 'flagged', reason = ?2 WHERE id = ?1", [x.id, x.reason || 'flagged']));
+  for (const x of decisions.filter((x) => (x.status === 'flagged' || x.status === 'old-version') && ID_RE.test(x.id))) {
+    out.push(inline('UPDATE results SET status = ?3, reason = ?2 WHERE id = ?1', [x.id, x.reason || x.status, x.status]));
     if ((x.kind === 'daily' || x.kind === 'climb') && ID_RE.test(x.pid)) out.push(...render(DB.refreshEntries(recorder, x.pid, x.kind, x.key)));
   }
   for (const pid of inactive.filter((p) => ID_RE.test(p))) out.push(...render(DB.deleteAllStatements(recorder, pid)));
@@ -186,6 +195,7 @@ export function verifyAll(PX, rows, players, now) {
   const inactive = inactiveIds(players, now);
   return {
     checked: decisions.length, ok: decisions.filter((x) => x.status === 'ok').length, flagged: decisions.filter((x) => x.status === 'flagged').length,
+    oldVersion: decisions.filter((x) => x.status === 'old-version').length,
     decisions, inactive, sql: plan(decisions, inactive, now),
   };
 }
@@ -280,7 +290,7 @@ export function simulateChallenge(PX, spec, p, salt) {
 // The fixture set of the tests: honest players (ok) and tampered copies (flagged), each with what it expects.
 export function makeFixtures(PX, opts = {}) {
   const day = opts.day || '2026-12-17', week = PX.engine.streak.weekKey(day), now = opts.now || Date.parse(day + 'T12:00:00Z');
-  const rows = [], add = (id, pid, r, expect, why) => rows.push({ id, pid, ...r, detail: JSON.stringify(r.detail), app: '1.4.0', spec: r.spec || null, expect, why });
+  const rows = [], add = (id, pid, r, expect, why, app) => rows.push({ id, pid, ...r, detail: JSON.stringify(r.detail), app: app || PX.version, spec: r.spec || null, expect, why });
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const h1 = simulateDaily(PX, day, 0.9, 'p1'), h2 = simulateDaily(PX, day, 0.5, 'p2'), h3 = simulateDaily(PX, day, 0.2, 'p3');
   add('d00000000001', 'p00000000001', h1, 'ok', 'an honest Daily (a strong player)');
@@ -290,7 +300,9 @@ export function makeFixtures(PX, opts = {}) {
   add('d00000000004', 'p00000000004', h4, 'ok', 'a device that could not show ' + exOut + ' (fewer items)');
   const t1 = clone(h2); t1.score += 5; add('d00000000005', 'p00000000005', t1, 'flagged', 'points raised by hand');
   const t2 = clone(h2); t2.detail.items.forEach((x) => { x.r = 0; }); add('d00000000006', 'p00000000006', t2, 'flagged', 'answers changed, score kept');
-  const t3 = clone(h1); t3.detail.ep = 2; add('d00000000007', 'p00000000007', t3, 'flagged', 'another epoch');
+  const t3 = clone(h1); t3.detail.ep -= 1; add('d00000000007', 'p00000000007', t3, 'old-version', 'dealt under the previous epoch (an app not yet updated)');
+  const t3b = clone(h1); t3b.detail.ep += 1; add('d00000000011', 'p00000000011', t3b, 'flagged', 'an epoch newer than the engine');
+  const t3c = clone(h2); t3c.score += 3; add('d00000000012', 'p00000000012', t3c, 'old-version', 'an older app whose items differ (score mismatch)', '1.2.0');
   const t4 = clone(h1); t4.detail.items[0].s = 2147483649; add('d00000000008', 'p00000000008', t4, 'flagged', 'a seed from no Daily');
   const t5 = clone(h1); t5.detail.items.reverse(); add('d00000000009', 'p00000000009', t5, 'flagged', 'items out of order');
   const t6 = clone(h3); t6.detail.right += 1; add('d00000000010', 'p00000000010', t6, 'flagged', 'right count raised');
@@ -302,6 +314,7 @@ export function makeFixtures(PX, opts = {}) {
   const firstEx = PX.engine.climb.order(week, 'A', null)[0].id, c4 = simulateClimb(PX, week, 'A', 0.8, 'p4', { cannot: [firstEx] });
   add('c00000000004', 'p00000000004', c4, 'ok', 'a device that could not show ' + firstEx + ' (swapped rungs)');
   const c5 = clone(c1); c5.score += 2; add('c00000000005', 'p00000000005', c5, 'flagged', 'height raised by hand');
+  const c9 = clone(c1); c9.score += 2; add('c00000000009', 'p00000000009', c9, 'old-version', 'a run from an older app that does not replay', '1.2.0');
   const c6 = clone(c4); c6.detail.cannot = []; add('c00000000006', 'p00000000006', c6, 'flagged', 'the cannot list dropped (other items)');
   const c7 = clone(c2); c7.attempt = c7.detail.attempt = 'C'; add('c00000000007', 'p00000000007', c7, 'flagged', 'answers of attempt B posted as C');
   const c8 = clone(c3); c8.detail.skipped = [6, 7, 8, 9]; add('c00000000008', 'p00000000008', c8, 'flagged', 'too many skips');
@@ -362,8 +375,9 @@ export async function main(argv) {
   const [rows] = d1(target, SELECT_NEW + o.limit);
   const [players] = d1(target, selectInactive(now));
   const rep = verifyAll(PX, rows, players, now);
-  console.log('online-verify: ' + rep.checked + ' results re-scored: ' + rep.ok + ' ok, ' + rep.flagged + ' flagged; ' + rep.inactive.length + ' inactive accounts to delete.');
-  for (const x of rep.decisions.filter((d) => d.status === 'flagged')) console.log('  flagged ' + x.kind + ' ' + x.key + ' (' + x.id + '): ' + x.reason);
+  console.log('online-verify: ' + rep.checked + ' results re-scored: ' + rep.ok + ' ok, ' + rep.flagged + ' flagged, ' + rep.oldVersion + ' old-version; ' +
+    rep.inactive.length + ' inactive accounts to delete.');
+  for (const x of rep.decisions.filter((d) => d.status !== 'ok')) console.log('  ' + x.status + ' ' + x.kind + ' ' + x.key + ' (' + x.id + '): ' + x.reason);
   if (o.dry) { console.log('dry run: nothing written.'); return 0; }
   d1Write(target, rep.sql);
   console.log('online-verify: written (' + rep.sql.length + ' statements).');

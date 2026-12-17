@@ -5,7 +5,8 @@
    node tools/deploy-server.mjs                 the deploy. Needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, DISCORD_CLIENT_ID
                                                 and DISCORD_CLIENT_SECRET in the environment; without them it prints a note and
                                                 exits 0. Steps: find or create the D1 database `parallax`; write the git-ignored
-                                                server/wrangler.generated.toml from server/wrangler.template.toml; apply the
+                                                server/wrangler.generated.toml from server/wrangler.template.toml (with the
+                                                Daily's epochs read from the app's engine, DAILY_EPOCHS); apply the
                                                 migrations; set DISCORD_CLIENT_SECRET and, only when missing, a fresh random
                                                 ID_HASH_KEY (Worker secrets, sent on stdin, never printed); deploy; print the
                                                 Worker's address and its /v1/health answer.
@@ -20,6 +21,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createContext } from '../tests/node/run.mjs';
+import { parseEpochs } from '../server/src/epochs.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMPLATE = path.join(ROOT, 'server', 'wrangler.template.toml');
@@ -60,10 +63,19 @@ function jsonOut(text) {
 export function devSwitches(configText) {
   return /^\s*(DEV|DEV_LOGIN)\s*=/m.test(configText) || /--var\s+DEV/.test(configText);
 }
-export function render(template, databaseId, clientId) {
+// The Daily's epochs that have a start day, from the app's own engine (js/engine/daily.js), as the Worker's
+// DAILY_EPOCHS text: the Worker answers 409 old-version to a Daily dealt under an older epoch than its date's.
+export function dailyEpochs() {
+  const c = createContext();
+  if (c.loadErrors.length) throw new Error('the app\'s scripts did not load: ' + c.loadErrors.slice(0, 2).join(' | '));
+  const list = (c.PX.engine.config.daily2.epochs || []).filter((e) => e && typeof e.from === 'string').map((e) => ({ n: e.n, from: e.from }));
+  return JSON.stringify(list);
+}
+export function render(template, databaseId, clientId, epochs = dailyEpochs()) {
   if (!/^[0-9a-f-]{36}$/i.test(databaseId)) throw new Error('the D1 database id does not look like an id');
   if (!/^\d{5,25}$/.test(clientId)) throw new Error('DISCORD_CLIENT_ID must be the application\'s number');
-  const out = template.replaceAll('__DATABASE_ID__', databaseId).replaceAll('__DISCORD_CLIENT_ID__', clientId);
+  if (!parseEpochs(epochs).length || /'/.test(epochs)) throw new Error('the Daily epochs could not be read from the app\'s engine');
+  const out = template.replaceAll('__DATABASE_ID__', databaseId).replaceAll('__DISCORD_CLIENT_ID__', clientId).replaceAll('__DAILY_EPOCHS__', epochs);
   if (/__[A-Z_]+__/.test(out)) throw new Error('the template has a placeholder this script does not fill');
   if (devSwitches(out)) throw new Error('refused: the configuration sets DEV or DEV_LOGIN (local tests only)');
   return out;
