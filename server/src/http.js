@@ -66,7 +66,9 @@ export function page(title, text, status = 400) {
 
 // The request body as JSON, at most `limit` bytes (64 KB; donations 1 MB). Reads the stream itself, so a
 // missing or wrong Content-Length cannot get round the limit.
-export async function readJson(request, limit = BODY.max) {
+export async function readJson(request, limit = BODY.max) { return (await readBody(request, limit)).data; }
+// The body as JSON and as the text it came in (a large donation is stored as sent, saving a stringify of CPU time).
+export async function readBody(request, limit = BODY.max) {
   const type = request.headers.get('Content-Type') || '';
   if (!/^application\/json\b/i.test(type)) fail(415, 'content-type', 'Send the body as application/json.');
   const declared = Number(request.headers.get('Content-Length'));
@@ -88,10 +90,10 @@ export async function readJson(request, limit = BODY.max) {
   const all = new Uint8Array(size);
   let at = 0;
   for (const p of parts) { all.set(p, at); at += p.byteLength; }
-  let data;
-  try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(all)); } catch (e) { fail(400, 'json', 'The body is not valid JSON.'); }
+  let data, text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(all); data = JSON.parse(text); } catch (e) { fail(400, 'json', 'The body is not valid JSON.'); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, 'json', 'The body must be a JSON object.');
-  return data;
+  return { data, text };
 }
 
 // The bearer token of a signed-in call, or null.

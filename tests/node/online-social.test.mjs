@@ -86,7 +86,7 @@ export async function run(t) {
   t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: { format: 'other' } } })).body.error, 'donate-format', 'the community export only');
   const dn = await go('POST', '/v1/me/donate', { token: C.token, body: { data: pooled } });
   t.eq(dn.status, 201, 'a donation is taken');
-  const kept = JSON.parse(db.raw.prepare('SELECT data FROM donations WHERE pid = ?1').get(C.id).data);
+  const kept = JSON.parse(db.raw.prepare('SELECT data FROM donations WHERE pid = ?1').get(C.id).data).data;
   t.ok(kept.format === 'parallax-pooled' && !('device' in kept) && !('nickname' in kept), 'device facts and the nickname are never stored');
   db.raw.prepare('DELETE FROM counters WHERE pid = ?1').run(C.id);
   t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: pooled } })).body.error, 'limit', 'one a week');
@@ -94,6 +94,8 @@ export async function run(t) {
   db.raw.prepare('DELETE FROM donations WHERE pid = ?1').run(C.id);
   db.raw.prepare('DELETE FROM counters WHERE pid = ?1').run(C.id);
   t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: big } })).status, 201, 'a donation may pass 64 KB (up to 1 MB)');
+  t.eq(JSON.parse(db.raw.prepare('SELECT data FROM donations WHERE pid = ?1').get(C.id).data).data.trials.length, 4000, 'stored whole');
+  t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: pooled, extra: 1 } })).body.error, 'donate-format', 'nothing beside data');
   await go('PATCH', '/v1/me', { token: C.token, body: { donate: false } });
   t.eq(db.raw.prepare('SELECT COUNT(*) AS n FROM donations WHERE pid = ?1').get(C.id).n, 0, 'switching donations off deletes the kept one');
   await go('PATCH', '/v1/me', { token: C.token, body: { donate: true } });
@@ -111,6 +113,7 @@ export async function run(t) {
   const xb = exp.body;
   t.eq([xb.player.nickname, xb.results.length, xb.snapshots.length, xb.challenges.length, xb.reportsMade.length, xb.reportsAbout, xb.donations.length],
     ['Cat', 2, 1, 1, 1, 1, 1], 'the export holds the player, results, snapshots, challenges, reports made, a count of reports about them, the donation');
+  t.eq(xb.donations[0].data.format, 'parallax-pooled', 'the donation as it was given');
   t.ok(xb.results.every((r) => r.detail && typeof r.detail === 'object') && /^[0-9a-f]{64}$/.test(xb.player.uid), 'details and the uid hash are in it');
   t.ok(xb.sessions.length >= 1 && xb.sessions.every((s) => Object.keys(s).join() === 'expires'), 'sessions appear only as expiry dates (no token hash)');
   t.ok(!JSON.stringify(xb).includes(C.token), 'never the token');

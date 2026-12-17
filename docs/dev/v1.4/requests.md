@@ -63,3 +63,17 @@ contract the app builder needs.
 10. **The deploy:** the job runs on pushes to `build` and `main` touching `server/**` or the deploy script, both into the
     one Worker (the branch rule at release is yours, PLAN "Release round"); the verify job's schedule (every six hours)
     starts when server.yml reaches `main`; `workflow_dispatch` runs deploy, verify, admin (with a nickname) or unadmin.
+
+## 2026-12-17 22:37 UTC, ON-server (addendum)
+
+11. **When the app posts:** a Daily only when the attempt is whole (`res.daily.partial` false; the server keeps the
+    first post of a date, so a part-way post would take the slot); a Climb run when it is over; never archive Dailies
+    (the key must be within a day of the server's UTC date) or practice runs (attempt `P…`). Calls use the bearer
+    header only (no cookies, no `credentials: 'include'`) and `Content-Type: application/json` (else 415).
+12. **A future release that starts a Daily epoch:** results posted on that day by players still on the older version
+    carry the old `ep` and are flagged `epoch` by the verify job (it runs the newer engine). Rare and harmless (the
+    player sees "flagged" on that board only), but the guide or the app's "What's new" may want a line; or the verify
+    job could skip, rather than flag, `epoch` mismatches posted on an epoch's first day. Your call when it happens.
+13. **Donations and the free plan's CPU:** a request has 10 ms of CPU; parsing a 1 MB export takes about 6 ms here
+    (the body is stored as sent, without a second stringify), so 1 MB is near the edge. Sending at most about 512 KB
+    (the newest trials first) would leave room; the server's ceiling stays the 1 MB ONLINE.md names.

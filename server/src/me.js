@@ -1,6 +1,6 @@
 /* Parallax Online: the signed-in player's own account: settings, export, delete, snapshots, donations. */
 import { BODY, VERSION } from './config.js';
-import { fail, json, readJson } from './http.js';
+import { fail, json, readJson, readBody } from './http.js';
 import { requirePlayer, publicPlayer } from './auth.js';
 import { spend } from './limits.js';
 import { mePatch, snapshot as checkSnapshot, meanLevel, utcDay, mondayOf, isPlain } from './validate.js';
@@ -46,7 +46,7 @@ export async function exportMine(request, env) {
   for (const r of all.results) { r.extra = parseJson(r.extra, {}); r.detail = parseJson(r.detail, null); }
   for (const s of all.snapshots) s.data = parseJson(s.data, {});
   for (const c of all.challenges) c.spec = parseJson(c.spec, null);
-  for (const d of all.donations) d.data = parseJson(d.data, null);
+  for (const d of all.donations) { const x = parseJson(d.data, null); d.data = x && x.data !== undefined ? x.data : x; } // stored as { data } (donate)
   return json({
     about: 'Everything Parallax Online stores about this account. Times are milliseconds since 1970 (UTC). ' +
       'uid is a keyed hash of your Discord account number; the number itself is not stored.',
@@ -69,19 +69,23 @@ export async function postSnapshot(request, env) {
   return json({ day, data: v.value }, 201);
 }
 
-// POST /v1/me/donate { data } → { week, size } (phase 2: the community export, opt-in; one a week, the latest one kept)
+// POST /v1/me/donate { data } → { week, size } (phase 2: the community export, opt-in; one a week, the latest one kept).
+// The free plan gives a request 10 ms of CPU: a body without device facts or a nickname is stored as it came (one
+// JSON.parse, no stringify), which keeps a 1 MB export near 6 ms.
 export async function donate(request, env) {
   const p = await requirePlayer(request, env);
-  const body = await readJson(request, BODY.donate);
+  const { data: body, text: raw } = await readBody(request, BODY.donate);
   if (!p.donate) fail(403, 'donate-off', 'Switch on "Share my training data" first.');
   const data = body && body.data;
-  if (!isPlain(data) || typeof data.format !== 'string' || !/^parallax-pooled/i.test(data.format)) {
+  if (!isPlain(data) || typeof data.format !== 'string' || !/^parallax-pooled/i.test(data.format) || Object.keys(body).length !== 1) {
     fail(400, 'donate-format', 'Send the community export (Lab → community export) as data.');
   }
   // device facts (a browser string, a language, a time zone) and the nickname never reach the server's tables
-  const { device, nickname, ...clean } = data;
-  const text = JSON.stringify(clean);
-  if (text.length > BODY.donate) fail(413, 'too-large', 'The export is too large.');
+  let text = raw;
+  if ('device' in data || 'nickname' in data) {
+    const { device, nickname, ...clean } = data;
+    text = JSON.stringify({ data: clean });
+  }
   const now = Date.now(), week = mondayOf(utcDay(now));
   await spend(env, p, 'donate', now);
   const prev = await D.donationOf(env.DB, p.id);
