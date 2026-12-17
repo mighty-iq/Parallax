@@ -9,6 +9,7 @@ import * as auth from './auth.js';
 import * as me from './me.js';
 import * as results from './results.js';
 import * as social from './social.js';
+import { throughCache } from './cache.js';
 
 const ID = '([0-9a-z]{1,40})', KEY = '(\\d{4}-\\d{2}-\\d{2})';
 // [method, path pattern (after /v1), handler(request, env, url, ...captures), navigation (no CORS, no Origin check)]
@@ -73,7 +74,8 @@ export async function handle(request, env, ctx) {
     if (m.status === 404) throw new HttpError(404, 'not-found', 'No such endpoint.');
     if (m.status === 405) throw new HttpError(405, 'method', 'This endpoint takes ' + m.allow + '.');
     if (!m.route.nav && origin && !originAllowed(origin, env)) throw new HttpError(403, 'origin', 'Parallax Online answers the Parallax app only.');
-    const res = await m.route.fn(request, env, url, ...m.args);
+    // signed-out reads of boards and the community goal go through the edge cache (cache.js: 60 s, never with a token)
+    const res = await throughCache(request, url, ctx, () => m.route.fn(request, env, url, ...m.args));
     return m.route.nav ? res : withCors(res);
   } catch (e) {
     if (e instanceof HttpError) return withCors(json(errorBody(e), e.status));

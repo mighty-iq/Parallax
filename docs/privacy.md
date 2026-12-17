@@ -41,6 +41,8 @@ kept. Spatial Check results never go online: not on boards, not on profiles.
   snapshot, your recent Daily results and your best Climb.
 - **Challenges** show the nicknames and scores of everyone who played them.
 - An **admin** sees reports and can hide a nickname or a result from everyone. Nobody becomes an admin through the app.
+- What people see **signed out** on the boards and the community goal is a copy up to a minute old, so a change (a new
+  result, a hide, a deleted account) can take a minute to show there. Nothing about the viewer is kept.
 
 ## Your choices
 
