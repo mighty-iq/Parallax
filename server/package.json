@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Parallax Online: the Cloudflare Worker (docs/dev/v1.4/ONLINE.md). No runtime dependencies; wrangler is a devDependency of the repository root."
+}

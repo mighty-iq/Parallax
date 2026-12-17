@@ -11,3 +11,11 @@ BRIEF.md
 # Private values for tools/privacy_check.py, and the owner's standing rules (never committed)
 .privacy.local
 RULES.md
+
+# Parallax Online (server/): generated Worker configurations, wrangler's local state and local secrets
+server/wrangler.generated.toml
+server/wrangler.local.toml
+server/.wrangler/
+.wrangler/
+server/.dev.vars
+tests/online/out/
