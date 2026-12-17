@@ -118,6 +118,7 @@ export async function run(t) {
   t.eq(db.raw.prepare('SELECT COUNT(*) AS n FROM sessions WHERE hash = ?1').get(sess.hash).n, 0, 'and deleted');
   t.eq((await go('POST', '/v1/auth/dev', { body: { name: 'x' } })).status, 200, 'dev login with DEV_LOGIN=1');
   t.eq((await call(handle, testEnv(db, { DEV_LOGIN: '0' }), 'POST', '/v1/auth/dev', { body: { name: 'x' } })).status, 404, 'no dev login without DEV_LOGIN=1');
+  t.eq((await call(handle, testEnv(db, { DEV: '0' }), 'POST', '/v1/auth/dev', { body: { name: 'x' }, origin: null })).status, 404, 'nor without DEV=1 (and a call with no Origin)');
 
   t.section('nicknames');
   const A = await devPlayer(handle, env, 'alice');

@@ -1,5 +1,5 @@
 /* Parallax Online: responses, errors, CORS and request bodies. Pure apart from the Response objects. */
-import { APP_ORIGIN, BODY } from './config.js';
+import { APP_ORIGIN, APP_URL, BODY } from './config.js';
 
 export class HttpError extends Error {
   constructor(status, code, message, extra) {
@@ -59,7 +59,7 @@ export function page(title, text, status = 400) {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + esc(title) + '</title></head><body style="font:16px/1.5 system-ui,sans-serif;max-width:32em;margin:3em auto;padding:0 1em">' +
-    '<h1 style="font-size:1.3em">' + esc(title) + '</h1><p>' + esc(text) + '</p><p><a href="' + esc(APP_ORIGIN + '/Parallax/') + '">Back to Parallax</a></p></body></html>';
+    '<h1 style="font-size:1.3em">' + esc(title) + '</h1><p>' + esc(text) + '</p><p><a href="' + esc(APP_URL) + '">Back to Parallax</a></p></body></html>';
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" } });
 }

@@ -127,9 +127,9 @@ export async function logout(request, env) {
   return json({ ok: true });
 }
 
-// POST /v1/auth/dev { name } → { token, player }: local tests only (DEV_LOGIN=1; tools/deploy-server.mjs refuses it).
+// POST /v1/auth/dev { name } → { token, player }: local tests only (DEV=1 and DEV_LOGIN=1; tools/deploy-server.mjs refuses both).
 export async function dev(request, env) {
-  if (String(env.DEV_LOGIN || '') !== '1') fail(404, 'not-found', 'No such endpoint.');
+  if (String(env.DEV_LOGIN || '') !== '1' || !isDev(env)) fail(404, 'not-found', 'No such endpoint.');
   needSecrets(env);
   const body = await readJson(request);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
