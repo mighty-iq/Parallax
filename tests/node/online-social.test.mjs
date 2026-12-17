@@ -141,4 +141,7 @@ export async function run(t) {
   const st = await call(handle, env2, 'GET', '/v1/auth/discord/start?return=' + encodeURIComponent('https://mighty-iq.github.io/Parallax/'), { origin: null });
   t.ok(st.headers.get('Location').startsWith('https://discord.com/oauth2/authorize?'), 'without DEV=1 the Discord addresses cannot be replaced');
   t.eq((await call(handle, testEnv(db, { ID_HASH_KEY: '' }), 'POST', '/v1/auth/dev', { body: { name: 'z' } })).body.error, 'not-configured', 'no sign-in without ID_HASH_KEY');
+
+  t.section('D1 calls per request');
+  t.ok(db.most.n <= 20, 'every request makes at most 20 D1 calls (the free plan allows 50 per request): the most was ' + db.most.n + ' (' + db.most.path + ')');
 }

@@ -124,22 +124,15 @@ async function requireAdmin(request, env) {
 // GET /v1/admin/reports → { reports: [{ kind, target, n, first, last, reasons, about }] }
 export async function adminReports(request, env) {
   await requireAdmin(request, env);
-  const db = env.DB, list = await D.openReports(db, 100), out = [];
-  for (const g of list) {
+  const out = (await D.openReports(env.DB, 100)).map((g) => {
     let about = null;
-    if (g.kind === 'player') {
-      const t = await D.playerById(db, g.target);
-      if (t) about = { id: t.id, nickname: t.nickname, hidden: !!t.hidden };
-    } else {
-      const t = await D.resultById(db, g.target);
-      if (t) {
-        const owner = await D.playerById(db, t.pid);
-        about = { id: t.id, kind: t.kind, key: t.key, attempt: t.attempt, score: t.score, misses: t.misses, status: t.status, reason: t.reason,
-          hidden: !!t.hidden, player: owner ? { id: owner.id, nickname: owner.nickname, hidden: !!owner.hidden } : null };
-      }
+    if (g.kind === 'player' && g.p_id) about = { id: g.p_id, nickname: g.p_nickname, hidden: !!g.p_hidden };
+    if (g.kind === 'result' && g.r_id) {
+      about = { id: g.r_id, kind: g.r_kind, key: g.r_key, attempt: g.r_attempt, score: g.r_score, misses: g.r_misses, status: g.r_status,
+        reason: g.r_reason, hidden: !!g.r_hidden, player: g.o_id ? { id: g.o_id, nickname: g.o_nickname, hidden: !!g.o_hidden } : null };
     }
-    out.push({ kind: g.kind, target: g.target, n: g.n, first: g.first, last: g.last, reasons: String(g.reasons || '').split(' | ').slice(0, 10), about });
-  }
+    return { kind: g.kind, target: g.target, n: g.n, first: g.first, last: g.last, reasons: String(g.reasons || '').split(' | ').slice(0, 10), about };
+  });
   return json({ reports: out });
 }
 

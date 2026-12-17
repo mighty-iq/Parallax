@@ -201,4 +201,7 @@ export async function run(t) {
   const com = await go('GET', '/v1/community/' + wk);
   t.eq([com.body.week, com.body.climbMetres, com.body.dailyPlays, com.body.players], [wk, 12 + 15 + 9 + 20 + 20, 7, 8], 'this week: metres = every run\'s rungs, Daily plays, players');
   t.eq([com.body.goal.metres, com.body.goal.plays], [300, 50], 'the goal from last week (the floors)');
+
+  t.section('D1 calls per request');
+  t.ok(db.most.n <= 20, 'every request makes at most 20 D1 calls (the free plan allows 50 per request): the most was ' + db.most.n + ' (' + db.most.path + ')');
 }

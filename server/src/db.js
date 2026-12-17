@@ -155,9 +155,18 @@ export function insertReport(db, r) {
   return db.prepare('INSERT INTO reports (id, by_pid, kind, target, target_pid, reason, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ' +
     'ON CONFLICT (by_pid, kind, target) DO NOTHING').bind(r.id, r.by, r.kind, r.target, r.targetPid, r.reason, r.at);
 }
+// Open reports grouped by what they are about, with that player or result and its owner, in one query (a Worker on
+// the free plan may make only 50 D1 calls per request).
 export function openReports(db, limit) {
-  return rows(db.prepare('SELECT kind, target, target_pid, COUNT(*) AS n, MIN(at) AS first, MAX(at) AS last, ' +
-    "GROUP_CONCAT(reason, ' | ') AS reasons FROM reports WHERE resolved = 0 GROUP BY kind, target ORDER BY n DESC, last DESC LIMIT ?1").bind(limit));
+  return rows(db.prepare('SELECT g.kind AS kind, g.target AS target, g.n AS n, g.first AS first, g.last AS last, g.reasons AS reasons, ' +
+    'pl.id AS p_id, pl.nickname AS p_nickname, pl.hidden AS p_hidden, r.id AS r_id, r.kind AS r_kind, r.key AS r_key, r.attempt AS r_attempt, ' +
+    'r.score AS r_score, r.misses AS r_misses, r.status AS r_status, r.reason AS r_reason, r.hidden AS r_hidden, ' +
+    'o.id AS o_id, o.nickname AS o_nickname, o.hidden AS o_hidden FROM (' +
+    "SELECT kind, target, COUNT(*) AS n, MIN(at) AS first, MAX(at) AS last, GROUP_CONCAT(reason, ' | ') AS reasons FROM reports " +
+    'WHERE resolved = 0 GROUP BY kind, target ORDER BY n DESC, last DESC LIMIT ?1) g ' +
+    "LEFT JOIN players pl ON g.kind = 'player' AND pl.id = g.target " +
+    "LEFT JOIN results r ON g.kind = 'result' AND r.id = g.target " +
+    'LEFT JOIN players o ON o.id = r.pid ORDER BY g.n DESC, g.last DESC').bind(limit));
 }
 export const resolveReports = (db, kind, target) => db.prepare('UPDATE reports SET resolved = 1 WHERE kind = ?1 AND target = ?2').bind(kind, target);
 

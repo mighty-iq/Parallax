@@ -30,11 +30,14 @@ class Stmt {
   }
   prep() { return this.db.raw.prepare(this.sql); }
   async first(col) {
+    this.db.calls++;
     const row = plain(this.prep().get(...this.args));
     return row && col ? row[col] : row;
   }
-  async all() { return { success: true, results: this.prep().all(...this.args).map(plain), meta: {} }; }
+  async all() { this.db.calls++; return this.allNow(); }
+  allNow() { return { success: true, results: this.prep().all(...this.args).map(plain), meta: {} }; }
   async run() {
+    this.db.calls++;
     const s = this.prep();
     if (/\bRETURNING\b/i.test(this.sql)) return { success: true, results: s.all(...this.args).map(plain), meta: {} };
     const r = s.run(...this.args);
@@ -42,15 +45,17 @@ class Stmt {
   }
 }
 
-// The subset of D1 the Worker uses: prepare/bind/first/all/run and batch (one transaction).
+// The subset of D1 the Worker uses: prepare/bind/first/all/run and batch (one transaction, one call). `calls` counts
+// the calls, so the tests can hold every request under D1's 50 queries per Worker invocation on the free plan.
 export class D1 {
-  constructor(raw) { this.raw = raw; }
+  constructor(raw) { this.raw = raw; this.calls = 0; this.most = { n: 0, path: null }; }
   prepare(sql) { return new Stmt(this, sql); }
   async batch(stmts) {
     this.raw.exec('BEGIN');
     try {
       const out = [];
-      for (const s of stmts) out.push(await s.all());
+      this.calls++;
+      for (const s of stmts) out.push(s.allNow());
       this.raw.exec('COMMIT');
       return out;
     } catch (e) {
@@ -86,7 +91,9 @@ export async function call(handle, env, method, p, opts = {}) {
   if (opts.token) headers.Authorization = 'Bearer ' + opts.token;
   let body;
   if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body); }
+  const before = env.DB && env.DB.calls;
   const res = await handle(new Request('http://127.0.0.1:8787' + p, { method, headers, body }), env, { waitUntil() {} });
+  if (env.DB && typeof env.DB.calls === 'number' && env.DB.calls - before > env.DB.most.n) env.DB.most = { n: env.DB.calls - before, path: method + ' ' + p };
   const text = await res.text();
   let parsed = null;
   try { parsed = text ? JSON.parse(text) : null; } catch (e) { parsed = text; }
