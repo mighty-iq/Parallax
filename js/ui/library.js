@@ -264,6 +264,7 @@
     if (!def || !settings || !settings.dims) return '';
     var skip = PX.ex.ignored ? PX.ex.ignored(def, settings.params) : [];
     return cap(settings.dims.filter(function (d) { return skip.indexOf(d.key) < 0; }).map(function (d) {
+      if (typeof d.text === 'string' && d.text) return d.text; // 1.4: an elite setting that is no dim ('equal end arms')
       var dim = def.dims.filter(function (x) { return x.key === d.key; })[0] || d;
       return dimText(def, dim, d.value, settings.params);
     }).join(', '));
@@ -312,10 +313,17 @@
     try {
       var st = E().est.get(rec, def, opts, now);
       if (!(st.n > 0)) return { n: 0, total: total };
-      var lv = E().est.level(def, st), sb = null;
+      // 1.4: with the exercise's elite switch on, the level goes on past 100 and names the elite settings there
+      var eon = !!E().elite && E().elite.on(rec, def), lv = E().est.level(def, st, eon ? { elite: true } : undefined), sb = null;
       try { sb = def.starter && typeof E().est.starter === 'function' ? E().est.starter(def, st) : null; } catch (e2) { sb = null; }
       return { n: st.n, total: total, level: lv.level, lo: lv.lo, hi: lv.hi, sd: st.sd, last: st.last, settings: settingsText(def, lv.settings), params: lv.settings ? lv.settings.params : null, exact: lv.exact, starter: sb };
     } catch (e) { return { n: 0, total: total }; }
+  }
+  // '12', or past 100 (1.4, the elite levels) '100 + 12': the player's number on every screen
+  function levelNum(n) {
+    var P = PX.ui.play;
+    if (P && typeof P.levelNum === 'function') return P.levelNum(n);
+    return isNum(n) ? String(Math.round(n)) : '–';
   }
   // 'level 1 · starter items' or 'level 12': the player's wording on every screen (CONTRACT-v1.2 C)
   function levelText(n) {
@@ -524,7 +532,8 @@
         ? 'No level on ' + (display() === 'small' ? 'small' : 'larger') + ' screens yet. ' + def.short + ' is rated separately by screen size, and your ' + lv.total + ' answers so far were on ' + (display() === 'small' ? 'larger' : 'small') + ' screens.'
         : 'No level yet. It appears after your first few items, with a range that narrows as you practise.'));
     }
-    var bar = ui.bar(lv.level, 100, { band: [lv.lo, lv.hi], label: def.short + ' level', kind: 'signal' });
+    var bo = { band: [lv.lo, lv.hi], label: def.short + ' level', kind: 'signal' };
+    var bar = PX.ui.elite ? PX.ui.elite.bar(def, lv.level, bo) : ui.bar(lv.level, 100, bo); // 1.4: the elite scale, marked at 100
     bar.setAttribute('aria-valuetext', levelText(lv.level) + ', likely between ' + lv.lo + ' and ' + lv.hi);
     var sb = lv.starter;
     // v1.3 (the owner, 28 Nov: which number is the real level was unclear): the number says it is your level, and the
@@ -532,7 +541,7 @@
     return h('div', { class: ['px-lvl', big ? 'px-lvl--big' : null] },
       h('div.px-lvl-row',
         h('div.px-lvl-bar', bar),
-        h('div.px-lvl-num', { 'aria-hidden': 'true' }, h('span.px-lvl-k', 'Your level'), h('b', String(lv.level)), h('span.px-lvl-range', 'likely range ' + lv.lo + '–' + lv.hi))),
+        h('div.px-lvl-num', { 'aria-hidden': 'true' }, h('span.px-lvl-k', 'Your level'), h('b', levelNum(lv.level)), h('span.px-lvl-range', 'likely range ' + lv.lo + '–' + lv.hi))),
       lv.level <= 1 && def.starter ? h('p.px-lvl-starter', { 'data-starter': '' }, 'Starter items' +
         (sb && isNum(sb.needOf5) ? ': level 2 comes at about ' + sb.needOf5 + ' of 5 right over a block.' : '.')) : null,
       lv.settings ? h('p.px-lvl-set', 'Handles ', lv.settings.charAt(0).toLowerCase() + lv.settings.slice(1), '.') : null,
@@ -984,7 +993,9 @@
       lv.n ? h('div.px-data-row', ui.button('Learning curve', { kind: 'ghost', small: true, go: 'progress?ex=' + def.id }), ui.button('Trials in the Log', { kind: 'ghost', small: true, go: 'log?ex=' + def.id })) : null,
     ].concat(exerciseLines(def, rec, now)), { 'data-section': 'level' });
     // v1.3 (docs/dev/v1.3/MIX.md): the "In your Train mix" switch under the ways to practise (js/ui/trainmix.js)
-    var prPanel = section('Practise', [optionList(def, rec, now), PX.ui.trainmix ? PX.ui.trainmix.pageSwitch(def) : null], { 'data-section': 'practise' });
+    // 1.4 (docs/dev/v1.4/ELITE.md): the "Elite levels" switch beside it, for an exercise with elite levels (js/ui/elite.js)
+    var prPanel = section('Practise', [optionList(def, rec, now), PX.ui.trainmix ? PX.ui.trainmix.pageSwitch(def) : null,
+      PX.ui.elite ? PX.ui.elite.pageSwitch(def) : null], { 'data-section': 'practise' });
     top.appendChild(lvPanel);
     top.appendChild(prPanel);
     host.appendChild(top);
@@ -1040,7 +1051,7 @@
     defs: defs, entry: entry, display: display, level: level, settingsText: settingsText, paramsText: paramsText,
     variantName: variantName, valueText: valueText, dimText: dimText, unavailable: unavailable, explain: explain, start: start, // dimText(def, dim, value): '10 cubes', 'board turned 90°'… (Free play's labels)
     tags: tags, tagEls: tagEls, modeName: modeName, pct: pct, secs: secs, when: when, ago: ago,
-    protocolsOf: protocolsOf, PROTOCOL_NAMES: PROTOCOL_NAMES, MODES: MODES, MODE_WHEN: MODE_WHEN, levelText: levelText,
+    protocolsOf: protocolsOf, PROTOCOL_NAMES: PROTOCOL_NAMES, MODES: MODES, MODE_WHEN: MODE_WHEN, levelText: levelText, levelNum: levelNum,
     rangeName: rangeName, RANGE_NOTE: RANGE_NOTE, rangeBlock: rangeBlock, // v1.2 milestone 8 (CONTRACT-v1.2 W3)
     probes: probes, kindName: kindName, practiseProbe: practiseProbe, gateWords: gateWords, // v1.3 (part 1, B1)
   };

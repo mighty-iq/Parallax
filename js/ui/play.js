@@ -165,6 +165,11 @@
     return (item && item.nOptions) || def.nOptions || 2;
   }
   function nCorrect(def, item) { return (item && item.nCorrect) || def.nCorrect || 1; }
+  // 1.4 (elite five options): an item with nPick [min, max] takes any number of picks in that range (the player does
+  // not know how many are right); every other multi item exactly nCorrect.
+  function pickRange(item) { var r = item && item.nPick; return Array.isArray(r) && r.length === 2 && isNum(r[0]) && isNum(r[1]) && r[0] >= 1 && r[1] >= r[0] ? r : null; }
+  function pickOk(def, item, k) { var r = pickRange(item); return r ? k >= r[0] && k <= r[1] : k === nCorrect(def, item); }
+  function pickWords(def, item) { var r = pickRange(item); return r ? 'Pick ' + r[0] + ' to ' + r[1] + ', then confirm.' : 'Pick ' + nCorrect(def, item) + ', then confirm.'; }
   function safeScore(def, item, response) {
     try { var r = def.score(item, response); return r && typeof r === 'object' ? r : { correct: false }; } catch (e) { log('score threw', e); return { correct: false }; }
   }
@@ -207,6 +212,7 @@
     if (!s || !Array.isArray(s.dims)) return '';
     var skip = PX.ex.ignored ? PX.ex.ignored(def, s.params) : [];
     var X = PX.ui.exinfo, out = s.dims.filter(function (d) { return d.of > 1 && skip.indexOf(d.key) < 0; }).map(function (d) {
+      if (typeof d.text === 'string' && d.text) return d.text; // 1.4: an elite setting that is no dim ('equal end arms')
       var dim = (def.dims || []).filter(function (x) { return x.key === d.key; })[0] || {};
       if (X && typeof X.dimText === 'function' && dim.key) { try { return X.dimText(def, dim, d.value); } catch (e) { /* plain text below */ } }
       var v = typeof d.value === 'number' ? Number(d.value.toPrecision(3)) + (dim.unit || '') : String(d.value);
@@ -227,7 +233,18 @@
   function levelText(lv) {
     var n = isObj(lv) ? lv.level : lv;
     if (!isNum(n)) return 'level –';
-    return n <= 1 ? 'level 1 · starter items' : 'level ' + Math.round(n);
+    return n <= 1 ? 'level 1 · starter items' : 'level ' + levelNum(n);
+  }
+  // 1.4: a level past 100 (the elite levels, js/engine/elite.js) reads "100 + n"; levels 1–100 read as always.
+  function levelNum(n) {
+    var EL = E().elite;
+    return isNum(n) && EL && typeof EL.fmt === 'function' ? EL.fmt(n) : String(Math.round(n));
+  }
+  // A level bar on the player's own scale: 1–100, or with the exercise's elite switch on up to its hardest elite item,
+  // marked at 100 (js/ui/elite.js).
+  function levelBar(def, value, opts) {
+    var X = PX.ui.elite;
+    return X && typeof X.bar === 'function' ? X.bar(def, value, opts) : ui.bar(value, 100, opts);
   }
   // "1 item", "2 items": counts in sentences.
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many || one + 's'); }
@@ -968,7 +985,7 @@
         setNewKind(cfg.newKind || null);
         el.confirmRow.hidden = type !== 'multi' || P.layout !== 'stem+options'; // an item with its own input confirms there
         el.confirm.disabled = true;
-        el.confirmText.textContent = type === 'multi' ? 'Pick ' + nCorrect(def, item) + ', then confirm.' : '';
+        el.confirmText.textContent = type === 'multi' ? pickWords(def, item) : '';
         // Never under a modal (the Chimera pop-up after a reload, the keys sheet): the item
         // waits, hidden, until the last one closes (the 'modal:close' handler below).
         el.trial.setAttribute('data-item-layout', P.layout || ''); // css: a draw-the-answer item has no grid
@@ -1059,12 +1076,12 @@
       }
       if (type === 'yesno') respond(ix === 0, source);
       else if (type === 'choice') respond(ix, source);
-      else if (type === 'multi') el.confirm.disabled = P.grid.selected().length !== nCorrect(P.def, P.item);
+      else if (type === 'multi') el.confirm.disabled = !pickOk(P.def, P.item, P.grid.selected().length);
     }
     function confirmMulti(source) {
       if (P.state !== 'respond' || !P.grid || answerType(P.def, P.item) !== 'multi') return false;
       var sel = P.grid.selected();
-      if (sel.length !== nCorrect(P.def, P.item)) return false;
+      if (!pickOk(P.def, P.item, sel.length)) return false;
       respond(sel, source);
       return true;
     }
@@ -2663,7 +2680,7 @@
       var g = goalOf(PX.ex.learn(def.id), item), t;
       if (cfg && isObj(cfg.set) && cfg.set.n > 1) t = cfg.set.n + ' questions about this figure, one at a time.';
       else if (g) t = g.charAt(0).toLowerCase() + g.slice(1);
-      else t = answerType(def, item) === 'multi' ? 'pick ' + nCorrect(def, item) + ', then confirm.' : 'answer on the item itself.';
+      else t = answerType(def, item) === 'multi' ? lowFirst(pickWords(def, item)) : 'answer on the item itself.';
       // v1.3 (fresh-player run g11, Knots' ring): a form with a Watch and Try of its own says where they are
       var Lk = PX.ex.learn(def.id), vk = variantOf(item, def);
       if (typeof vk === 'string' && Lk && Array.isArray(Lk.practice) && Lk.practice.some(function (x) { return isObj(x) && x.forVariant === vk; })) {
@@ -3063,14 +3080,14 @@
     o = o || {};
     var a = be.after, b = be.before, name = (def.short || def.name) + (o.timed ? ' Speed' : '');
     var moved = !o.first && b && b.level !== a.level;
-    var bar = ui.bar(a.level, 100, { band: [a.lo, a.hi], label: name + ' level', kind: 'signal' });
+    var bar = o.timed ? ui.bar(a.level, 100, { band: [a.lo, a.hi], label: name + ' level', kind: 'signal' }) : levelBar(def, a.level, { band: [a.lo, a.hi], label: name + ' level', kind: 'signal' });
     bar.setAttribute('aria-valuetext', levelText(a) + ', likely between ' + a.lo + ' and ' + a.hi);
     var set = a.settings ? settingsText(def, a.settings) : '';
     // Level 1 shows its way to level 2 (v1.2, note D2 §3.0 B3): the last five answers and what level 2 asks for.
     var st = a.level <= 1 && o.starter ? o.starter : null, l5 = Array.isArray(o.last5) ? o.last5 : [];
     var right5 = l5.filter(function (x) { return x === 1; }).length;
     return h('div.pl-note.pl-note--level', { 'data-note': 'level' },
-      h('p', h('strong', o.first ? name + ': first ' + levelText(a) : moved ? name + ' level ' + b.level + ' → ' + levelText(a) : name + ' ' + levelText(a) + ', unchanged'),
+      h('p', h('strong', o.first ? name + ': first ' + levelText(a) : moved ? name + ' level ' + levelNum(b.level) + ' → ' + levelText(a) : name + ' ' + levelText(a) + ', unchanged'),
         settling(a.lo, a.hi) ? h('span.pl-note-range', ', still settling (likely ' + a.lo + '–' + a.hi + '),') : h('span.px-num.pl-note-range', ' likely ' + a.lo + '–' + a.hi), ' after the last 10 items'),
       h('div.pl-note-bar', bar),
       st ? h('p.px-meta.pl-note-starter', { 'data-starter': String(Math.round(st.toNext * 100)) }, (l5.length ? right5 + ' of your last ' + l5.length + ' right; ' : '') + 'level 2 comes at about ' + st.needOf5 + ' of 5 right over a block.') : null,
@@ -3237,9 +3254,10 @@
       // v1.2 (first-session fresh test: "Level 25" beside a block note and a grade at level 13): when answers after
       // the last block of 10 moved the level, say so, so the note, this level and the grade read as one story
       var since = blk && isNum(blk.since) && blk.since > 0 && isNum(blk.level) && blk.level !== lv.after && timed !== true
-        ? h('p.px-meta.pl-res-since', { 'data-block': String(blk.level) }, 'Your ' + (blk.n > 1 ? 'last ' : '') + 'block of 10 ended at level ' + blk.level + '; ' +
-          (blk.since === 1 ? 'the answer after it' : 'the ' + blk.since + ' answers after it') + ' moved your level to ' + lv.after + '.') : null;
-      var bar = ui.bar(lv.after, 100, { band: [lv.lo, lv.hi], label: (def.short || def.name) + ' level', kind: 'signal' });
+        ? h('p.px-meta.pl-res-since', { 'data-block': String(blk.level) }, 'Your ' + (blk.n > 1 ? 'last ' : '') + 'block of 10 ended at level ' + levelNum(blk.level) + '; ' +
+          (blk.since === 1 ? 'the answer after it' : 'the ' + blk.since + ' answers after it') + ' moved your level to ' + levelNum(lv.after) + '.') : null;
+      var bar = timed === true ? ui.bar(lv.after, 100, { band: [lv.lo, lv.hi], label: (def.short || def.name) + ' level', kind: 'signal' })
+        : levelBar(def, lv.after, { band: [lv.lo, lv.hi], label: (def.short || def.name) + ' level', kind: 'signal' });
       bar.setAttribute('aria-valuetext', levelText(lv.after) + ', likely between ' + lv.lo + ' and ' + lv.hi);
       if (moved && Array.isArray(sweeps)) sweeps.push([bar, lv.before, lv.after]);
       // v1.2 (first-session fresh test: "Level 17 likely 1–79" was hard to read): a wide range reads "still settling",
@@ -3247,7 +3265,7 @@
       var wide = settling(lv.lo, lv.hi), isFirst = lv.before === null || lv.before === undefined;
       var rangeWords = 'likely between ' + lv.lo + ' and ' + lv.hi + ' for now; the range narrows as you answer more.';
       kids.push(h('div.pl-res-level',
-        h('p.pl-res-lv', h('span.pl-res-lvk', timed === true ? 'Speed level' : 'Level'), h('b.px-num', moved ? lv.before + ' → ' + lv.after : String(lv.after)),
+        h('p.pl-res-lv', h('span.pl-res-lvk', timed === true ? 'Speed level' : 'Level'), h('b.px-num', moved ? levelNum(lv.before) + ' → ' + levelNum(lv.after) : levelNum(lv.after)),
           lv.after <= 1 ? h('span.pl-res-starter', ' · starter items') : null,
           wide ? h('span.pl-res-range.pl-res-settling', { 'data-range': lv.lo + '-' + lv.hi }, 'still settling') : h('span.px-num.pl-res-range', 'likely ' + lv.lo + '–' + lv.hi)),
         h('div.pl-res-bar', bar),
@@ -3317,7 +3335,7 @@
       pb.body.appendChild(h('ul.pl-list', res.bests.map(function (b) {
         var def = PX.ex.get(b.exId) || { short: b.exId };
         // The engine's best is the level shown after a strong whole block (the same scale as the notes).
-        return h('li', h('b', def.short || def.name), ': your highest level after a whole block of 10, ' + b.level + (b.previous ? ' (best before: ' + b.previous + ')' : ' (your first full block)') + '.');
+        return h('li', h('b', def.short || def.name), ': your highest level after a whole block of 10, ' + levelNum(b.level) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
       })));
       out.appendChild(pb.el);
       if (inv === 'best' && !invPanel) { var ib = invite('best', { host: out, exId: res.bests[0].exId, level: res.bests[0].level }); if (ib) out.appendChild(ib); }
@@ -3443,8 +3461,8 @@
       // As on the summary: the likely range and the noise word; a first level has nothing to compare with.
       var host = S.mode === 'speed' ? rec().timed : rec().ex, st = host && host[r.exId], first = !isObj(st) || !isNum(st.n) || st.n + (isObj(st.small) && isNum(st.small.n) ? st.small.n : 0) <= r.n;
       var range = ' (likely ' + lv.lo + '–' + lv.hi + ')';
-      if (first || lv.before === null || lv.before === undefined) lines.push(name + ': first level ' + lv.after + range);
-      else lines.push(name + ': level ' + (lv.before !== lv.after ? lv.before + ' → ' : '') + lv.after + range + ', ' + (r.clear ? 'a clear change' : 'within usual noise'));
+      if (first || lv.before === null || lv.before === undefined) lines.push(name + ': first level ' + levelNum(lv.after) + range);
+      else lines.push(name + ': level ' + (lv.before !== lv.after ? levelNum(lv.before) + ' → ' : '') + levelNum(lv.after) + range + ', ' + (r.clear ? 'a clear change' : 'within usual noise'));
     });
     // The card carries the Parallax name in its header, so its title does not repeat it; the
     // copied text names it once.
@@ -3995,7 +4013,7 @@
     watch: watch, howTo: howTo, player: createPlayer, wtg: wtg, canRun: canRun, settingsText: settingsText,
     homePlan: homePlan, homeLevels: homeLevels, fast: setFast, showCard: showCard, closeCards: closeCards, setChrome: setChrome,
     fillParams: fillParams, responseFor: responseFor, openShare: openShare, screenHead: screenHead,
-    goalOf: goalOf, specOf: specOf, tagOf: tagOf, fmtRt: fmtRt, MODE_NAMES: MODE_NAMES, levelText: levelText,
+    goalOf: goalOf, specOf: specOf, tagOf: tagOf, fmtRt: fmtRt, MODE_NAMES: MODE_NAMES, levelText: levelText, levelNum: levelNum,
     firstStrategy: firstStrategy, gentleMotion: gentleMotion, MOTION: MOTION, tutorialSeconds: wtgSeconds, minutesWords: minutesWords,
     bootRoute: bootRoute, recover: recover, sound: sound, thresholdText: thresholdText,
     isFast: function () { return FAST; },

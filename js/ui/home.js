@@ -56,6 +56,12 @@
     { id: 'routes', code: 'EX-23', name: 'Routes', kind: 'Spatial scanning', abilities: ['SS'], blurb: 'Find the shortest route through a street map with barriers, or follow one wire through a tangle.' },
     { id: 'penmind', code: 'EX-24', name: 'Pen in mind', kind: 'Visual imagery', abilities: ['IM'], note: 'experimental', blurb: 'An invisible pen moves on the dots: picture its line, then say which drawing it made or how often it crossed itself.' },
   ];
+  // '12', or past 100 (1.4, the elite levels) '100 + 12'
+  function levelNum(n) {
+    var X = PX.ui.exinfo;
+    if (X && typeof X.levelNum === 'function') return X.levelNum(n);
+    return typeof n === 'number' && isFinite(n) ? String(Math.round(n)) : '–';
+  }
   // 'level 1 · starter items' or 'level 12' (CONTRACT-v1.2 C)
   function levelText(n) {
     var X = PX.ui.exinfo;
@@ -398,7 +404,8 @@
       var row = { ex: e.id, n: st.n, last: st.last || 0 };
       try {
         if (est && typeof est.level === 'function' && e.def) {
-          var lv = est.level(e.def, st);
+          var eon = !!PX.engine.elite && PX.engine.elite.on(rec, e.def); // 1.4: the elite switch on: the level goes on past 100
+          var lv = est.level(e.def, st, eon ? { elite: true } : undefined);
           row.level = Math.round(lv.level); row.lo = Math.round(lv.lo); row.hi = Math.round(lv.hi);
           if (lv.settings && typeof lv.settings === 'string') row.settings = lv.settings;
         }
@@ -410,10 +417,11 @@
 
   function levelRow(r) {
     var e = entry(r.ex), has = typeof r.level === 'number';
-    var bar = has ? ui.bar(r.level, 100, { band: [r.lo, r.hi], label: e.name + ' level' }) : ui.bar(0, 100, { label: e.name + ' level' });
+    var bo = { band: [r.lo, r.hi], label: e.name + ' level' };
+    var bar = has ? (PX.ui.elite && e.def ? PX.ui.elite.bar(e.def, r.level, bo) : ui.bar(r.level, 100, bo)) : ui.bar(0, 100, { label: e.name + ' level' });
     if (has) bar.setAttribute('aria-valuetext', levelText(r.level) + ', likely between ' + r.lo + ' and ' + r.hi);
     var num = has
-      ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', String(r.level)), h('span', r.lo + '–' + r.hi))
+      ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', levelNum(r.level)), h('span', r.lo + '–' + r.hi))
       : h('div.px-level-num', h('b', r.n ? r.n + ' trials' : 'Not started'));
     var set = [];
     if (has && r.level <= 1 && e.def && e.def.starter) set.push('Starter items. ');

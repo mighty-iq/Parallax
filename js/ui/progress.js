@@ -372,10 +372,16 @@
   // phone shows the small-screen rating, which may be empty while x.n counts both).
   // The level as every screen names it ('level 1 · starter items'; js/ui/play.js levelText, v1.2).
   function lvText(x) { return PX.ui.play && PX.ui.play.levelText ? PX.ui.play.levelText(x) : 'level ' + (x && x.level); }
+  // 1.4: '12', or past 100 (the elite levels) '100 + 12'; an exercise whose elite switch is on shows its level past 100
+  // (js/ui/elite.js shown); the ability rows keep the 1–100 levels of every exercise
+  function lvNum(n) { return PX.ui.play && PX.ui.play.levelNum ? PX.ui.play.levelNum(n) : String(n); }
+  function eliteRow(def, x) { return PX.ui.elite && def ? PX.ui.elite.shown(def, x) : x; }
 
   function levelRow(def, x, now) {
     var e = X().entry(def.id), has = x.has;
-    var bar = has ? ui.bar(x.level, 100, { band: [x.lo, x.hi], label: e.name + ' level', kind: 'signal' }) : ui.bar(0, 100, { label: e.name + ' level' });
+    if (has) x = eliteRow(def, x);
+    var bo = { band: [x.lo, x.hi], label: e.name + ' level', kind: 'signal' };
+    var bar = has ? (PX.ui.elite ? PX.ui.elite.bar(def, x.level, bo) : ui.bar(x.level, 100, bo)) : ui.bar(0, 100, { label: e.name + ' level' });
     if (has) bar.setAttribute('aria-valuetext', lvText(x) + ', likely between ' + x.lo + ' and ' + x.hi);
     var set = [];
     if (has && x.level <= 1) set.push('Level 1 · starter items. '); // v1.2: level 1 does not read as stuck
@@ -386,7 +392,7 @@
     return h('li', { class: ['px-level', has ? null : 'is-new'], 'data-ex': def.id },
       h('div.px-level-name', h('b', e.name, ' ', X().tagEls(def)), PX.ui.kit.spec([e.code, e.abilities.join(' ')])),
       h('div.px-level-bar', bar),
-      has ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', String(x.level)), h('span', x.lo + '–' + x.hi))
+      has ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', lvNum(x.level)), h('span', x.lo + '–' + x.hi))
         : h('div.px-level-num', h('b', x.n > 0 ? 'Not on this screen' : 'Not started')),
       set.length ? h('div.px-level-set', set.join('')) : null);
   }
@@ -494,7 +500,7 @@
   // ov: the Levels list's rows (stats.overview), so each curve's heading shows the same level now.
   function curvesSection(rec, now, focus, ov) {
     var p = section('curves', 'Learning curves', 'one dot per practice day'), nowOf = {};
-    (ov || []).forEach(function (x) { if (x.has) nowOf[x.exId] = x; });
+    (ov || []).forEach(function (x) { if (x.has) nowOf[x.exId] = eliteRow(PX.ex.get(x.exId), x); });
     var disp = X().display(), items = [];
     X().defs().forEach(function (def) {
       var pts = [];
@@ -589,7 +595,7 @@
       return p.el;
     }
     p.body.appendChild(h('ul.px-bests', rows.map(function (r) {
-      return h('li', { 'data-ex': r.def.id }, h('b', r.def.short), h('span.px-num', 'level ' + r.b.level),
+      return h('li', { 'data-ex': r.def.id }, h('b', r.def.short), h('span.px-num', 'level ' + lvNum(r.b.level)),
         h('span', Math.round(r.b.acc * (r.b.n || 10)) + ' of ' + (r.b.n || 10) + ' right'),
         h('span.px-meta', U.fmtDate(r.b.at, 'long') + (r.b.beats ? ', beat ' + r.b.beats + (r.b.beats === 1 ? ' earlier best' : ' earlier bests') : '')));
     })));

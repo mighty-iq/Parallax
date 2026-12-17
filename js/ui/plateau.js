@@ -134,6 +134,14 @@
       out.push(h('p', 'Your level has held around ' + ev.level.lv + ' (likely ' + ev.level.lo + '–' + ev.level.hi + ')' + (pct ? ' while your right answers got about ' + pct + ' % faster per 100 answers' : '') + '. That is progress in speed, and Speed trains it on purpose: deadlines on items you already solve.'));
       return out;
     }
+    if (ev.kind === 'ceiling' && eliteOffer(ev)) { // 1.4 (ELITE.md): at the top of the ladder the change is the elite levels
+      var EL = PX.engine.elite, n = EL && EL.fmt ? EL.fmt(ev.level.lv) : String(ev.level.lv);
+      out.push(h('p.pt-head', nameOf(def) + ': the top of the ladder.'));
+      out.push(h('p', 'Your level is around ' + n + ' (likely ' + ev.level.lo + '–' + ev.level.hi + '), at the top of ' + nameOf(def) + '’s levels 1–100, so a change of settings has little room left. ' +
+        (def.id === 'spin' ? 'Speed (deadlines on items you already solve) takes speeded rotation further; ' : '') +
+        'Elite levels go on past 100 with harder settings, one at a time: switch them on on ' + nameOf(def) + '’s page, and they come when your level reaches them.'));
+      return out;
+    }
     if (ev.kind === 'ceiling') {
       out.push(h('p.pt-head', nameOf(def) + ': top of the range.'));
       out.push(h('p', 'Your level predicts more than your target success even on ' + nameOf(def) + '’s hardest settings, so its items cannot get harder. Speed (deadlines on items you already solve)' +
@@ -153,8 +161,18 @@
     var def = PX.ex.get(ev.exId);
     if (phase === 'verdict' || (phase !== 'fire' && ev.verdict)) return nameOf(def) + ': the change’s result';
     if (ev.kind === 'faster') return 'Speed for ' + nameOf(def);
-    if (ev.kind === 'ceiling') return nameOf(def) + ': top of the range';
+    if (ev.kind === 'ceiling') return nameOf(def) + (eliteOffer(ev) ? ': the top of the ladder' : ': top of the range');
     return nameOf(def) + ': a change for a flat stretch';
+  }
+  // 1.4: a ceiling event that offers the elite levels (E.plateau: detail.elite), while the player's switch is still off
+  function eliteOffer(ev) {
+    var EL = PX.engine.elite, R = store() ? store().state : null;
+    return !!(ev && ev.detail && ev.detail.elite === 1 && EL && !(R && EL.on(R, ev.exId)));
+  }
+  function eliteButton(ev) {
+    var b = ui.button('Elite levels', { kind: 'secondary', small: true, go: 'exercise/' + ev.exId });
+    b.setAttribute('data-plateau-go', 'elite');
+    return b;
   }
 
   function speedButton(ev) {
@@ -180,7 +198,7 @@
     var changed = false;
     items.forEach(function (x) {
       var box = h('div.pt-item', { 'data-plateau-event': x.ev.id, 'data-plateau-phase': x.phase, 'data-plateau-kind': x.ev.kind }, body(x.ev, ctx.rec, x.phase));
-      if (x.phase === 'fire' && (x.ev.kind === 'faster' || x.ev.kind === 'ceiling')) box.appendChild(h('div.px-slot-foot', speedButton(x.ev)));
+      if (x.phase === 'fire' && (x.ev.kind === 'faster' || x.ev.kind === 'ceiling')) box.appendChild(h('div.px-slot-foot', eliteOffer(x.ev) ? eliteButton(x.ev) : null, speedButton(x.ev)));
       if (x.phase === 'verdict' && x.ev.verdict && x.ev.verdict.words === 'up') box.classList.add('pt-up');
       p.body.appendChild(box);
       if (x.ev.shown && x.ev.shown.summary !== 1) { x.ev.shown.summary = 1; changed = true; }
@@ -207,6 +225,7 @@
         'So far: ' + Math.min(pr.sessions, pr.need.sessions) + ' of ' + pr.need.sessions + ' sessions, ' + Math.min(pr.answers, pr.need.answers) + ' of ' + pr.need.answers + ' answers.'));
     }
     var foot = h('div.px-slot-foot');
+    if (!ev.verdict && ev.kind === 'ceiling' && eliteOffer(ev)) foot.appendChild(eliteButton(ev));
     if (!ev.verdict && (ev.kind === 'faster' || ev.kind === 'ceiling')) foot.appendChild(speedButton(ev));
     var hide = ui.button(running ? 'Hide this card' : 'Got it', { kind: 'ghost', small: true, onClick: function () {
       var R = store() ? store().state : rec;

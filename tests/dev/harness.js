@@ -274,6 +274,8 @@
   function answerType(item) { return item.answer || (H.def.answers && H.def.answers[item.params && item.params.variant]) || H.def.answer; }
   function nOptions(item) { return item.nOptions || H.def.nOptions || 2; }
   function nCorrect(item) { return item.nCorrect || H.def.nCorrect || 1; }
+  // 1.4 (elite five options, as js/ui/play.js): nPick [min, max] takes any number of picks in that range
+  function pickOk(item, k) { var r = item.nPick; return Array.isArray(r) && r.length === 2 ? k >= r[0] && k <= r[1] : k === nCorrect(item); }
 
   function tipFor(item) {
     var L = H.learn;
@@ -373,13 +375,13 @@
     var type = answerType(H.item);
     if (type === 'yesno') respond(ix === 0, source);
     else if (type === 'choice') respond(ix, source);
-    else if (type === 'multi') el.confirm.disabled = H.grid.selected().length !== nCorrect(H.item);
+    else if (type === 'multi') el.confirm.disabled = !pickOk(H.item, H.grid.selected().length);
   }
 
   function confirmMulti(source) {
     if (H.state !== 'respond' || !H.grid) return false;
     var sel = H.grid.selected();
-    if (sel.length !== nCorrect(H.item)) return false;
+    if (!pickOk(H.item, sel.length)) return false;
     respond(sel, source);
     return true;
   }

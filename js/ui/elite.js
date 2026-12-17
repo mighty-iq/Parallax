@@ -1,0 +1,177 @@
+/* PX.ui.elite: elite levels on screen (1.4; docs/dev/v1.4/ELITE.md; R-items §9.6). The rules and the writes are
+   js/engine/elite.js (PX.engine.elite); this file draws them, saves, and keeps the screens in step.
+
+     pageSwitch(def) → the exercise page's "Elite levels" block (library.js puts it under the Train mix switch), or
+                       null for an exercise without elite levels: a switch, one line on what it adds and that nothing
+                       changes until the level gets there; Spin's names Speed mode first (R-items §9.2 S+0)
+     bar(def, value, opts) → a level bar on the player's own scale: 1–100, or with the exercise's switch on up to its
+                       hardest elite item's level, with a mark at 100 (css/elite.css)
+     shown(def, x, rec) → a level row ({ level, lo, hi, settings, … }, as stats.overview or the Library give it) with the
+                       elite level, range and settings when the switch is on; x itself otherwise
+     num(level) → '100 + 12' past 100, else the number
+   Hooks: summary:panels (id elite.offer, order 30): the one-time offer at the top of the ladder (the first exercise of
+   the session whose shown level is ≥ 95 with the low end of its range ≥ 90; E.elite.offerDue), with Switch on, Not now
+   (four weeks), Don't ask again; Spin's offer names Speed mode first. The first offer is a natural high point: the
+   panel asks for the summary's Chimera invite ('milestone'; play.js gives the one invite of a summary to the highest
+   kind). Never inside a block, never a dialog. Writes are events 'elite' (E.elite.set, offerSeen, offerAnswer). */
+(function (PX) {
+  'use strict';
+
+  var ui = PX.ui, h = ui.h;
+  var doc = window.document;
+  var seq = 0;
+
+  function EL() { return PX.engine && PX.engine.elite; }
+  function store() { return PX.core.store; }
+  function rec() { return store().state; }
+  function isNum(x) { return typeof x === 'number' && isFinite(x); }
+  function log(what, e) { if (window.console) console.error('PX.ui.elite: ' + what, e); }
+  function nameOf(def) { return def.short || def.name; }
+  function save() { try { store().save(); } catch (e) { log('save', e); } }
+  function on(def, r) { var E = EL(); return !!E && E.on(r || rec(), def); }
+
+  function num(level) { var E = EL(); return E ? E.fmt(level) : String(Math.round(level)); }
+
+  /* ---------- levels on the player's scale ---------- */
+
+  function bar(def, value, opts) {
+    var E = EL(), top = def && E && on(def) ? E.topLevel(def) : 100;
+    if (!(top > 100)) return ui.bar(value, 100, opts);
+    var b = ui.bar(value, top, opts);
+    b.classList.add('px-bar--elite');
+    b.style.setProperty('--px-elite-at', (10000 / top).toFixed(2) + '%');
+    b.setAttribute('data-elite-top', String(top));
+    return b;
+  }
+  // A row's level with the switch on: the rating's level past 100 and the settings there (est.level, opts.elite).
+  function shown(def, x, r) {
+    var E = EL();
+    if (!def || !x || !E || !on(def, r) || !isNum(x.level)) return x;
+    var lv;
+    try { lv = PX.engine.est.level(def, PX.engine.est.get(r || rec(), def, {}), { elite: true }); } catch (e) { return x; } // elite exercises keep one rating (never perDisplay)
+    var out = {};
+    for (var k in x) if (Object.prototype.hasOwnProperty.call(x, k)) out[k] = x[k];
+    out.level = lv.level; out.lo = lv.lo; out.hi = lv.hi; out.exact = lv.exact; out.elite = lv.elite;
+    if (x.settings && typeof x.settings === 'object') out.settings = lv.settings; // a settings object (the overview's); text stays the caller's
+    return out;
+  }
+
+  /* ---------- words ---------- */
+
+  // "double-oblique turns, then 14 cubes, 16 cubes, equal end arms and the copies among five"
+  function ladderWords(def) {
+    var I = EL() && EL().info(def);
+    if (!I) return '';
+    var L = I.levels.map(function (x) { return x.label; });
+    return L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
+  }
+  function speedFirst(def) { return def.id === 'spin'; }
+  function gate() { var c = PX.engine.config.elite; return c && isNum(c.gate) ? c.gate : 95; }
+  var SPEED_WORDS = 'Speed mode is the first way past the top: deadlines on items you already solve, down to 0.3 s, with a timed level of its own. ';
+
+  /* ---------- the exercise page ---------- */
+
+  function pageText(def) {
+    return (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one setting at a time: ' + ladderWords(def) +
+      '. They come only once your level reaches about ' + gate() + ', mixed with items from the top of 1–100; until then nothing changes. Off: back to levels 1–100 at once, nothing lost.';
+  }
+  function pageSwitch(def) {
+    var E = EL();
+    if (!def || def.role !== 'train' || !E || !E.available(def)) return null;
+    var id = 'px-elite-' + def.id + '-' + (++seq), hintId = id + '-hint';
+    var input = h('input', { type: 'checkbox', role: 'switch', id: id, 'aria-describedby': hintId });
+    var state = h('span.px-switch-state', { 'aria-hidden': 'true' });
+    var label = h('label.px-switch', { for: id }, input, h('span.px-switch-track', { 'aria-hidden': 'true' }), h('span.px-switch-label', 'Elite levels'), state);
+    var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite' });
+    function set() {
+      var isOn = on(def);
+      input.checked = isOn;
+      state.textContent = isOn ? 'On' : 'Off';
+    }
+    input.addEventListener('change', function () {
+      var r = E.set(rec(), def.id, input.checked, Date.now(), 'page');
+      if (r.ok && r.changed) {
+        save();
+        try { PX.bus.emit('settings', { key: 'elite', value: { ex: def.id, on: input.checked } }); } catch (e) { log('the settings event', e); }
+        status.textContent = input.checked ? 'Elite levels on for ' + nameOf(def) + '.' : 'Elite levels off: ' + nameOf(def) + ' is back to levels 1–100.';
+        redraw();
+      }
+      set();
+    });
+    set();
+    return h('div.px-elite-page', { 'data-elite': 'page', 'data-elite-ex': def.id },
+      h('div.px-setting', label, h('p.px-field-hint', { id: hintId }, pageText(def))), status);
+  }
+  // The page again (its level and caption follow the switch), the focus back on the switch.
+  function redraw() {
+    try { PX.ui.app.rerender(); } catch (e) { log('redraw', e); return; }
+    var el = doc.querySelector('[data-elite="page"] input');
+    if (el) try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- the offer on the summary ---------- */
+
+  function offerFor(ctx) {
+    var E = EL(), res = ctx && ctx.res, sm = res && res.summary, r = ctx && ctx.rec, now = ctx && isNum(ctx.now) ? ctx.now : Date.now();
+    if (!E || !r || !sm || !Array.isArray(sm.per) || ctx.restored || (ctx.mode !== 'train' && ctx.mode !== 'path')) return null;
+    for (var i = 0; i < sm.per.length; i++) {
+      var x = sm.per[i], def = PX.ex.get(x.exId), lv = x.level;
+      if (!def || !lv || !isNum(lv.after)) continue;
+      var shownLv = { level: lv.after, lo: lv.lo, hi: lv.hi };
+      if (E.offerDue(r, def, shownLv, now)) return { def: def, lv: shownLv };
+    }
+    return null;
+  }
+  function offerPanel(ctx) {
+    var o = offerFor(ctx);
+    if (!o) return null;
+    var E = EL(), def = o.def, K = PX.ui.kit, r = rec(), now = Date.now();
+    try { E.offerSeen(r, def.id, now, o.lv); save(); } catch (e) { log('offer seen', e); }
+    var p = K.panel({ title: nameOf(def) + ': the top of the ladder', className: 'pl-panel px-elite-offer' });
+    p.el.setAttribute('data-elite-offer', def.id);
+    var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite' });
+    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (likely ' + o.lv.lo + '–' + o.lv.hi + '), at the top of ' + nameOf(def) + '’s levels 1–100.'));
+    if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
+    p.body.appendChild(h('p', 'Elite levels go on past 100, one setting at a time: ' + ladderWords(def) +
+      '. They come only when your level reaches them, mixed with items from the top of 1–100, and you can switch them off on ' + nameOf(def) + '’s page at any time.'));
+    var row = h('div.px-data-row.px-elite-actions');
+    var buttons = [];
+    function done(text) {
+      buttons.forEach(function (b) { b.disabled = true; });
+      status.textContent = text;
+    }
+    if (speedFirst(def)) {
+      var sp = ui.button('Start Speed', { kind: 'secondary', small: true, onClick: function () {
+        var X = PX.ui.exinfo, route = { mode: 'speed', exId: def.id };
+        if (X && typeof X.start === 'function') X.start(def, route); else PX.core.router.go('play', route);
+      } });
+      sp.setAttribute('data-elite-go', 'speed');
+      row.appendChild(sp);
+    }
+    var yes = ui.button('Switch on elite levels', { kind: 'primary', small: true, onClick: function () {
+      var res = E.set(rec(), def.id, true, Date.now(), 'offer');
+      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + '. They start when your next session reaches them.'); }
+    } });
+    var later = ui.button('Not now', { kind: 'ghost', small: true, onClick: function () {
+      E.offerAnswer(rec(), def.id, 'later', Date.now()); save(); done('Asked again in four weeks at the earliest. The switch is on ' + nameOf(def) + '’s page.');
+    } });
+    var never = ui.button('Don’t ask again', { kind: 'ghost', small: true, onClick: function () {
+      E.offerAnswer(rec(), def.id, 'never', Date.now()); save(); done('This offer will not come again. The switch stays on ' + nameOf(def) + '’s page.');
+    } });
+    yes.setAttribute('data-elite-answer', 'on');
+    later.setAttribute('data-elite-answer', 'later');
+    never.setAttribute('data-elite-answer', 'never');
+    buttons.push(yes, later, never);
+    row.appendChild(yes); row.appendChild(later); row.appendChild(never);
+    p.body.appendChild(row);
+    p.body.appendChild(status);
+    void now;
+    return { el: p.el, order: 30, invite: 'milestone', inviteOpts: { exId: def.id } };
+  }
+
+  PX.ui.hooks.on('summary:panels', function (ctx) {
+    try { return offerPanel(ctx); } catch (e) { log('offer', e); return null; }
+  }, { id: 'elite.offer', order: 30 });
+
+  PX.ui.elite = { pageSwitch: pageSwitch, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, ladderWords: ladderWords, pageText: pageText } };
+})(window.PX);

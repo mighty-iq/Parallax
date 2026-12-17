@@ -1,0 +1,60 @@
+/* Elite levels (1.4; docs/dev/v1.4/ELITE.md; js/ui/elite.js): the "Elite" tag on an elite item's stage, the switch
+   block on an exercise's page, the offer on the summary, a level bar past 100, and the five-option grids of the elite
+   pick items (Rotate, Spin). Tokens and the switch come from base.css; no colours of its own: the tag is ink on the
+   plate with a rule, a word and never a colour alone, and it never moves or flashes (nothing runs during a stimulus). */
+
+/* ---------- the tag on an elite item ---------- */
+.ex-elite-tag {
+  position: absolute; top: 0.4rem; right: 0.5rem; z-index: 2;
+  padding: 0.05rem 0.4rem;
+  font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
+  font-size: var(--fs-xs, 0.75rem); line-height: 1.4; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink, #1A1D21); background: var(--stim-ground, #F7F8F7);
+  border: 1px solid var(--rule-strong, #7B838A); border-radius: var(--r-plate, 2px);
+  pointer-events: none;
+}
+.ex-elite-tag[hidden] { display: none; }
+
+/* ---------- the exercise page (under the Train mix switch) ---------- */
+.px-elite-page { display: grid; gap: var(--s2, 0.5rem); margin-top: var(--s4, 1rem); padding-top: var(--s4, 1rem); border-top: 1px solid var(--rule, #D3D8D5); }
+.px-elite-page .px-setting { gap: 0; }
+.px-elite-page .px-field-hint { margin: 0; max-width: var(--measure, 40rem); }
+.px-elite-status { margin: 0; min-height: 1.2em; }
+
+/* ---------- the offer on the summary ---------- */
+.px-elite-offer p { max-width: var(--measure, 40rem); }
+.px-elite-actions { flex-wrap: wrap; gap: var(--s2, 0.5rem); }
+
+/* ---------- a level bar on the elite scale: a mark where 100 is ---------- */
+.px-bar.px-bar--elite { position: relative; }
+.px-bar.px-bar--elite::after {
+  content: ''; position: absolute; top: -2px; bottom: -2px; left: var(--px-elite-at, 100%); width: 0;
+  border-left: 2px solid var(--ink, #1A1D21); pointer-events: none;
+}
+
+/* ---------- five options (elite pick items): one row of five on wide screens, three columns (3 + 2) on narrow ones;
+   phones in the player fit the item on one screen as the four-option grids do (css/ex.css, css/ex/spin.css) ---------- */
+@media (max-width: 40rem), (max-height: 500px) {
+  .ex-rotate .px-choices[style*="--px-cols:5"], .ex-spin .px-choices[style*="--px-cols:5"] { --px-cols: 3 !important; }
+}
+@media (max-width: 719px), (max-height: 500px) {
+  .pl-trial.ex-rotate { --rot-cell5: min(calc((var(--pl-w) - 2 * var(--s2)) / 3), calc((var(--pl-avail) - 8rem - var(--tap) - 3 * var(--s2)) / 2)); }
+  .pl-trial.ex-rotate .ex-rotate-stem[data-variant="pick"][data-options="5"] .ex-rotate-stage {
+    height: min(20rem, calc(var(--pl-avail) - 2 * var(--rot-cell5) - var(--tap) - 3 * var(--s2)));
+  }
+  .pl-trial.ex-rotate .px-choices[style*="--px-cols:5"] .px-choice { height: var(--rot-cell5); padding: var(--s1); }
+  .pl-trial.ex-rotate .px-choices[style*="--px-cols:5"] .ex-thumb { width: calc(min(var(--rot-cell5) - 0.5rem - 2px, 100%) - 1.5rem); }
+  .pl-trial.ex-spin { --spin-cell5: min(calc((var(--pl-w) - 2 * var(--s2)) / 3), calc((var(--pl-avail) - 8rem - var(--tap) - 3 * var(--s2)) / 2)); }
+  .pl-trial.ex-spin .ex-spin-stem[data-variant="pick"][data-options="5"] .ex-spin-stage {
+    height: min(15rem, calc(var(--pl-avail) - 2 * var(--spin-cell5) - var(--tap) - 3 * var(--s2)));
+  }
+  .pl-trial.ex-spin .px-choices[style*="--px-cols:5"] .px-choice { height: var(--spin-cell5); padding: var(--s1); }
+  .pl-trial.ex-spin .px-choices[style*="--px-cols:5"] .ex-spin-opt .ex-spin-svg--opt { width: calc(min(var(--spin-cell5) - 0.75rem, 100%) - 1.5rem); }
+}
+/* sideways: the options in the right-hand column, three across */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .pl-trial.ex-rotate { --rot-cell5: min(calc((var(--pl-col) - 2 * var(--s2)) / 3), calc((var(--pl-avail) - var(--tap) - 2 * var(--s2)) / 2)); }
+  .pl-trial.ex-rotate .ex-rotate-stem[data-variant="pick"][data-options="5"] .ex-rotate-stage { height: var(--pl-avail); }
+  .pl-trial.ex-spin { --spin-cell5: min(calc((var(--pl-col) - 2 * var(--s2)) / 3), calc((var(--pl-avail) - var(--tap) - 2 * var(--s2)) / 2)); }
+  .pl-trial.ex-spin .ex-spin-stem[data-variant="pick"][data-options="5"] .ex-spin-stage { height: var(--pl-avail); }
+}
