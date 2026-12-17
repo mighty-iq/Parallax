@@ -295,3 +295,27 @@ Same columns as the v1.2 tables. "Permission prompt not answered" means the fetc
 | Ridgerunner licence | None given | Only if code were borrowed | The proposal reimplements | v1.3/R3-knots-3d.md §2.4 |
 | Smallman & Cook (2011), Topics in Cognitive Science 3(3); Hegarty, Smallman & Stull (2012), JEP: Applied 18(1) (grouped) | https://doi.org/10.1037/a0026625 (2012); none given (2011) | Effect sizes for realism in displays | The abstracts' direction (realism preferred, often no better or worse) | v1.3/R3-knots-3d.md §2.1 |
 | A study of people judging links, rings or 3D knot renders | None found | Whether 3D renders help topological judgements; how people judge linking | None: the tube look stays unrated until pooled data exist | v1.3/R3-knots-3d.md §2.1, §3.6 |
+
+## v1.4 (note R-items: elite bands and variety in Rotate and Form; written 2026-12-17 UTC)
+
+Same columns as the v1.3 tables. "Bot check" means the page answered with a robot test instead of the paper; such pages may open in a normal browser.
+
+### R-items
+
+| Source | Link | What was needed | Assumption used meanwhile | Note |
+|---|---|---|---|---|
+| Rock, Wheeler & Tudor (1989), Cognitive Psychology, "Can we imagine how objects look from other viewpoints?" | None reachable (bot check on two index sites) | How well people imagine wire objects from new viewpoints; error rates | Wire-like figures are strongly view-dependent (Bülthoff & Edelman 1992, abstract); the proposal draws thick shaded tubes, not wires | v1.4/R-items.md §2.3, §9.4 |
+| Amorim, Isableu & Jarraya (2006), JEP: General 135(3), full text | https://doi.org/10.1037/0096-3445.135.3.327 (HAL copy behind a bot check) | Effect sizes of the "body analogy" (a head on cube figures) | The abstract: body features make matching easier and less piecemeal | v1.4/R-items.md §2.3, §9.4 |
+| Arendasy & Sommer (2010), Intelligence 38(6); Arendasy, Sommer & Gittler (2010), Intelligence 38(5) (grouped) | https://doi.org/10.1016/j.intell.2010.06.006 (2010b); none found (2010a) | The four generated item features and their effects on difficulty; the depth-cue manipulation | The abstracts | v1.4/R-items.md §3.1 |
+| Gittler (1990), the 3DW manual | None given | Item features and Rasch difficulties of the cube test | Marek (2011), a thesis built on the 3DW | v1.4/R-items.md §3.1 |
+| Rajeb et al. (2025), Journal of Intelligence 13(1), tables 2, 4 and 7 | https://doi.org/10.3390/jintelligence13010002 | Feature coding (angle, axis), item p-values, the LLTM table with signs | The text's weights read as directions only; its signs for configuration and image structure conflict | v1.4/R-items.md §3.1 |
+| Branoff (2000), Engineering Design Graphics Journal, PSVT:R with coordinate axes | https://edgj.org/index.php/EDGJ/article/view/145 (blocked) | Score effects of drawn axes by item type | Connolly & Branoff (1999) abstract: small, non-significant gain | v1.4/R-items.md §4.1 |
+| Bartlett & Camba (2023), Visual Cognition 31(3), full text | None found open | Item-level predictors of PSVT:R difficulty | The abstract | v1.4/R-items.md §4.1 |
+| Atit, Shipley & Tikoff (2013), Cognitive Processing 14(2); Harris, Hirsh-Pasek & Newcombe (2013), Cognitive Processing 14 (grouped) | https://doi.org/10.1007/s10339-013-0544-6 (Harris) | Correlations between rigid and non-rigid transformation tasks | Bennett-Pierre et al. (2025); the abstracts | v1.4/R-items.md §5.2 |
+| Lomas et al. (2017), CHI, full text | https://doi.org/10.1145/3025453.3025638 | Sample size, game, effect sizes for choice, novelty and suspense | The university's news summary | v1.4/R-items.md §6.1 |
+| Harter (1978), Child Development | None given | Children's difficulty choices with and without grades | Kidd (1985)'s summary | v1.4/R-items.md §6.1 |
+| Fong, Zaleski & Leach (2014), Journal of Positive Psychology, full text | None found open | Effect sizes for challenge–skill balance and flow | The abstract (moderate) | v1.4/R-items.md §6.1 |
+| R-Cube-SR test, the Mannheim repository copy | https://madoc.bib.uni-mannheim.de/61371/1/1015-5759_a000682.pdf (bot check) | Author, year, item difficulty data | The publisher's page, read in part | v1.4/R-items.md §7 |
+| Moreau (2013), QJEP, 2D versus 3D mental rotation training; Leone, Taine & Droulez (1993), long-term practice with 3D objects (grouped) | None found | Whether practice transfers between 2D and 3D figures and to new objects | Provost et al. (2013) and Jost & Jansen (2021) | v1.4/R-items.md §2.1 |
+| Shepard & Feng (1972); Bethell-Fox & Shepard (1988); Kail & Park (1990); Heil et al. (1998); Provost et al. (2013), full texts (grouped) | None open found | Response-time and error figures, set sizes | Abstracts and secondary reports | v1.4/R-items.md §2.1, §5.1 |
+| Lohman (1986), speed–accuracy trade-off and mental rotation | None found | Accuracy against exposure time for simple and complex items | Lohman (1979) used for speed against level | v1.4/R-items.md §7 |
