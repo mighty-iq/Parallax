@@ -67,6 +67,8 @@ const MANIFEST_ALL = [
   'js/engine/climb.js',
   'js/engine/fieldnotes.js',
   'js/engine/trainmix.js',   // v1.3 (docs/dev/v1.3/MIX.md): "Your Train mix"
+  'js/engine/elite.js',      // 1.4 (docs/dev/v1.4/ELITE.md): elite levels past 100
+  'js/engine/online.js',     // v1.4 (docs/dev/v1.4/ONLINE.md): Parallax Online's pure part (ON-app)
   // ENGINE end
   'js/ex/registry.js',
 ];

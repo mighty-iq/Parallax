@@ -1,0 +1,142 @@
+/* PX.core.net: the network layer of Parallax Online (v1.4; docs/dev/v1.4/ONLINE.md "App"). Parallax runs offline; this
+   file is used only by the opt-in online layer (js/ui/online.js, js/ui/boards.js) and sends nothing by itself.
+
+     ADDRESS                 the Worker's address ('' until the owner's setup: then no online part shows anywhere)
+     SITE                    the website's address, where Parallax Online works
+     where() → { on, why, base, app, test }
+                             on: online can run on this page. why: 'ok' | 'no-address' (show nothing) | 'file' |
+                             'framed' | 'single' | 'origin' (show one line with SITE instead). base: the Worker's
+                             address; app: this page's address (no query, no fragment), where a sign-in returns.
+                             Online runs only on https://mighty-iq.github.io from the multi-file app (the installed
+                             app is the same), or on http://127.0.0.1 or localhost when a test sets
+                             window.PX_ONLINE_TEST = { base: 'http://127.0.0.1:<port>' } before the app loads.
+     request(method, path, { body, token, timeout, quiet }) → Promise<{ ok, status, data, code, message }>
+                             JSON in and out, a timeout (12 s), the bearer token, no cookies, no referrer. Never
+                             rejects: failures come back as { ok: false, code, message } in plain words ('offline',
+                             'timeout', 'network', 'busy', or the server's own code and message).
+     busy() → bool           true while an item or its stimulus is on screen, or while a session or the Climb runs
+                             (CLAUDE.md rule 7): request() then sends nothing ('busy'). quiet(fn) adds a test of its own.
+     sent                    the last 50 requests ({ at, method, path, status }), for tests
+   Code under the MIT licence; built by the Chimera community (https://discord.gg/chmr). */
+(function (PX) {
+  'use strict';
+
+  var win = window;
+  var ADDRESS = ''; // the Worker's address, e.g. 'https://parallax.<subdomain>.workers.dev' (the lead fills it in)
+  var APP_ORIGIN = 'https://mighty-iq.github.io';
+  var SITE = 'https://mighty-iq.github.io/Parallax/';
+  var TEST_RE = /^http:\/\/(?:127\.0\.0\.1|localhost):\d{1,5}$/;
+  var TIMEOUT = 12000;
+
+  function loc() { try { return win.location || null; } catch (e) { return null; } }
+  function framed() { try { return win.self !== win.top; } catch (e) { return true; } }
+  // The multi-file app links its stylesheets; the single-file build has them inline (as app.js's home-screen links)
+  function multiFile() {
+    try { return !!(win.document && win.document.querySelector('link[rel="stylesheet"][href$="css/base.css"]')); } catch (e) { return false; }
+  }
+
+  var cached = null;
+  function where() {
+    if (cached) return cached;
+    var L = loc(), origin = '', proto = '';
+    try { origin = String(L && L.origin || ''); proto = String(L && L.protocol || ''); } catch (e) { origin = ''; }
+    var app = '';
+    try { app = L ? String(L.origin) + String(L.pathname || '/') : ''; } catch (e) { app = ''; }
+    var t = null;
+    try { t = win.PX_ONLINE_TEST && typeof win.PX_ONLINE_TEST === 'object' ? win.PX_ONLINE_TEST : null; } catch (e) { t = null; }
+    var testOk = !!t && typeof t.base === 'string' && TEST_RE.test(t.base) && TEST_RE.test(origin);
+    var base = testOk ? t.base : ADDRESS;
+    var out = { on: false, why: 'ok', base: base, app: app, test: testOk, site: SITE };
+    if (!base) out.why = 'no-address';
+    else if (proto === 'file:') out.why = 'file';
+    else if (framed() || origin === 'null' || !origin) out.why = 'framed';
+    else if (!multiFile()) out.why = 'single';
+    else if (!testOk && origin !== APP_ORIGIN) out.why = 'origin';
+    else out.on = true;
+    cached = out;
+    return out;
+  }
+
+  /* ---------- the rule-7 guard ---------- */
+
+  var quiets = [];
+  function quiet(fn) { if (typeof fn === 'function') quiets.push(fn); }
+  function busy() {
+    try {
+      var b = win.document && win.document.body;
+      if (b && (b.classList.contains('px-stim') || b.classList.contains('px-item'))) return true;
+    } catch (e) { /* no document: not busy */ }
+    for (var i = 0; i < quiets.length; i++) { try { if (quiets[i]()) return true; } catch (e) { /* a broken test never blocks */ } }
+    return false;
+  }
+
+  /* ---------- requests ---------- */
+
+  var MSG = {
+    offline: 'You seem to be offline. Parallax works as before; online parts wait until you are connected.',
+    timeout: 'Parallax Online did not answer in time. Try again in a moment.',
+    network: 'Parallax Online could not be reached. Check your connection and try again.',
+    busy: 'Parallax Online waits until you are between items.',
+    off: 'Parallax Online is not available here.',
+    server: 'Something went wrong on the server. Try again later.',
+  };
+  var sent = [];
+  function note(method, path, status) {
+    sent.push({ at: Date.now(), method: method, path: path, status: status });
+    if (sent.length > 50) sent.shift();
+  }
+  function fail(code, status, message) { return { ok: false, status: status || 0, data: null, code: code, message: message || MSG[code] || MSG.server }; }
+
+  function request(method, path, opts) {
+    opts = opts || {};
+    var w = where();
+    if (!w.on) return Promise.resolve(fail('off'));
+    if (!opts.quiet && busy()) return Promise.resolve(fail('busy'));
+    try { if (win.navigator && win.navigator.onLine === false) return Promise.resolve(fail('offline')); } catch (e) { /* unknown: try */ }
+    if (typeof win.fetch !== 'function') return Promise.resolve(fail('network'));
+    var headers = { Accept: 'application/json' }, body;
+    if (opts.token) headers.Authorization = 'Bearer ' + opts.token;
+    if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+    }
+    var ctl = null, timer = null, timedOut = false;
+    try { ctl = typeof win.AbortController === 'function' ? new win.AbortController() : null; } catch (e) { ctl = null; }
+    var init = { method: method, headers: headers, body: body, mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error' };
+    if (ctl) init.signal = ctl.signal;
+    var ms = opts.timeout > 0 ? opts.timeout : TIMEOUT;
+    return new Promise(function (resolve) {
+      var done = false;
+      function end(x) { if (done) return; done = true; if (timer) win.clearTimeout(timer); note(method, path, x.status || x.code); resolve(x); }
+      timer = win.setTimeout(function () { timedOut = true; try { if (ctl) ctl.abort(); } catch (e) { /* gone */ } end(fail('timeout')); }, ms);
+      var p;
+      try { p = win.fetch(w.base + '/v1' + path, init); } catch (e) { end(fail('network')); return; }
+      p.then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+          if (res.ok) end({ ok: true, status: res.status, data: data, code: null, message: '' });
+          else {
+            var code = data && typeof data.error === 'string' ? data.error : res.status >= 500 ? 'server' : 'http-' + res.status;
+            var msg = data && typeof data.message === 'string' && data.message ? data.message : MSG[code] || MSG.server;
+            var x = fail(code, res.status, msg);
+            x.data = data;
+            end(x);
+          }
+        });
+      }).then(null, function () { end(fail(timedOut ? 'timeout' : 'network')); });
+    });
+  }
+
+  // A navigation to the Worker (the sign-in start): its address with the return address of this page.
+  function signInUrl(ret) {
+    var w = where();
+    return w.on ? w.base + '/v1/auth/discord/start?return=' + encodeURIComponent(ret || w.app) : null;
+  }
+
+  PX.core.net = {
+    ADDRESS: ADDRESS, SITE: SITE, APP_ORIGIN: APP_ORIGIN, MSG: MSG,
+    where: where, request: request, busy: busy, quiet: quiet, signInUrl: signInUrl, sent: sent,
+    _reset: function () { cached = null; }, // tests: where() again after a test switch changed
+  };
+})(window.PX);

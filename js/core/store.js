@@ -862,15 +862,17 @@
      no user-agent, language or time zone unless the player turned `exportDevice` on.
      exportRule(key, { pooled: fn(value, ctx) → value | undefined, or false; private: bool })
        private: a field left out of backups (exportJSON) unless device details are on (a playtest
-       log that keeps device facts). pooled: how the field appears in pooled(); without a rule a
-       field registered outside this file is left out. fn gets a deep copy and must drop or
+       log that keeps device facts). secret (v1.4): never in a backup, whatever device details say
+       (Parallax Online's session token, js/ui/online.js); a secret field is private too.
+       pooled: how the field appears in pooled(); without a rule a field registered outside this
+       file is left out. fn gets a deep copy and must drop or
        convert local day keys ('YYYY-MM-DD' of the player's calendar): ctx.utcDay(ms) gives the
        UTC day of a time, ctx.dayless(x) drops day-only strings. */
   var RULES = {};
   function exportRule(key, rule) {
     if (typeof key !== 'string' || badKey(key) || !plain(rule)) throw new Error('PX.core.store.exportRule: needs a key and { pooled, private }');
     if (rule.pooled !== undefined && rule.pooled !== false && typeof rule.pooled !== 'function') throw new Error('PX.core.store.exportRule("' + key + '"): pooled must be a function or false');
-    RULES[key] = { pooled: rule.pooled === undefined ? undefined : rule.pooled, private: rule.private === true };
+    RULES[key] = { pooled: rule.pooled === undefined ? undefined : rule.pooled, private: rule.private === true || rule.secret === true, secret: rule.secret === true };
   }
   function deviceOn(opts) {
     if (opts && opts.device !== undefined) return opts.device === true;
@@ -890,8 +892,8 @@
   // The backup (the whole record, for import): opts.device true/false overrides the setting.
   function exportJSON(opts) {
     var s = ensure(), dev = deviceOn(opts), out = s, drop = [];
-    for (var k in RULES) if (hasOwn.call(RULES, k) && RULES[k].private && hasOwn.call(s, k)) drop.push(k);
-    if (!dev && drop.length) {
+    for (var k in RULES) if (hasOwn.call(RULES, k) && (RULES[k].secret || (RULES[k].private && !dev)) && hasOwn.call(s, k)) drop.push(k);
+    if (drop.length) {
       out = {};
       for (var key in s) if (hasOwn.call(s, key) && drop.indexOf(key) < 0) out[key] = s[key];
     }
