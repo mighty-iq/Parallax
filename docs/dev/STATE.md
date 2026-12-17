@@ -1,9 +1,11 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-16 10:27 UTC. **v1.3 is RELEASED** (16 Dec 2026, on the owner's go): `main` = `build`, fast-forwarded from the 1.2 release plus docs; GitHub Pages serves 1.3.0. Release candidate 3 (3ba7bc4) is the released app; later commits are docs. Nothing is being built; the next version waits for the owner's word (backlog docs/dev/PLAN-v1.4.md).
-
+Updated 2026-12-17 21:58 UTC. **v1.3 is released** (16 Dec). **v1.4 has started** on the owner's go of 17 Dec, with an opt-in
+online layer inside it: plan docs/dev/v1.4/PLAN.md, online scope docs/dev/v1.4/ONLINE.md. Part A (Parallax Online) and
+the research for parts B (elite levels) and C (variety) run first.
 ## Phase
 - **v1.2: released** 27 Nov (DECISIONS 27 Nov).
+- **v1.4: phase 1 and part A** (DECISIONS 17 Dec). Agents: ON-server (server, deploy, verify), R-items (research). Waiting on the owner's setup (Cloudflare, Discord, GitHub secrets) for the first deploy.
 - **v1.3: released** 16 Dec (DECISIONS 16 Dec). Parts 1 to 3 built (docs/dev/v1.3/PART1.md, PART2.md, PART3.md); the owner chose on 10 Dec to build all of 1.3 before a release, and on 15 Dec asked to look into a player's Form screenshot and for a "don't show this again" on the baseline check.
   - Part 1 (4 Dec): check tasks practisable after a warning, the level caption, fit and layout, the Daily and Climb guard, Missing View 4, Reckon 3.
   - Part 2 (10 Dec): Reckon 4 (stops, curved legs, drift panel) and Steer (EX-21, experimental), Central Point 2 (weights), Hole Punch 4, Painted Cubes 5, Openings 4, Daily epoch 3.
@@ -32,9 +34,9 @@ Updated 2026-12-16 10:27 UTC. **v1.3 is RELEASED** (16 Dec 2026, on the owner's 
 - Verified: full node 9,205/0 (74 files) on its code; the browser files it touches (mix, check, play, flows, practise, overlap, variants, harness_rotate, shell, screens, bets, plateau, game, single, twotabs) all pass; phone long run 24/0; `--tree` and the zip clean. Guide 73 pages; dist 6,336 KiB.
 
 ## Next three steps
-1. Wait for the owner's word on the next version; when it comes, start from docs/dev/PLAN-v1.4.md (the known misses and minor findings of 1.3).
-2. Read players' feedback the owner forwards; small fixes go on `build` and reach `main` only with his yes.
-3. Refit hand-set difficulty steps (Glimpse, Pen in mind and the older ones) when pooled community exports arrive.
+1. ON-server builds the Worker, D1 schema, deploy and verify scripts with local integration tests; R-items writes docs/research/v1.4/R-items.md.
+2. Then ON-app (screens, invitations, tests) against the local Worker; the elite-levels builder after R-items.
+3. When the owner's setup is done: push, the deploy job, his sign-in on a phone.
 
 Open owner items: tags v1.1.0, v1.2.0 and v1.3.0 (his taps under Releases; the proxy refuses tags); the GitHub Support purge from the 27 Nov rewrite; papers he may send (ACCESS.md). Unchecked by a person: Steer's motion, the sound, the feel on a real phone (the 1.3 checklist was not answered).
 

@@ -766,3 +766,22 @@
   1.2). The merge day is the release day the candidate already carries (Daily epoch 3 and the CHANGELOG say
   2026-12-16), so the release is release candidate 3 (3ba7bc4) with docs commits after it; `main` moves to `build` by
   a fast-forward.
+- 2026-12-17 (owner): 1.4 starts, with an opt-in online layer inside it (profiles, boards, challenges). Parallax stays
+  offline and unchanged for anyone signed out; rule 11's "comparison only through seeded codes and cards, no
+  leaderboards" now reads: no leaderboards except opt-in online boards on identical items, built in the harm-reduced
+  form below. The standing rules' "everything stays on the player's device" holds for the offline app and for every
+  player who does not sign in. Scope: docs/dev/v1.4/ONLINE.md; plan: docs/dev/v1.4/PLAN.md.
+- 2026-12-17 (lead): online stack = a Cloudflare Worker with a D1 database on the free plan (no pausing when quiet, unlike
+  Supabase's free plan; 100,000 requests a day), sign-in with Discord (identify only: the community lives there and no
+  passwords), deployed from GitHub Actions with secrets the owner adds (the container cannot reach Cloudflare). The owner
+  creates the Worker once in the dashboard, because a token that may only edit Workers cannot create one.
+- 2026-12-17 (lead): boards follow the 1.2 game-layer research (G1 "Leaderboards and social comparison": absolute boards
+  lowered motivation for the bottom third; boards act like a hard goal for those committed to them; competition works
+  best beside cooperation): top 3 plus the player's neighbourhood, equal scores share a rank (speed is not ranked because
+  it cannot be verified), a most-improved board, a community goal; Spatial Check results never appear on boards or
+  profiles (rule 10).
+- 2026-12-17 (lead): re-scoring runs in GitHub Actions with the app's own engine, not in the Worker (10 ms of CPU per
+  request on the free plan); results show at once and are marked ok or flagged by the verify job.
+- 2026-12-17 (lead): online privacy: Discord ids kept only as an HMAC with a Worker secret, no Discord profile data, a
+  nickname the player picks, no IP addresses or device facts stored by Parallax, session tokens stored hashed, export and
+  delete in the app, accounts inactive for 24 months deleted.
