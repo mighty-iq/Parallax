@@ -79,6 +79,27 @@ export async function run(t) {
   for (let i = 0; i < 10; i++) await go('POST', '/v1/reports', { token: E.token, body: { kind: 'player', id: A.id, reason: 'r' + i } });
   t.eq((await go('POST', '/v1/reports', { token: E.token, body: { kind: 'player', id: C.id, reason: 'x' } })).status, 429, 'the 11th report: 429');
 
+  t.section('data donations (phase 2)');
+  const pooled = { format: 'parallax-pooled', formatVersion: 2, app: '1.4.0', trials: [[1, 2, 3]], device: { ua: 'a browser string' }, nickname: 'Cat' };
+  t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: pooled } })).body.error, 'donate-off', 'only after "Share my training data" is on');
+  await go('PATCH', '/v1/me', { token: C.token, body: { donate: true } });
+  t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: { format: 'other' } } })).body.error, 'donate-format', 'the community export only');
+  const dn = await go('POST', '/v1/me/donate', { token: C.token, body: { data: pooled } });
+  t.eq(dn.status, 201, 'a donation is taken');
+  const kept = JSON.parse(db.raw.prepare('SELECT data FROM donations WHERE pid = ?1').get(C.id).data);
+  t.ok(kept.format === 'parallax-pooled' && !('device' in kept) && !('nickname' in kept), 'device facts and the nickname are never stored');
+  db.raw.prepare('DELETE FROM counters WHERE pid = ?1').run(C.id);
+  t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: pooled } })).body.error, 'limit', 'one a week');
+  const big = { ...pooled, trials: Array.from({ length: 4000 }, (x, i) => [i, i * 2, 'x'.repeat(40)]) };
+  db.raw.prepare('DELETE FROM donations WHERE pid = ?1').run(C.id);
+  db.raw.prepare('DELETE FROM counters WHERE pid = ?1').run(C.id);
+  t.eq((await go('POST', '/v1/me/donate', { token: C.token, body: { data: big } })).status, 201, 'a donation may pass 64 KB (up to 1 MB)');
+  await go('PATCH', '/v1/me', { token: C.token, body: { donate: false } });
+  t.eq(db.raw.prepare('SELECT COUNT(*) AS n FROM donations WHERE pid = ?1').get(C.id).n, 0, 'switching donations off deletes the kept one');
+  await go('PATCH', '/v1/me', { token: C.token, body: { donate: true } });
+  db.raw.prepare('DELETE FROM counters WHERE pid = ?1').run(C.id);
+  await go('POST', '/v1/me/donate', { token: C.token, body: { data: pooled } });
+
   t.section('export and delete');
   await go('PATCH', '/v1/me', { token: C.token, body: { publicProfile: true } });
   await go('POST', '/v1/me/snapshot', { token: C.token, body: { data: { climbBest: 3, abilities: { SR: { level: 10, lo: 2, hi: 20 } } } } });
@@ -88,8 +109,8 @@ export async function run(t) {
   await go('POST', '/v1/reports', { token: A.token, body: { kind: 'player', id: C.id, reason: 'a report about Cat' } });
   const exp = await go('GET', '/v1/me/export', { token: C.token });
   const xb = exp.body;
-  t.eq([xb.player.nickname, xb.results.length, xb.snapshots.length, xb.challenges.length, xb.reportsMade.length, xb.reportsAbout],
-    ['Cat', 2, 1, 1, 1, 1], 'the export holds the player, results, snapshots, challenges, reports made, a count of reports about them');
+  t.eq([xb.player.nickname, xb.results.length, xb.snapshots.length, xb.challenges.length, xb.reportsMade.length, xb.reportsAbout, xb.donations.length],
+    ['Cat', 2, 1, 1, 1, 1, 1], 'the export holds the player, results, snapshots, challenges, reports made, a count of reports about them, the donation');
   t.ok(xb.results.every((r) => r.detail && typeof r.detail === 'object') && /^[0-9a-f]{64}$/.test(xb.player.uid), 'details and the uid hash are in it');
   t.ok(xb.sessions.length >= 1 && xb.sessions.every((s) => Object.keys(s).join() === 'expires'), 'sessions appear only as expiry dates (no token hash)');
   t.ok(!JSON.stringify(xb).includes(C.token), 'never the token');

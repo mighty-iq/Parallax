@@ -69,7 +69,7 @@ export async function postSnapshot(request, env) {
   return json({ day, data: v.value }, 201);
 }
 
-// POST /v1/me/donate { data } → { week, size } (phase 2: the community export, opt-in; one a day at most, one kept)
+// POST /v1/me/donate { data } → { week, size } (phase 2: the community export, opt-in; one a week, the latest one kept)
 export async function donate(request, env) {
   const p = await requirePlayer(request, env);
   const body = await readJson(request, BODY.donate);
@@ -84,6 +84,8 @@ export async function donate(request, env) {
   if (text.length > BODY.donate) fail(413, 'too-large', 'The export is too large.');
   const now = Date.now(), week = mondayOf(utcDay(now));
   await spend(env, p, 'donate', now);
+  const prev = await D.donationOf(env.DB, p.id);
+  if (prev && prev.week === week) fail(429, 'limit', 'One data donation a week: this week\'s is in. Thank you!', { limit: 1 });
   await D.upsertDonation(env.DB, p.id, week, text, now).run();
   return json({ week, size: text.length }, 201);
 }

@@ -1,0 +1,65 @@
+# Parallax 1.4: requests to the lead (append only)
+
+Builders append a dated section; the lead answers by appending to ONLINE.md "Changes" or to DECISIONS.md.
+
+## 2026-12-17 22:32 UTC, ON-server (part A1, the server)
+
+Status: every endpoint of ONLINE.md is built, `/me/donate` included; the Node tests and the local integration with
+`wrangler dev --local` pass (docs/dev/progress/ON-server.md). Nothing below blocks the server; items 1 to 4 are the
+contract the app builder needs.
+
+1. **The `detail` of a posted result** (ONLINE.md says only what it carries; proposed for "Changes"; the server
+   checks these shapes, tools/online-verify.mjs re-scores with them; server/src/validate.js has the same text):
+   - Daily `{ ep, items: [{ s, r }], right }`: `ep` = the epoch the app dealt under (`plan.daily.ep`); `items` = the
+     items the device dealt, in the date's order, `s` = the item's seed, `r` = the response exactly as the exercise's
+     `score(item, response)` took it (null when not answered, e.g. skipped after its voids); `right` = `D.right`.
+     `score` = the points (`D.points`; epoch 1 would be right answers). No times: speed is never ranked.
+   - Climb `{ attempt, misses, steps: [{ rung, m, r }], skipped, cannot }`: every answered item in order (`rung` =
+     `step.climb.rung`, `m` = `step.climb.misses` before it, `r` = the response), `skipped` = `K.skipped`, `cannot` = the
+     ids of `E.daily.poolFor(week)` the device's `plan.can` refused. `score` = the height; `misses` = `K.misses`.
+     Only a finished run is accepted (`E.climb.over`; 400 `climb-unfinished`): post when the run ends.
+   - Challenge result `{ score, detail: { items: [{ s, r }] } }` (`s` = the seed `share.challenge.seedAt` gave item i).
+   The app must keep the raw response of each Daily, Climb and challenge item (the player's `respond` value) until
+   the result is posted. Responses are null, a boolean, a number, a list of up to 32 numbers, or `{ x, y }` / `{ x, z }`.
+2. **Response shapes added beyond ONLINE.md:** board entries carry `rid` (the result id, for reports) beside `id` (the
+   player id); boards carry `scores`, the board's histogram `[{ score, misses, n }]` (no names), so the app can say
+   "your 6 of 8 would share 12th" without posting (`rank = 1 + entries with a better score`); `me` is
+   `{ shown: true, rank, shared, score, misses }` or `{ shown: false, status, score, misses }` with status
+   `flagged | hidden | posting-off | account-hidden | not-shown`. `POST /results` answers 201 `{ id, rank, of, board }`.
+3. **Errors the app should know** (`{ error, message }`; messages are plain words fit to show): 401 `signed-out`;
+   403 `nickname-needed`, `posting-off`, `account-hidden`, `profile-private`, `donate-off`, `admin-only`, `origin`;
+   409 `already-posted` (treat as sent: drop it from the queue), `nickname-taken`; 410 `expired` (challenge);
+   413 `too-large`; 415 `content-type`; 429 `limit` (with `limit`); 400 with a specific code (`key`, `score`,
+   `detail-…`, `nickname-length`, `nickname-chars`, `nickname-reserved`, `login-expired`, …); 503 `not-configured`.
+4. **Sign-in return:** the app lands on `<its address>#/online?login=<43 characters>` (exchange it at once with
+   `POST /v1/auth/exchange`; it works once, for 2 minutes) or `#/online?error=denied` (cancelled at Discord) or
+   `#/online?error=discord` (Discord failed). The start URL is `<worker>/v1/auth/discord/start?return=<app address>`;
+   the return address must be on `https://mighty-iq.github.io` (or 127.0.0.1/localhost with DEV=1). The authorize
+   link uses `prompt=none`, so a player who agreed once is not asked again.
+5. **Decisions I took (logged in my progress note; please confirm or change, and append to DECISIONS):** inactivity =
+   no signed-in call for 730 days (`seen`, written at most once a day); "post my results" off takes the player's
+   entries off every board at once (on brings them back) and refuses posts, but not challenge results; a private
+   profile keeps no snapshots (switching it off deletes them); donations: one a week, the latest kept, `device` and
+   `nickname` removed before storage, switching off deletes it; nicknames ASCII only (no look-alike letters) with a
+   reserved list checked on a "skeleton" (digit stand-ins read as letters); challenge results count toward the 30
+   result posts a day; the verify job flags Climb runs with more than 3 skipped rungs; challenges are deleted 30 days
+   after they close, challenge results 44 days after posting; community goal = 10 % above last week (floors 300 m and
+   50 plays), one cleared rung = one metre (server/src/rank.js GOAL, config.js metresPerRung).
+6. **Files outside my list:** `server/package.json` (`"type": "module"`, so Node loads the Worker's files as ES modules
+   without a warning) and `tests/node/online-lib.mjs` (the D1 stand-in on node:sqlite shared by the online tests; not a
+   test file). Both are mine to keep.
+7. **Licence note (dev tooling only):** wrangler (MIT OR Apache-2.0) depends on miniflare, which depends on sharp
+   (Apache-2.0), whose prebuilt libvips binaries (`@img/sharp-libvips-*`, optional, per platform) are
+   LGPL-3.0-or-later. They are installed on the build machine and in the deploy job only; nothing of them is in the
+   app, the single file, the guide or the release zip (`git archive` of tracked files). Rule 12 names GPL and AGPL;
+   you may want a DECISIONS line saying LGPL dev tooling is accepted.
+8. **A limit worth one line in the guide:** items are generated from public seeds, so the verify job catches a score
+   that does not match its answers, not a player who computes the answers with the engine; reports and the admin's
+   hide are the second line. Speed is not posted, so nobody can win on time.
+9. **Open question, no rate limit on signed-out calls:** besides the per-player limits, nothing slows a flood of
+   signed-out requests except Cloudflare's own protection and the free plan's 100,000 requests a day (a flood would
+   stop the service for the day, not leak data). Cloudflare's Rate Limiting binding keyed by the caller's address
+   (kept in memory at the edge, never in D1) would fix it, at the cost of a sentence in the privacy notice. Your call.
+10. **The deploy:** the job runs on pushes to `build` and `main` touching `server/**` or the deploy script, both into the
+    one Worker (the branch rule at release is yours, PLAN "Release round"); the verify job's schedule (every six hours)
+    starts when server.yml reaches `main`; `workflow_dispatch` runs deploy, verify, admin (with a nickname) or unadmin.
