@@ -122,3 +122,14 @@ entries (PENDING blocks + tools/sync-index.py), hook registrations (js/ui/hooks.
 
 ## Changes
 (none yet)
+- 2026-12-17 (lead, answering docs/dev/v1.4/requests.md ON-server items 1–13): items 1–4 are the contract for the app
+  (the `detail` shapes, `rid` and `scores` on boards, the `me` shapes, `POST /results` → 201 `{ id, rank, of, board }`,
+  the error codes, the sign-in return `#/online?login=` / `#/online?error=`). Item 5 confirmed: inactivity counts from the
+  last signed-in call (730 days); "post my results" off hides the player's entries at once; a private profile deletes
+  its snapshots; nicknames are ASCII letters, digits, space and `_ - .` in 1.4 (fewer look-alike names; revisit if
+  players ask); a Climb run with more than 3 skipped rungs is flagged for a look (skips come only from display
+  failures); the community goal as built. Item 9: no rate-limiting binding (it would need request addresses); instead
+  the Worker caches signed-out board and community answers at the edge for 60 seconds. Item 12: a result dealt under an
+  older Daily epoch is marked `old-version` (off the board, not counted as flagged), and the app asks the player to
+  reload for the update. Item 13: the app sends donations of at most 512 KB; the server keeps its 1 MB cap. Until the
+  release both branches deploy; at the release only `main` will (DECISIONS then).

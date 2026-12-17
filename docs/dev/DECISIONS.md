@@ -797,3 +797,9 @@
   exposure marks. 1.4 keeps the probe clean; the design waits in docs/dev/PLAN-v1.4.md.
 - 2026-12-17 (lead): Rotate's new figure kinds for part C are bent tubes, then branched blocks, then ball-and-stick
   figures (R-items §9.4); hands, bodies and everyday objects stay out (motor imagery, a natural upright).
+- 2026-12-17 (lead): wrangler (dev tooling for the online server) pulls libvips binaries under LGPL-3.0-or-later through
+  miniflare and sharp. Accepted: dev tooling only, never in the app, the single file or the release zip (built from
+  tracked files); the standing rules exclude GPL, AGPL and non-commercial code in what ships.
+- 2026-12-17 (lead): online answers to the server builder (docs/dev/v1.4/ONLINE.md "Changes"): signed-out reads are cached
+  at the edge for 60 s instead of a rate-limiting binding that would need request addresses; older-epoch Daily results
+  are marked old-version, not flagged; donations from the app at most 512 KB; ASCII nicknames in 1.4.
