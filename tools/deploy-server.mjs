@@ -69,9 +69,11 @@ export function render(template, databaseId, clientId) {
   return out;
 }
 
-function databaseId() {
+// create: false for the verify job and --admin, which never make a database (null when there is none yet)
+function databaseId(create = true) {
   const find = () => (jsonOut(wrangler(['d1', 'list', '--json']).out) || []).find((d) => d && d.name === DB_NAME);
   let db = find();
+  if (!db && !create) return null;
   if (!db) {
     say('Creating the D1 database "' + DB_NAME + '" (first deploy) ...');
     wrangler(['d1', 'create', DB_NAME]);
@@ -84,7 +86,8 @@ function databaseId() {
 
 // placeholder: a configuration only for database commands (the verify job, --admin) may lack the Discord client id
 function writeConfig(placeholder = false) {
-  const id = databaseId(), client = String(process.env.DISCORD_CLIENT_ID || '').trim() || (placeholder ? '00000' : '');
+  const id = databaseId(!placeholder), client = String(process.env.DISCORD_CLIENT_ID || '').trim() || (placeholder ? '00000' : '');
+  if (!id) { say('There is no D1 database "' + DB_NAME + '" yet (the deploy makes it): no config written.'); return null; }
   const text = render(fs.readFileSync(TEMPLATE, 'utf8'), id, client);
   fs.writeFileSync(path.join(ROOT, GENERATED), text);
   say('Wrote ' + GENERATED + ' (git-ignored).');
@@ -145,9 +148,10 @@ function setAdmin(argv) {
   if (!NICK_RE.test(nick)) throw new Error('--admin needs a nickname (3 to 20 letters, digits, spaces, _ - .)');
   const li = argv.indexOf('--local'), ci = argv.indexOf('--config');
   const local = li >= 0 ? argv[li + 1] : null;
-  const config = ci >= 0 ? argv[ci + 1] : local ? null : writeConfig(true);
-  if (!config) throw new Error('--local needs --config FILE');
+  if (local && ci < 0) throw new Error('--local needs --config FILE');
   if (!local && !process.env.CLOUDFLARE_API_TOKEN) { say('CLOUDFLARE_API_TOKEN is not set: nothing to do.'); return 0; }
+  const config = ci >= 0 ? argv[ci + 1] : writeConfig(true);
+  if (!config) return 0;
   // the nickname is checked against the nickname rule above, so it can be written into the statement
   const key = nick.toLowerCase().replace(/'/g, "''");
   const sql = 'UPDATE players SET admin = ' + (remove ? 0 : 1) + " WHERE nick_key = '" + key + "'; SELECT COUNT(*) AS n FROM players WHERE nick_key = '" + key + "' AND admin = " + (remove ? 0 : 1);

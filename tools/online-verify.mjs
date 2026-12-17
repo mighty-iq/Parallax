@@ -353,7 +353,11 @@ export async function main(argv) {
   const missing = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].filter((k) => !process.env[k]);
   if (!o.local && missing.length) { console.log('online-verify: ' + missing.join(' and ') + ' not set: nothing to verify here (the job passes).'); return 0; }
   const target = { local: o.local || null, config: o.config };
-  if (!fs.existsSync(path.resolve(ROOT, target.config))) throw new Error('no wrangler config at ' + target.config + ' (run node tools/deploy-server.mjs --config-only first)');
+  if (!fs.existsSync(path.resolve(ROOT, target.config))) {
+    if (target.local) throw new Error('no wrangler config at ' + target.config);
+    console.log('online-verify: no ' + target.config + ' (Parallax Online has not been deployed yet): nothing to verify.');
+    return 0;
+  }
   const now = Number.isFinite(o.now) ? o.now : Date.now();
   const [rows] = d1(target, SELECT_NEW + o.limit);
   const [players] = d1(target, selectInactive(now));
