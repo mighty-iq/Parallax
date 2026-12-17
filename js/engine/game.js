@@ -112,9 +112,11 @@
   // seen so far, on the current scale: a range change converts it with the best, E.rebase.register below), so
   // Reach never falls and rises with every new best; reach.high is the sum at its highest (kept for two tabs).
   function storedParts(rec) { var r = rec && isObj(rec.game) && isObj(rec.game.reach) ? rec.game.reach : null; return r && isObj(r.bests) ? r.bests : {}; }
+  // 1.4 (docs/dev/v1.4/ELITE.md): a best block past 100 (the elite levels) counts as 100, so Reach stays the sum of levels
+  // 1–100 (0–1,400) and pays nothing for switching elite levels on (rule 11); the level itself shows past 100.
   function partOf(rec, id, stored) {
     var b = bestOf(rec, id), k = stored || storedParts(rec), v = isNum(k[id]) ? k[id] : 0;
-    return Math.max(b ? b.level : 0, v);
+    return Math.min(100, Math.max(b ? b.level : 0, v));
   }
   function reach(rec) {
     var k = storedParts(rec);
@@ -529,7 +531,7 @@
   function convertReach(rec, id, cv) {
     if (!isObj(rec) || !isObj(rec.game) || !isObj(rec.game.reach)) return;
     var r = rec.game.reach;
-    if (!isObj(r.bests)) { r.bests = {}; reachDefs().forEach(function (def) { var b = bestOf(rec, def.id); if (b) r.bests[def.id] = b.level; }); }
+    if (!isObj(r.bests)) { r.bests = {}; reachDefs().forEach(function (def) { var b = bestOf(rec, def.id); if (b) r.bests[def.id] = Math.min(100, b.level); }); }
     else if (isNum(r.bests[id])) r.bests[id] = cv(r.bests[id]);
     r.high = reachDefs().reduce(function (s, def) { return s + partOf(rec, def.id, r.bests); }, 0);
   }

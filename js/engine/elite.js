@@ -1,0 +1,388 @@
+/* PX.engine.elite: elite levels (Parallax 1.4; docs/dev/v1.4/ELITE.md; research docs/research/v1.4/R-items.md §9).
+   Pure like the rest of the engine: every call takes the record and `now`; randomness comes from PX.rng.
+
+   An opt-in switch per exercise continues the ladder past level 100 with harder settings. An exercise declares its
+   ladder in its definition (gen.js):
+       elite: { base: { <dim key>: level index, … }, levels: [{ key, label, step, variants? }, …] }
+   Level e (1 … n) keeps every setting of the levels below it and adds its own; an elite item starts from the
+   ordinary dims at `base` (the hardest settings the ladder grows from); the dims not named there (Rotate's and
+   Spin's angle) stay free. `variants` on a level restricts it and every level above it (Rotate's five options: the
+   pick form only). The definition's own difficulty(params) and chance(params) read params.elite (an extraParam), so
+   b(params) = b(the base combination) + the steps up to e, and every ordinary combination keeps its exact value.
+   Elite candidates are only those above the ordinary maximum: every elite item sits past level 100.
+
+   Nothing changes for a player with the switch off: the ordinary pool, the ranges, levels 1–100, the Daily, the
+   Climb, the Spatial Check, Section practice, Path, Speed and challenge codes never meet elite params. Trial rows of
+   elite items log the code baseCode + count(def) × e, beyond the ordinary codes, so every reader that does not know
+   elite levels skips them as it skips another version's rows (decode() reads them back; the pooled header
+   'eliteCodes' says how).
+
+     info(def) → { levels, base, n, count, cum } | null      the declared ladder, checked (null: no elite levels)
+     available(def) / ids()                                 exercises with elite levels
+     on(rec, def | id) → bool        state(rec, id) → { on, t, offered, later, never }
+     set(rec, id, on, now, via) → { ok, changed, event }     (writes; the caller saves) via: page | offer | plateau | …
+     offerDue(rec, def, lv, now) → bool   the shown level lv ({ level, lo }) is at the top (≥ offer.level, its low end
+                                          ≥ offer.lo), the switch is off, no Don't ask again, no Not now still running
+     offerSeen(rec, id, now, lv) / offerAnswer(rec, id, 'later' | 'never', now)    (write; the caller saves)
+     candidates(def) → elite pool entries  { params (with elite), key, code, b, g, lv, tags, vtag, v, e, base, i }
+     extend(def, entry) → a pool entry select.pick takes as opts.pool: the entry's candidates (ordinary, or the
+                          person pool of E.dims.pool) and the elite ones (with the person offsets of their base levels)
+     byKey(def, key), decode(def, code) → params | null, encode(def, params), rowParams(def, row, version)
+     levelOf(def, b) → the level on the same scale, not clamped at 100 (at most the hardest elite item's)
+     topLevel(def), settingsAt(def, b) → settings for an elite level (the shape of est.settingsAt's), names(def, e)
+     fmt(level) → '100 + 12' past 100, else the number as text
+   Hook: pick (order 88: after the hooks that set an item's kind and filters, before Your Train mix's forms (89) and
+   dims.scoped (90, the last), whose filters hold for elite candidates too, as earlier ones do): in Train and
+   Free play's adaptive items, with the switch on and the rating's level at config.elite.gate or more, the pool
+   gains the elite candidates; warm-up, easier, closing and fluency items stay ordinary, and a target item stays
+   ordinary with probability config.elite.ordinaryShare, so about one item in three at the top is an ordinary
+   top-band item (R-items §9.0 rule 4).
+   Record: rec.elite = { <exId>: { on: 0 | 1, t, offered?, later?, never? } } (times in ms), registered with the store
+   when one is loaded (repair, pooled rule) and with the two-tab merge; events 'elite' { on, via, offer, level }. */
+(function (PX) {
+  'use strict';
+
+  var isArray = Array.isArray, isFin = isFinite, hasOwn = Object.prototype.hasOwnProperty;
+  var E = PX.engine;
+  var C = E.config;
+  var M = E.model;
+  var DAY = 86400000;
+  var ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
+  var KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+
+  E.defaults('elite', {
+    gate: 95,                                     // elite candidates join once the rating's level reaches this
+    offer: { level: 95, lo: 90, laterDays: 28 },  // the offer: level ≥ 95 with the range's low end ≥ 90; Not now: 4 weeks
+    ordinaryShare: 0.3,                           // a target item stays an ordinary top-band item this often
+    modes: ['train', 'free'],                     // Free play: its adaptive items only (fixed settings never meet the hook)
+    ordinary: ['warmup', 'easy', 'last', 'fluency', 'recheck', 'fixed', 'timed', 'set', 'probe', 'daily', 'climb', 'threshold'],
+  });
+  function cfg() { return C.elite; }
+
+  function isNum(x) { return typeof x === 'number' && isFin(x); }
+  function isObj(x) { return !!x && typeof x === 'object' && !isArray(x); }
+  function defOf(x) { return typeof x === 'string' ? (PX.ex && PX.ex.get ? PX.ex.get(x) : null) : x; }
+  var weak = typeof WeakMap === 'function';
+
+  /* ---------- the declared ladder ---------- */
+
+  var infoCache = weak ? new WeakMap() : null;
+  // The definition's elite block, checked once: null when it has none or it is malformed (a malformed block is
+  // reported by tests/node/elite.test.mjs, never by a throw at play time).
+  function info(def) {
+    if (!def || !isObj(def.elite)) return null;
+    var hit = infoCache && infoCache.get(def);
+    if (hit !== undefined) return hit;
+    var out = check(def);
+    if (infoCache) infoCache.set(def, out);
+    return out;
+  }
+  function problem(def) {
+    var el = def && def.elite;
+    if (!isObj(el)) return 'no elite block';
+    if (!isArray(el.levels) || el.levels.length < 1 || el.levels.length > 9) return 'levels must list 1 to 9 levels';
+    if ((def.extraParams || []).indexOf('elite') < 0) return 'the definition must list "elite" in extraParams';
+    if (!isObj(el.base)) return 'base must name the dims the ladder grows from';
+    for (var k in el.base) {
+      if (!hasOwn.call(el.base, k)) continue;
+      var dim = def.dims.filter(function (d) { return d.key === k; })[0];
+      if (!dim || !Number.isInteger(el.base[k]) || el.base[k] < 0 || el.base[k] >= dim.levels.length) return 'base.' + k + ' is not a level of a dim';
+    }
+    var seen = {};
+    for (var i = 0; i < el.levels.length; i++) {
+      var L = el.levels[i];
+      if (!isObj(L) || typeof L.key !== 'string' || !KEY_RE.test(L.key) || seen[L.key]) return 'level ' + (i + 1) + ' needs a unique key';
+      seen[L.key] = true;
+      if (typeof L.label !== 'string' || !L.label) return 'level ' + (i + 1) + ' needs a label';
+      if (!(isNum(L.step) && L.step > 0)) return 'level ' + (i + 1) + ' needs a positive step';
+      if (L.variants !== undefined && (!isArray(L.variants) || !def.variants || !L.variants.length || L.variants.some(function (v) { return def.variants.indexOf(v) < 0; }))) return 'level ' + (i + 1) + ': variants must list variants of the exercise';
+    }
+    return null;
+  }
+  function check(def) {
+    if (problem(def)) return null;
+    var el = def.elite, cum = [0], variants = [null], allowed = def.variants ? def.variants.slice() : null;
+    el.levels.forEach(function (L, i) {
+      cum.push(cum[i] + L.step);
+      if (allowed && L.variants) allowed = allowed.filter(function (v) { return L.variants.indexOf(v) >= 0; });
+      variants.push(allowed ? allowed.slice() : null);
+    });
+    return {
+      levels: el.levels.map(function (L) { return { key: L.key, label: L.label, step: L.step, variants: L.variants ? L.variants.slice() : null }; }),
+      base: Object.assign({}, el.base), n: el.levels.length, count: PX.ex.count(def), cum: cum, variants: variants,
+    };
+  }
+  function available(def) { return !!info(defOf(def)); }
+  function ids() { return PX.ex && PX.ex.list ? PX.ex.list('train').filter(available).map(function (d) { return d.id; }) : []; }
+  // The elite level of params (0: an ordinary combination).
+  function levelIn(params) { var e = params ? params.elite : 0; return Number.isInteger(e) && e > 0 ? e : 0; }
+
+  /* ---------- candidates and the extended pool ---------- */
+
+  var candCache = weak ? new WeakMap() : null;
+  function cands(def) {
+    var hit = candCache && candCache.get(def);
+    if (hit) return hit;
+    var I = info(def), out = { list: [], byKey: Object.create(null), byCode: Object.create(null), top: null };
+    if (I) {
+      var max = M.range(def).max, base = M.pool(def), n0 = base.length;
+      for (var e = 1; e <= I.n; e++) {
+        var vs = I.variants[e];
+        base.forEach(function (c) {
+          for (var k in I.base) if (hasOwn.call(I.base, k) && c.params[k] !== I.base[k]) return;
+          if (vs && vs.indexOf(c.params.variant) < 0) return;
+          var p = M.copyParams(c.params);
+          p.elite = e;
+          var b = def.difficulty(p), g = def.chance(p);
+          if (!(isNum(b) && b > max + 1e-9) || !isNum(g)) return;
+          var x = { params: p, key: PX.ex.paramsKey(p), code: c.code + I.count * e, b: b, g: g, lv: c.lv, tags: c.tags, vtag: c.vtag, v: c.v, e: e, base: c.code, i: n0 + out.list.length };
+          out.list.push(x);
+          out.byKey[x.key] = x;
+          out.byCode[x.code] = x;
+          if (!out.top || b > out.top.b) out.top = x;
+        });
+      }
+    }
+    if (candCache) candCache.set(def, out);
+    return out;
+  }
+  function candidates(def) { return cands(def).list; }
+  function byKey(def, key) { return info(def) && typeof key === 'string' ? cands(def).byKey[key] || null : null; }
+
+  // The groups model.pool builds: candidates of one guessing rate, sorted by b (ties by code).
+  function grouped(list) {
+    var byG = {}, groups = [];
+    list.forEach(function (c) { var k = String(c.g); (byG[k] || (byG[k] = { g: c.g, list: [] })).list.push(c); });
+    Object.keys(byG).sort().forEach(function (k) {
+      var grp = byG[k];
+      grp.list.sort(function (a, b) { return a.b - b.b || a.code - b.code; });
+      grp.bs = grp.list.map(function (c) { return c.b; });
+      groups.push(grp);
+    });
+    return groups;
+  }
+  var extCache = weak ? new WeakMap() : null;
+  function extend(def, entry) {
+    entry = entry && isArray(entry.list) ? entry : M.poolEntry(def);
+    var hit = extCache && extCache.get(entry);
+    if (hit) return hit;
+    var el = candidates(def), list = entry.list.slice(), o = entry.person && isArray(entry.o) ? entry.o : null, cs = o && isArray(entry.c) ? entry.c : null;
+    el.forEach(function (c) {
+      var off = 0;
+      if (o) for (var d = 0; d < o.length; d++) if (o[d]) off += o[d] * (c.lv[d] - (cs && isNum(cs[d]) ? cs[d] : 0));
+      list.push({ params: c.params, key: c.key, code: c.code, b: c.b + off, b0: c.b, g: c.g, lv: c.lv, tags: c.tags, vtag: c.vtag, v: c.v, e: c.e, base: c.base, i: list.length });
+    });
+    var out = { def: def, list: list, byKey: Object.create(null), refChance: entry.refChance, groups: grouped(list), elite: true, person: !!entry.person, o: entry.o, c: entry.c };
+    list.forEach(function (c) { out.byKey[c.key] = c; });
+    if (extCache) extCache.set(entry, out);
+    return out;
+  }
+
+  /* ---------- codes ---------- */
+
+  function decode(def, code) {
+    var I = info(def);
+    if (!Number.isInteger(code) || code < 0) return null;
+    if (!I || code < I.count) { try { return PX.ex.decodeParams(def, code); } catch (e) { return null; } }
+    var e = Math.floor(code / I.count);
+    if (e > I.n) return null;
+    var p;
+    try { p = PX.ex.decodeParams(def, code % I.count); } catch (x) { return null; }
+    p.elite = e;
+    return p;
+  }
+  function encode(def, params) {
+    var I = info(def), e = levelIn(params), base = PX.ex.paramsCode(def, params);
+    return I && e > 0 && e <= I.n ? base + I.count * e : base;
+  }
+  function rowParams(def, row, version) {
+    if (!def || !isArray(row) || (version || 1) !== (def.version || 1)) return null;
+    return decode(def, row[E.log.COL.code]);
+  }
+
+  /* ---------- levels past 100 ---------- */
+
+  function topB(def) { var t = cands(def).top; return t ? t.b : M.range(def).max; }
+  // The level of difficulty b on the exercise's own scale (level 1 its easiest item, level 100 its hardest ordinary
+  // one), not clamped at 100: at most the level of the hardest elite item.
+  function levelOf(def, b) {
+    var r = M.range(def), span = r.max - r.min;
+    if (!(span > 1e-9) || !isNum(b)) return 1;
+    var x = (b - r.min) / span, top = (topB(def) - r.min) / span;
+    return 1 + 99 * (x < 0 ? 0 : x > top ? top : x);
+  }
+  function topLevel(def) { return Math.round(levelOf(def, topB(def))); }
+  function fmt(level) {
+    if (!isNum(level)) return '–';
+    var n = Math.round(level);
+    return n > 100 ? '100 + ' + (n - 100) : String(n);
+  }
+  function names(def, e) {
+    var I = info(def);
+    return I ? I.levels.slice(0, Math.max(0, Math.min(I.n, e))).map(function (L) { return L.label; }) : [];
+  }
+  // Settings for display at difficulty b past the ordinary top: among the elite candidates of the first variant that
+  // has them, those within 0.15 logits of the closest; of these the highest elite level, then the closest. The shape of
+  // est.settingsAt's result: { params, b, dims: [{ key, label, index, of, value }], elite: { e, names } }; the base dims
+  // show their elite values through def.elite.show(params) → { <dim key>: value } (Rotate's axis and cubes).
+  function settingsAt(def, b) {
+    var list = candidates(def);
+    if (!list.length || !isNum(b)) return null;
+    var vs = def.variants || [null], pool = [];
+    for (var i = 0; i < vs.length && !pool.length; i++) pool = list.filter(function (c) { return vs[i] === null || c.params.variant === vs[i]; });
+    var best = Infinity;
+    pool.forEach(function (c) { var d = Math.abs(c.b - b); if (d < best) best = d; });
+    var pick = null;
+    pool.forEach(function (c) {
+      var d = Math.abs(c.b - b);
+      if (d > best + 0.15) return;
+      if (!pick || c.e > pick.e || (c.e === pick.e && d < Math.abs(pick.b - b))) pick = c;
+    });
+    if (!pick) return null;
+    var show = typeof def.elite.show === 'function' ? def.elite.show(pick.params) || {} : {};
+    var dims = def.dims.map(function (dim, d) {
+      var v = hasOwn.call(show, dim.key) ? show[dim.key] : dim.levels[pick.lv[d]];
+      return { key: dim.key, label: dim.label, index: pick.lv[d], of: dim.levels.length, value: v };
+    });
+    (isArray(show.extra) ? show.extra : []).forEach(function (x) {
+      if (!isObj(x) || typeof x.key !== 'string') return;
+      var o = { key: x.key, label: x.label || x.key, index: 1, of: 2, value: x.value };
+      if (typeof x.text === 'string' && x.text) o.text = x.text; // the words for a setting that is no dim ('equal end arms')
+      dims.push(o);
+    });
+    return { params: M.copyParams(pick.params), b: pick.b, dims: dims, elite: { e: pick.e, names: names(def, pick.e) } };
+  }
+
+  /* ---------- the record ---------- */
+
+  function box(rec) { if (!isObj(rec.elite)) rec.elite = {}; return rec.elite; }
+  function entry(rec, id) { var b = rec && isObj(rec.elite) ? rec.elite[id] : null; return isObj(b) ? b : null; }
+  function state(rec, id) {
+    var x = entry(rec, typeof id === 'string' ? id : id && id.id);
+    return { on: !!(x && x.on === 1), t: x && isNum(x.t) ? x.t : null, offered: x && isNum(x.offered) ? x.offered : null,
+      later: x && isNum(x.later) ? x.later : null, never: !!(x && x.never === 1) };
+  }
+  function on(rec, def) {
+    var d = defOf(def);
+    return !!d && available(d) && state(rec, d.id).on;
+  }
+  function slot(rec, id) { var b = box(rec); if (!isObj(b[id])) b[id] = { on: 0, t: null }; return b[id]; }
+  function token(x, d) { return typeof x === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(x) ? x : d; }
+  function log(rec, id, data, now) { return E.events && typeof E.events.add === 'function' ? E.events.add(rec, 'elite', id, data, now) : null; }
+
+  function set(rec, id, val, now, via) {
+    var d = defOf(id);
+    if (!d || !available(d)) return { ok: false, why: 'none' };
+    val = !!val;
+    var s = slot(rec, d.id), was = s.on === 1;
+    if (was === val) return { ok: true, changed: false, event: null };
+    s.on = val ? 1 : 0;
+    s.t = Math.round(now);
+    return { ok: true, changed: true, event: log(rec, d.id, { on: val, via: token(via, 'page') }, now) };
+  }
+
+  function offerDue(rec, def, lv, now) {
+    var d = defOf(def), O = cfg().offer;
+    if (!d || !available(d) || !lv || !isNum(lv.level) || !isNum(lv.lo)) return false;
+    var s = state(rec, d.id);
+    if (s.on || s.never || (s.later !== null && isNum(now) && now < s.later)) return false;
+    return lv.level >= O.level && lv.lo >= O.lo;
+  }
+  // The offer was shown: the first time is kept, and it comes back no sooner than Not now would bring it.
+  function offerSeen(rec, id, now, lv) {
+    var s = slot(rec, id);
+    if (!isNum(s.offered)) s.offered = Math.round(now);
+    s.later = Math.round(now + cfg().offer.laterDays * DAY);
+    return log(rec, id, { offer: 'shown', level: lv && isNum(lv.level) ? Math.round(lv.level) : undefined }, now);
+  }
+  function offerAnswer(rec, id, answer, now) {
+    var s = slot(rec, id);
+    if (answer === 'never') s.never = 1;
+    else if (answer === 'later') s.later = Math.round(now + cfg().offer.laterDays * DAY);
+    else return null;
+    return log(rec, id, { offer: answer }, now);
+  }
+
+  // The store's repair: entries of exercise ids with on 0 or 1 and times; anything else dropped.
+  function fixTime(v) { return isNum(v) && v >= 0 && v < 8.64e15 ? Math.round(v) : undefined; }
+  function fix(v) {
+    if (!isObj(v)) return undefined;
+    var out = {};
+    Object.keys(v).sort().forEach(function (id) {
+      var x = v[id];
+      if (!ID_RE.test(id) || !isObj(x)) return;
+      var o = { on: x.on === 1 || x.on === true ? 1 : 0, t: fixTime(x.t) === undefined ? null : fixTime(x.t) };
+      ['offered', 'later'].forEach(function (k) { if (fixTime(x[k]) !== undefined) o[k] = fixTime(x[k]); });
+      if (x.never === 1 || x.never === true) o.never = 1;
+      out[id] = o;
+    });
+    return out;
+  }
+  // Two tabs: per exercise the switch of the later change; the first offer; the later Not now; Don't ask again from either.
+  function merge(theirs, mine) {
+    var a = fix(theirs) || {}, b = fix(mine) || {}, out = {};
+    Object.keys(a).concat(Object.keys(b)).forEach(function (id) {
+      if (hasOwn.call(out, id)) return;
+      var x = a[id], y = b[id];
+      if (!x || !y) { out[id] = x || y; return; }
+      var w = (y.t || 0) >= (x.t || 0) ? y : x, o = { on: w.on, t: w.t };
+      var off = [x.offered, y.offered].filter(isNum), lat = [x.later, y.later].filter(isNum);
+      if (off.length) o.offered = Math.min.apply(null, off);
+      if (lat.length) o.later = Math.max.apply(null, lat);
+      if (x.never === 1 || y.never === 1) o.never = 1;
+      out[id] = o;
+    });
+    return fix(out);
+  }
+
+  /* ---------- the pick hook ---------- */
+
+  function exactLevel(def, st) { return st && isNum(st.mu) ? levelOf(def, E.est.bRef(def, st.mu)) : 0; }
+  function pickHook(plan, rec, def, o, ctx) {
+    var F = cfg();
+    if (!plan || !o || !def || F.modes.indexOf(plan.mode) < 0 || !on(rec, def)) return null;
+    var kind = typeof o.kind === 'string' ? o.kind : ctx && typeof ctx.kind === 'string' ? ctx.kind : 'target';
+    if (F.ordinary.indexOf(kind) >= 0) return null;
+    var st = ctx && ctx.st ? ctx.st : E.est.get(rec, def, { display: plan.display });
+    if (!(exactLevel(def, st) >= F.gate)) return null;
+    if (kind === 'target' && isNum(F.ordinaryShare) && F.ordinaryShare > 0) {
+      var r = PX.rng(PX.rng.hash('px-elite', String(plan.id || ''), isNum(plan.pos) ? plan.pos : 0, def.id));
+      if (r.chance(F.ordinaryShare)) return null;
+    }
+    var all = M.pool(def), base = o.pool && isArray(o.pool.list) && o.pool.list.length === all.length ? o.pool : M.poolEntry(def);
+    o.pool = extend(def, base);
+    return null;
+  }
+
+  /* ---------- registration ---------- */
+
+  if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('pick', pickHook, { id: 'elite.pick', order: 88 });
+  if (E.events && typeof E.events.define === 'function') E.events.define('elite', { owner: 'EL', fields: { on: 'bool', via: 'token', offer: 'token', level: 'int' } });
+  if (E.merge && typeof E.merge.register === 'function') E.merge.register('elite', function (theirs, mine) { return merge(theirs, mine); });
+  var S0 = PX.core && PX.core.store;
+  if (S0 && typeof S0.field === 'function') {
+    try { S0.field('elite', function () { return {}; }, function (v) { return fix(v); }); } catch (e) { /* registered already */ }
+    try { if (typeof S0.exportRule === 'function') S0.exportRule('elite', { pooled: function (v) { return fix(v) || {}; } }); } catch (e) { /* none */ }
+    // the pooled export's header: how an elite row's code reads (code = base code + count × e; e = 1 … n)
+    try {
+      if (typeof S0.header === 'function') S0.header('eliteCodes', function () {
+        var out = {};
+        ids().forEach(function (id) {
+          var d = PX.ex.get(id), I = info(d);
+          out[PX.ex.key(d)] = { count: I.count, levels: I.levels.map(function (L, i) { return { e: i + 1, key: L.key, step: L.step, variants: L.variants }; }), base: I.base };
+        });
+        return out;
+      });
+    } catch (e) { /* none */ }
+  }
+
+  E.elite = {
+    info: info, problem: problem, available: available, ids: ids, levelIn: levelIn,
+    on: on, state: state, set: set, offerDue: offerDue, offerSeen: offerSeen, offerAnswer: offerAnswer,
+    candidates: candidates, extend: extend, byKey: byKey, codes: function (def) { return cands(def).byCode; },
+    decode: decode, encode: encode, rowParams: rowParams,
+    levelOf: levelOf, topLevel: topLevel, topB: topB, fmt: fmt, names: names, settingsAt: settingsAt, exactLevel: exactLevel,
+    fix: fix, merge: merge,
+    _: { pickHook: pickHook, check: check },
+  };
+})(window.PX);

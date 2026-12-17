@@ -61,7 +61,7 @@
 
   function recentOf(rec, def) {
     var e = memo(rec, def);
-    var last = typeof e.lastKey === 'string' ? M.byKey(def, e.lastKey) : null;
+    var last = typeof e.lastKey === 'string' ? M.byKey(def, e.lastKey) || (E.elite ? E.elite.byKey(def, e.lastKey) : null) : null; // 1.4: an elite item's key too
     return { keys: e.recent.slice(), last: last ? last.params : null, lru: e.lru, count: e.count, seen: e.seen };
   }
 
@@ -147,7 +147,9 @@
     // v1.2 wave 2 (PLAN milestone 7): opts.pool, a pool entry with the player's own difficulties
     // (E.dims.pool: the same candidates in the same order, b with the per-dimension offsets, groups
     // sorted by that b); without it, the exercise's pool
-    var entry = opts.pool && isArray(opts.pool.list) && opts.pool.list.length === M.pool(def).length ? opts.pool : null;
+    // 1.4 (js/engine/elite.js): an entry marked elite holds the same candidates first, then the elite ones
+    var entry = opts.pool && isArray(opts.pool.list) && (opts.pool.list.length === M.pool(def).length ||
+      (opts.pool.elite === true && opts.pool.list.length > M.pool(def).length)) ? opts.pool : null;
     var list = entry ? entry.list : M.pool(def), n = list.length;
     grow(n);
     // A fixed raw target, or one per candidate from the item kind and the style's k (variants

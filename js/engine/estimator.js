@@ -8,7 +8,8 @@
      post(mu, sd, b, g, correct)   moment matching on a grid (μ ± 6σ inside −8..+8 logits)
      update(st, b, g, correct)     post() plus counters; no drift (rate() adds it)
      level(def, st)                { level 1–100, lo, hi, exact, b, settings }: the difficulty answered
-                                   right at g + (1 − g)·0.75, on the exercise's range; lo–hi from μ ± 1.96σ
+                                   right at g + (1 − g)·0.75, on the exercise's range; lo–hi from μ ± 1.96σ;
+                                   opts.elite (1.4): past 100 on the same scale, with `elite` (true past 100)
      levelOf(def, b) / bOfLevel(def, level)   the linear map between difficulty and level
      settingsAt(def, b)            the most even dimension setting near difficulty b (for display)
      predict(st, b, g)             expected success averaged over the belief
@@ -187,17 +188,25 @@
     };
   }
 
+  // opts.elite (1.4, js/engine/elite.js): the player's elite switch is on for this exercise, so the level goes on past
+  // 100 on the same scale ("100 + n"; at most the hardest elite item's) and its settings name the elite ones there.
+  // Without it the level stays in 1–100, as always.
   function level(def, st, opts) {
     var s = clean(st, def);
     var z = opts && isNum(opts.z) ? opts.z : C.z;
     var b = bRef(def, s.mu);
-    var exact = levelOf(def, b);
-    var lo = levelOf(def, bRef(def, s.mu - z * s.sd));
-    var hi = levelOf(def, bRef(def, s.mu + z * s.sd));
-    return {
+    var EL = opts && opts.elite === true && E.elite && E.elite.available(def) ? E.elite : null;
+    var lvOf = EL ? function (x) { return EL.levelOf(def, x); } : function (x) { return levelOf(def, x); };
+    var exact = lvOf(b);
+    var lo = lvOf(bRef(def, s.mu - z * s.sd));
+    var hi = lvOf(bRef(def, s.mu + z * s.sd));
+    var past = !!EL && exact > 100.5;
+    var out = {
       level: Math.round(exact), lo: Math.round(lo), hi: Math.round(hi), exact: exact, b: b,
-      settings: opts && opts.settings === false ? null : settingsAt(def, b),
+      settings: opts && opts.settings === false ? null : past ? EL.settingsAt(def, b) || settingsAt(def, b) : settingsAt(def, b),
     };
+    if (EL) out.elite = past; // only with the switch on: an ordinary level keeps exactly its old shape
+    return out;
   }
 
   // Level 1 that does not read as stuck (v1.2, note D2 §3.0 B3): null when the shown level is above
@@ -278,9 +287,13 @@
   }
 
   // The one function that turns a stored rating into the level a session shows.
+  // 1.4: with the player's elite switch on (untimed levels only), the level goes on past 100 (level(), opts.elite).
   function shown(rec, def, opts) {
-    var st = get(rec, def, opts), lv = level(def, st);
-    return { level: lv.level, lo: lv.lo, hi: lv.hi, exact: lv.exact, settings: lv.settings, mu: st.mu, sd: st.sd };
+    var el = !(opts && opts.timed) && !!E.elite && E.elite.on(rec, def);
+    var st = get(rec, def, opts), lv = level(def, st, el ? { elite: true } : undefined);
+    var out = { level: lv.level, lo: lv.lo, hi: lv.hi, exact: lv.exact, settings: lv.settings, mu: st.mu, sd: st.sd };
+    if (el) out.elite = lv.elite;
+    return out;
   }
 
   // One rated answer: drift (one trial + idle days), moment-matching update, history.

@@ -101,13 +101,15 @@
   var K_SET = codeIn(LG.KINDS, 'set', 18); // a figure set's later question: not rated (W2-core, CONTRACT-v1.2 W4)
   var DL_PACE = codeIn(LG.DEADLINES, 'pace', 1);
 
-  // The pool entry of a params code (b and g as the item model gives them), per definition.
+  // The pool entry of a params code (b and g as the item model gives them), per definition. 1.4: an exercise's elite
+  // items too (js/engine/elite.js: codes past the ordinary ones), so a window at the top reads them at their own b and g.
   var codeCache = typeof WeakMap === 'function' ? new WeakMap() : null, codeById = Object.create(null);
   function byCode(def) {
     var hit = codeCache ? codeCache.get(def) : codeById[def.id];
     if (hit && hit.def === def) return hit.map;
     var map = Object.create(null);
     M.pool(def).forEach(function (c) { map[c.code] = c; });
+    if (E.elite && E.elite.available(def)) E.elite.candidates(def).forEach(function (c) { map[c.code] = c; });
     if (codeCache) codeCache.set(def, { def: def, map: map }); else codeById[def.id] = { def: def, map: map };
     return map;
   }
@@ -418,15 +420,24 @@
   }
   function both(f, g) { return f && g ? function (c) { return f(c) && g(c); } : f || g || null; }
 
-  // The rating predicts more than the target on the hardest settings of the pool (in its train variants).
+  // The rating predicts more than the target on the hardest settings of the pool (in its train variants). 1.4: with the
+  // player's elite switch on, the hardest elite settings (the top of the ladder they train on).
   function atCeiling(rec, def, st) {
     var tv = playerVariants(rec, def), pool = M.pool(def), top = null;
+    if (E.elite && E.elite.on(rec, def)) pool = pool.concat(E.elite.candidates(def));
     for (var i = 0; i < pool.length; i++) {
       var c = pool[i];
       if (tv && tv.indexOf(c.params.variant) < 0) continue;
       if (!top || c.b > top.b) top = c;
     }
     return !!top && M.pExp(st.mu, st.sd, top.b, top.g) > M.target(top.g, M.styleK(styleOf(rec)));
+  }
+  // 1.4 (ELITE.md; R-items §9.6): at the top of an exercise with elite levels that the player has not switched on, a
+  // stall is a ceiling, not a plateau: the event offers the elite levels instead of a settings change.
+  function eliteTop(rec, def, plan) {
+    if (!E.elite || !E.elite.available(def) || E.elite.on(rec, def)) return false;
+    var lv = E.est.shown(rec, def, { display: plan && plan.display });
+    return isNum(lv.level) && lv.level >= C.elite.offer.level;
   }
 
   /* ---------- the detector ---------- */
@@ -793,7 +804,13 @@
       var det = detect(rec, def, { display: plan.display }, now, cx), kind = null;
       if (det.ready && det.fire) kind = det.faster ? 'faster' : 'plateau';
       else if (det.why === 'ceiling') kind = 'ceiling'; // top of the range: said once per window, whatever the slope
-      if (kind) out.fired.push(fire(rec, def, det, kind, plan, res, now, cx));
+      var elite = (kind === 'ceiling' || kind === 'plateau') && eliteTop(rec, def, plan);
+      if (elite) kind = 'ceiling'; // 1.4: the elite levels are the change at the top of the ladder
+      if (kind) {
+        var ev = fire(rec, def, det, kind, plan, res, now, cx);
+        if (elite) ev.detail = { elite: 1 };
+        out.fired.push(ev);
+      }
     });
     if (out.fired.length) trim(rec);
   }
@@ -889,6 +906,7 @@
     if (F.num(d.k, 0, 1) !== undefined) o.k = F.num(d.k, 0, 1);
     if (F.num(d.days, 0, 60) !== undefined) o.days = F.num(d.days, 0, 60);
     if (F.int(d.stage, 1, 5) !== undefined) o.stage = F.int(d.stage, 1, 5);
+    if (d.elite === 1) o.elite = 1; // 1.4: a ceiling event that offers the elite levels
     return o;
   }
   function numOrNull(x) { return isNum(x) ? x : null; }
@@ -919,7 +937,7 @@
       sessions: F.int(ev.sessions, 0, 1e6) || 0, days: F.int(ev.days, 0, 1e6) || 0,
       beta: numOrNull(ev.beta), se: numOrNull(ev.se),
       rt: isObj(ev.rt) && isNum(ev.rt.slope) && isNum(ev.rt.se) ? { slope: ev.rt.slope, se: ev.rt.se } : null,
-      level: { lv: F.int(lv.lv, 1, 100) || 1, lo: F.int(lv.lo, 1, 100) || 1, hi: F.int(lv.hi, 1, 100) || 1 },
+      level: { lv: F.int(lv.lv, 1, 200) || 1, lo: F.int(lv.lo, 1, 200) || 1, hi: F.int(lv.hi, 1, 200) || 1 }, // 1.4: elite levels go past 100
       row: F.int(ev.row, 0, 8) || 0, reason: SIGNALS.indexOf(ev.reason) >= 0 ? ev.reason : null, change: change,
       detail: fixDetail(ev.detail),
       eligible: isArray(ev.eligible) ? ev.eligible.filter(function (c, i, a) { return CHANGES.indexOf(c) >= 0 && a.indexOf(c) === i; }) : [],
@@ -987,7 +1005,7 @@
     detect: detect, signals: signals, choose: choose, active: active, card: card, list: list, finish: finish, progress: progress,
     SIGNALS: SIGNALS, CHANGES: CHANGES, KINDS: KINDS, WORDS: WORDS,
     _: {
-      context: context, stream: stream, fitLogit: fitLogit, slopeFit: slopeFit, rtChannel: rtChannel, atCeiling: atCeiling,
+      context: context, stream: stream, fitLogit: fitLogit, slopeFit: slopeFit, rtChannel: rtChannel, atCeiling: atCeiling, eliteTop: eliteTop,
       verdictOf: verdictOf, followUp: followUp, windowStart: windowStart, openEvent: openEvent, tried: tried, fire: fire,
       startHook: startHook, kindHook: kindHook, pickHook: pickHook, excludeHook: excludeHook,
       repair: repair, fixEvent: fixEvent, mergeBox: mergeBox, convertLevels: convertLevels, sourceRows: sourceRows,
