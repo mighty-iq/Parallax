@@ -1,6 +1,6 @@
 # Parallax Online: the Worker's configuration template (docs/dev/v1.4/ONLINE.md).
-# tools/deploy-server.mjs fills __DATABASE_ID__ and __DISCORD_CLIENT_ID__ and writes the git-ignored
-# server/wrangler.generated.toml; tests/online/ writes its own local copy (server/wrangler.local.toml) with
+# tools/deploy-server.mjs fills in the D1 database id and the Discord client id and writes the git-ignored
+# server/wrangler.generated.toml; tests/online/run.mjs writes its own copy into a temporary folder and runs it with
 # DEV and DEV_LOGIN on. Secrets (DISCORD_CLIENT_SECRET, ID_HASH_KEY) are Worker secrets, never in this file.
 # The deploy refuses a configuration that sets DEV or DEV_LOGIN.
 name = "parallax"

@@ -1,0 +1,108 @@
+# Parallax Online (docs/dev/v1.4/ONLINE.md): deploys the Cloudflare Worker in server/ with the repository secrets the
+# owner adds (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET), runs the verify job
+# (tools/online-verify.mjs: re-scores posted results with the app's engine, deletes inactive accounts) and sets an admin.
+# Without the secrets every job prints a note and passes. Scheduled runs happen only on the default branch (main), so
+# the verify schedule starts when this file reaches main at release. Logs of a public repository are public: the
+# scripts print no secret, email address or account id (tools/deploy-server.mjs clean()).
+name: server
+on:
+  push:
+    branches: [build, main]
+    paths:
+      - 'server/**'
+      - 'tools/deploy-server.mjs'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'What to run'
+        type: choice
+        options: [deploy, verify, admin, unadmin]
+        default: deploy
+      nickname:
+        description: 'admin / unadmin: the nickname of the player'
+        required: false
+        default: ''
+  schedule:
+    - cron: '23 */6 * * *' # the verify job, every six hours (main only)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parallax-online
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.task == 'deploy')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Secrets missing
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '' || env.DISCORD_CLIENT_ID == '' || env.DISCORD_CLIENT_SECRET == ''
+        run: |
+          echo "Parallax Online is not set up yet (the repository secrets are missing), so nothing is deployed."
+          echo "See docs/dev/v1.4/PLAN.md, the section on the owner's setup."
+      - name: Install wrangler (the version pinned in package-lock.json)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' && env.DISCORD_CLIENT_ID != '' && env.DISCORD_CLIENT_SECRET != ''
+        run: npm ci --no-audit --no-fund
+      - name: Deploy
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' && env.DISCORD_CLIENT_ID != '' && env.DISCORD_CLIENT_SECRET != ''
+        run: node tools/deploy-server.mjs
+
+  verify:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.task == 'verify')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Secrets missing
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: |
+          echo "Parallax Online is not set up yet (the Cloudflare secrets are missing), so there is nothing to verify."
+      - name: Install wrangler (the version pinned in package-lock.json)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: npm ci --no-audit --no-fund
+      - name: Re-score new results, delete inactive accounts
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          node tools/deploy-server.mjs --config-only
+          node tools/online-verify.mjs
+
+  admin:
+    if: github.event_name == 'workflow_dispatch' && (inputs.task == 'admin' || inputs.task == 'unadmin')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Secrets missing
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: |
+          echo "Parallax Online is not set up yet (the Cloudflare secrets are missing)."
+      - name: Install wrangler (the version pinned in package-lock.json)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: npm ci --no-audit --no-fund
+      - name: Set or clear the admin flag
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          NICKNAME: ${{ inputs.nickname }}
+          REMOVE: ${{ inputs.task == 'unadmin' && '--remove' || '' }}
+        run: node tools/deploy-server.mjs --admin "$NICKNAME" $REMOVE
