@@ -53,18 +53,18 @@ async function openChallenge(env, id) {
   return c;
 }
 
-// GET /v1/challenges/:id → { id, spec, by, created, expires, open, results, me }
+// GET /v1/challenges/:id → { id, spec, by, created, expires, open, results, me }. A challenge that has ended still shows
+// its results (open: false) until it is deleted, 30 days later; only new results are refused (410).
 export async function getChallenge(request, env, id) {
   const c = await openChallenge(env, id);
   const now = Date.now();
-  if (c.expires < now) fail(410, 'expired', 'This challenge has ended.');
   const me = await sessionOf(request, env);
   const rows = await D.challengeResults(env.DB, c.id, 50);
   const hist = sortHist(rows.reduce((h, r) => { const x = h.find((y) => y.score === r.score); if (x) x.n += 1; else h.push({ score: r.score, misses: 0, n: 1 }); return h; }, []));
   const results = withRanks(rows, hist).map((r) => ({ rank: r.rank, id: r.id, rid: r.rid, nickname: r.nickname, score: r.score, extra: parseJson(r.extra, {}) }));
   return json({
     id: c.id, spec: parseJson(c.spec), by: c.p_hidden || !c.nickname ? null : { id: c.pid, nickname: c.nickname },
-    created: c.created, expires: c.expires, results, me: me ? (results.find((r) => r.id === me.id) || null) : null,
+    created: c.created, expires: c.expires, open: c.expires >= now, results, me: me ? (results.find((r) => r.id === me.id) || null) : null,
   });
 }
 

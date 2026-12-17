@@ -24,7 +24,7 @@ export async function run(t) {
   t.ok(/^[0-9a-z]{12}$/.test(mk.body.id) && mk.body.url === 'http://127.0.0.1:8000/#/c/' + mk.body.id, 'a link #/c/<id> on the app address');
   t.ok(Math.abs(mk.body.expires - Date.now() - 14 * 86400000) < 60000, 'open for 14 days');
   const seen = await go('GET', '/v1/challenges/' + mk.body.id, { origin: null });
-  t.eq([seen.body.spec, seen.body.by.nickname, seen.body.results, seen.body.me], [spec, 'Alice', [], null], 'anyone can read it (signed out: no me)');
+  t.eq([seen.body.spec, seen.body.by.nickname, seen.body.results, seen.body.me, seen.body.open], [spec, 'Alice', [], null, true], 'anyone can read it (signed out: no me)');
   const items = (k, n = 6) => ({ items: Array.from({ length: n }, (x, i) => ({ s: SEED + 99 + i, r: i < k ? 0 : 1 })) });
   t.eq((await go('POST', '/v1/challenges/' + mk.body.id + '/results', { token: A.token, body: { score: 5, detail: items(5) } })).status, 201, 'the maker plays it');
   const rb = await go('POST', '/v1/challenges/' + mk.body.id + '/results', { token: B.token, body: { score: 6, detail: items(6) } });
@@ -35,8 +35,9 @@ export async function run(t) {
   t.eq((await go('POST', '/v1/challenges', { token: A.token, body: { spec: { ...spec, n: 7 } } })).body.error, 'spec-items', 'a spec must match its code');
   t.eq((await go('GET', '/v1/challenges/zzzzzzzzzzzz')).status, 404, 'unknown challenge: 404');
   db.raw.prepare('UPDATE challenges SET expires = ?1 WHERE id = ?2').run(Date.now() - 1, mk.body.id);
-  t.eq((await go('GET', '/v1/challenges/' + mk.body.id)).body.error, 'expired', 'after 14 days: 410 expired');
-  t.eq((await go('POST', '/v1/challenges/' + mk.body.id + '/results', { token: C.token, body: { score: 1, detail: items(1) } })).body.error, 'expired', 'and closed');
+  const ended = await go('GET', '/v1/challenges/' + mk.body.id);
+  t.eq([ended.status, ended.body.open, ended.body.results.length], [200, false, 2], 'after 14 days it has ended (open: false) and still shows its results');
+  t.eq((await go('POST', '/v1/challenges/' + mk.body.id + '/results', { token: C.token, body: { score: 1, detail: items(1) } })).body.error, 'expired', 'new results: 410 expired');
 
   t.section('reports and the admin');
   const posted = await go('POST', '/v1/results', { token: B.token, body: dailyBody(30, 7) });
