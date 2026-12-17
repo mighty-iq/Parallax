@@ -785,3 +785,15 @@
 - 2026-12-17 (lead): online privacy: Discord ids kept only as an HMAC with a Worker secret, no Discord profile data, a
   nickname the player picks, no IP addresses or device facts stored by Parallax, session tokens stored hashed, export and
   delete in the app, accounts inactive for 24 months deleted.
+- 2026-12-17 (lead): elite levels as docs/dev/v1.4/ELITE.md from docs/research/v1.4/R-items.md §9: an opt-in band past
+  level 100 per exercise, dealt only when the rating reaches it (the success target holds; about one item in three from
+  the ordinary top band), shown as "100 + n"; never in the Daily, Climb, Spatial Check, Section practice or Path; offered
+  once at level ≥ 95 with the range's low end ≥ 90, and by the plateau detector at the top; no points for choosing it.
+  First Rotate (double-oblique turns, 14 and 16 cubes, equal end arms, pick the copies among five) and Spin (Speed mode
+  first, then 10 and 11 cells, pick among five); Form's fold chains, many-faced and compound solids and views from below
+  after that.
+- 2026-12-17 (lead): "turn it the same way" and Form's reverse question are deferred from 1.4. Both train what the near
+  probe Other Way Round tests (its turn and net-back strands; R-items §8); building them would need strand-level
+  exposure marks. 1.4 keeps the probe clean; the design waits in docs/dev/PLAN-v1.4.md.
+- 2026-12-17 (lead): Rotate's new figure kinds for part C are bent tubes, then branched blocks, then ball-and-stick
+  figures (R-items §9.4); hands, bodies and everyday objects stay out (motor imagery, a natural upright).
