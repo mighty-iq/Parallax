@@ -25,6 +25,15 @@ Times are UTC.
   from it. Also DONE: tools/deploy-server.mjs, .github/workflows/server.yml, /me/donate (one a week) with tests,
   docs/privacy.md (draft), docs/dev/v1.4/requests.md (contract details for the app and questions for the lead).
 
+- 2026-12-17 22:38 UTC: hardening after the integration: the admin's report list in one joined query (a free-plan
+  Worker may make 50 D1 calls per request; the tests now hold every request under 20, the most is 8); the verify
+  job and `--admin` never create a database (only the deploy does); the dev login needs DEV=1 as well as
+  DEV_LOGIN=1; donations stored as sent (one JSON.parse, no stringify: about 6 ms of CPU for 1 MB); an ended
+  challenge still shows its results (`open: false`), new results get 410; tests/node/online-deploy.test.mjs (the
+  template, the output filter, runs without secrets, the workflow). Email-like test strings are built at run time
+  (the lead's note). Node: 7 online test files, 597 checks with the load check; integration 49/49 again.
+  STATUS: part A1 done; waiting for the lead (requests.md items 5, 7, 9, 12).
+
 ## How to run
 - Node tests (no packages, no wrangler; part of `npm test` and CI): `node tests/node/run.mjs online-`.
 - Local integration (needs `npm install` for the pinned wrangler): `node tests/online/run.mjs` (`--keep` keeps the
@@ -57,12 +66,18 @@ Times are UTC.
   replayed. Challenge results made with another exercise version are marked ok with a note "unchecked".
 - Old data: limit counters older than two days, expired logins and sessions, challenges closed for 30 days and
   challenge results older than 44 days are removed by the verify job.
+- uid = HMAC-SHA256(ID_HASH_KEY, 'discord:' + id): the prefix keeps dev logins ('dev:' + name) in their own space.
+- The verify job and the admin step write SQL through `wrangler d1 execute --command`, which binds no values: they
+  render the Worker's own statements (server/src/db.js) with values written in, and only ids, keys and nicknames
+  that pass the server's own patterns, quotes doubled. The Worker itself uses prepared statements only.
+- Sign-in failures a browser opens directly (expired state, a return address off the app) answer a short HTML page
+  rather than JSON; every other answer is JSON.
 
-## Plan (in order)
+## Plan (in order; all done)
 1. server/src: pure modules first (validate, rank, crypto, limits), then db, auth, handlers, index.
 2. server/migrations/0001_init.sql, server/wrangler.template.toml.
-3. tests/node/online-*.test.mjs (pure logic).
+3. tests/node/online-*.test.mjs (pure logic, then handlers over node:sqlite).
 4. tools/online-verify.mjs + fixtures by simulated players + tests.
 5. tests/online/ local integration (wrangler dev --local, DEV=1, DEV_LOGIN=1, a mock of Discord).
 6. tools/deploy-server.mjs + .github/workflows/server.yml.
-7. docs/privacy.md draft. 8. /me/donate if time allows.
+7. docs/privacy.md draft. 8. /me/donate.
