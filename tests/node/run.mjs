@@ -414,6 +414,7 @@ export const WEIGHTS = {
   'viewmatch.test.mjs': 19, 'rotate.test.mjs': 16, 'patfold.test.mjs': 112, 'views.test.mjs': 8, 'hidden.test.mjs': 7,
   'firstband.test.mjs': 7, 'level.test.mjs': 14, 'wordlinks.test.mjs': 32,
   'mix.test.mjs': 6, // v1.3 "Your Train mix"
+  'online-verify.test.mjs': 6, // v1.4 Parallax Online: the verify job re-scores simulated players' results
 };
 export function weightOf(f) { return Object.prototype.hasOwnProperty.call(WEIGHTS, f) ? WEIGHTS[f] : 2; }
 export function shardFiles(files, k, n) {
