@@ -1,0 +1,313 @@
+/* Parallax Online, the app's pure part (js/engine/online.js; docs/dev/v1.4/ONLINE.md "App", requests.md items 1–4):
+   the record field's repair; the responses kept by the answer hook while a Daily, a Climb and an online challenge are
+   played through the engine, and the results built from them, re-scored here by the server's own verify job
+   (tools/online-verify.mjs) as it will re-score them; the queue's date windows (as the server's); rank words; the
+   donation trim; the Home card's rule; the two-tab merge; the profile snapshot (accepted by the server's validation);
+   the store's secret rule (the session token is never in a backup, whatever device details say, nor in the community
+   export); and the privacy notice in the app against docs/privacy.md. */
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { newRecord } from './fixtures/learner.mjs';
+
+const T0 = Date.UTC(2026, 11, 17, 10, 0, 0); // a ramp date of Daily epoch 3
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+export async function run(t) {
+  const V = await import(pathToFileURL(path.join(t.root, 'tools/online-verify.mjs')).href);
+  const VAL = await import(pathToFileURL(path.join(t.root, 'server/src/validate.js')).href);
+  testFix(t);
+  testWords(t);
+  testDaily(t, V, VAL);
+  testClimb(t, V, VAL);
+  testChallenge(t, V, VAL);
+  testPrune(t);
+  testTrim(t);
+  testHome(t);
+  testMerge(t);
+  testSnapshot(t, VAL);
+  testSecret(t);
+  testPrivacy(t);
+}
+
+function ctx(t) {
+  const c = t.context();
+  if (c.loadErrors && c.loadErrors.length) throw new Error('load errors: ' + c.loadErrors.join('; '));
+  const PX = c.PX || c.window.PX, E = PX.engine;
+  if (!E.modes.hooks('answer').some((h) => h.id === 'online.capture')) E.modes.hook('answer', E.online.capture, { id: 'online.capture', order: 90 });
+  return PX;
+}
+function record(PX) { const rec = newRecord(PX, T0); rec.online = PX.engine.online.blank(); return rec; }
+function gen(PX, def, seed, params) { try { return def.generate(PX.rng(seed >>> 0), params); } catch (e) { return null; } }
+
+/* ---------- the field ---------- */
+
+function testFix(t) {
+  t.section('the record field');
+  const PX = ctx(t), O = PX.engine.online, b = O.blank();
+  t.eq(O.fix(null), b, 'garbage repairs to the blank field');
+  t.eq(O.fix({ token: 'x'.repeat(43) }).token, null, 'a token without a player is dropped');
+  const good = { v: 1, at: 5, token: 'A'.repeat(43), player: { id: 'p1a2b3', nickname: 'Mira', publicProfile: true, postResults: true, donate: false, admin: false },
+    ret: { route: 'c/abc', at: 4 }, home: 'later', daily: { '2026-12-17': { ep: 3, r: { 2200000000: [1, 2], 2300000000: { x: 1, y: 2 } }, ok: { 2200000000: 1, 2300000000: 0 } } },
+    climb: { '2026-12-14': { A: [[1, 0, 2, 1], [2, 0, true, 0]] } }, play: null, chal: {}, queue: [], sent: { 'daily:2026-12-16': { at: 1, status: 'posted' } }, snap: '2026-12-17', gift: '2026-12-14' };
+  t.eq(O.fix(copy(good)), good, 'a valid field is kept as it is');
+  const bad = O.fix({ token: 'A'.repeat(43), player: { id: 'p1' }, daily: { x: {}, '2026-12-17': { r: { 5: () => 1, 6: 'text' }, ok: { 5: 2, 6: 1 } } }, queue: [{ kind: 'nope' }, 7], home: 'yes' });
+  t.ok(bad.daily['2026-12-17'].r[6] === null && !('5' in bad.daily['2026-12-17'].ok) && !('x' in bad.daily), 'responses of unknown shape are kept as null, unknown keys and marks dropped');
+  t.ok(bad.queue.length === 0 && bad.home === null, 'a broken queue entry and an unknown Home answer are dropped');
+  t.ok(O.responseOk(null) && O.responseOk(true) && O.responseOk(3) && O.responseOk([1, 2]) && O.responseOk({ x: 1, z: 2 }) && !O.responseOk('a') && !O.responseOk({ X: 1 }) && !O.responseOk(new Array(33).fill(1)),
+    'responses: the shapes the server takes');
+}
+
+/* ---------- words ---------- */
+
+function testWords(t) {
+  t.section('rank words');
+  const O = ctx(t).engine.online;
+  t.eq([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111, 112].map(O.ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st', '111th', '112th'], 'ordinals');
+  const hist = [{ score: 36, misses: 0, n: 2 }, { score: 30, misses: 0, n: 9 }, { score: 28, misses: 0, n: 3 }, { score: 10, misses: 0, n: 20 }];
+  t.eq(O.rankOf(hist, 28, 0), { rank: 12, better: 11, same: 3 }, 'competition ranks: 1 + the entries strictly better');
+  t.eq(O.boardLine('daily', { total: 34, scores: hist }, 28, 0, { right: 6, n: 8 }), '34 played today; your 28 points (6 of 8 right) would share 12th.', 'the ONLINE.md line, with points');
+  t.eq(O.boardLine('daily', { total: 34, scores: hist }, 29, 0, null), '34 played today; your 29 points would be 12th.', 'a score nobody has: "be", not "share"');
+  t.ok(/would be the first/.test(O.boardLine('climb', { total: 0, scores: [] }, 4, 2)), 'an empty board');
+  const ch = [{ score: 20, misses: 0, n: 1 }, { score: 20, misses: 1, n: 1 }, { score: 12, misses: 2, n: 4 }];
+  t.eq(O.rankOf(ch, 20, 1).rank, 2, 'the Climb: height, then fewer misses');
+  t.eq(O.boardLine('climb', { total: 6, scores: ch }, 12, 2), '6 climbers this week; your height 12 would share 3rd.', 'the Climb line');
+  t.eq(O.placeLine('daily', { shown: true, rank: 12, shared: true }, 34), 'You share 12th of 34 today.', 'a posted place');
+  t.eq(O.placeLine('climb', { shown: true, rank: 1, shared: false }, 1), 'You are 1st of 1 this week.', 'a posted Climb place');
+}
+
+/* ---------- the Daily: kept responses, the result, the verify job ---------- */
+
+function playDaily(PX, rec, now, p, opts = {}) {
+  const E = PX.engine, V = opts.V, plan = E.modes.start(rec, 'daily', { now, can: opts.can });
+  let i = 0;
+  for (let g = 0; g < 40; g++) {
+    const s = E.modes.next(plan, rec, now + g * 1000);
+    if (s.done || (opts.stopAfter && i >= opts.stopAfter)) break;
+    const def = PX.ex.get(s.exId), item = gen(PX, def, s.seed, s.params), good = ((i * 7919 + 13) % 100) / 100 < p;
+    const response = V.responseFor(def, item, good);
+    const correct = !!def.score(item, response).correct;
+    if (opts.void && i === 1 && !opts.voided) { opts.voided = true; E.modes.answer(plan, rec, s, { correct: false, outcome: 'stutter', voided: true, voidReason: 'stutter', response: null }, now + g * 1000); continue; }
+    E.modes.answer(plan, rec, s, { correct, rt: 1500, response }, now + g * 1000);
+    i++;
+  }
+  const res = E.modes.finish(plan, rec, now + 99000, { activeMs: 60000 });
+  return { plan, res };
+}
+function testDaily(t, V, VAL) {
+  t.section('the Daily');
+  const PX = ctx(t), E = PX.engine, O = E.online, rec = record(PX), day = E.daily.day(T0);
+  const { plan, res } = playDaily(PX, rec, T0, 0.7, { V, void: true });
+  const D = plan.daily, q = copy(rec.online.queue[0]);
+  t.ok(res.daily && !res.daily.partial && res.daily.scored, 'a whole scored attempt');
+  t.ok(rec.online.queue.length === 1 && q.kind === 'daily' && q.key === day, 'it is queued once it is whole');
+  t.eq(q.detail.items.map((x) => x.s), D.items.map((x) => x.seed), 'every dealt item in the date’s order, by its seed');
+  t.ok(q.detail.ep === D.ep && q.detail.right === D.right && q.score === D.points, 'ep, right and the points (requests.md item 1)');
+  t.ok(q.detail.items.every((x) => x.r !== null), 'every answered item keeps its response (a voided one came back and was answered)');
+  const v = VAL.resultBody({ kind: 'daily', key: q.key, score: q.score, detail: q.detail, appVersion: '1.4.0' }, T0);
+  t.ok(v.ok, 'the server’s validation takes it: ' + (v.message || ''));
+  t.eq(V.verifyDaily(PX, { key: q.key, score: q.score, detail: q.detail }).status, 'ok', 'the verify job re-scores it as posted');
+  const tamper = copy(q);
+  tamper.score += 1;
+  t.eq(V.verifyDaily(PX, { key: tamper.key, score: tamper.score, detail: tamper.detail }).status, 'flagged', 'a changed score is flagged (the check is real)');
+  // a practice replay keeps nothing; an attempt left part-way is not queued, and goes on by seed later
+  const r2 = record(PX);
+  playDaily(PX, r2, T0, 0.5, { V, stopAfter: 3 });
+  t.ok(r2.online.queue.length === 0 && Object.keys(r2.online.daily[day].ok).length === 3, 'part-way: three answers kept, nothing queued');
+  playDaily(PX, r2, T0 + 3600e3, 0.5, { V });
+  const q2 = r2.online.queue[0];
+  t.ok(q2 && q2.detail.items.length === 8 && V.verifyDaily(PX, { key: q2.key, score: q2.score, detail: q2.detail }).status === 'ok', 'the attempt goes on and is queued whole: verify ok');
+  playDaily(PX, r2, T0 + 7200e3, 0.9, { V });
+  t.eq(r2.online.queue.length, 1, 'a practice round after it adds nothing');
+  // answered partly on another device: the kept answers do not add up, so it is marked, never posted
+  const r3 = record(PX);
+  playDaily(PX, r3, T0, 0.5, { V, stopAfter: 2 });
+  r3.online.daily = {};
+  playDaily(PX, r3, T0 + 3600e3, 0.5, { V });
+  t.ok(r3.online.queue.length === 0 && r3.online.sent['daily:' + day] && r3.online.sent['daily:' + day].status === 'other-device', 'answers missing here: marked other-device, not queued');
+  // a device that cannot show one exercise posts the items it dealt
+  const gone = E.daily.items(day)[3].exId, r4 = record(PX);
+  playDaily(PX, r4, T0, 0.6, { V, can: (d) => d.id !== gone });
+  const q4 = r4.online.queue[0];
+  t.ok(q4 && q4.detail.items.length < 8 && V.verifyDaily(PX, { key: q4.key, score: q4.score, detail: q4.detail }).status === 'ok', 'fewer items dealt: verify ok');
+}
+
+/* ---------- the Climb ---------- */
+
+function playClimb(PX, rec, now, p, opts = {}) {
+  const E = PX.engine, V = opts.V, plan = E.modes.start(rec, 'climb', { now, can: opts.can, attempt: opts.attempt });
+  for (let g = 0; g < 60; g++) {
+    const s = E.modes.next(plan, rec, now + g * 1000);
+    if (s.done || (opts.stopAfter && g >= opts.stopAfter)) break;
+    const def = PX.ex.get(s.exId), item = gen(PX, def, s.seed, s.params), good = ((g * 104729 + 7) % 100) / 100 < p;
+    const response = V.responseFor(def, item, good);
+    E.modes.answer(plan, rec, s, { correct: !!def.score(item, response).correct, rt: 1500, response }, now + g * 1000);
+  }
+  const res = E.modes.finish(plan, rec, now + 99000, { activeMs: 60000 });
+  return { plan, res };
+}
+function testClimb(t, V, VAL) {
+  t.section('the Climb');
+  const PX = ctx(t), E = PX.engine, rec = record(PX), wk = E.climb.week(T0);
+  const { res } = playClimb(PX, rec, T0, 0.8, { V });
+  const q = copy(rec.online.queue.find((x) => x.kind === 'climb') || null);
+  t.ok(res.climb && res.climb.complete && q && q.key === wk && q.attempt === 'A', 'a finished run is queued under its week and attempt');
+  t.ok(q.score === res.climb.height && q.misses === res.climb.misses && q.detail.steps.length === q.score + q.misses, 'height, misses and every answered step');
+  t.ok(VAL.resultBody({ kind: 'climb', key: q.key, score: q.score, detail: q.detail, appVersion: '1.4.0' }, T0).ok, 'the server’s validation takes it');
+  t.eq(V.verifyClimb(PX, { key: q.key, attempt: q.attempt, score: q.score, misses: q.misses, detail: q.detail }).status, 'ok', 'the verify job replays it rung by rung');
+  const gone = E.daily.poolFor(wk)[0].id, r2 = record(PX);
+  playClimb(PX, r2, T0, 0.8, { V, can: (d) => d.id !== gone });
+  const q2 = r2.online.queue[0];
+  t.ok(q2 && q2.detail.cannot.length === 1 && q2.detail.cannot[0] === gone && V.verifyClimb(PX, { key: q2.key, attempt: q2.attempt, score: q2.score, misses: q2.misses, detail: q2.detail }).status === 'ok',
+    'a device that cannot show one exercise says so (cannot), and the replay takes the same rungs: ok');
+  const r3 = record(PX);
+  playClimb(PX, r3, T0, 0.9, { V, stopAfter: 4 });
+  t.ok(r3.online.queue.length === 0 && r3.online.climb[wk].A.length === 4, 'a run left part-way: kept, not queued');
+  playClimb(PX, r3, T0 + 3600e3, 0.6, { V });
+  const q3 = r3.online.queue[0];
+  t.ok(q3 && V.verifyClimb(PX, { key: q3.key, attempt: q3.attempt, score: q3.score, misses: q3.misses, detail: q3.detail }).status === 'ok', 'it goes on and is queued whole: verify ok');
+  const r4 = record(PX);
+  for (const a of ['A', 'B', 'C']) playClimb(PX, r4, T0 + a.charCodeAt(0) * 1000, 0.5, { V });
+  playClimb(PX, r4, T0 + 900000, 0.5, { V });
+  t.eq(r4.online.queue.map((x) => x.attempt), ['A', 'B', 'C'], 'three attempts queued; a practice run after them is not');
+}
+
+/* ---------- an online challenge ---------- */
+
+function testChallenge(t, V) {
+  t.section('an online challenge');
+  const PX = ctx(t), E = PX.engine, O = E.online, rec = record(PX), def = PX.ex.get('rotate');
+  const params = {};
+  def.dims.forEach((d) => { params[d.key] = Math.min(1, d.levels.length - 1); });
+  if (def.variants) params.variant = def.variants[0];
+  const spec = { code: 'PXC-02' + ((def.version || 1) > 1 ? 'V' + def.version : '') + '-1-2-8X', exId: 'rotate', params, seed: 123456789, n: 8 };
+  rec.online.play = { id: 'chal123', seed: spec.seed, n: spec.n, at: T0 };
+  const seeds = O.challengeSeeds(spec.seed, spec.n), plan = E.modes.start(rec, 'free', { now: T0, exId: 'rotate', params, trials: 8 });
+  let answered = 0;
+  for (let g = 0; g < 20 && answered < 8; g++) {
+    const s = E.modes.next(plan, rec, T0 + g);
+    if (s.done) break;
+    s.seed = seeds[answered]; // as js/ui/play.js deals a challenge
+    const item = gen(PX, def, s.seed, s.params), response = V.responseFor(def, item, g % 3 !== 0);
+    E.modes.answer(plan, rec, s, { correct: !!def.score(item, response).correct, rt: 900, response }, T0 + g);
+    answered++;
+  }
+  const q = copy(O.challengeResult(rec.online, '1.4.0', T0));
+  t.ok(q.kind === 'challenge' && q.key === 'chal123' && q.detail.items.length === 8, 'the result names the challenge and its items');
+  t.eq(V.verifyChallenge(PX, { spec: JSON.stringify(spec), detail: q.detail, score: q.score }).status, 'ok', 'the verify job re-scores it');
+  t.ok(O.enqueue(rec.online, O.challengeResult(rec.online, '1.4.0', T0)) && !O.enqueue(rec.online, O.challengeResult(rec.online, '1.4.0', T0)), 'queued once');
+}
+
+/* ---------- the queue's windows ---------- */
+
+function testPrune(t) {
+  t.section('the queue');
+  const O = ctx(t).engine.online, o = O.blank(), DAY = 86400000;
+  const now = Date.UTC(2026, 11, 17, 23, 0);
+  o.queue = [{ kind: 'daily', key: '2026-12-16', score: 1, detail: {} }, { kind: 'daily', key: '2026-12-15', score: 1, detail: {} },
+    { kind: 'climb', key: '2026-12-14', attempt: 'A', score: 1, detail: {} }, { kind: 'climb', key: '2026-12-07', attempt: 'A', score: 1, detail: {} },
+    { kind: 'challenge', key: 'old1', score: 1, detail: {}, at: now - 16 * DAY }, { kind: 'challenge', key: 'new1', score: 1, detail: {}, at: now - DAY }];
+  O.prune(o, now);
+  t.eq(o.queue.map(O.nameOf), ['daily:2026-12-16', 'climb:2026-12-14:A', 'challenge:new1'], 'only results the server would still take (a day either way; this week; 15 days)');
+  t.ok(O.dates.dailyOpen('2026-12-18', now) && !O.dates.dailyOpen('2026-12-19', now), 'a local date a day ahead of UTC is open');
+  t.ok(O.dates.climbOpen('2026-12-21', Date.UTC(2026, 11, 20, 23)) && O.dates.climbOpen('2026-12-14', Date.UTC(2026, 11, 21, 12)) && !O.dates.climbOpen('2026-12-14', Date.UTC(2026, 11, 22, 12)),
+    'a Climb week: from a day before its Monday to a day after its Sunday');
+  for (let i = 0; i < 50; i++) O.markSent(o, 'daily:2026-11-' + String(1 + (i % 28)).padStart(2, '0') + (i >= 28 ? '' : ''), { at: i, status: 'posted' });
+  t.ok(Object.keys(o.sent).length <= 40, 'marks are capped');
+}
+
+/* ---------- the donation ---------- */
+
+function testTrim(t) {
+  t.section('the data donation');
+  const O = ctx(t).engine.online;
+  const rows = Array.from({ length: 20000 }, (_, i) => [1797000000 + i, 3, 1, 1234, 2147483648 + i, i % 2, 1500, null, 600, 2, 1, 2, null, 0, 0, 1, 1, 0]);
+  const pooled = { format: 'parallax-pooled', formatVersion: 2, app: '1.4.0', trials: rows, nickname: 'Mira', device: { ua: 'x' }, sessions: [] };
+  const r = O.trim(pooled, 512 * 1024), size = O.bytes(JSON.stringify({ data: r.data }));
+  t.ok(size <= 512 * 1024 && r.kept < 20000 && r.kept > 1000, 'at most 512 KB: ' + size + ' bytes, ' + r.kept + ' of 20000 trials');
+  t.eq(r.data.trials[r.data.trials.length - 1], rows[rows.length - 1], 'the newest answers are the ones kept');
+  t.ok(!('nickname' in r.data) && !('device' in r.data) && r.data.donated.of === 20000, 'no nickname, no device facts; the cut is noted');
+  t.eq(O.trim({ format: 'parallax-pooled', trials: rows.slice(0, 10) }, 512 * 1024).kept, 10, 'a small export goes whole');
+  t.eq(O.bytes('aé€😀'), 1 + 2 + 3 + 4, 'bytes are counted as UTF-8');
+}
+
+/* ---------- invitations ---------- */
+
+function testHome(t) {
+  t.section('the Home card');
+  const PX = ctx(t), O = PX.engine.online, rec = record(PX);
+  t.ok(!O.homeDue(rec, T0, true), 'not before a first session (the two-minute start stays clean)');
+  rec.sessions.push({ id: 's1', start: T0, end: T0 + 60000, mode: 'check', trials: 20 });
+  t.ok(!O.homeDue(rec, T0, true), 'a Spatial Check is not a session for it');
+  rec.sessions.push({ id: 's2', start: T0, end: T0 + 60000, mode: 'train', trials: 12 });
+  t.ok(O.homeDue(rec, T0, true), 'after a first training session');
+  t.ok(!O.homeDue(rec, T0, false), 'never with invitations off');
+  rec.online.home = 'later';
+  t.ok(!O.homeDue(rec, T0, true), 'Later ends it (once)');
+  rec.online.home = null; rec.online.token = 'A'.repeat(43);
+  t.ok(!O.homeDue(rec, T0, true), 'never signed in');
+}
+
+/* ---------- two tabs ---------- */
+
+function testMerge(t) {
+  t.section('two tabs');
+  const O = ctx(t).engine.online, a = O.blank(), b = O.blank();
+  a.at = 10; a.token = 'A'.repeat(43); a.player = { id: 'p1', nickname: 'Mira', publicProfile: false, postResults: true, donate: false, admin: false };
+  b.at = 20; // signed out later in the other tab
+  a.daily['2026-12-17'] = { ep: 3, r: { 2200000001: 1 }, ok: { 2200000001: 1 } };
+  b.daily['2026-12-17'] = { ep: 3, r: { 2200000002: 0 }, ok: { 2200000002: 0 } };
+  a.queue = [{ kind: 'daily', key: '2026-12-16', attempt: '', score: 3, misses: 0, detail: {}, app: '1.4.0', at: 1 }];
+  b.sent['climb:2026-12-14:A'] = { at: 5, status: 'posted' };
+  b.queue = [{ kind: 'climb', key: '2026-12-14', attempt: 'A', score: 3, misses: 2, detail: {}, app: '1.4.0', at: 2 }];
+  const m = O.merge(a, b, { newer: 'mine' });
+  t.ok(m.token === null && m.player === null && m.at === 20, 'the account from its latest change (a sign-out wins over an older sign-in)');
+  t.eq(Object.keys(m.daily['2026-12-17'].ok).sort(), ['2200000001', '2200000002'], 'kept responses from both tabs');
+  t.eq(m.queue.map(O.nameOf), ['daily:2026-12-16'], 'queues joined, a result one tab posted is not posted again');
+}
+
+/* ---------- the profile snapshot ---------- */
+
+function testSnapshot(t, VAL) {
+  t.section('the profile snapshot');
+  const PX = ctx(t), E = PX.engine, rec = record(PX);
+  rec.game = rec.game || {};
+  const def = PX.ex.get('rotate');
+  rec.ex.rotate = { ...E.est.get(rec, def, {}, T0), mu: 0.4, sd: 0.6, n: 40, nRight: 30, last: T0 };
+  rec.achievements = { firstSession: '2026-12-17' };
+  const s = E.online.snapshot(rec, T0);
+  t.ok(s.abilities && s.abilities.Vz && s.abilities.Vz.lo <= s.abilities.Vz.level && s.abilities.Vz.level <= s.abilities.Vz.hi, 'levels by ability with ranges: ' + JSON.stringify(s.abilities));
+  t.ok(!('VB' in (s.abilities || {})), 'never the verbal control');
+  t.eq(s.achievements, ['firstSession'], 'achievement ids');
+  const v = VAL.snapshot(copy(s));
+  t.ok(v.ok, 'the server takes it: ' + (v.message || ''));
+  t.ok(!JSON.stringify(s).match(/assess|check|probe/i), 'no Spatial Check number in it (rule 10)');
+}
+
+/* ---------- the store: the session token is never exported ---------- */
+
+function testSecret(t) {
+  t.section('the store: secret');
+  const e = t.env({ now: T0 }), PX = e.PX, S = PX.core.store;
+  S.field('online', () => ({ token: null }), (x) => (x && typeof x === 'object' ? x : undefined));
+  S.exportRule('online', { secret: true, pooled: false });
+  S.state.online = { token: 'T'.repeat(43) };
+  S.state.settings.exportDevice = true;
+  t.ok(!S.exportJSON().includes('T'.repeat(43)) && !S.exportJSON({ device: true }).includes('"online"'), 'never in a backup, with device details on or off');
+  t.ok(!('online' in S.pooled({ device: true, nickname: true })), 'never in the community export');
+  const log = [];
+  S.guard(JSON.parse(S.exportJSON()), log);
+  t.ok(!log.includes('online'), 'a backup without it is no repair');
+}
+
+/* ---------- the privacy notice in the app ---------- */
+
+function testPrivacy(t) {
+  t.section('the privacy notice');
+  const doc = fs.readFileSync(path.join(t.root, 'docs/privacy.md'), 'utf8'), src = fs.readFileSync(path.join(t.root, 'js/ui/online.js'), 'utf8');
+  const docHeads = [...doc.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim()).filter((x) => x !== 'Changes');
+  const block = src.slice(src.indexOf('var PRIVACY = ['), src.indexOf('function privacy()'));
+  const appHeads = [...block.matchAll(/^\s{4}\['([^']+)', \[/gm)].map((m) => m[1]);
+  t.eq(appHeads, docHeads, 'the app’s notice has docs/privacy.md’s sections, in its order');
+  t.ok(/IP address/.test(block) && /Spatial Check results never go online/.test(block) && /not legal advice/.test(block) && /minimum age/.test(block), 'the key lines are in the app');
+}

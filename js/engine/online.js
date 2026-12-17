@@ -174,6 +174,12 @@
     return { kind: 'challenge', key: P.id, attempt: '', score: score, misses: 0, detail: { items: items }, app: app, at: now };
   }
 
+  // An ended attempt goes into the queue, or is marked when its kept answers do not add up (answered partly elsewhere).
+  function settle(O, q, name, now) {
+    if (q && q.error === 'other-device') { if (!hasOwn.call(O.sent, name)) markSent(O, name, { at: now, status: 'other-device' }); return false; }
+    return enqueue(O, q);
+  }
+
   function capture(plan, rec, step, result, out, now) {
     var O = rec && rec.online;
     if (!isObj(O) || !plan || !step || !out) return;
@@ -189,7 +195,7 @@
         // only the newest two dates are kept (a Daily can be posted the day after at most)
         Object.keys(O.daily).sort().slice(0, -2).forEach(function (k) { delete O.daily[k]; });
       }
-      if (D.n && E.daily.over(plan)) enqueue(O, dailyResult(O, D, version(), now));
+      if (D.n && E.daily.over(plan)) settle(O, dailyResult(O, D, version(), now), 'daily:' + D.day, now);
       return;
     }
     if (plan.mode === 'climb' && isObj(plan.climb) && step.climb) {
@@ -200,7 +206,7 @@
         list.push([step.climb.rung, step.climb.misses, r, oc]);
         Object.keys(O.climb).sort().slice(0, -2).forEach(function (k) { delete O.climb[k]; });
       }
-      if (E.climb.over(plan) && (K.answered || (K.skipped && K.skipped.length))) enqueue(O, climbResult(O, K, plan.can, version(), now));
+      if (E.climb.over(plan) && (K.answered || (K.skipped && K.skipped.length))) settle(O, climbResult(O, K, plan.can, version(), now), 'climb:' + K.week + ':' + K.attempt, now);
       return;
     }
     if (plan.mode === 'free' && isObj(O.play) && counted) {

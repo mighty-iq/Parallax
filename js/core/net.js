@@ -44,8 +44,10 @@
     try { app = L ? String(L.origin) + String(L.pathname || '/') : ''; } catch (e) { app = ''; }
     var t = null;
     try { t = win.PX_ONLINE_TEST && typeof win.PX_ONLINE_TEST === 'object' ? win.PX_ONLINE_TEST : null; } catch (e) { t = null; }
-    var testOk = !!t && typeof t.base === 'string' && TEST_RE.test(t.base) && TEST_RE.test(origin);
-    var base = testOk ? t.base : ADDRESS;
+    // the test switch stands in for the address (so tests see the website line from a file or a frame too), but
+    // online runs on it only from a local test origin
+    var tBase = t && typeof t.base === 'string' && TEST_RE.test(t.base) ? t.base : null;
+    var base = tBase || ADDRESS, testOk = !!tBase && TEST_RE.test(origin);
     var out = { on: false, why: 'ok', base: base, app: app, test: testOk, site: SITE };
     if (!base) out.why = 'no-address';
     else if (proto === 'file:') out.why = 'file';
