@@ -1138,8 +1138,8 @@
     // measurement blocks), which keep their conditions; only where every option is a picture.
     // The button has a place of its own and never covers an option (FE's check on Form: over the corner of the last tile
     // it hid part of option D's picture): the free cell of a last row that is not full (five options in three columns),
-    // else the start of the confirm row (items with Confirm), else a strip under the grid; where that strip would make
-    // the page scroll (a full screen), the title row's tools beside Help.
+    // else the start of the confirm row (items with Confirm), else a strip under the grid; in Watch and Try, or where
+    // that strip would make the page scroll or end below the screen, the title row's tools beside Help.
     var ENLARGE_OFF = { speed: 1, threshold: 1 };
     function enlargeCfgOk() {
       var c = P.cfg || {};
@@ -1202,10 +1202,14 @@
       } else if (multi) { // the confirm row's start: no height of its own
         el.confirmRow.insertBefore(b, el.confirmRow.firstChild);
         at = 'confirm';
-      } else { // a strip under the grid (fitEnlarge moves it to the title row where it does not fit)
+      } else if (!(P.cfg && P.cfg.practice)) { // a strip under the grid (fitEnlarge moves it to the title row where it does not fit)
         el.enlargeBox = h('div.pl-enlarge-strip', b);
         el.grid.appendChild(el.enlargeBox);
         at = 'strip';
+      } else { // Watch, Try: the title row (a strip's height would push Watch, Try, Go's header off a phone, play.py round 9)
+        el.guideBtn.parentNode.insertBefore(b, el.guideBtn);
+        at = 'hud';
+        fitHud();
       }
       b.setAttribute('data-enlarge-at', at);
       el.root.setAttribute('data-enlarge-at', at);
@@ -1495,7 +1499,7 @@
     // that would cut it takes it away whole (makeRoom keeps it on the screen where the screen is tall enough).
     function marksIntoView() {
       try {
-        var t = (P.grid ? el.grid : el.host).getBoundingClientRect(), f = el.feedback.getBoundingClientRect();
+        var t = (P.grid ? P.grid.el : el.host).getBoundingClientRect(), f = el.feedback.getBoundingClientRect(); // the options, not Enlarge's strip under them
         // fix round 2 (a fresh player at 390 x 844: a strip grown by a note covered options 3 to 5, and the page could not
         // scroll them out): the room under the item is the strip's own height (css/play.css --pl-fb-room)
         if (f.height) el.root.style.setProperty('--pl-fb-room', Math.ceil(f.height + 12) + 'px');
