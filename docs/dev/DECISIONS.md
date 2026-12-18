@@ -919,3 +919,42 @@
 - 2026-12-18 (FE): short desktop screens (min-width 720 px, height 501–820 px): Form's pattern stage at 30vh instead of
   40vh, since the hardest items' option row ended 3 px below a 1366 × 768 screen at HEAD (25 px with a two-line tip; an
   elite item's tip and the "new kind" line made it 46 px). Phones keep their layout (fit.py, phones.py dat).
+- 2026-12-18 (RK): branched blocks. A cube figure of 6–12 cubes joined face to face as a tree with one junction (a cube with
+  three neighbours) and three ends: a trunk of two or three straight arms and a straight side branch of 2 to (n − 1)/2
+  cubes leaving an inner trunk cube at right angles, every arm 1 … (n − 1)/2 cubes, all three dimensions spanned. Drawn
+  as the cube figures are (stage3d's cubes, no depth fog), readable when every arm keeps ≥ 50 % of its length on screen
+  and every two arms at a joint are ≥ 40° from parallel (the cube figures' rule, on the tree's arms), visible by the
+  cube raster with the ends and the junction mostly unhidden. Own cues tested: the longest and the shortest arm on
+  screen (≤ chance + 10 at every level).
+- 2026-12-18 (RK): balls and sticks. Two lattices by level: 5 and 6 balls with sticks along the axes (right angles; the cube
+  figures' lattice), 7 and 8 balls with sticks along the body diagonals at the tetrahedral angle (109.5°, the angle of
+  a carbon chain): a tree of sticks of one length, ≤ 3 sticks at a ball and ≥ 1 ball with three, straight runs of at
+  most (n − 1)/2 sticks, not flat; chirality and symmetry checked on the lattice keys as for cubes. Sizes per stick
+  length: balls 0.27, sticks 0.085. Readable: every stick ≥ 40 % of its length on screen, two sticks at a junction ≥
+  20° from parallel, the two sticks of a chain ball ≥ 10° (a ball marks every joint; the cube rule refused nine poses
+  in ten at the tetrahedral angle). Visible: each ball ≥ half of its own picture (ends and junctions 60 %), each stick
+  ≥ 40 % of its free length. Pictures are measured in stick lengths (SIMILAR and the role-blind tolerances × √3 at the
+  tetrahedral angle). Tetrahedral figures start from a body diagonal stood upright and leant 20° (upright, one stick
+  lay along every vertical turn's axis and 16 % of 8-ball same-or-mirror attempts at 20° found a role-blind turn;
+  leant, 67 %). Own cues tested: the longest and the shortest stick on screen.
+- 2026-12-18 (RK): balls' drawn side. On same-or-mirror balls items the seed also draws which of the turned copy and its flip
+  sits nearer the reference (generate sets p.sign from a fork of the seed, so retries cannot favour the easier side):
+  at 20° the copy was nearer in four items of five even within the role-blind tolerance, so "the right figure is
+  nearer the reference than its own mirror picture" read 79 % and the 2D distance alone 68 % at 20° (bound 60 %); with
+  the drawn side 52 % and 57 %. Tubes and branched blocks keep the plain rule (their 2D distance cue is 56 % at 20°,
+  within bounds); the flip comparison on them and on pick items is a finding for the lead (requests.md 18 Dec RK,
+  part 2), as it is for the cube form (94 % at 20°).
+- 2026-12-18 (RK): generation budget for balls: all 288 reference candidates scanned per figure, 24 poses tried per
+  same-or-mirror attempt, the reference's visibility raster only once a turn fits, and a pose given
+  up after three readable turns whose copy and flip distances stay more than twice the tolerance apart, 20 turns
+  each. No fallbacks in the 20,160 test items (10,080 per variant over every params combination); the slowest cells
+  (20–60° vertical or horizontal turns, 7–8 balls) take a median of 5–13 ms and up to about 60 ms at the 95th
+  percentile on the build machine (the cube form's slowest cell 14 ms, tubes' 38 ms).
+- 2026-12-18 (RK): two fixes in the kinds' builder that every kind shares: a mirror option's rotation uses the reflection's
+  inverse (its transpose; lib.mirrorOf assumes a plane reflection, true on the cubic lattice, but on the tetrahedral
+  lattice about one figure in 80 is best matched by a rotoreflection, and those items failed validation); and a turn
+  axis is checked against the validator's bounds before it is tried (a vertical axis wobbled at the highest elevation
+  can lean past them). Cube and elite items are built by their own code and unchanged.
+- 2026-12-18 (RK): the kinds' pick goals and two tips are one line each on a 1366 × 768 desktop ("Bent tubes: pick the two
+  turned copies."): with the new-kind line and a tip of two lines each, a kind's first pick item at its hardest
+  settings pushed Confirm 5–26 px below the fold.

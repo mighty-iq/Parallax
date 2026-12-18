@@ -262,3 +262,31 @@ it. Items 1 to 3 are for the lead's texts and decisions, 4 to 6 are notes.
    the best corner's smallest face under 12 % of the picture in 12–25 % of elite pictures, 14 % of ordinary marked
    ones). A stricter "looks solid" rule for elite items would cost retries; worth a line on the owner's phone check.
 8. **Not built** (not in ELITE.md): a first-elite-item achievement; elite items in Form's Watch or Try.
+
+## 2026-12-18 11:02 UTC, RK part 2 (branched blocks and balls and sticks: requests and notes for the lead)
+1. **tests/e2e/mix.py** (the MIX builder's file): one hunk. Rotate's page block now holds the kinds' switches too, so
+   `blk.locator('input')` matched four inputs (a strict-mode error); the check now reads the exercise's own switch,
+   `[data-mix-page="rotate"]`. Nothing else in the file changed.
+2. **Rule 5, a stronger 2D shortcut than the tests try** (for the cube form and every kind): "the shown figure's picture
+   is nearer the reference than its own left–right mirror picture, so it is a copy". Measured on 80 items per angle:
+   cube same-or-mirror 94 % at 20° (50 % at 60°); cube pick 60 % at 20°, and reversed ("the two farther than their own
+   mirror") 47 % at 100°; tubes 80 % (same or mirror) and 31 % (pick) at 20°; branched blocks 69 % at 20°, 36 % reversed
+   at 100° (pick); balls 52 % (same or mirror, with the drawn side) and 32 % at 20°, 28 % reversed at 100° (pick).
+   Neither tests/node/rotate.test.mjs nor rotate-kinds.test.mjs has this solver. Balls' same-or-mirror items draw the
+   side from the seed (DECISIONS 18 Dec RK; K.signed in gen.js), which neutralises it there; the same for tubes and
+   branched blocks would change their items and cost generation time at 20°, and the pick form
+   would need a per-option side. Your call whether it counts as a cheap heuristic (it needs a mental mirror of each
+   picture).
+3. **Generation cost** (balls): slowest cells are small turns about the vertical or horizontal axis with 7–8 balls:
+   median 5–13 ms, p95 up to about 60 ms on the build machine (the cube form's slowest cell 14 ms p95, tubes' 38 ms).
+   The test's timing check (hardest level and 20° oblique) passes (p95 6.4 and 12.6 ms). On a slow phone the worst
+   cell may take a few hundred ms between items.
+4. **CI weights** (tests/node/run.mjs): rotate-kinds.test.mjs now runs three kinds, about 200 s on the build machine
+   (`PX_KINDS=balls` or `PX_KIND_ITEMS=2000` for quick runs); rotate-kinds-deal.test.mjs about 2 s.
+5. **PX.ex.count(rotate) is now 1152** (eight variants): elite codes are base + 1152 × e. tests/node/elite-items.test.mjs
+   seeds from the pre-kinds code (count / variants × trainVariants), so its numbers did not move.
+6. **library.js names** (item 1 of part 1) now apply to all six kind variants; suggested short names for the tutorial
+   sheet: bent tubes, branched blocks, balls and sticks. The level caption's `cubes` words: for balls and sticks the
+   ball count is 5, 6, 7, 8 (not 6–12 cubes), and from 7 balls the sticks meet at the tetrahedral angle.
+7. **Elite and kinds**: no kind is an elite candidate (elite level 1 names the cube variants); at the top with elite on,
+   kinds take only easier items (DECISIONS 18 Dec RK, dealing).

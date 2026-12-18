@@ -12,7 +12,7 @@ Times are UTC.
 
 - 2026-12-18 10:08 UTC: **bent tubes built.** gen.js (KINDS, rasterSpheres, tubeSamples, visTube, buildK, checkK,
   blindTurn, turnPoolK; norm/make/validate dispatch; elite level 1 names the cube variants), learn.js (goals, part,
-  demo seed 19, Try with forVariant, tips, '.tubes' captions), view.js (tubeGroup: per-cell pieces with rounded ends,
+  demo seed 19 (34 since branched), Try with forVariant, tips, '.tubes' captions), view.js (tubeGroup: per-cell pieces with rounded ends,
   rim, fog; kind-aware framing, data-variant = answer format), js/engine/trainmix.js (rotate:tubes form, kindsHook
   order 87), js/ui/trainmix.js (the sub-switch's words). Tests: rotate 90/0 (cube items identical: digest of 1,044
   cube and elite items equal to HEAD's), rotate-kinds 70/0 (10,000 items per variant), rotate-kinds-deal 21/0, mix
@@ -22,6 +22,21 @@ Times are UTC.
 - Findings: the cube form's pick items have a blind "most alike pair in 2D" cue (29–41 %), inherited by kinds
   (scoped cap 45 %); its same-or-mirror items a 2D-similarity cue at 20–40° (81 %, 63 %), which the kinds' role-blind
   rule removes (requests.md items 3 and 5).
+
+- 2026-12-18 ~10:50 UTC: **branched blocks built** (gen.js makeBranched, checkBranch, treeArms, treeReadable,
+  visBranched; drawn with the cube renderer, no fog; learn.js part, demo seed 6, Try, tip, captions; trainmix FORMS).
+  The tubes demo moved to seed 34 (seed 19 became a "same" item once the shared pose search changed).
+- 2026-12-18 11:01 UTC: **balls and sticks built** (gen.js makeBalls, checkBalls, ballSpheres, visBalls, BALL_LIM, the tetrahedral
+  base pose; view.js ballGroup; learn.js goals, part, demo seed 21, Try with a 7-ball item, tip, captions). Shared
+  changes for every kind: the mirror option's rotation from the reflection's transpose (mirrorK; only the tetrahedral
+  lattice ever picked a rotoreflection), turn axes checked against the validator's bounds before use (axisFits).
+  Balls only: the drawn side (K.signed), a larger pose budget, lazy reference visibility and an early give-up.
+  Tests: rotate-kinds with balls (10,080 items per variant, 92 checks for balls), e2e rotate_kinds.py 134/0 for the
+  three kinds plus a desktop fit check (7/0 after the pick goals and two tips were cut to one line). Screenshots:
+  harness 1366 and 360 (light and dark), Watch and Try 360, Free play hardest pick at 360 and 1366.
+- Findings (requests.md 18 Dec RK, part 2): a flip-comparison shortcut ("nearer the reference than its own mirror
+  picture") reads 94 % on cube same-or-mirror items at 20°; at 20° the balls' 2D distance cue read 68 % before the
+  drawn side (57 % after).
 
 ## Design (decided 09:09 UTC; reasons below)
 
@@ -49,4 +64,6 @@ Times are UTC.
 3. **Train mix**: FORMS gains rotate:tubes, rotate:branched, rotate:balls; a form token names both its variants.
 
 ## Open
-- library.js names for the six variants (requests.md).
+- library.js names for the six variants and the `cubes` dim's words for kinds (requests.md, items 1 and 2).
+- The flip-comparison shortcut on tubes and branched blocks and on every pick form (requests.md part 2, item 2).
+- Generation cost of balls at 20° vertical or horizontal turns with 7–8 balls (requests.md part 2, item 3).
