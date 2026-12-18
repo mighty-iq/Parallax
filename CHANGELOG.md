@@ -67,7 +67,15 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
   (`tools/online-verify.mjs`); Node tests for the pure parts and a local integration test with a Discord mock
   (`tests/online/`). CI runs the Node tests in five shards.
 
-<!-- 1.4 part C (Rotate's new figure kinds) is added here by its builder when it lands. -->
+- **Rotate's figure kinds:** besides cube figures, Rotate deals three new kinds: bent tubes, blocks with one side
+  branch (6 to 12 cubes, three ends) and balls joined by sticks (5 to 8 balls; the larger ones meet at the
+  tetrahedral angle). Each has its own Watch and Try, a switch in Your Train mix and a place in Free play's form
+  picker, and rates like the cube figures. Train deals one target, easier or stretch item in four as a kind, once you
+  have 60 rated Rotate answers and a settled level; warm-ups and the closing item stay cube figures, and at the top
+  with elite on only easier items are kinds. The Daily, the Climb, Path and the Check never deal them. One scoped
+  exception to the shortcut rule is logged: on the pick form, "the two most alike pictures are the copies" is held
+  to 45 %.
+- **Elite top levels:** the ladders end at level 140 in Rotate, 129 in Spin and 148 in Form.
 
 ## 1.3.0 · 2026-12-16
 
