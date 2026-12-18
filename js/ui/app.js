@@ -430,7 +430,7 @@
     return h('footer.px-footer', h('div.px-wrap',
       h('div.px-footer-col',
         h('p.px-footer-title', 'Parallax ', h('span.px-num.px-meta', 'v' + PX.version)),
-        h('p', 'A free, open-source trainer for visuospatial ability. Everything you do stays on this device.')),
+        h('p', 'A free, open-source trainer for visuospatial ability. Everything you do stays on this device unless you sign in to Parallax Online.')),
       h('div.px-footer-col',
         h('p.px-footer-title', 'Built by the Chimera community on Discord'),
         PX.ui.chimera.linkCopy({ label: 'Chimera Discord address' }),

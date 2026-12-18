@@ -320,7 +320,7 @@
     var s = PX.core.store.state.settings;
     host.appendChild(h('div.px-screen-head', h('h1', 'Settings'),
       h('p.px-lead', 'Changes apply at once and are saved with your progress.')));
-    var foot = h('p.px-settings-foot', 'Parallax ', h('span.px-num', 'v' + PX.version), '. Your data stays in this browser; nothing is sent anywhere. ',
+    var foot = h('p.px-settings-foot', 'Parallax ', h('span.px-num', 'v' + PX.version), '. Your data stays in this browser unless you sign in to Parallax Online. ',
       ui.button('About Parallax', { kind: 'ghost', small: true, go: 'about' }));
     var box = h('div.px-settings',
       appearance(s), training(s),

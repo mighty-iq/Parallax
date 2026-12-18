@@ -292,7 +292,7 @@
 
   // Kept in step with docs/privacy.md (tests/node/online-ui.test.mjs compares the headings).
   var PRIVACY = [
-    ['', ['Parallax works offline, and everything you train stays on your device. Parallax Online is an extra you can switch on: sign in with Discord to see how you rank on the Daily and the weekly Climb, show a profile, and challenge friends. If you never sign in, nothing on this page applies to you.']],
+    ['', ['Parallax works offline, and everything you train stays on your device. Parallax Online is an extra you can switch on: sign in with Discord to see how you rank on the Daily and the weekly Climb, show a profile, and challenge friends. If you never sign in, Parallax sends nothing about you: it only reads the public boards, to show where a result would rank and when you open them (Don’t ask again on an invitation stops even that on result screens).']],
     ['What signing in shares', ['You sign in with Discord, asking only for Discord’s identify permission. Discord tells Parallax your Discord account number; Parallax keeps only a keyed code made from it (an HMAC-SHA256 with a secret only the server holds), never the number itself.',
       'Parallax does not keep your Discord name, avatar or email, and keeps no Discord token: the one Discord gives at sign-in is used once and dropped.']],
     ['What the server stores', ['A random player id, the keyed code, the nickname you pick, your switches, when your account was made and last used: until you delete it, or 24 months without signed-in use.',

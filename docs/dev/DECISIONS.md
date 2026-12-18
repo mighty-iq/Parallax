@@ -836,3 +836,14 @@
   shapes of 9–11 cells differ from their mirror by one cell, which a one-cell check would solve).
 - 2026-12-18 (EL): rec.elite is an engine field (E.field and E.pooled, registered by app.js like the others) with its own
   two-tab merge (per exercise: the later switch, the first showing, the later Not now, Don't ask again from either).
+- 2026-12-18 (lead): the app builder's online decisions are confirmed (docs/dev/v1.4/requests.md, 08:28 UTC): online
+  runs only on the live site (a file, the single file or a frame show the website line in Settings only); the record
+  field `online` is a secret field (never in a backup or the community export); raw responses are kept through an
+  answer hook and an attempt answered partly on another device is never posted; the personal-best line is the result
+  invitation's opening; the Home card comes after a first session that is not a Spatial Check; board tabs read Daily,
+  Climb, Improved, Goal; admins get a reports list on the Boards screen; snapshots once a UTC day, donations once a UTC
+  week cut to 512 KB keeping the newest trials.
+- 2026-12-18 (lead): signed out, a Daily or Climb result screen reads the public board once (the request carries nothing
+  about the player; the rank it shows is worked out on the device), and the Boards screen reads it when opened; Don't
+  ask again stops the result-screen reads. The footer, the Settings foot and the privacy notice now say that data stays
+  on the device unless the player signs in, and what a signed-out player's app reads.

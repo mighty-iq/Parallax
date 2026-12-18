@@ -5,7 +5,8 @@ wording before release; this is a plain-words notice, not legal advice.*
 
 Parallax works offline, and everything you train stays on your device. Parallax Online is an extra you can switch on:
 sign in with Discord to see how you rank on the Daily and the weekly Climb, show a profile, and challenge friends.
-If you never sign in, nothing on this page applies to you: the app sends nothing anywhere.
+If you never sign in, Parallax sends nothing about you: it only reads the public boards, to show where a result would
+rank and when you open them (Don't ask again on an invitation stops even that on result screens).
 
 ## What signing in shares
 
