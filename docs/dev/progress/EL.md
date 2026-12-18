@@ -54,3 +54,7 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
   ordinary top-band item (R-items §9.0 rule 4). Never Path, Speed, Threshold, the Daily, the Climb, the Check, Section.
 - **Levels.** One rating. With the switch on, levels past 100 read "100 + n" on the same logit scale
   (est.level(..., { elite: true }), est.shown reads the switch); with it off, nothing changes (clamped at 100).
+- 2026-12-18 09:09: the lead's follow-up to requests item 5 (now 21): the trial CSV (js/core/store.js paramsText, js/ui/log.js
+  paramsCsv) and the Log's Settings cell (log.js setText) name elite rows' settings: the dims at the values the item
+  showed (def.elite.show), the elite settings that are no dim, then elite=<level> in the CSV and "Elite <level>: …" in
+  the Log; ordinary rows unchanged. Tests: elite.test 110/0 (the CSV rows), elite.py 129/0 (the CSV and the Log).

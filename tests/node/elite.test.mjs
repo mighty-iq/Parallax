@@ -402,6 +402,16 @@ function persist(t) {
   t.ok(P.eliteCodes && P.eliteCodes[key] && P.eliteCodes[key].count === b.PX.ex.count(rot) && P.eliteCodes[key].levels.length === 5,
     'its header says how an elite row\'s code reads (code = base + count × e)');
   t.ok(P.events.rows.some((r) => r[1] === 'elite'), 'and the events hold the changes');
+  // the trial CSV names an elite row's settings (the values the item showed, then elite=<level>); ordinary rows as before
+  const PXb = b.PX, el = PXb.engine.elite.candidates(rot).find((c) => c.e === 5), ord = PXb.engine.model.pool(rot)[0];
+  S2.addTrial({ t: T0 + 7000, ex: 'rotate', mode: 'train', code: el.code, seed: 5, outcome: 1, rt: 2100, value: null });
+  S2.addTrial({ t: T0 + 8000, ex: 'rotate', mode: 'train', code: ord.code, seed: 6, outcome: 0, rt: 2400, value: null });
+  const lines = S2.exportCSV().trim().split('\r\n'), head = lines[0].split(','), col = head.indexOf('params');
+  const cell = (k) => lines[lines.length - 2 + k].split(',')[col];
+  const ang = rot.dims[0].levels[el.params.angle];
+  t.eq(cell(0), `angle=${ang};axis=double-oblique;cubes=16;variant=pick;elite=5`, 'the CSV: an elite row\'s settings as the item showed them, then elite=5');
+  const op = ord.params;
+  t.eq(cell(1), rot.dims.map((d) => d.key + '=' + d.levels[op[d.key]]).join(';') + ';variant=' + op.variant, 'and an ordinary row as before');
   backup.elite = { rotate: 'broken', Spin: { on: 1 } };
   const imp = S2.importJSON(JSON.stringify(backup));
   t.ok(imp.ok && clone(S2.state.elite) && !EL.on(S2.state, 'rotate') && !('Spin' in S2.state.elite), 'a broken value imports repaired');

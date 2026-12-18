@@ -105,16 +105,32 @@
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
+  // 1.4: an elite row (its code past the ordinary ones) reads back through PX.engine.elite
   function paramsOf(r) {
     var def = r.exId ? PX.ex.get(r.exId) : null;
-    return def ? E().log.rowParams(def, r.raw, r.ver) : null;
+    if (!def) return null;
+    return E().log.rowParams(def, r.raw, r.ver) || (E().elite ? E().elite.rowParams(def, r.raw, r.ver) : null);
   }
+  // The values an elite item showed for its dims (def.elite.show: Rotate's double-oblique axis, 14 or 16 cubes), else {}
+  function shownOf(def, p) { return p && p.elite && def.elite && typeof def.elite.show === 'function' ? def.elite.show(p) || {} : {}; }
+  function dimValue(def, d, p, sh) { return Object.prototype.hasOwnProperty.call(sh, d.key) ? sh[d.key] : d.levels[p[d.key]]; }
 
   function paramsCsv(def, p) {
     if (!def || !p) return '';
-    var parts = def.dims.map(function (d) { var v = d.levels[p[d.key]]; return d.key + '=' + (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v)); });
+    var sh = shownOf(def, p);
+    var parts = def.dims.map(function (d) { var v = dimValue(def, d, p, sh); return d.key + '=' + (v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v)); });
     if (p.variant !== undefined) parts.push('variant=' + p.variant);
+    if (p.elite) parts.push('elite=' + p.elite);
     return parts.join(';');
+  }
+  // The Settings cell in words; an elite row as 'Elite 3: angle 140°, axis double-oblique, 16 cubes, …'
+  function setText(def, p) {
+    if (!p.elite) return X().paramsText(def, p);
+    var sh = shownOf(def, p), x = X();
+    var parts = def.dims.map(function (d) { return x.dimText(def, d, dimValue(def, d, p, sh), p); });
+    (Array.isArray(sh.extra) ? sh.extra : []).forEach(function (e) { if (e && typeof e.text === 'string' && e.text) parts.push(e.text); });
+    if (def.variants && p.variant !== undefined) parts.push(x.variantName(def, p.variant));
+    return 'Elite ' + p.elite + ': ' + parts.join(', ');
   }
 
   // The one trial CSV (Settings, the Log and the Lab's research export; store.exportCSV() writes
@@ -180,7 +196,7 @@
         h('td.px-num', { 'data-label': '#' }, String(k + 1)),
         h('td.px-num', { 'data-label': 'Time' }, timeOfDay(r.t)),
         h('th', { scope: 'row', 'data-label': 'Exercise' }, exName(r.exId)),
-        h('td.px-log-set', { 'data-label': 'Settings' }, def && p ? X().paramsText(def, p) : 'code ' + r.code + (def ? ' (older version)' : '')),
+        h('td.px-log-set', { 'data-label': 'Settings' }, def && p ? setText(def, p) : 'code ' + r.code + (def ? ' (older version)' : '')),
         outcomeCell(r.outcome),
         h('td.px-num', { 'data-label': 'Response time' }, PX.util.fmtSecs(r.rt)), // one time format (O5)
         h('td.px-num', { 'data-label': 'Predicted' }, r.p === null ? '–' : Math.round(r.p * 100) + ' %'));

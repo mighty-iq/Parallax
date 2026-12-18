@@ -1052,7 +1052,14 @@
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
-  // 'angle=60;axis=depth;variant=pick1' through the registry, when it knows the exercise.
+  // 'angle=60;axis=depth;variant=pick1' through the registry, when it knows the exercise. 1.4: an elite row (its code
+  // past the ordinary ones) decodes through PX.engine.elite, its dims at the values the item showed (def.elite.show:
+  // Rotate's double-oblique axis, 14 or 16 cubes), with 'elite=<level>' last.
+  function eliteParams(def, code) {
+    var EL = PX.engine && PX.engine.elite, p = null;
+    try { p = EL && typeof EL.decode === 'function' ? EL.decode(def, code) : null; } catch (e) { p = null; }
+    return p && p.elite ? p : null;
+  }
   function paramsText(exId, code) {
     var reg = PX.ex;
     if (!exId || !reg || typeof reg.get !== 'function' || typeof reg.decodeParams !== 'function') return '';
@@ -1062,12 +1069,18 @@
       var def = reg.get(at < 0 ? exId : String(exId).slice(0, at));
       if (!def) return '';
       if (at >= 0 && String(def.version || 1) !== String(exId).slice(at + 1)) return '';
-      var p = reg.decodeParams(def, code), parts = [];
+      var p = null, show = null, parts = [];
+      try { p = reg.decodeParams(def, code); } catch (e) {
+        p = eliteParams(def, code);
+        show = p && def.elite && typeof def.elite.show === 'function' ? def.elite.show(p) : null;
+      }
+      if (!p) return '';
       for (var i = 0; i < def.dims.length; i++) {
-        var dim = def.dims[i], lv = dim.levels[p[dim.key]];
+        var dim = def.dims[i], lv = show && hasOwn.call(show, dim.key) ? show[dim.key] : dim.levels[p[dim.key]];
         parts.push(dim.key + '=' + (lv !== null && typeof lv === 'object' ? JSON.stringify(lv) : String(lv)));
       }
       if (p.variant !== undefined) parts.push('variant=' + p.variant);
+      if (p.elite) parts.push('elite=' + p.elite);
       return parts.join(';');
     } catch (e) {
       return '';

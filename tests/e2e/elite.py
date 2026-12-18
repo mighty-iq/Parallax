@@ -254,6 +254,22 @@ def run_offer(b, C):
           return { code: t[3], count: PX.ex.count(d), params: PX.engine.elite.decode(d, t[3]), item: __play.item.params }; })()''')
         C.ok(row['code'] >= row['count'] and row['params'] == row['item'], f'{tag}: the answer is logged with an elite code that reads back ({row["params"]})')
     end_session(page, answers=4)
+    # the trial CSV and the Log name the elite settings
+    csv_text = page.evaluate('PX.core.store.exportCSV()')
+    C.ok(';elite=' in csv_text and 'axis=double-oblique' in csv_text, f'{tag}: the trial CSV names elite rows\' settings')
+    to_route(page, 'log')
+    page.wait_for_selector('details.px-sess', timeout=8000)
+    # (this test's sessions follow each other within seconds, so the Log's time windows may file a row under the session
+    # before: every session is opened)
+    page.evaluate('document.querySelectorAll("details.px-sess").forEach((d) => { d.open = true; })')
+    page.wait_for_timeout(400)
+    cells = page.locator('details.px-sess[open] .px-log-set').all_inner_texts()
+    el_cells = [c for c in cells if c.startswith('Elite ')]
+    C.ok(el_cells and 'double-oblique' in el_cells[0], f'{tag}: the Log names an elite row\'s settings ({el_cells[:1]})')
+    cell = page.locator('details.px-sess[open] .px-log-set', has_text='Elite ').first
+    if cell.count():
+        cell.scroll_into_view_if_needed()
+        page.screenshot(path=str(OUT / 'log_elite_390.png'))
     # Spin: Speed first; Don't ask again
     seed(page, 'spin', 108, False, 0.25)
     go(page, {'mode': 'train', 'exId': 'spin'})
