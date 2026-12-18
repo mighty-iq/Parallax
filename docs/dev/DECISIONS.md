@@ -983,3 +983,9 @@
   epoch, carrying the kinds' role-blind rule for (b) (proven on the kinds at 53–58 % at every angle) and copies set far
   apart, or five options, for (a). (b) at 20–40° is the easy end of the angle ladder, where a turned copy is nearly the
   reference picture. Backlog: docs/dev/PLAN-v1.4.md item 10.
+- 2026-12-18 (lead, on RV-online-1.4): every HIGH and MEDIUM finding is fixed before Parallax Online goes live. Sign-in
+  is bound to the device that started it (a nonce kept in the secret `online` field, its SHA-256 carried through the
+  start, the callback and the login code, the nonce itself required at the exchange); the app refuses sign-in links it
+  did not start. "Post my results" off covers challenge results too (the app sends none; the server refuses them), so
+  the notice's promise holds without an exception. Sharing training data and the public profile need a switch turned
+  on on the device itself.
