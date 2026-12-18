@@ -125,8 +125,10 @@
     if (item && item.params && typeof item.params.variant === 'string') return item.params.variant;
     return def && Array.isArray(def.variants) && def.variants.length ? def.variants[0] : '';
   }
+  // 1.4: an item that takes a range of picks (elite five options) is a kind of its own ('pick:5'), so its line comes once
+  // even after the four-option kind was met
   function kindKey(item, cfg, def) {
-    return variantOf(item, def) + (cfg && isObj(cfg.set) ? ':set' : '');
+    return variantOf(item, def) + (pickRange(item) ? ':' + nOptions(def, item) : '') + (cfg && isObj(cfg.set) ? ':set' : '');
   }
   function markKind(exId, key) { if (exId) seenMap()['kind:' + exId + ':' + key] = now(); }
   function isSeen(k) { return !!seenMap()[k]; }
@@ -268,7 +270,8 @@
     if (!learn) return '';
     var g = learn.goals || {}, t = item && typeof item.task === 'string' ? item.task : null;
     var v = item && item.params ? item.params.variant : null;
-    return (t && g[t]) || (v && g[v]) || learn.goal || '';
+    var r = v && pickRange(item) ? v + (item.nOptions || '') : null; // 1.4: elite five options ('pick5')
+    return (t && g[t]) || (r && g[r]) || (v && g[v]) || learn.goal || '';
   }
   // The first tip (learn.tips) that matches the item and was never shown to this person.
   function tipFor(exId, learn, item, always) {

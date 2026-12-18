@@ -20,6 +20,7 @@
     goals: {
       samediff: 'Is the right figure the left one turned around, or its mirror image?',
       pick: 'Two options are the reference turned around and two are mirror images: pick the two turned copies.',
+      pick5: 'One, two or three of the five options are the reference turned around, the rest mirror images: pick every turned copy.', // 1.4 elite
     },
     parts: [
       { id: 'reference', label: 'Reference', text: 'The figure to compare with. It stays as it is.' },

@@ -20,6 +20,7 @@
   var ui = PX.ui, h = ui.h;
   var doc = window.document;
   var seq = 0;
+  var flash = null; // { ex, text }: the switch's status line, carried over the page's redraw
 
   function EL() { return PX.engine && PX.engine.elite; }
   function store() { return PX.core.store; }
@@ -93,12 +94,18 @@
       if (r.ok && r.changed) {
         save();
         try { PX.bus.emit('settings', { key: 'elite', value: { ex: def.id, on: input.checked } }); } catch (e) { log('the settings event', e); }
-        status.textContent = input.checked ? 'Elite levels on for ' + nameOf(def) + '.' : 'Elite levels off: ' + nameOf(def) + ' is back to levels 1–100.';
+        flash = { ex: def.id, text: input.checked ? 'Elite levels on for ' + nameOf(def) + '.' : 'Elite levels off: ' + nameOf(def) + ' is back to levels 1–100.' };
+        status.textContent = flash.text;
         redraw();
       }
       set();
     });
     set();
+    if (flash && flash.ex === def.id) { // the page drawn again after a change: the line comes back (set a moment later, so it is announced)
+      var text = flash.text;
+      flash = null;
+      setTimeout(function () { status.textContent = text; }, 60);
+    }
     return h('div.px-elite-page', { 'data-elite': 'page', 'data-elite-ex': def.id },
       h('div.px-setting', label, h('p.px-field-hint', { id: hintId }, pageText(def))), status);
   }
@@ -125,8 +132,8 @@
   function offerPanel(ctx) {
     var o = offerFor(ctx);
     if (!o) return null;
-    var E = EL(), def = o.def, K = PX.ui.kit, r = rec(), now = Date.now();
-    try { E.offerSeen(r, def.id, now, o.lv); save(); } catch (e) { log('offer seen', e); }
+    var E = EL(), def = o.def, K = PX.ui.kit, r = rec();
+    try { E.offerSeen(r, def.id, Date.now(), o.lv); save(); } catch (e) { log('offer seen', e); }
     var p = K.panel({ title: nameOf(def) + ': the top of the ladder', className: 'pl-panel px-elite-offer' });
     p.el.setAttribute('data-elite-offer', def.id);
     var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite' });
@@ -165,7 +172,6 @@
     row.appendChild(yes); row.appendChild(later); row.appendChild(never);
     p.body.appendChild(row);
     p.body.appendChild(status);
-    void now;
     return { el: p.el, order: 30, invite: 'milestone', inviteOpts: { exId: def.id } };
   }
 

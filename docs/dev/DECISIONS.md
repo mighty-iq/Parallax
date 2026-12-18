@@ -803,3 +803,36 @@
 - 2026-12-17 (lead): online answers to the server builder (docs/dev/v1.4/ONLINE.md "Changes"): signed-out reads are cached
   at the edge for 60 s instead of a rate-limiting binding that would need request addresses; older-epoch Daily results
   are marked old-version, not flagged; donations from the app at most 512 KB; ASCII nicknames in 1.4.
+- 2026-12-18 (EL): elite levels without a version bump. Rotate and Spin declare `elite: { base, levels }` with
+  `extraParams: ['elite']` and their own difficulty and chance, equal to the registry's formula for every ordinary
+  combination (bit for bit), so players with the switch off keep today's levels and items (fixtures, digests and the
+  Train picks of 1.3 unchanged). Elite rows log code = base code + count × e, past the ordinary codes: every reader that
+  decodes with PX.ex.decodeParams skips them (Atlas, dims fits, field notes, the Log's and the CSV's settings text),
+  E.elite.decode reads them, and the pooled header 'eliteCodes' says how.
+- 2026-12-18 (EL): elite candidates are only the combinations above the ordinary maximum, so every elite item sits past
+  level 100; levels go on past 100 on the same logit scale, shown "100 + n", up to the hardest elite item (Rotate 140,
+  Spin 129), and only with the exercise's switch on; the timed (Speed) rating stays in 1–100.
+- 2026-12-18 (EL): dealing. One pick hook (order 88: after the kinds and filters, before Your Train mix's forms and
+  dims.scoped, whose filters keep holding) adds the elite candidates in Train and Free play's adaptive items once the
+  rating's level reaches 95; a target item stays an ordinary top-band item 3 times in 10 (R-items §9.0 rule 4);
+  warm-up, easier, closing and fluency items never turn elite; Path, Speed, Threshold, Free play's fixed settings, the
+  Daily, the Climb, the Check and Section never meet the hook; challenge codes keep dims and the variant only.
+- 2026-12-18 (EL): the offer is a summary panel, once per exercise, when the shown level is ≥ 95 with the range's low
+  end ≥ 90 (in practice a rating above the ordinary top) and the switch is off; a showing and Not now hold it back four
+  weeks, Don't ask again for good; Spin's names Speed mode first with a Start Speed button (R-items §9.2 S+0). At the
+  top with the switch off, the plateau's stall is a ceiling event that offers the elite levels (detail.elite) instead
+  of a settings change; with the switch on, a stall inside the elite band is an ordinary plateau.
+- 2026-12-18 (EL): Reach stays 0–1,400: a best block past 100 counts as 100 (game.js), so switching elite levels on pays
+  no points (rule 11); the level itself shows past 100.
+- 2026-12-18 (EL): five-option picks (Rotate's and Spin's last elite level) hold one, two or three copies in the
+  proportions 5 : 10 : 10, so every set of one to three options is the answer equally often (guessing: 1 in 25), and the
+  player picks one to three (item.nPick [1, 3]); this leaves the fixed two-of-four format on purpose (R-items §9.1).
+- 2026-12-18 (EL): Rotate's four-option elite picks use only turns whose copy picture and mirror picture lie about as far
+  from the reference's (|difference| ≤ 0.6 cube units, role blind): the picture-distance cue found the copies in 28 %
+  against a bound of 26.7 % at oblique 160–180° (now 16–23 % against chance 16.7 %); five options do without it (the
+  cue stays at 6 % against 4 %). The same cue reads 26–27 % on ordinary oblique 160–180° pick cells; ordinary items stay
+  as they are in 1.4 part B (requests.md: a rule-5 check of the ordinary pool for a later Rotate version).
+- 2026-12-18 (EL): Spin's elite shapes need a mirror at least two cells off every turn of the shape (about 3 in 10
+  shapes of 9–11 cells differ from their mirror by one cell, which a one-cell check would solve).
+- 2026-12-18 (EL): rec.elite is an engine field (E.field and E.pooled, registered by app.js like the others) with its own
+  two-tab merge (per exercise: the later switch, the first showing, the later Not now, Don't ask again from either).

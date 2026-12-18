@@ -10,6 +10,7 @@
     goals: {
       samediff: 'Is the right shape the left one turned, or its mirror image?',
       pick: 'Two options are the reference turned and two are mirror images: pick the two turned copies.',
+      pick5: 'One, two or three of the five options are the reference turned, the rest mirror images: pick every turned copy.', // 1.4 elite
     },
     parts: [
       { id: 'reference', label: 'Reference', text: 'The shape to compare with. It stays as it is.' },
