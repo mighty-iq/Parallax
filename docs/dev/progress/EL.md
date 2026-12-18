@@ -126,3 +126,10 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
     it, then the same new item; the example before a Try item is unchanged (it asks for the example's answer).
   Tests: e2e elite fixes (360 × 640, 390 × 844) 42/0 and watch 7/0; fit rotate, spin, form at 360 × 640 and 390 × 844
   16/0 (with Watch, Try, Go at 360 × 640); harness_spin 82/0.
+- 2026-12-18 14:19: regression after the player changes: play.py 324/4 at first (round 9 "Your turn moves nothing": Fold's and
+  Painted Cubes' new item had a shorter stem than the demo's unfolded sheet), fixed by keeping the demo's room for the
+  new item (round 9 28/0); variants 7/0, harness_centralpoint 349/0, harness_starter_b 74/0, harness_views 180/0 (one
+  flaky reveal check under load, alone 0 failures), harness_cubes 281/0, practise 57/0, flows 72/0, check 113/0,
+  rotate_kinds 148/3 (the desktop fit of the kinds' pick items fails the same at f31223e: not this round's; requests.md);
+  elite.py whole 190/1, the one a desktop Spin five-option item pushed under the fold by the longer elite tip, which went
+  back to its shorter words (items at 1366 × 768 25/0). DECISIONS and requests.md written (eec5745).
