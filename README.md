@@ -79,7 +79,7 @@ On the first open the Chimera welcome appears, then one short tutorial, then you
 
 ## Running the tests
 
-The whole suite in one command: the Node tests, then every browser test, two at a time, with a summary in `tests/e2e/out/run_all.json`. On GitHub, Actions runs the Node tests in five shards on every push and pull request (`.github/workflows/tests.yml`).
+The whole suite in one command: the Node tests, then every browser test, two at a time, with a summary in `tests/e2e/out/run_all.json`. On GitHub, Actions runs the Node tests in six shards on every push and pull request (`.github/workflows/tests.yml`).
 
 ```sh
 npm install
@@ -140,7 +140,7 @@ tests/e2e/            browser tests (Python Playwright)
 tests/online/         local integration test of the server (wrangler dev with a Discord mock)
 tests/dev/            the development harness (harness.html?ex=<id>)
 tests/run_all.sh      the whole suite: Node, then every browser test
-.github/workflows/    GitHub Actions: the Node tests in five shards on every push, and the server's deploy and verify jobs
+.github/workflows/    GitHub Actions: the Node tests in six shards on every push, and the server's deploy and verify jobs
 tools/                single-file build, guide figures and PDF, three.js vendoring, the privacy check, deploy-server.mjs (the Worker's deploy) and online-verify.mjs (the re-scoring job)
 docs/                 the user guide (guide/, Parallax-Guide.pdf, shots/), developer notes (dev/) and research notes (research/)
 icons/                app icons for the home screen; manifest.webmanifest lists them
