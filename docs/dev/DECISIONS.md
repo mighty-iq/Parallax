@@ -847,3 +847,40 @@
   about the player; the rank it shows is worked out on the device), and the Boards screen reads it when opened; Don't
   ask again stops the result-screen reads. The footer, the Settings foot and the privacy notice now say that data stays
   on the device unless the player signs in, and what a signed-out player's app reads.
+- 2026-12-18 (RK, part C, docs/dev/v1.4/VARIETY.md): Rotate's figure kinds are pairs of variants appended to Rotate's
+  (`tubes` same or mirror, `tubes-pick`; branched and ball-and-stick to follow), out of trainVariants, so 1.3's codes,
+  the Daily, the Climb, Path, the plateau's variant changes and the field notes stay as they were, and every per-form
+  piece the player already has works for them (forVariant Watch and Try, the Practise sheet's and How to play's form
+  tutorials, the new-kind line, Free play's form picker, Your Train mix's forms). A kind item has its cube twin's
+  difficulty and guessing rate (one rating; refitted from pooled data). The row's params code names the kind. Rejected:
+  an extra param like `elite`, which would have kept PX.ex.count but needed play.js and library.js for every one of
+  those pieces. Cost: elite codes move with the count (unreleased; requests.md 18 Dec RK item 3).
+- 2026-12-18 (RK): dealing. A pick hook in js/engine/trainmix.js (order 87, before elite 88, the mix forms 89 and
+  dims.scoped 90) turns a share of Train's deck items into kind items: config kinds.share 0.25 of target, easier and
+  stretch items (never warm-ups, the closing item, fluency items or Path rechecks), only once the exercise has 60 rated
+  answers with σ ≤ 0.45 on the rating as answers left it (the bar Speed opens at; Raviv et al. 2022 via R-items §2.2:
+  incidental variety after the base form is learnt; idle days do not close it again); a kind switched off in Your Train
+  mix never; at the top with elite levels on, easier items only (target and stretch items there are the elite band's).
+  The kind item's filter is the earlier hooks' filter asked about its cube twin, so stages, drills, leads and the run's
+  answer format hold. Adaptive Free play deals kinds at the same share and keeps to the cube forms otherwise (before, it
+  would have dealt every variant, three-quarters kinds); fixed settings pick any form. The four Train picks scenarios
+  of mix-baseline.json stay identical (no scenario reaches 60 Rotate answers in its first 200 picks).
+- 2026-12-18 (RK): bent tubes. The cube figure's skeleton (makeShape, its rules and validator) drawn as one tube of
+  radius 0.32 cube through the cell centres, a quarter circle of radius 0.45 in each bend cell, running 0.2 past each end
+  cell to a rounded end; the validator rasterises spheres along the same centreline (lib.tubeSamples, 0.1 apart, 10°
+  arc steps from literal sines) and asks that every piece shows at least half of its centreline unhidden by
+  non-neighbouring pieces, bend and end pieces 70 % (a piece's share of its own picture counted the neighbours it runs
+  into: 39 of 2,400 random poses passed against 398 for cubes). The view adds a dark rim (back faces of a 0.04-wider
+  tube) and depth cueing (scene fog from the figure's near side, a third of the way to the ground colour at its far
+  side), since a tube has no face tones that tell which way it turns.
+- 2026-12-18 (RK): every kind item uses a role-blind picture rule (blindTurn): each shown turn's copy picture and its
+  flip are both at least SIMILAR from the reference and within 0.3 cube units of each other (same or mirror 0.15), so
+  "looks like the reference" and "moved least" tell nothing whichever role the turn gets (EL's rule for elite picks,
+  tightened). Pick kind items take turns from larger pools (28 oblique axes, two tilted copies of each vertical or
+  horizontal turn) since the rule refuses many. Tubes: 2D similarity 53–56 % (same or mirror, best threshold) and 11–19
+  % (pick) at every angle, against 81 % and 52 % at 20° on cube items.
+- 2026-12-18 (RK): scoped exception (rule 5) for the kinds' pick form: "the two most alike pictures are the copies"
+  (blind) is capped at 45 % per cell, not chance + 10, because it is the cube form's (29 % pooled, 41 % at horizontal
+  turns; tubes 30 % and 39 %): copies turned about one axis by angles at most 40° apart look alike, and so do the
+  mirrors. tests/node/rotate-kinds.test.mjs prints it per level beside the cube form's reading; requests.md 18 Dec RK
+  item 5 asks for a format fix in a later version.

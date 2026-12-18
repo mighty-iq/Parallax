@@ -198,3 +198,41 @@ it. Items 1 to 3 are for the lead's texts and decisions, 4 to 6 are notes.
 27. **fit.py, a failure from before elite levels:** at 360 × 640 Spin's pick item at angle 8 with 9 cells ends its
     Confirm button 4 px below the screen (y 600–644 of 640); the same at 105fdcf, before any elite commit. Ordinary
     Rotate 20/20 and the rest of Spin pass; elite items are checked by tests/e2e/elite.py (all on screen).
+
+## 2026-12-18 10:05 UTC, RK (Rotate's figure kinds, part C: requests and notes for the lead)
+1. **Variant names in js/ui/library.js** (its VARIANTS table; not my file): Rotate's kinds are appended variants
+   `tubes`, `tubes-pick` (later `branched`, `branched-pick`, `balls`, `balls-pick`). Until they have names, Free play's
+   variant list, the Practise sheet's "Watch, Try, Go: tubes" and How to play show the raw ids. Suggested: tubes 'bent
+   tubes, same or mirror', 'tubes-pick' 'bent tubes, pick two', branched 'branched blocks, same or mirror',
+   'branched-pick' 'branched blocks, pick two', balls 'balls and sticks, same or mirror', 'balls-pick' 'balls and
+   sticks, pick two'. The Practise sheet then reads "Watch, Try, Go: bent tubes, same or mirror"; a shorter name per
+   kind for the tutorial (kindName) would read better.
+2. **dimText of `cubes` for a kind's items** (library.js): a tube item says "8 cubes" in Free play's settings and the
+   level caption; for tubes "8 cells long" (or "a tube of 8 cells"), for ball-and-stick figures the ball count. The
+   cube twin's levels are the kind's levels (one rating), so only the words differ.
+3. **PX.ex.count(rotate)** grows from 288 to 576 with tubes (1152 with all three kinds), so elite rows' codes (base +
+   count × e) move with it (nothing stored: 1.4 is unreleased; the pooled header 'eliteCodes' carries the count). Two
+   lines of EL's files changed for it: the elite ladder's level 1 now names `variants: ['samediff', 'pick']` (so no kind
+   becomes an elite candidate; the candidates and their items are unchanged, checked by a digest of 1,044 cube and elite
+   items before and after), and tests/node/elite-items.test.mjs seeds its items from the code a candidate had before
+   the kinds (base + the cube forms' count × e), so its numbers stay the ones EL measured. Without that line the reseeded
+   items put "elite picture moved (angle cue)" at level 1 at 60.8 % (bound 60 %, EL measured 57.2 %) and needed one
+   fallback: the level-1 same-or-mirror elite pool sits near its bound on that cue, a point for EL (kind items use a
+   role-blind picture rule for it, DECISIONS 18 Dec).
+4. **CI shards** (tests/node/run.mjs WEIGHTS, not mine): rotate-kinds.test.mjs takes about 70 s per kind on the build
+   machine (about 210 s with all three), rotate-kinds-deal.test.mjs about 4 s.
+5. **Two rule-5 findings on the cube form (for a later Rotate version):** (a) pick items, "the two options whose
+   pictures are most alike are the copies" (a blind 2D cue: two copies turned about one axis by angles at most 40°
+   apart look alike, and so do the two mirrors): 29 % pooled, 36 % at vertical and 41 % at horizontal turns, against
+   chance 16.7 %; the kinds inherit it (bounded at a scoped cap of 45 %, printed beside the cube form's numbers in
+   tests/node/rotate-kinds.test.mjs). A fix needs the format (copies far apart in orientation, or EL's five options).
+   (b) same-or-mirror items, "the right figure looks like the left one in 2D": 81 % at 20° and 63 % at 40° (best
+   threshold), since a copy turned 20° is nearly the reference and its mirror is not; the kinds' role-blind rule
+   (lib.KIND_BAL / KIND_BAL_SD) brings it to 53–58 % at every angle and could serve the cube form too (it would change
+   the cube items, so a version bump of Rotate).
+6. **Texts** (T1 or the lead): the guide's Rotate page and figures, the CHANGELOG ("Rotate: new figure kinds, bent
+   tubes first; one item in four in Train once the block figures are familiar; switchable in Your Train mix"), the
+   README's exercise list if it names Rotate's forms.
+7. **Observation, not changed:** a Rotate Watch ends on the solved state (the reference turned onto the compare figure,
+   the differing arm highlighted), and "Your turn: answer the demo item yourself" then asks for that item with the
+   answer still on screen; the same for the cube demo.

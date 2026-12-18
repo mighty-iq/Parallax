@@ -10,7 +10,11 @@
      step runner (Pause, Step, Replay, fast, reduced motion; tests/dev/harness.js has the
      reference implementation). Without ctx.play a minimal runner without controls is used.
    - Extra view fields: needs 'webgl' (the player shows the reason instead of a crash when 3D
-     is unavailable), optionLabel(item, i) for the grid's accessible names, gridCols(item). */
+     is unavailable), optionLabel(item, i) for the grid's accessible names, gridCols(item).
+   - 1.4 figure kinds (docs/dev/v1.4/VARIETY.md; item.kind): the same layout and steps; a kind's figure is drawn from
+     the same model as its checks (tubes: lib.tubeSamples, a tube through the samples with rounded ends and a dark
+     rim, one piece per cell so show-me can highlight cells). The root's data-variant is the answer format (samediff
+     or pick, which css/ex.css lays out), data-kind the kind. */
 (function (PX) {
   'use strict';
 
@@ -20,7 +24,13 @@
   var st = null; // the mounted view's state (the player mounts one exercise at a time)
 
   function learn() { return PX.ex.learn('rotate') || {}; }
-  function cap(key, n) { return String((learn().captions || {})[key] || '').replace('{n}', n); }
+  // a caption 'key.<kind>' replaces 'key' for a figure kind's items (learn.js)
+  function cap(key, n, kind) {
+    var c = learn().captions || {}, k = kind && c[key + '.' + kind] ? key + '.' + kind : key;
+    return String(c[k] || '').replace('{n}', n);
+  }
+  // the answer format: same or mirror (two figures) or pick (a reference and options), whatever the figure kind
+  function sd(item) { return item.answer === 'yesno'; }
 
   /* ---------- tiles: a scene, a camera and the figure groups ---------- */
 
@@ -60,9 +70,10 @@
     var r = item.radius, turn = [];
     item.figs.forEach(function (f, k) { turn = turn.concat(lib.turnOutlines(item, k)); });
     st.boxItem = item;
+    var box = function (s, q) { return item.kind ? lib.outlineOf(item, s, q) : lib.outline(item.shapes[s], q, r); };
     st.boxes = {
-      ref: lib.outline(item.shapes[0], item.ref.q, r),
-      figs: item.figs.map(function (f) { return lib.outline(item.shapes[f.s], f.q, r); }),
+      ref: box(0, item.ref.q),
+      figs: item.figs.map(function (f) { return box(f.s, f.q); }),
       turn: lib.unionOutline(turn),
     };
     return st.boxes;
@@ -71,14 +82,142 @@
   function setQ(g, q) { g.quaternion.set(q[0], q[1], q[2], q[3]); }
   function quat(q) { return new T.Quaternion(q[0], q[1], q[2], q[3]); }
 
+  /* ---------- 1.4 figure kinds: tubes ---------- */
+
+  // The view's own materials for kind figures, in the stage's colours (S3.colors()): lit face, highlight (the stimulus
+  // target with some self-light, as stage3d's cubes), faded (unlit and pale: contrast, not only colour) and the dark
+  // rim. They live as long as the view; groups never dispose them (dropGroup).
+  function kindMats() {
+    if (st.mats) return st.mats;
+    var c = S3.colors(), hl = c.target.clone();
+    st.mats = {
+      face: new T.MeshLambertMaterial({ color: c.face.clone() }),
+      highlight: new T.MeshLambertMaterial({ color: hl, emissive: hl.clone().multiplyScalar(0.45) }),
+      faded: new T.MeshBasicMaterial({ color: c.face.clone().lerp(c.ground, 0.35) }),
+      rim: new T.MeshBasicMaterial({ color: c.edge.clone(), side: T.BackSide }),
+    };
+    return st.mats;
+  }
+  function kindTheme() {
+    if (!st || !st.mats) return;
+    var c = S3.colors(), m = st.mats;
+    m.face.color.copy(c.face);
+    m.highlight.color.copy(c.target); m.highlight.emissive.copy(c.target).multiplyScalar(0.45);
+    m.faded.color.copy(c.face).lerp(c.ground, 0.35);
+    m.rim.color.copy(c.edge);
+  }
+  var RIM = 0.04; // the rim's width in cube units, about the cubes' outline bars
+  var CAP = 6;    // rings of a rounded end
+  // A tube along points pts (THREE.Vector3) of radius r: rings of `seg` vertices on parallel-transported frames.
+  // first, last: the range of points this piece covers (it shares its end rings with the next piece); capA, capB: a
+  // rounded end (a hemisphere of the same rings) before the first point, after the last.
+  function tubeGeometry(pts, frames, first, last, r, seg, capA, capB) {
+    var pos = [], nor = [], idx = [], rings = 0, i, k, j;
+    function ring(c, f, rr, off, nt) { // centre c moved by off along the tangent; normals tilted by nt towards it
+      for (k = 0; k < seg; k++) {
+        var a = 2 * Math.PI * k / seg, ca = Math.cos(a), sa = Math.sin(a);
+        var nx = ca * f.n.x + sa * f.b.x, ny = ca * f.n.y + sa * f.b.y, nz = ca * f.n.z + sa * f.b.z;
+        pos.push(c.x + off * f.t.x + rr * nx, c.y + off * f.t.y + rr * ny, c.z + off * f.t.z + rr * nz);
+        var w = Math.sqrt(1 - nt * nt), mx = w * nx + nt * f.t.x, my = w * ny + nt * f.t.y, mz = w * nz + nt * f.t.z;
+        nor.push(mx, my, mz);
+      }
+      rings++;
+    }
+    if (capA) for (j = CAP; j >= 1; j--) { var ta = Math.PI / 2 * j / CAP; ring(pts[first], frames[first], r * Math.cos(ta) + 1e-4, -r * Math.sin(ta), -Math.sin(ta)); }
+    for (i = first; i <= last; i++) ring(pts[i], frames[i], r, 0, 0);
+    if (capB) for (j = 1; j <= CAP; j++) { var tb = Math.PI / 2 * j / CAP; ring(pts[last], frames[last], r * Math.cos(tb) + 1e-4, r * Math.sin(tb), Math.sin(tb)); }
+    for (i = 0; i < rings - 1; i++) {
+      for (k = 0; k < seg; k++) {
+        var a0 = i * seg + k, a1 = i * seg + (k + 1) % seg, b0 = a0 + seg, b1 = a1 + seg;
+        idx.push(a0, a1, b0, a1, b1, b0); // counter-clockwise seen from outside (front faces outward)
+      }
+    }
+    var g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    g.setIndex(idx);
+    return g;
+  }
+  // Frames along a polyline: tangent t, normal n, binormal b, the normal carried along without twist.
+  function transport(pts) {
+    var out = [], n = pts.length, i;
+    for (i = 0; i < n; i++) {
+      var t = (i < n - 1 ? pts[i + 1].clone().sub(pts[i]) : pts[i].clone().sub(pts[i - 1])).normalize();
+      if (i > 0 && i < n - 1) t.add(pts[i].clone().sub(pts[i - 1]).normalize()).normalize();
+      out.push({ t: t });
+    }
+    var a = Math.abs(out[0].t.x) < 0.9 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0);
+    out[0].n = a.clone().sub(out[0].t.clone().multiplyScalar(a.dot(out[0].t))).normalize();
+    for (i = 1; i < n; i++) {
+      var prev = out[i - 1].n, tt = out[i].t;
+      out[i].n = prev.clone().sub(tt.clone().multiplyScalar(prev.dot(tt))).normalize();
+    }
+    for (i = 0; i < n; i++) out[i].b = out[i].t.clone().cross(out[i].n).normalize();
+    return out;
+  }
+  // The tube of a cell path (lib.tubeSamples: what the validator checked), centred on the cells' centroid like
+  // stage3d's cubeGroup: one piece per cell, a sphere at each end, a dark rim (the back faces of a slightly wider
+  // tube). group.setHighlight(cells, { fade }) as cubeGroup's.
+  function tubeGroup(cells) {
+    var m = kindMats(), cen = lib.centroid(cells), sm = lib.tubeSamples(cells), R = lib.TUBE_R, SEG = 16;
+    var pts = sm.map(function (x) { return new T.Vector3(x.p[0] - cen[0], x.p[1] - cen[1], x.p[2] - cen[2]); });
+    var frames = transport(pts), g = new T.Group(), pieces = [], i, n = cells.length;
+    for (var c = 0; c < n; c++) {
+      var first = -1, last = -1;
+      for (i = 0; i < sm.length; i++) if (sm[i].c === c) { if (first < 0) first = i; last = i; }
+      if (first < 0) continue;
+      if (first > 0) first--; // join the piece before
+      var mesh = new T.Mesh(tubeGeometry(pts, frames, first, last, R, SEG, c === 0, c === n - 1), m.face);
+      mesh.userData.cell = c;
+      pieces.push(mesh);
+      g.add(mesh);
+    }
+    g.add(new T.Mesh(tubeGeometry(pts, frames, 0, pts.length - 1, R + RIM, SEG, true, true), m.rim));
+    g.setHighlight = function (indices, hopts) {
+      var on = {};
+      (indices || []).forEach(function (ix) { on[ix] = true; });
+      var fade = hopts && hopts.fade && indices && indices.length;
+      pieces.forEach(function (p) { p.material = on[p.userData.cell] ? m.highlight : fade ? m.faded : m.face; });
+      g.userData.highlight = (indices || []).slice();
+      return g;
+    };
+    g.userData = { kind: 'tubes', n: cells.length, center: cen, highlight: [] };
+    return g;
+  }
+  // The figure group of an item's shape s: cubes (stage3d), or the item's kind.
+  function figGroup(item, s) {
+    if (item.kind === 'tubes') return tubeGroup(item.shapes[s]);
+    return S3.cubeGroup(item.shapes[s]);
+  }
+  // A kind group's geometry is its own; its materials are the view's (kindMats), so they stay.
+  function dropGroup(g) {
+    if (!g) return;
+    if (!g.userData || !g.userData.kind) { S3.disposeTree(g); return; }
+    var seen = [];
+    g.traverse(function (o) { if (o.geometry && seen.indexOf(o.geometry) < 0) { seen.push(o.geometry); o.geometry.dispose(); } });
+    if (g.parent) g.parent.remove(g);
+  }
+
+  // Depth cueing for the figure kinds: a tube has no faces whose tones show which way they turn, so its far parts fade
+  // a little towards the ground (a third of the way at the figure's far side); cube figures keep their flat tones.
+  function setFog(t, item) {
+    if (!item.kind) { t.scene.fog = null; return; }
+    var D = lib.distance(item.radius), r = item.radius, g = S3.colors().ground;
+    if (!t.scene.fog) t.scene.fog = new T.Fog(g.clone(), 1, 2);
+    t.scene.fog.color.copy(g);
+    t.scene.fog.near = D - r;
+    t.scene.fog.far = D + 5 * r;
+  }
+
   // Replaces a tile's figure groups with the item's two shapes (the original and the mirror).
   function fill(t, item) {
     for (var s = 0; s < 2; s++) {
-      if (t.groups[s]) S3.disposeTree(t.groups[s]);
-      t.groups[s] = S3.cubeGroup(item.shapes[s]);
+      if (t.groups[s]) dropGroup(t.groups[s]);
+      t.groups[s] = figGroup(item, s);
       t.groups[s].visible = false;
       t.scene.add(t.groups[s]);
     }
+    setFog(t, item);
   }
   // A highlight always comes with the rest of the figure faded: contrast, not only colour.
   var FADE = { fade: true };
@@ -91,7 +230,7 @@
   }
   function dropTile(t) {
     if (!t) return;
-    t.groups.forEach(function (g) { if (g) S3.disposeTree(g); });
+    t.groups.forEach(function (g) { if (g) dropGroup(g); });
     t.groups = [null, null];
   }
 
@@ -116,7 +255,7 @@
     if (!W || !H) { v.resize(); W = v.width; H = v.height; }
     var left = st.mode === 'explain' ? b.turn : b.ref, tanV;
     var top = labelBand(H), Hu = H - top, dy = -top / H; // the frame below the labels
-    if (item.variant === 'samediff') {
+    if (sd(item)) {
       var w2 = Math.floor(W / 2);
       tanV = lib.frameTan([left, b.figs[0]], Math.min(w2, W - w2) / Hu) * H / Hu;
       place(st.tiles[0], item.radius, w2 / H, tanV, left, dy);
@@ -144,19 +283,21 @@
   function themeChanged() {
     if (!st) return;
     var g = S3.colors().ground;
-    st.tiles.concat([st.opt]).forEach(function (t) { if (t) t.scene.background.copy(g); });
+    st.tiles.concat([st.opt]).forEach(function (t) { if (t) { t.scene.background.copy(g); if (t.scene.fog) t.scene.fog.color.copy(g); } });
     render();
     // Thumbnails are pictures: repaint them in the new colours (outside any stimulus phase).
-    if (st.item && st.item.variant === 'pick') {
+    kindTheme();
+    if (st.item && !sd(st.item)) {
       st.opts.forEach(function (o, i) { if (o) snapshotFig(st.item, i, o.w, o.w, o.hi, o.canvas); });
     }
   }
 
   function describe(item) {
     var tag = item.elite ? 'Elite item, turned about a tilted axis. ' : '';
-    if (item.variant === 'samediff') return tag + 'Two figures of ' + item.n + ' cubes each. Is the right one the left one turned, or its mirror image?';
-    if (item.nOptions === 5) return tag + 'A reference figure of ' + item.n + ' cubes and five options. One to three options are the reference turned; the others are its mirror image. Pick every turned copy.';
-    return tag + 'A reference figure of ' + item.n + ' cubes and four options. Two options are the reference turned; two are its mirror image.';
+    var what = item.kind === 'tubes' ? 'bent tube' : 'figure of ' + item.n + ' cubes'; // 1.4: a figure kind says what it shows
+    if (sd(item)) return tag + 'Two ' + (item.kind === 'tubes' ? 'bent tubes, one each side.' : 'figures of ' + item.n + ' cubes each.') + ' Is the right one the left one turned, or its mirror image?';
+    if (item.nOptions === 5) return tag + 'A reference ' + what + ' and five options. One to three options are the reference turned; the others are its mirror image. Pick every turned copy.';
+    return tag + 'A reference ' + what + ' and four options. Two options are the reference turned; two are its mirror image.';
   }
 
   /* ---------- view functions ---------- */
@@ -182,7 +323,7 @@
     ctx.host.appendChild(root);
     st = { ctx: ctx, root: root, stage: stage, labels: labels, verdict: verdict, caption: caption, desc: desc, eliteTag: eliteTag,
       v3: null, tiles: [], opt: null, item: null, optItem: null, opts: [], offs: [], mode: 'trial', boxItem: null, boxes: null,
-      band: 0, bandH: -1 };
+      band: 0, bandH: -1, mats: null };
     if (!S3.available()) {
       stage.appendChild(h('p.ex-unavailable', { role: 'alert' }, 'This exercise needs 3D graphics, which are not available here: ' + S3.reason() + '.'));
       return;
@@ -205,19 +346,20 @@
     newItem(item);
     st.item = item;
     st.mode = 'trial';
-    st.root.setAttribute('data-variant', item.variant);
+    st.root.setAttribute('data-variant', sd(item) ? 'samediff' : 'pick'); // the layout follows the answer format (css/ex.css)
+    st.root.setAttribute('data-kind', item.kind || 'cubes');
     st.root.setAttribute('data-options', String(item.nOptions || ''));
     st.eliteTag.hidden = !item.elite;
     st.verdict.hidden = true;
     st.verdict.textContent = '';
     st.caption.textContent = '';
     st.desc.textContent = describe(item);
-    st.labels.cmp.hidden = item.variant !== 'samediff';
+    st.labels.cmp.hidden = !sd(item);
     st.root.classList.remove('is-revealed');
     if (!st.v3) return timing.nextPaint();
     fill(st.tiles[0], item);
     show(st.tiles[0], 0, item.ref.q);
-    if (item.variant === 'samediff') {
+    if (sd(item)) {
       fill(st.tiles[1], item);
       show(st.tiles[1], item.figs[0].s, item.figs[0].q);
     } else dropTile(st.tiles[1]);
@@ -241,13 +383,13 @@
     if (st.optItem === item) return;
     st.optItem = item;
     st.opts = [];
-    if (st.v3 && item.variant === 'pick') fill(st.opt, item);
+    if (st.v3 && !sd(item)) fill(st.opt, item);
   }
 
   function drawOption(el, item, i, ctx) {
     if (!st) mount(ctx);
     newItem(item);
-    if (item.variant === 'samediff') {
+    if (sd(item)) {
       el.appendChild(h('span.ex-answer', sameMirrorIcon(i === 1),
         h('span.ex-answer-text', i === 0 ? 'Same' : 'Mirror')));
       return;
@@ -262,18 +404,18 @@
   }
 
   function optionLabel(item, i) {
-    if (item.variant === 'samediff') return i === 0 ? 'Same figure, turned' : 'Mirror image';
+    if (sd(item)) return i === 0 ? 'Same figure, turned' : 'Mirror image';
     return 'Option ' + (i + 1);
   }
   // five options (elite): one row on wide screens; css/elite.css sets three columns on narrow ones
-  function gridCols(item) { return item.variant === 'samediff' ? 2 : item.nOptions === 5 ? 5 : 4; }
+  function gridCols(item) { return sd(item) ? 2 : item.nOptions === 5 ? 5 : 4; }
 
   /* ---------- reveal: the truth in place, ≤ 700 ms ---------- */
 
   function reveal(item, response, result, ctx) {
     if (!st) return Promise.resolve();
     st.root.classList.add('is-revealed');
-    if (item.variant === 'samediff') {
+    if (sd(item)) {
       var f = item.figs[0];
       st.verdict.textContent = item.key
         ? '✓ Same figure, turned ' + f.deg + '°'
@@ -319,7 +461,7 @@
     var item = st.item;
     st.mode = mode || 'trial';
     show(st.tiles[0], 0, item.ref.q);
-    if (item.variant === 'samediff') show(st.tiles[1], item.figs[0].s, item.figs[0].q);
+    if (sd(item)) show(st.tiles[1], item.figs[0].s, item.figs[0].q);
     st.opts.forEach(function (o, i) { if (o && o.hi.length) highlightOption(i, []); });
     focusOption(-1);
     render();
@@ -332,14 +474,14 @@
     return [
       {
         ms: turnMs(qRef, qFig),
-        caption: pick ? cap('turnTo', k + 1) : cap('turn'),
+        caption: pick ? cap('turnTo', k + 1, item.kind) : cap('turn', 0, item.kind),
         enter: function () { resetStem('explain'); if (pick) focusOption(k); },
         update: function (e) { q.slerpQuaternions(qRef, qFig, ease(e)); g.quaternion.copy(q); render(); },
         exit: function () { g.quaternion.copy(qFig); render(); },
       },
       {
         ms: 1500,
-        caption: copy ? (pick ? cap('sameOption', k + 1) : cap('same')) : (pick ? cap('mirrorOption', k + 1) : cap('mirror')),
+        caption: copy ? (pick ? cap('sameOption', k + 1, item.kind) : cap('same', 0, item.kind)) : (pick ? cap('mirrorOption', k + 1, item.kind) : cap('mirror', 0, item.kind)),
         enter: function () {
           st.mode = 'explain';
           g.quaternion.copy(qFig);
@@ -364,7 +506,7 @@
   }
 
   function steps(item, response) {
-    if (item.variant === 'samediff') return turnSteps(item, 0, false);
+    if (sd(item)) return turnSteps(item, 0, false);
     var out = [];
     pickTargets(item, response).forEach(function (k) { out = out.concat(turnSteps(item, k, true)); });
     return out;
@@ -411,8 +553,8 @@
   function demo(item, ctx, caption) {
     if (!st || !st.v3 || st.item !== item) return Promise.resolve();
     var intro = [
-      { ms: 1800, caption: cap('reference'), enter: function () { resetStem(); st.labels.ref.classList.add('is-pointed'); }, exit: function () { st.labels.ref.classList.remove('is-pointed'); } },
-      { ms: 2000, caption: item.variant === 'samediff' ? cap('compare') : cap('options'), enter: function () { if (item.variant === 'samediff') st.labels.cmp.classList.add('is-pointed'); }, exit: function () { st.labels.cmp.classList.remove('is-pointed'); } },
+      { ms: 1800, caption: cap('reference', 0, item.kind), enter: function () { resetStem(); st.labels.ref.classList.add('is-pointed'); }, exit: function () { st.labels.ref.classList.remove('is-pointed'); } },
+      { ms: 2000, caption: sd(item) ? cap('compare', 0, item.kind) : cap('options', 0, item.kind), enter: function () { if (sd(item)) st.labels.cmp.classList.add('is-pointed'); }, exit: function () { st.labels.cmp.classList.remove('is-pointed'); } },
     ];
     var list = intro.concat(steps(item, null));
     return play(list, ctx, { name: 'demo', caption: caption || null });
@@ -422,6 +564,7 @@
     if (!st) return;
     st.offs.forEach(function (off) { off(); });
     st.tiles.concat([st.opt]).forEach(dropTile);
+    if (st.mats) Object.keys(st.mats).forEach(function (k) { st.mats[k].dispose(); });
     if (st.v3) st.v3.detach();
     if (st.root.parentNode) st.root.parentNode.removeChild(st.root);
     st = null;

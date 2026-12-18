@@ -7,8 +7,9 @@
                      on and "Choose exercises", which opens the list: every training exercise grouped by its main
                      ability (Progress's groups and names: PX.ui.progress.ABILITY, NOT_GV), then the DAT-style
                      formats; each group says "N of M on" and, with two or more exercises, has All on and All off;
-                     each switch carries the exercise's Library card line; Orient's 3D board and Knots' rope through
-                     a ring sit under their exercise. Route settings?section=trainmix opens it at the list.
+                     each switch carries the exercise's Library card line; Orient's 3D board, Knots' rope through
+                     a ring and Rotate's figure kinds (1.4) sit under their exercise. Route settings?section=trainmix
+                     opens it at the list.
      pageSwitch(def) → the exercise page's "In your Train mix" block (library.js puts it in the Practise panel)
      tagOf(def, rec) → the Library's tag for an exercise the player switched off ({ text, kind }), or null
      groups()        the list's groups: [{ id, name, code, defs, gv, pat }]
@@ -71,6 +72,14 @@
       return { label: '3D board', hint: 'A bet trial: while it runs for you, ' + shareWords() + ' Orient items in Train and Path come on the 3D board, so pooled exports can compare those periods with the others. Off, the board stops coming up there and you leave that comparison; the switch is logged. Free play and the board’s own Watch, Try, Go still have it.' };
     }
     if (f.ex === 'knots' && f.variant === 'ring') return { label: 'Rope through a ring', hint: 'One of the forms Train deals in Knots. Off, it comes up only in Free play.' };
+    if (f.kind) { // 1.4: a figure kind (def.kinds), dealt as a share once the exercise is familiar (js/engine/trainmix.js)
+      var d = PX.ex.get(f.ex), k = d && Array.isArray(d.kinds) ? d.kinds.filter(function (x) { return x.id === f.variant; })[0] : null;
+      var nm = k ? k.label : f.variant, C = null;
+      try { C = PX.engine.config.kinds; } catch (e) { C = null; }
+      var share = C && typeof C.share === 'number' && C.share > 0 ? 'about one item in ' + Math.round(1 / C.share) : 'some items';
+      var after = C && typeof C.after === 'number' ? C.after : 60;
+      return { label: nm.charAt(0).toUpperCase() + nm.slice(1), hint: 'A kind of figure Train deals in ' + (d ? d.short : f.ex) + ': ' + share + ', once ' + after + ' answers there show the block figures are familiar. Off, it comes up only in Free play and its own Watch, Try, Go.' };
+    }
     var X = PX.ui.exinfo, v = X && X.variantName ? X.variantName(PX.ex.get(f.ex), f.variant) : f.variant;
     return { label: v.charAt(0).toUpperCase() + v.slice(1), hint: 'Off, this form comes up only in Free play.' };
   }
