@@ -52,7 +52,8 @@ CORS: `https://mighty-iq.github.io` always; `http://127.0.0.1:*` and `http://loc
 
 Endpoints (prefix `/v1`):
 - `GET /health` → `{ ok, version }`.
-- `GET /auth/discord/start?return=<url>` → 302 to Discord (state stored 10 min; `return` must be on an allowed origin).
+- `GET /auth/discord/start?ret=<path>&nh=<64 hex>` → 302 to Discord (since the review round of 18 Dec: a signed state,
+  the app's path on the live origin only, and the SHA-256 of a nonce the app keeps; see Changes, 2026-12-18).
 - `GET /auth/discord/callback?code&state` → exchange, `/users/@me`, upsert player by `uid`, one-time login code (2 min),
   302 to `return#/online?login=<code>`.
 - `POST /auth/exchange { code }` → `{ token, player }` (token 32 random bytes; stored hashed; 180 days, rolling).
@@ -104,7 +105,7 @@ entries (PENDING blocks + tools/sync-index.py), hook registrations (js/ui/hooks.
   challenge friends: sign in with Discord", with Sign in, Later and Don't ask again); on the Daily and Climb results a
   board preview anyone can read ("34 played today; your 6 of 8 would share 12th") with "Sign in to post it"; a line at
   personal bests; the Settings section; the guide and the Discord post. At most one invite per screen (a Chimera invite
-  on the same screen wins), never inside a training block, and a setting `onlineOffers` that Don't ask again turns off.
+  on the same screen wins), never inside a training block, and Don't ask again kept in the small record field `onlineAsk` (since 18 Dec; the setting `onlineOffers` is gone).
 - Screens: Settings "Parallax Online" (sign in or signed in as X; nickname; public profile; post my results; share my
   training data; privacy notice; export my data; delete my online account; sign out); a Boards screen (Daily, Climb,
   Most improved, the community goal); profiles (tap a name); challenge links (`#/c/<id>`); Report on profiles.

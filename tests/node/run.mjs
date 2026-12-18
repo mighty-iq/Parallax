@@ -416,7 +416,7 @@ export const WEIGHTS = {
   'viewmatch.test.mjs': 19, 'rotate.test.mjs': 16, 'patfold.test.mjs': 112, 'views.test.mjs': 8, 'hidden.test.mjs': 7,
   'firstband.test.mjs': 7, 'level.test.mjs': 14, 'wordlinks.test.mjs': 32,
   'mix.test.mjs': 6, // v1.3 "Your Train mix"
-  'online-verify.test.mjs': 6, // v1.4 Parallax Online: the verify job re-scores simulated players' results
+  'online-verify.test.mjs': 12, // v1.4 Parallax Online: the verify job re-scores simulated players' results
   'elite-items.test.mjs': 150, 'elite.test.mjs': 5, 'elite-form.test.mjs': 310, 'elite-form-b.test.mjs': 210, // v1.4 elite levels: 10,000 items per elite level; the engine and simulations
   'rotate-kinds.test.mjs': 200, 'rotate-kinds-deal.test.mjs': 2, // v1.4 Rotate's figure kinds: 10,080 items per kind and variant (three kinds); the dealing
 };

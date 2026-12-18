@@ -1027,3 +1027,12 @@
   exception (the cue is a cheap rule that beats chance by 17–30 points). Rotate 1 challenge codes get the existing
   "made with another version" refusal; a Daily day of epochs 1–3 replayed in 1.4 deals Rotate 2's items (1.4 never deals
   those epochs live).
+- 2026-12-18 (lead, on the online review round; ON-server-2's and ON-app's proposals adopted): ID_HASH_KEY is made only
+  on a deploy that finds the players table empty, never replaced, and its fingerprint in D1 stops a deploy and makes
+  /v1/health answer 503 on a mismatch (nothing for the owner to remember; a lost key with accounts stops the deploy
+  instead of orphaning them). No `prompt=none` at Discord. Most improved compares the mean points of verified Dailies,
+  the last two weeks against the two before, with at least three in each. Profile snapshots are the player's own report,
+  bounded by the engine's tops and by growth of at most a day's worth a day from the first kept snapshot. The verify job
+  runs hourly and boards mark unchecked entries. Sharing data and the public profile send only after the switch was
+  tapped on this device. The token lives in the record on an origin shared with the owner's other Pages apps (all his),
+  under a specific key: accepted. A DEV-only rows meter serves the local integration's read bound.
