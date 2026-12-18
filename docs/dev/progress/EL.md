@@ -133,3 +133,10 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
   rotate_kinds 148/3 (the desktop fit of the kinds' pick items fails the same at f31223e: not this round's; requests.md);
   elite.py whole 190/1, the one a desktop Spin five-option item pushed under the fold by the longer elite tip, which went
   back to its shorter words (items at 1366 × 768 25/0). DECISIONS and requests.md written (eec5745).
+- 2026-12-18 15:00: the lead's note after FE's check (Enlarge's button covered part of Form's option D): the button now has a place
+  of its own (the free cell of a last row that is not full, the start of the confirm row, a strip under the grid, or the
+  title row in Watch and Try and where the strip would not fit, decided before the item paints); words never count as
+  pictures. Checks: elite.py places (Rotate, Spin, Form at 360 × 640, 390 × 844, 640 × 360) 48/0 within fixes, watch,
+  places 99/0; fit rotate, spin, form at the three sizes 24/0; form_elite 104/0 with FE's cover note made a check;
+  play.py 328/0 (round 9 needed Watch and Try to use the title row: a strip pushed the header off at 390 × 844).
+  Privacy check of HEAD clean.
