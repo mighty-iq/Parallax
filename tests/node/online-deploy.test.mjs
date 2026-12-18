@@ -11,19 +11,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 // A stand-in for wrangler: answers by the command, records every call (and what secret put received on stdin).
 function fakeIo(opts = {}) {
-  const calls = [], logs = [], puts = {}, sql = [];
+  const calls = [], logs = [], puts = {}, sql = [], raws = [], seq = [];
   const ok = (out = '') => ({ status: 0, out, err: '' });
   const io = {
     env: { CLOUDFLARE_API_TOKEN: 'cf-token-for-tests', CLOUDFLARE_ACCOUNT_ID: 'acct', DISCORD_CLIENT_ID: '100000000000000001', DISCORD_CLIENT_SECRET: 'discord-secret-for-tests', ...(opts.env || {}) },
-    log: (s) => logs.push(String(s)),
+    log: (s) => { logs.push(String(s)); seq.push('log'); },
+    raw: (s) => { raws.push(String(s)); seq.push('raw'); },
+    readFile: (f) => { if (opts.files && Object.prototype.hasOwnProperty.call(opts.files, f)) return opts.files[f]; throw new Error('ENOENT: ' + f); },
     wait: async () => {},
     fetch: async () => (opts.health === 'key' ? new Response('{"ok":false,"error":"key"}', { status: 503 }) : new Response('{"ok":true,"version":"1.4.0"}', { status: 200 })),
     wrangler(args, o = {}) {
       calls.push(args.join(' '));
+      seq.push('wrangler');
       const a = args.join(' ');
       if (a.startsWith('d1 list')) return ok(JSON.stringify([{ name: 'parallax', uuid: '12345678-90ab-4cde-8f01-234567890abc' }]));
       if (a.startsWith('d1 migrations apply')) return ok('Migrations applied ✅');
@@ -45,7 +49,7 @@ function fakeIo(opts = {}) {
       return { status: 1, out: '', err: 'unexpected ' + a };
     },
   };
-  return { io, calls, logs, puts, sql };
+  return { io, calls, logs, puts, sql, raws, seq };
 }
 
 export async function run(t) {
@@ -136,6 +140,25 @@ export async function run(t) {
   t.ok(none.sql.length === 1 && !/Nobody/.test(none.logs.join('')), 'only the lookup ran, and the log does not repeat the name');
   t.throws(() => Dp.setAdmin(fakeIo().io, ['--admin', "x'; DROP TABLE players; --"]), 'needs a nickname', 'anything that is no nickname or id is refused before SQL');
 
+  t.section('the admin job reads its input from the event file, masked (L3)');
+  const evIo = (inputs, env = {}) => fakeIo({ rows: [row], env: { GITHUB_EVENT_PATH: 'event.json', GITHUB_ACTIONS: 'true', ...env }, files: { 'event.json': JSON.stringify({ inputs }) } });
+  const ev = evIo({ task: 'admin', player: ' M1ra ' });
+  t.eq(Dp.adminFromEvent(ev.io, ['--admin-event', '--local', 'state-dir', '--config', 'cfg.toml']), 0, 'admin: set from the event file');
+  t.eq([ev.raws, ev.seq.slice(0, 2)], [['::add-mask::M1ra', '::add-mask::mira'], ['raw', 'raw']], 'the name is masked, as typed and folded, before anything else');
+  t.ok(/WHERE nick_key = 'mira'/.test(ev.sql[0]) && /SET admin = 1/.test(ev.sql[1]), 'found by its folded form, then set by uid');
+  t.ok(ev.logs.length === 2 && !ev.logs.some((l) => /m[1il]ra/i.test(l)), 'no log line holds the name');
+  const un = evIo({ task: 'unadmin', player: 'abcdefghjkmn' });
+  Dp.adminFromEvent(un.io, ['--admin-event', '--local', 'd', '--config', 'c']);
+  t.ok(/WHERE id = 'abcdefghjkmn'/.test(un.sql[0]) && /SET admin = 0/.test(un.sql[1]) && un.raws[0] === '::add-mask::abcdefghjkmn', 'unadmin clears it (by id here, masked too)');
+  const quiet = evIo({ task: 'admin', player: 'Mira' }, { GITHUB_ACTIONS: '' });
+  Dp.adminFromEvent(quiet.io, ['--admin-event', '--local', 'd', '--config', 'c']);
+  t.eq(quiet.raws, [], 'off GitHub\'s runners nothing is masked');
+  t.throws(() => Dp.adminFromEvent(fakeIo().io, ['--admin-event']), 'event file', 'without the event file: refused');
+  t.throws(() => Dp.adminFromEvent(evIo({ task: 'deploy', player: 'Mira' }).io, ['--admin-event']), 'admin and unadmin', 'only for the admin tasks');
+  const short = evIo({ task: 'admin', player: 'x' });
+  t.throws(() => Dp.adminFromEvent(short.io, ['--admin-event']), 'needs a nickname', 'a value that is no nickname is refused before SQL');
+  t.eq([short.raws, short.sql], [[], []], 'and is not masked (a one-letter mask would blank the log)');
+
   t.section('without the secrets');
   const env = { ...process.env, CLOUDFLARE_API_TOKEN: '', CLOUDFLARE_ACCOUNT_ID: '', DISCORD_CLIENT_ID: '', DISCORD_CLIENT_SECRET: '' };
   const r = spawnSync(process.execPath, [path.join(t.root, 'tools/deploy-server.mjs')], { encoding: 'utf8', env });
@@ -145,6 +168,11 @@ export async function run(t) {
   t.ok(c.status === 0 && fs.existsSync(gen) === had, '--config-only passes and writes nothing');
   const a = spawnSync(process.execPath, [path.join(t.root, 'tools/deploy-server.mjs'), '--admin', 'x'], { encoding: 'utf8', env });
   t.ok(a.status === 1 && /needs a nickname/.test(a.stderr), '--admin checks the name first');
+  const evDir = fs.mkdtempSync(path.join(os.tmpdir(), 'px-event-')), evFile = path.join(evDir, 'event.json');
+  fs.writeFileSync(evFile, JSON.stringify({ inputs: { task: 'admin', player: 'Sam5' } }));
+  const e = spawnSync(process.execPath, [path.join(t.root, 'tools/deploy-server.mjs'), '--admin-event'], { encoding: 'utf8', env: { ...env, GITHUB_ACTIONS: 'true', GITHUB_EVENT_PATH: evFile } });
+  fs.rmSync(evDir, { recursive: true, force: true });
+  t.eq([e.status, e.stdout.split('\n').filter(Boolean)], [0, ['::add-mask::Sam5', '::add-mask::sams', 'CLOUDFLARE_API_TOKEN is not set: nothing to do.']], '--admin-event from the command line: the masks first, then the note');
 
   t.section('the workflow');
   t.ok(/push:\s*\n\s*branches: \[build, main\]\s*\n\s*paths:\s*\n\s*- 'server\/\*\*'\s*\n\s*- 'tools\/deploy-server\.mjs'\s*\n\s*- 'js\/engine\/daily\.js'/.test(wf),
@@ -161,7 +189,9 @@ export async function run(t) {
   });
   t.ok(scripts.length >= 8, 'the run scripts are found (' + scripts.length + ' lines)');
   t.ok(scripts.every((l) => !l.includes('${{')), 'no run script interpolates an expression (inputs reach scripts through env only)');
-  t.ok(/PLAYER: \$\{\{ inputs\.player \}\}/.test(wf), 'the admin input goes through the environment');
+  const jobsPart = wf.slice(wf.indexOf('\njobs:'));
+  t.ok(!/inputs\.player/.test(jobsPart) && !/PLAYER/.test(jobsPart), 'the admin input is in no job: no env, command or condition holds it (L3)');
+  t.ok(/run: node tools\/deploy-server\.mjs --admin-event\n/.test(wf), 'the admin step runs the script, which reads the event file');
   t.ok(/permissions:\s*\n\s*contents: read/.test(wf), 'the workflow may only read the repository');
   // steps: split each job's steps and look at where secrets appear (L4)
   const steps = wf.split(/\n\s{6}- /).slice(1);

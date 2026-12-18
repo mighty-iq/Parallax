@@ -20,6 +20,11 @@
                                                 by an endpoint). WHO is a nickname or a player id; the player is found once, the
                                                 log shows the player id, the account's day of creation and the start of its uid
                                                 for a check (never the nickname), and the flag is set by uid. --local: a local D1.
+   node tools/deploy-server.mjs --admin-event   the same from the workflow's admin job: WHO and admin/unadmin come from the
+                                                workflow_dispatch event file (GITHUB_EVENT_PATH: inputs.player, inputs.task),
+                                                never from the step's env or command line, which a public log prints; on
+                                                GitHub's runners WHO is masked (::add-mask::, as typed and folded) before
+                                                anything else is printed (RV-online-1.4 L3).
    It refuses a configuration that sets DEV or DEV_LOGIN (the local-test switches), in the config or as Worker secrets.
    Output is filtered: email addresses and long hexadecimal ids are blanked before anything is printed. */
 import fs from 'node:fs';
@@ -57,8 +62,10 @@ export function realWrangler(args, opts = {}) {
   });
   return { status: r.status, out: String(r.stdout || ''), err: String(r.stderr || '') };
 }
+// raw: unfiltered, only for the runner's workflow commands (clean() would break a mask of a long value)
 export function defaultIo() {
-  return { wrangler: realWrangler, env: process.env, fetch: (...a) => fetch(...a), log: (s) => console.log(clean(s)), wait: (ms) => new Promise((r) => setTimeout(r, ms)) };
+  return { wrangler: realWrangler, env: process.env, fetch: (...a) => fetch(...a), log: (s) => console.log(clean(s)), raw: (s) => console.log(s),
+    readFile: (f) => fs.readFileSync(f, 'utf8'), wait: (ms) => new Promise((r) => setTimeout(r, ms)) };
 }
 function run(io, args, opts = {}) {
   const r = io.wrangler(args, opts);
@@ -260,7 +267,27 @@ export function setAdmin(io, argv) {
   return done ? 0 : 1;
 }
 
+// --admin-event: the admin job's way in (RV-online-1.4 L3). The nickname or id is read from the workflow_dispatch event
+// file, so it is never in the step's env or on its command line (both printed at the head of a public log), and on
+// GitHub's runners it is masked, as typed and folded (the lookup's SQL holds the folded form), before anything else is
+// printed; a later line that held it would show *** instead. setAdmin itself never prints it.
+export function adminFromEvent(io, argv) {
+  let ev = null;
+  try { ev = io.env.GITHUB_EVENT_PATH ? JSON.parse(io.readFile(io.env.GITHUB_EVENT_PATH)) : null; } catch (e) { ev = null; }
+  const inputs = ev && ev.inputs && typeof ev.inputs === 'object' ? ev.inputs : null;
+  if (!inputs) throw new Error('--admin-event needs the workflow_dispatch event file (GITHUB_EVENT_PATH)');
+  const typed = String(inputs.player == null ? '' : inputs.player), who = typed.trim(), task = String(inputs.task || '');
+  if (io.env.GITHUB_ACTIONS === 'true') {
+    // (a value under 3 characters is no nickname or id, so nothing prints it, and its mask would blank every such letter)
+    const masks = new Set([typed, who, fold(who)].flatMap((v) => v.split(/\r?\n/)).map((v) => v.trim()).filter((v) => v.length >= 3));
+    for (const v of masks) io.raw('::add-mask::' + v);
+  }
+  if (task !== 'admin' && task !== 'unadmin') throw new Error('--admin-event runs only for the admin and unadmin tasks');
+  return setAdmin(io, ['--admin', who, ...(task === 'unadmin' ? ['--remove'] : []), ...argv.filter((a) => a !== '--admin-event' && a !== '--admin' && a !== '--remove')]);
+}
+
 export async function main(argv, io = defaultIo()) {
+  if (argv.includes('--admin-event')) return adminFromEvent(io, argv);
   if (argv.includes('--admin')) return setAdmin(io, argv);
   if (argv.includes('--config-only')) {
     if (!io.env.CLOUDFLARE_API_TOKEN || !io.env.CLOUDFLARE_ACCOUNT_ID) { io.log('The Cloudflare secrets are not set: no config written.'); return 0; }
