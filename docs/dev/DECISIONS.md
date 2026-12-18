@@ -958,3 +958,11 @@
 - 2026-12-18 (RK): the kinds' pick goals and two tips are one line each on a 1366 × 768 desktop ("Bent tubes: pick the two
   turned copies."): with the new-kind line and a tip of two lines each, a kind's first pick item at its hardest
   settings pushed Confirm 5–26 px below the fold.
+- 2026-12-18 (lead, on RK's requests): the 2D solver "this picture is nearer the reference than its own mirror" is not
+  counted under rule 5: it needs the mirror picture, which a player has to make by a mental reflection, so it is no cheap
+  heuristic. Its readings are logged (cube same-or-mirror 94 % at 20°, cube pick 60 %, tubes 80 % and 31 %, branched
+  69 %, balls pick 32 %); at small angles a copy that looks almost like the reference is the easy case by design. A
+  later Rotate version may look at it from 60° up (backlog).
+- 2026-12-18 (lead): ball-and-stick generation (p95 about 60 ms here on small turns with 7–8 balls) is accepted; if
+  phones show a delay between items, generate the next item during the feedback (backlog). Elite codes moved with the
+  new kinds; nothing was stored under them (1.4 is unreleased).

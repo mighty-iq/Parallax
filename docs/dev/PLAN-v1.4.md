@@ -48,3 +48,5 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
    25.8–27.3 % against a bound of 26.7 % (a later Rotate version); Form's elite patterns have edges of about 13 px at
    360 × 640 (22 px at 390 × 844): consider an Enlarge sheet as in Openings; the owner's phone check: 16-cube figures,
    five-option tiles of 105–115 px, Form's elite pictures from below (a compound solid hides its roof).
+9. **From part C (DECISIONS 18 Dec):** look at the "nearer than its own mirror" 2D reading from 60° up in a later Rotate
+   version; generate the next item during feedback if ball-and-stick figures cause a delay on phones.
