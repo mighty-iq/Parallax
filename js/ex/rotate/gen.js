@@ -922,6 +922,14 @@
   ELITE.forEach(function (L, i) { ELITE_CUM.push(ELITE_CUM[i] + L.step); });
   var COS30 = 0.8660254037844387;
   var D_OBL = 0.86; // the generator keeps |u·d| ≤ 0.86 for each direction d (≥ 30.7°); the validator allows cos 30°
+  // Pick items at the top of the ladder: how far an option's picture moved from the reference's (lib.picDistance, cube
+  // units) would tell copies from mirrors (at oblique turns of 160–180° the copies' pictures stay nearer: "the two most
+  // like the reference" found them in 26–28 % of ordinary and elite items against a chance of 17 %). So an elite
+  // four-option item uses only turns whose copy picture and mirror picture lie about equally far from the reference's
+  // (role blind: the rule never looks at the slot's role), and the distance says next to nothing (16–20 %). Five
+  // options do without: there the cue stays near chance (6 % against 4 %), and the rule would cost generation time.
+  var PIC_BAL = 0.6;
+  function picBalance(refPic, pr) { return Math.abs(picDistance(refPic, pr) - picDistance(refPic, flipped(pr))); }
   function eliteOf(p) { var e = p ? p.elite : 0; return Number.isInteger(e) && e >= 1 && e <= ELITE.length ? e : 0; }
   function eliteCubes(e) { return e >= 3 ? 16 : e >= 2 ? 14 : 12; }
   function eliteArms(e) { return e >= 3 ? [4, 5] : [4]; }
@@ -993,7 +1001,7 @@
     var mags = [A - 20, A - 10, A, A + 10, A + 20].filter(inRange), first = [], rest = [];
     if (A === 20) mags.push(50, 60);
     if (A === 180) mags.unshift(140, 150);
-    var others = mags.filter(function (m) { return m !== A; }), total = nOpt >= 5 ? 24 : 16;
+    var others = mags.filter(function (m) { return m !== A; }), total = nOpt >= 5 ? 24 : 28;
     for (var i = 0; i < total; i++) {
       var u = axisDouble(rng, Q0);
       if (!u) return null;
@@ -1027,6 +1035,7 @@
           var M = mul(rotAxis(pool[i].u, pool[i].deg), Q0);
           if (armsReadable(cells, M, radius) !== true) continue;
           var role = roles[chosen.length], pr = project(cells, M, radius), pic = role === 0 ? pr : flipped(pr);
+          if (!five && picBalance(pose.r, pr) > PIC_BAL) continue; // role blind: either role would sit about as far from the reference
           if (role === 1 && picDistance(pose.r, pic) < SIMILAR) { STATS.similar++; continue; }
           if (chosen.some(function (c) { return picDistance(c.r, pic) < SIMILAR; })) { STATS.similar++; continue; }
           r = raster(cells, M, radius, RASTER);
@@ -1138,6 +1147,12 @@
     }
     if (!pick && degs[0] !== A) return 'the turn is not the angle of the params';
     if (pick && (Math.max.apply(null, degs) - Math.min.apply(null, degs) > 40 || degs.some(function (d) { return Math.abs(d - A) > 40; }))) return 'option angles differ by more than 40°';
+    if (pick && !five) {
+      var refPic = project(shapes[0], Mref, radius);
+      for (i = 0; i < figs.length; i++) {
+        if (picBalance(refPic, project(shapes[0], mul(rotAxis(figs[i].ax, figs[i].deg), Mref), radius)) > PIC_BAL + 1e-9) return 'option ' + i + ': its copy and its mirror would not sit about equally far from the reference';
+      }
+    }
     var shown = [{ s: 0, M: Mref }].concat(figs.map(function (h) { return { s: h.s, M: fromQuat(h.q) }; }));
     var ras = [];
     for (i = 0; i < shown.length; i++) {
@@ -1245,7 +1260,7 @@
       // 1.4 elite levels: the ladder and its builders, for the view and tests/node/elite.test.mjs
       ELITE: ELITE, ELITE_CUM: ELITE_CUM, eliteOf: eliteOf, eliteCubes: eliteCubes, eliteArms: eliteArms, eliteEnds: eliteEnds, eliteFive: eliteFive,
       compositionsK: compositionsK, makeShapeElite: makeShapeElite, endsEqual: endsEqual, axisOk2: axisOk2, axisDouble: axisDouble, COS30: COS30,
-      buildElite: buildElite, checkElite: checkElite, copiesFive: copiesFive, make: make,
+      buildElite: buildElite, checkElite: checkElite, copiesFive: copiesFive, make: make, PIC_BAL: PIC_BAL, picBalance: picBalance,
     },
   });
 })(window.PX);
