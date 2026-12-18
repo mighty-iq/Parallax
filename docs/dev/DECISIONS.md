@@ -1086,3 +1086,83 @@
   challenge codes, and Spin keeps version 1, so its items and codes are unchanged. The Daily's epochs 1–3 freeze Spin's
   variants as they were, so their days stay identical. A Spin 2 with a fair pick format goes to the backlog. Elite Spin:
   five options only (four-option elite picks not dealt), levels 1–2 same-or-mirror.
+- 2026-12-18 (RK, Rotate version 2): every Rotate form chooses its options through one role-blind selector
+  (js/ex/rotate/gen.js blindOptions; the cube forms now go through the kinds' builder, the elite levels through the same
+  selector). A candidate turn counts only if its copy's picture and that picture's left-right flip (the mirror the same
+  turn would give) both sit at least "looks the same" from the reference and about equally far from it by the Hausdorff
+  distance and by the mean nearest-neighbour distance (pick 0.3 and 0.15, same or mirror 0.15 and 0.08 figure units,
+  twice that at 20° and 40°), with the two metrics agreeing which is nearer. Each option's side (its picture nearer or
+  farther than its own flip) and the answer (same or mirror; the number of copies among five) are drawn once per seed
+  from their own stream; drawn again at each attempt, the attempts that fit chose the answer, and where a side is easy
+  for one answer only (20° about the horizontal axis) "nearer than its flip, so same" was right 90 % of the time. Sides
+  and answer are drawn again only after 50 failed attempts (twice at most), so they stay fair coins wherever they can be
+  met. The pair rule (the most and least alike pairs no nearer within one role than across roles) binds on the vertical
+  axis at every angle and on oblique axes at 20–60° (without it the most alike pair was the copies in 25–39 % of those
+  items); it stays a preference about the picture axis from 60° on. It leaves a structure that a solver outside the
+  agreed set can read: taking both extreme pairs as one copy and one mirror finds the copies in 26–29 % of items at
+  vertical 100–140° and oblique 20–60° (Hausdorff; 20–28 % by the mean distance; bound 26.7 %). Drawing per seed which
+  pair of option slots must be the most alike and which the most unlike reads 14–19 % on every pair solver and on that
+  one, but makes those picks about four times slower (median about 11 ms, p95 45–110 ms): left to the lead
+  (requests.md). Reason: one solver set for every form (tests/node/rotate-cues.mjs: nearest, farthest, most alike and
+  most unlike pictures, nearer or farther than their own flips, under both metrics, per level and per axis × angle
+  cell; elite: the same per set size).
+- 2026-12-18 (RK, Rotate version 2, scoped): the same-or-mirror form keeps scoped exceptions at 20° and 40° only, capped
+  per cell at the highest reading plus 5 points, rounded up (readings at 20° / 40°): cube 59.6/55.4 % (distance from
+  the left picture, Hausdorff), 68.2/58.6 % (that distance less its flip's), 64.3/59.6 % and 73.2/60.4 % (the same
+  under the mean distance); tubes 61.1–64.3 % at 20°, at most 58.6 % at 40°; balls and sticks 64.3–71.4 % and
+  54.3–65.7 %; branched blocks 67.1–73.2 % at 20° except 85.4 % for "distance less its flip's (mean)", 57.1–66.1 % at
+  40°. From 60° on every cell is within chance + 10. Reason: at a small turn the copy nearly overlaps the reference, so
+  its flip can sit as far away only where the reference looks nearly mirror-symmetric; fair sides there take many poses
+  (four times the poses, 20 turns each, the reference's visibility checked only once a turn fits). The pick forms need
+  no exception in any dealt cell.
+- 2026-12-18 (RK, Rotate version 2, scoped): branched blocks' same-or-mirror form at 20° about the horizontal axis needs
+  the fallback in up to 6 % of items (11 of 280 in the test pool) and reads 85 % on "distance less its flip's (mean)":
+  about one branched figure in 45 allows a role-blind item there at all. Allowed in that one cell (FALLBACK_SCOPED in
+  tests/node/rotate-kinds.test.mjs); whether the cell should be dealt waits for the lead (requests.md), since leaving it
+  out needs the same registry hook as the excluded pick cells.
+- 2026-12-18 (RK, Rotate version 2): the cells where the pick form is not dealt are lib.excluded(params) in gen.js (the
+  horizontal axis, the vertical axis at 160° and 180°; cube form and kinds). The registry has no hook that keeps the
+  selection from asking for a params combination (PX.ex.validParams checks structure only, model.pool enumerates every
+  combination); the lead decides whether to add one (requests.md). Until then a request for an excluded cell still gets
+  a valid pick item under the same rules (three times the poses there), with "the most alike pair is the copies" at
+  33–46 % as measured before; the tests leave those cells out of the solvers and report their fallbacks apart.
+- 2026-12-18 (RK, Rotate version 2): generation stays inside its budget with the work cut, not the rules: distances
+  between candidate pictures worked out once per search, arms precomputed for the readability checks, elite turns drawn
+  as the search asks for them with a pose given up after 60 turns without a candidate, a figure given up when its first
+  pose gives none, elite attempts 300 a round (a five-option item at 80° fails about 20 figures before one fits), three
+  times the poses for picks about the picture axis (ten turns a pose), the reference's visibility checked only once a
+  turn fits for same-or-mirror items at 20° and 40°. Hardest level p95 (CPU, here): cube pick 9 ms, same or mirror
+  5 ms; kinds 4–12 ms; elite level 5 at 180° 16–19 ms (80°: median 15 ms, p95 about 50 ms). Same-or-mirror at 20°
+  about the vertical or horizontal axis: p95 11–43 ms (branched blocks about the horizontal axis 176 ms).
+- 2026-12-18 (RK, Rotate version 2): Daily epoch 4 appended with `from: null` (set on 1.4's release day), epoch 3's
+  pool, rule and frozen variants; tests/node/daily.test.mjs lists Rotate among the changed exercises (version 2), its
+  epoch-1 check skips changed exercises as the later epochs' checks did, and a new section checks epoch 4 like epoch 3.
+  Rotate 1 challenge codes get share.js's existing "made with another version" refusal (no change there).
+- 2026-12-18 (RK, Rotate version 2): tutorial items chosen again and looked at on screen: Watch demos cube 4 (same) and
+  17 (mirror, last arm), tubes 19 (last arm), branched blocks 20 (the side branch), balls 12 (the end ball at the
+  three-stick ball); Try 1 fixed for branched blocks (seed 172: its branch hangs straight down, so the depth reads at
+  once) and balls and sticks (seed 224: a "same" item whose turn shows); the tests check what each gives and which cells
+  differ.
+- 2026-12-18 (RK, on the lead's Spin decision): the Daily's epochs 1–3 freeze Spin's two forms (`spin: ['samediff',
+  'pick']`), so their days stay identical whatever Spin's trainVariants become; epoch 4 deals Spin's trainVariants.
+  Spin's `trainVariants: ['samediff']` waits for the run choice to let elite level 3 (five options, a pick variant)
+  open a run and for the Train mix baseline to be written again (requests.md, RK 18 Dec, item 7).
+- 2026-12-18 (RK, for EL): Rotate's elite labels and settings texts are plain words in gen.js ("turns about axes tilted
+  two ways", "end arms of the same length", "five options with one to three turned copies"), so js/engine/elite.js
+  needs no table for Rotate; the axis value "double-oblique" stays, as the trial CSV's data.
+- 2026-12-18 (FE, a fresh player's round): pictures from below say so in words on the item: the Elite tag reads "Elite ·
+  from below" on level 6, the same for all four options (rule 5 untouched; a word, not colour). A ground line or a shadow was
+  not chosen: a floor seen from below would cross the solid, and it would add a picture detail to every option.
+- 2026-12-18 (FE): every elite item names its kind of elite item (item.task: elite-chain, elite-faces, elite-compound,
+  elite-below; from below first), and learn.goals gives each kind its goal line (play.js goalOf reads item.task, as for Reckon,
+  Routes and Level). On phones the goal waits behind Help during items, so the one-time "New kind of item" line needs the
+  player's kind key to see item.task (js/ui/play.js kindKey, EL's file; requests.md, FE fresh-player round, item 1); in a copy
+  with that one line, the first item of each elite kind showed the line in view at 390 × 844.
+- 2026-12-18 (FE): How to play and the rules card hold what the first item needs: the goal 16 → 11 words, the parts 121 → 64,
+  the ways to solve it 62 → 38, the bridge 88 → 65 (its limit and ADA line kept), the rules 56 → 29 (three rules); the sheet as
+  shown 353 → 244 words (the key line aside), the rules card 63 → 36. The Watch's captions stay (its numbered faces and labels
+  worked for a fresh player). Budgets: tests/node/form.test.mjs (learn's own words) and tests/e2e/form_elite.py (the sheet).
+- 2026-12-18 (FE): an elite wrong size changes the solid's extent along one axis by at least 40 % (stretched, minExt 1.4; at
+  10,000 items a level 1.40–2.00 times, median 1.5): half a unit on a part, such as a step's width, had changed the whole
+  solid's extents by 14–20 %, and a fresh player read such a staircase as the same solid drawn smaller. Ordinary items keep
+  their sizes (one size of a simpler solid 25–50 % off) and stay byte-identical.

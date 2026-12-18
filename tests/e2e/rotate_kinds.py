@@ -232,7 +232,7 @@ def app(b, kinds):
         page.wait_for_function(f'PX.core.store.state.trials.length > {n0}', timeout=10000)
         row = page.evaluate("""(() => { const r = PX.core.store.state, t = r.trials[r.trials.length - 1], d = PX.ex.get('rotate');
           return { ex: r.idx.ex[t[1]], p: PX.ex.decodeParams(d, t[3]), outcome: t[5] }; })()""")
-        C.ok(row['ex'] == 'rotate@1' and row['p']['variant'] == kind + '-pick' and row['outcome'] == 1, f'{tag}: the trial row logs the kind\'s variant ({row})')
+        C.ok(row['ex'] == 'rotate@2' and row['p']['variant'] == kind + '-pick' and row['outcome'] == 1, f'{tag}: the trial row logs the kind\'s variant ({row})')  # Rotate version 2 since 1.4
     # 4. Your Train mix: the kinds' switches; off keeps a kind out of Train, on lets it in
     season(page)
     page.evaluate('PX.ui.hooks.mute(false)')  # Settings' sections and the page's switch come through UI hooks

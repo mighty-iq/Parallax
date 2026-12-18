@@ -5,7 +5,8 @@
      goal, goals[variant]       one line each
      parts[]                    { id, label, text, variant? } labels for the parts of the screen
      demo[]                     { params, seed, kind } kind = what the seed gives (tested)
-     practice[]                 params (3–5), easiest first; the tutorial draws its own seeds
+     practice[]                 params (3–5), easiest first; the tutorial draws its own seeds; an entry
+                                { params, forVariant, seed? } is a figure kind's own Try, with seed a fixed item
      tips[]                     { id, when: { dim, levels } | { variant }, text } shown once, the
                                 first time an item matching `when` appears
      strategies[]               { id, title, text, steps[], when } (imagery, analytic, switch)
@@ -39,14 +40,16 @@
       { id: 'branched', label: 'Branched blocks', variant: 'branched', text: 'Block figures with a side branch, so three ends. The right one is the same figure turned, or its mirror image turned.' },
       { id: 'balls', label: 'Balls and sticks', variant: 'balls', text: 'Balls joined by sticks, like a model of a molecule. In the harder ones the sticks meet at wider angles. The right one is the same figure turned, or its mirror image turned.' },
     ],
-    // Easy and clearly visible: a 40° turn about the vertical axis, 8 cubes.
+    // Easy and clearly visible: a 40° turn about the vertical axis, 8 cubes. (Version 2, 1.4: seeds chosen again for
+    // the role-blind items, each checked on screen; tests/node/rotate.test.mjs and rotate-kinds.test.mjs check what each
+    // gives and which cells differ.)
     demo: [
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'samediff' }, seed: 4, kind: 'same' },
-      { params: { angle: 1, axis: 0, cubes: 1, variant: 'samediff' }, seed: 7, kind: 'mirror' }, // the last arm (3 cubes) differs
+      { params: { angle: 1, axis: 0, cubes: 1, variant: 'samediff' }, seed: 17, kind: 'mirror' }, // the last arm (3 cubes) differs
       // 1.4 figure kinds: each kind's Watch (play.js plays the demo of the variant it was opened for)
-      { params: { angle: 1, axis: 0, cubes: 1, variant: 'tubes' }, seed: 34, kind: 'mirror' }, // the last arm (two steps) points the other way
-      { params: { angle: 1, axis: 0, cubes: 1, variant: 'branched' }, seed: 6, kind: 'mirror' }, // the side branch points the other way
-      { params: { angle: 1, axis: 0, cubes: 1, variant: 'balls' }, seed: 21, kind: 'mirror' }, // the side ball points the other way
+      { params: { angle: 1, axis: 0, cubes: 1, variant: 'tubes' }, seed: 19, kind: 'mirror' }, // the last arm (two steps) points the other way
+      { params: { angle: 1, axis: 0, cubes: 1, variant: 'branched' }, seed: 20, kind: 'mirror' }, // the side branch (two cubes) points the other way
+      { params: { angle: 1, axis: 0, cubes: 1, variant: 'balls' }, seed: 12, kind: 'mirror' }, // the side ball at the three-stick ball points the other way
     ],
     practice: [
       { angle: 0, axis: 0, cubes: 1, variant: 'samediff' },
@@ -59,12 +62,16 @@
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'tubes' }, forVariant: 'tubes' },
       { params: { angle: 2, axis: 1, cubes: 1, variant: 'tubes' }, forVariant: 'tubes' },
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'tubes-pick' }, forVariant: 'tubes' },
-      { params: { angle: 0, axis: 0, cubes: 1, variant: 'branched' }, forVariant: 'branched' },
+      // (the first Try is a fixed item: its branch hangs straight down, so its depth reads at once; a flat-looking first
+      // figure was misread in a fresh player's run)
+      { params: { angle: 0, axis: 0, cubes: 1, variant: 'branched' }, forVariant: 'branched', seed: 172 },
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'branched' }, forVariant: 'branched' },
       { params: { angle: 2, axis: 1, cubes: 1, variant: 'branched' }, forVariant: 'branched' },
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'branched-pick' }, forVariant: 'branched' },
       // balls and sticks: the third item shows the wider angles of the harder levels (7 balls) before Go
-      { params: { angle: 0, axis: 0, cubes: 1, variant: 'balls' }, forVariant: 'balls' },
+      // (the first Try is a fixed "same" item whose turn shows: near-identical pictures let a fresh player answer Same
+      // without turning anything)
+      { params: { angle: 0, axis: 0, cubes: 1, variant: 'balls' }, forVariant: 'balls', seed: 224 },
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'balls' }, forVariant: 'balls' },
       { params: { angle: 1, axis: 0, cubes: 2, variant: 'balls' }, forVariant: 'balls' },
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'balls-pick' }, forVariant: 'balls' },

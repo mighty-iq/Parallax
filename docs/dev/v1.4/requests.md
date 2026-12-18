@@ -465,3 +465,67 @@ For the lead:
 3. Seen while checking, not this round's: Spin's ordinary four-option pick at 360 × 640 overflows by 12 px (Confirm to
    644 px) on the first meeting of the kind in Free play, when the three-line "New kind of item" line shows; the same
    without Enlarge.
+## 2026-12-18 15:38 UTC, RK (Rotate version 2: requests and notes for the lead)
+
+1. **Registry hook for the excluded pick cells (decide before it is added).** The registry has none:
+   PX.ex.validParams checks structure only and js/engine/model.js pool() enumerates every combination, so Train, Path,
+   Speed, Free play's fixed settings, the Daily, the Climb and challenge codes can all ask for a pick item in a cell the
+   lead's decision leaves out. gen.js exports `lib.excluded(params)` (the horizontal axis, the vertical axis at 160° and
+   180°; cube form and kinds; never elite). Proposal: an optional `def.excludes(params)` in the exercise contract,
+   read by PX.ex.enumerate (so model.pool, the Daily's and the Climb's nearest combinations, settingsAt and the bands
+   never meet those cells), by Free play's settings grid (the combination greyed) and by share.js (a code for such a
+   cell refused in words); `def.elite.skip` (EL) is the same idea for elite candidates. Until then a request for an
+   excluded cell still gets a valid pick item under the same rules (three times the poses there; the tests report its
+   fallbacks apart), with "the most alike pair is the copies" at 33–46 %. The Library's handles line names the first
+   variant's settings only (same or mirror) and the level words name no form per cell, so neither promises a pick item
+   there.
+2. **Branched blocks' same-or-mirror form at 20° about the horizontal axis.** About one branched figure in 45 allows a
+   role-blind item there: 11 of the cell's 280 test items fall back (the trial is voided), p95 176 ms, and "distance
+   less its flip's (mean)" reads 85 % (scoped cap 91 %). Recommendation: leave that one cell undealt through the hook
+   of item 1 (the 40° cell and every other branched cell are fine). Tubes, balls and the cube form are fine there.
+3. **A pair structure outside the agreed solver set.** The binding pair rule (vertical axis, oblique 20–60°) removes
+   "the most alike pair is the copies" (25–39 % → 6–18 %) but a solver that takes both extreme pairs as one copy and
+   one mirror reads 26–29 % at vertical 100–140° and oblique 20–60° (Hausdorff; bound 26.7 %). Measured alternative:
+   draw per seed which pair of option slots is the most alike and which the most unlike (both metrics); every pair
+   solver and this one then read 14–19 %, but those picks take about four times as long (median about 11 ms, p95
+   45–110 ms; two fallbacks in 240 items at 60° about the picture axis if applied there too). Not built; say if you
+   want it (vertical and oblique cells only), and the CI weights would need room (item 5).
+4. **Generation at small turns.** Same-or-mirror items at 20° about the vertical or horizontal axis: p95 11–43 ms (CPU,
+   here); elite level 5 (five options) at 80°: median 15 ms, p95 about 50 ms; every hardest-level budget holds (cube
+   pick 9 ms, kinds 4–12 ms, elite 16–19 ms).
+5. **CI shards.** Build's five shards were at 899 s of the 900 s each may expect. Rotate's files now weigh rotate 27
+   (14,400 items, 50 per combination: 200 per axis × angle cell, the solvers' minimum), rotate-kinds 190 (independent
+   checks on a quarter of the items instead of a third) and elite-items 230, and the shards check passes at the edge;
+   a sixth shard would give room (tests.yml and shards.test.mjs are yours).
+6. js/ui/play.js untouched (the Watch "Your turn" item was given to EL).
+7. **Spin's trainVariants (the lead's addition).** Done in the Daily: epochs 1–3 freeze `spin: ['samediff', 'pick']`
+   (their days and the seeded 1.2 digests unchanged), epoch 4 takes Spin's trainVariants; tests/node/daily.test.mjs
+   checks both. The one line `trainVariants: ['samediff']` in js/ex/spin/gen.js is **held** (commit on the branch
+   rk-v2-wip, not on build): with it, spin, daily, game and bets pass, but (a) tests/node/elite.test.mjs fails "spin:
+   every elite level is dealt (1, 2)": Train opens runs of one variant chosen among trainVariants
+   (js/engine/schedule.js lruVariant), so it never opens a pick run and elite level 3 (five options, variant pick) is
+   never dealt; letting elite candidates past modes.js autoFilter is not enough (tried), the run choice has to allow a
+   pick run of elite candidates when the switch is on at that level; (b) tests/node/mix.test.mjs's 1.3.0 picks
+   (fixtures/mix-baseline.json) change at the plain player's 118th pick, a Spin pick, so the baseline needs writing
+   again with a DECISIONS line. Both are outside my files.
+8. **Elite labels in plain words.** Rotate's ELITE labels and eliteShow texts now say "turns about axes tilted two
+   ways", "end arms of the same length", "five options with one to three turned copies" (the axis value stays
+   "double-oblique": the trial CSV's data); js/engine/elite.js's PLAIN entries for rotate can go.
+9. EL's note (Spin's reference cue on Rotate's pick forms): "the two farthest from the reference" reads at most 22.5 %
+   in any cell of any Rotate pick form under either metric (bound 26.7 %), so no.
+10. Browser runs: harness_rotate 91/0, fit --ex rotate 16/0, rotate_kinds 148/3 (the three are desk_fit at 1366 × 768,
+   Confirm 5 px under the fold, as EL found before this round), elite 237/2 (the two "Confirm held until a pick" checks
+   at 1366 × 768 fail the same on build itself).
+
+## 2026-12-18 15:39 UTC, FE (a fresh player's Form findings: from below, elite kinds, How to play, wrong sizes)
+1. **The new-kind line for Form's elite kinds (js/ui/play.js, EL's).** Every elite Form item now names its kind in `item.task`
+   (elite-chain, elite-faces, elite-compound, elite-below) and learn.goals has a line for each; the goal line shows it on
+   desktop and in Help, but on phones the goal waits behind Help during items. For the one-time line, kindKey needs the task:
+   `+ (item && item.elite && typeof item.task === 'string' ? ':' + item.task : '')` at the end of kindKey's return. Checked in a
+   copy at 390 × 844: the first item of each elite kind showed "New kind of item: elite: …" in view, later ones did not.
+   tests/e2e/elite.py's SEEN_KINDS_JS would then also mark `kind:form::elite-chain` and the other three for its steady screen.
+2. **How to play's other lines.** Form's sheet is now 244 words without the key line (353 before); of these, the format note
+   (42, js/ui/overlap.js) and the bet line (17, js/ui/bets.js) are not Form's. A shorter format note would take the path to
+   the first right answer further under two minutes.
+3. **Texts.** A CHANGELOG 1.4.0 line could add: Form's pictures from below say so, elite wrong sizes differ more, shorter How
+   to play. The guide quotes none of the changed Form texts.

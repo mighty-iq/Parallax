@@ -69,14 +69,19 @@
       // variants (v1.3): an epoch's own list of automatic variants for an exercise whose list grew later (null: none,
       // no draw), so a variant added to trainVariants never changes a begun epoch's items (variantsOf below)
       { n: 1, from: '2026-11-01', ramp: false, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots'],
-        variants: { orient: null, knots: ['pull', 'untie', 'tie', 'link'] } },
+        variants: { orient: null, knots: ['pull', 'untie', 'tie', 'link'], spin: ['samediff', 'pick'] } },
       // from: the release day of v1.2 ('YYYY-MM-DD'), set at release (a line of the release checklist);
       // null keeps the epoch off
       { n: 2, from: '2026-11-27', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
-        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
+        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'], spin: ['samediff', 'pick'] } },
       // v1.3: Central Point version 2 changes its items in this pool, so the rule and pool begin again from the release
       // day of v1.3 ('YYYY-MM-DD', set at release as epoch 2's was); null keeps the epoch off (test builds)
       { n: 3, from: '2026-12-16', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
+        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'], spin: ['samediff', 'pick'] } },
+      // v1.4: Rotate version 2 (role-blind options) changes its items in this pool, so the rule and pool begin again from
+      // the release day of v1.4 ('YYYY-MM-DD', set at release as epoch 3's was); null keeps the epoch off (test builds).
+      // Spin's variants are its trainVariants here (same or mirror only, 1.4); epochs 1–3 keep both forms frozen above.
+      { n: 4, from: null, ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
         variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
     ],
     max: 36,     // 1 + 2 + … + 8

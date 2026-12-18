@@ -1,10 +1,12 @@
 /* EX-02 Rotate: generator, validator, scorer and shortcut solvers (ARCHITECTURE.md §12,
    PLAN.md §12.1). Run: node tests/node/run.mjs rotate
 
-   1. definition: fields, chance per variant, difficulty range ≥ 4 logits, base ≈ 90 % for θ = 0
-   2. 10 080 items (35 seeds × 288 level combinations × variants): generate never throws,
-      validate passes, the key scores right and every other response wrong, determinism,
-      JSON round trip, no fallbacks
+   1. definition: fields (version 2 since 1.4: role-blind options), chance per variant, difficulty range ≥ 4 logits,
+      base ≈ 90 % for θ = 0
+   2. 14 400 items (50 seeds × 288 level combinations of the cube forms): generate never throws, validate passes, the
+      key scores right and every other response wrong, determinism, JSON round trip, no fallbacks (cells where the
+      pick form is not dealt, lib.excluded: reported apart), the role-blind rule checked again from the items
+      (tests/node/rotate-cues.mjs)
    3. balance: samediff keys ≈ 50 % same; pick copies spread over the 4 positions; copies and
       mirrors have the same turn angles on average (the angle gives no clue)
    4. shortcut solvers over ≥ 2 000 items per variant, each ≤ chance + 10 points:
@@ -12,6 +14,10 @@
       by bounding-box aspect) and stem-blind (odd ones out, the options most like the others,
       the most alike pair); for samediff with the best possible threshold
    5. the fallback construction is valid for every params combination
+   4b. the picture solvers of every Rotate form (tests/node/rotate-cues.mjs: nearest, farthest, most alike and most
+      unlike pictures, nearer or farther than their own flips, under two picture metrics) per cell: from 60° on every
+      level of every dim and every axis × angle cell within chance + 10 points; at 20° and 40° the scoped caps
+      (DECISIONS 18 Dec)
    6. generation time at the hardest level: CPU time per item (the machine may be shared, so
       wall time is reported but not asserted); p95 must stay under 20 ms
    7. learn data: shape, valid params, demo seeds give the kinds they claim
@@ -22,9 +28,10 @@
       scale, samediff's two figures at one scale) and a show-me turn never leaves its frame */
 import { MANIFEST, deepDiff } from './run.mjs';
 import { performance } from 'node:perf_hooks';
+import * as CUES from './rotate-cues.mjs';
 
 const FILES = [...MANIFEST, 'js/ex/rotate/gen.js', 'js/ex/rotate/learn.js'];
-const SEEDS_PER_COMBO = 35;
+const SEEDS_PER_COMBO = 50; // version 2: 200 items in every axis × angle cell of each form (the picture solvers)
 const SOLVER_ITEMS = 2016; // per variant
 const BOUND = 0.10;        // shortcut solvers may beat chance by at most 10 points
 // Frame shapes (width / height) from css/ex.css at 1366 × 768 and 412 × 880: the pick stage
@@ -44,6 +51,7 @@ export async function run(t) {
   const pools = testItems(t, PX, def, L);
   testBalance(t, pools);
   testSolvers(t, pools, L);
+  testPictures(t, def, L, pools.all);
   testFallback(t, PX, def, L);
   testTiming(t, PX, def);
   testLearn(t, PX, def);
@@ -53,7 +61,8 @@ export async function run(t) {
 
 function testDefinition(t, PX, def) {
   t.section('definition');
-  t.eq([def.id, def.version, def.code, def.short], ['rotate', 1, 'EX-02', 'Rotate'], 'identity');
+  // version 2 (1.4): role-blind options; dims and levels as version 1's, so ratings carry over (DECISIONS 18 Dec)
+  t.eq([def.id, def.version, def.code, def.short], ['rotate', 2, 'EX-02', 'Rotate'], 'identity');
   t.eq(def.abilities.slice(), ['Vz', 'SR'], 'Vz is primary for 3D polycubes');
   t.eq([def.cell, def.role, def.answer, def.nOptions, def.nCorrect], ['intrinsic-dynamic', 'train', 'multi', 4, 2], 'format');
   // 1.4: the figure kinds' variants follow the cube forms (tests/node/rotate-kinds.test.mjs); automatic choices keep
@@ -91,14 +100,16 @@ const MALFORMED = [null, undefined, 1, '1', 'same', [], [0], [0, 0], [0, 1, 2], 
 const cubeForm = (p) => p.variant === 'samediff' || p.variant === 'pick';
 
 function testItems(t, PX, def, L) {
-  t.section('10 080 items');
+  t.section('14 400 items');
   const combos = PX.ex.enumerate(def).filter(cubeForm);
   t.eq(combos.length, 288, 'every level combination of the cube forms is enumerated');
   let n = 0, thrown = 0, invalid = 0, keyWrong = 0, otherRight = 0, nondet = 0, json = 0, fallbacks = 0, malformedRight = 0;
+  let exclFallbacks = 0, exclN = 0, blind = 0, blindN = 0;
+  const firstBlind = [];
   let shortArm = 0, longArm = 0, badZoom = 0, edgeOn = 0, minShare = Infinity, maxBend = 0, maxOut = 0;
   const fill = { ref: [], opt: [], pair: [] };
   const firstInvalid = [];
-  const pools = { samediff: [], pick: [], keys: { same: 0, mirror: 0, pos: [0, 0, 0, 0] }, angles: { copy: [], mirror: [] }, endArm: 0, mirrors: 0 };
+  const pools = { samediff: [], pick: [], all: [], keys: { same: 0, mirror: 0, pos: [0, 0, 0, 0] }, angles: { copy: [], mirror: [] }, endArm: 0, mirrors: 0 };
   for (const params of combos) {
     for (let s = 0; s < SEEDS_PER_COMBO; s++) {
       const seed = PX.rng.hash('rotate-test', PX.ex.paramsCode(def, params), s);
@@ -107,8 +118,15 @@ function testItems(t, PX, def, L) {
       n++;
       const v = def.validate(item);
       if (v !== true) { invalid++; if (firstInvalid.length < 3) firstInvalid.push(`${PX.ex.paramsKey(params)} seed ${seed}: ${v}`); continue; }
-      if (item.fallback) fallbacks++;
+      const excl = L.excluded(params);
+      if (excl) { exclN++; if (item.fallback) exclFallbacks++; } else {
+        if (item.fallback) fallbacks++;
+        pools.all.push(item);
+      }
       if (s % 3 === 0) {
+        const why = CUES.roleBlind(L, item, L.SIMILAR);
+        blindN++;
+        if (why !== true) { blind++; if (firstBlind.length < 3) firstBlind.push(`${PX.ex.paramsKey(params)} seed ${seed}: ${why}`); }
         const shown = [item.ref].concat(item.figs);
         for (const f of shown) {
           const dirs = [], shares = L.armShares(item.shapes[f.s], L.fromQuat(f.q), item.radius, dirs);
@@ -144,7 +162,7 @@ function testItems(t, PX, def, L) {
     }
   }
   for (const msg of firstInvalid) t.fail('invalid item: ' + msg);
-  t.ok(n >= 10000, `at least 10 000 items (got ${n})`);
+  t.ok(n >= 14400, `at least 14 400 items (got ${n})`);
   t.eq(thrown, 0, 'generate never throws');
   t.eq(invalid, 0, 'validate passes for every item');
   t.eq(keyWrong, 0, 'the key always scores right');
@@ -152,7 +170,9 @@ function testItems(t, PX, def, L) {
   t.eq(malformedRight, 0, 'malformed responses score wrong and never throw');
   t.eq(nondet, 0, 'same seed → same item');
   t.eq(json, 0, 'items survive a JSON round trip');
-  t.eq(fallbacks, 0, 'no item needed the fallback construction');
+  t.eq(fallbacks, 0, `no item needed the fallback construction (the cells where the pick form is dealt; where it is not, lib.excluded: ${exclFallbacks} of ${exclN})`);
+  for (const msg of firstBlind) t.fail('role-blind rule: ' + msg);
+  t.eq(blind, 0, `every shown turn's copy and flip sit about equally far from the reference by both picture metrics, and the metrics agree which is nearer (${blindN} items checked again)`);
   t.section('readability');
   t.eq(shortArm, 0, `every arm of every shown picture keeps ≥ 50 % of its length (smallest ${(100 * minShare).toFixed(1)} %)`);
   t.eq(edgeOn, 0, `every bend of every shown picture is ≥ 40° from parallel on screen (closest ${(Math.acos(maxBend) * 180 / Math.PI).toFixed(1)}°)`);
@@ -303,6 +323,35 @@ function testSolvers(t, pools, L) {
   console.log('       rotate shortcut solvers: ' + report.join('; '));
 }
 
+/* ---------- 4b. the picture solvers of every form (tests/node/rotate-cues.mjs) ---------- */
+
+// Scoped exceptions (DECISIONS 18 Dec, Rotate version 2): at 20° and 40° a turned copy nearly overlaps the reference,
+// so its flip can sit as far from the reference only where the reference looks nearly mirror-symmetric, and the
+// same-or-mirror cues read above chance + 10 in some 20° cells. [cap at 20°, cap at 40°]: the highest reading on these
+// items (59.6 / 55.4, 68.2 / 58.6, 64.3 / 59.6 and 73.2 / 60.4 %) plus 5 points, rounded up. The pick form needs none.
+export const CUBE_CAPS = {
+  samediff: {
+    'distance from the left picture (H)': [0.65, 0.61], 'distance less its flip\'s (H)': [0.74, 0.64],
+    'distance from the left picture (M)': [0.70, 0.65], 'distance less its flip\'s (M)': [0.79, 0.66],
+  },
+  pick: {},
+};
+function testPictures(t, def, L, all) {
+  for (const variant of ['pick', 'samediff']) {
+    t.section(variant + ': picture solvers per cell');
+    const acc = new Map(), rng = CUES.lcg(29), items = all.filter((it) => it.variant === variant);
+    for (const it of items) CUES.add(acc, it.params, CUES.pictureCues(L, it, rng));
+    const chance = def.chance({ variant }), J = CUES.judge(acc, chance, CUBE_CAPS[variant]);
+    const worstBy = {};
+    for (const r of J.rows) { const w = worstBy[r.name]; if (!w || r.acc > w.acc) worstBy[r.name] = r; }
+    console.log(`       rotate ${variant} picture solvers, worst cell each (${J.cells} cells of ≥ ${CUES.MIN_CELL}): ` + Object.values(worstBy).map(CUES.fmtRow).join('; '));
+    console.log(`       rotate ${variant}: highest reading at 20° / 40° per solver (scoped cells): ` + CUES.fmtScoped(CUES.scopedReadings(J.rows)));
+    if (J.near.length) console.log(`       rotate ${variant}: over chance + 10 by less than two standard errors (sampling noise): ` + J.near.map(CUES.fmtRow).join('; '));
+    t.ok(J.cells > 100 && J.over.length === 0, `${variant}: every picture solver within chance + 10 points (${(100 * (chance + CUES.BOUND)).toFixed(1)} %) in every cell from 60° on and at 20° and 40° outside the scoped caps (${J.cells} cells; worst ${J.worst ? CUES.fmtRow(J.worst) : '–'})` + (J.over.length ? '; over: ' + J.over.slice(0, 8).map(CUES.fmtRow).join(', ') : ''));
+    t.eq(J.broke.map(CUES.fmtRow), [], `${variant}: the scoped cells stay within their caps`);
+  }
+}
+
 /* ---------- 5. fallback ---------- */
 
 function testFallback(t, PX, def, L) {
@@ -353,6 +402,12 @@ function testLearn(t, PX, def) {
   for (const d of L.demo) {
     const item = def.generate(PX.rng(d.seed), d.params);
     if (d.kind) t.eq(item.key === true ? 'same' : item.key === false ? 'mirror' : 'pick', d.kind, `demo seed ${d.seed} gives a ${d.kind} item`);
+    // version 2: the cube Watch's mirror differs in its last arm (as learn.js says), and neither demo is the fallback
+    if (cubeForm(d.params)) t.ok(!item.fallback, `demo seed ${d.seed} is a generated item, not the fallback`);
+    if (cubeForm(d.params) && d.kind === 'mirror') {
+      const df = item.diff[0];
+      t.ok(df.length === 3 && df[2] === item.n - 1 && df[2] - df[0] === 2, `the mirror demo differs in its last arm of three cubes (cells ${df.join(', ')})`);
+    }
   }
   // 1.4: entries { params, forVariant } make a figure kind's own Try (js/ui/play.js practiceFor); the others the cube Try
   const own = (L.practice || []).filter((x) => x && typeof x.forVariant === 'string'), plain = (L.practice || []).filter((x) => !(x && typeof x.forVariant === 'string'));

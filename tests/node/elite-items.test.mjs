@@ -20,6 +20,7 @@
 import { MANIFEST, deepDiff } from './run.mjs';
 import { shortcutScores as rotateScores } from './rotate.test.mjs';
 import { shortcutScores as spinScores } from './spin.test.mjs';
+import * as CUES from './rotate-cues.mjs';
 
 const FILES = [...MANIFEST, 'js/ex/rotate/gen.js', 'js/ex/rotate/learn.js', 'js/ex/spin/gen.js', 'js/ex/spin/learn.js'];
 const PER_LEVEL = +(process.env.PX_ELITE_ITEMS || 10000);
@@ -119,7 +120,7 @@ function armLens(L, cells) { return L.arms(cells).map((a) => a.to - a.from); }
 function items(t, PX, def) {
   t.section(def.id + ': elite items');
   const EL = PX.engine.elite, I = EL.info(def), L = def.lib, cells = {};
-  const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, feat: 0 };
+  const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, feat: 0, blind: 0, blindN: 0 };
   const firstBad = [];
   for (let e = 1; e <= I.n; e++) {
     const cs = EL.candidates(def).filter((c) => c.e === e), per = Math.ceil(PER_LEVEL / cs.length);
@@ -143,6 +144,8 @@ function items(t, PX, def) {
         if (s % 13 === 0 && deepDiff(def.generate(PX.rng(seed), c.params), item) !== null) tally.nondet++;
         if (s % 13 === 5 && deepDiff(JSON.parse(JSON.stringify(item)), item) !== null) tally.json++;
         if (!featureCheck(def, L, item, e, bal)) { tally.feat++; if (firstBad.length < 3) firstBad.push(`${c.key} seed ${seed}: an elite feature is off`); }
+        // Rotate version 2: the role-blind rule checked again from the item (tests/node/rotate-cues.mjs), on a fifth
+        if (def.id === 'rotate' && s % 5 === 0) { tally.blindN++; const why = CUES.roleBlind(L, item, L.SIMILAR); if (why !== true) { tally.blind++; if (firstBad.length < 3) firstBad.push(`${c.key} seed ${seed}: ${why}`); } }
         if (cell.items.length < SOLVER_CAP) cell.items.push(item);
       }
     }
@@ -159,6 +162,7 @@ function items(t, PX, def) {
   t.eq(tally.json, 0, 'items survive a JSON round trip');
   t.eq(tally.fallbacks, 0, 'no item needed the fallback construction');
   t.eq(tally.feat, 0, 'every elite setting holds, checked again from the item');
+  if (def.id === 'rotate') t.eq(tally.blind, 0, `every shown turn's copy and flip sit about equally far from the reference by both picture metrics, the metrics agreeing which is nearer (${tally.blindN} items checked again)`);
   timing(t, PX, def, I);
   return cells;
 }
@@ -308,6 +312,15 @@ function cueEntries(item, name, dRef, dPair, rng, out) {
       if (!best || d < best[0]) best = [d, s];
     }
     out[`${name}: the most alike ${k}`] = hit(best[1]);
+    if (k >= 2) { // Rotate version 2's solver set: the most unlike pair (or three)
+      let worst = null;
+      for (const s of subsets(n, k)) {
+        let d = rng() * 1e-9;
+        for (let a = 0; a < s.length; a++) for (let b = a + 1; b < s.length; b++) d += dPair(s[a], s[b]);
+        if (!worst || d > worst[0]) worst = [d, s];
+      }
+      out[`${name}: the most unlike ${k}`] = hit(worst[1]);
+    }
   }
 }
 
@@ -365,6 +378,14 @@ function scoresOf(PX, def, item, rng) {
     for (const [name, d] of Object.entries(cues)) {
       if (item.nOptions !== 5 && ['area', 'visible cubes', 'aspect'].includes(name)) continue; // the exercise's own solvers have them
       cueEntries(item, 'elite ' + name, F.opts.map((o) => d(o, F.ref)), (i, j) => d(F.opts[i], F.opts[j]), rng, out);
+    }
+    // Rotate version 2's picture solvers (tests/node/rotate-cues.mjs): both metrics, and how much nearer the reference each
+    // option's picture is than its own left-right flip (lower: nearer)
+    const P = CUES.pictures(L, item);
+    for (const [m, d] of Object.entries(CUES.METRICS)) {
+      const toRef = P.opts.map((o) => d(P.ref.c, o.c)), lean = P.opts.map((o, i) => toRef[i] - d(P.ref.c, o.f));
+      cueEntries(item, `elite picture (${m})`, toRef, (i, j) => d(P.opts[i].c, P.opts[j].c), rng, out);
+      cueEntries(item, `elite nearer than its flip (${m})`, lean, (i, j) => Math.abs(lean[i] - lean[j]), rng, out);
     }
   } else {
     const R = polyFeats(item.ref.poly), O = (item.answer === 'yesno' ? [item.probe] : item.options).map((o) => polyFeats(o.poly));

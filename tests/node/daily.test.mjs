@@ -7,7 +7,9 @@
    another tab's record; and a save taken in the middle of a Daily in this version, reloaded.
    v1.3 (part 1, item 6): an item the device voids twice in a session is skipped, not dealt again; the Daily's items
    and the Climb's rungs are 1.2.0's item by item for every exercise of their pool that did not change
-   (tests/node/fixtures/seeded-1.2.mjs); and epoch 3 deals Central Point version 2's items from the 1.3 release day. */
+   (tests/node/fixtures/seeded-1.2.mjs); and epoch 3 deals Central Point version 2's items from the 1.3 release day.
+   v1.4: Rotate version 2 (role-blind options) changes Rotate's items in every epoch's pool, so epoch 4 begins epoch 3's
+   rule and pool again from the 1.4 release day (it ships null), and Rotate joins the changed exercises below. */
 import { deepDiff } from './run.mjs';
 import { newRecord } from './fixtures/learner.mjs';
 import { v11Daily, v12Daily, ANSWERED } from './fixtures/daily-saves.mjs';
@@ -349,7 +351,8 @@ function testVoidGuard(t) {
 // own release day (below), and epoch 2's dates stay archive play with version 2's items. Every other item must stay 1.2.0's, item by item
 // (tests/node/fixtures/seeded-1.2.mjs). When this fails because another exercise of the pool changed on purpose, list it
 // in CHANGED with its new version and begin an epoch from the release day (js/engine/daily.js, ENGINE.md §24).
-const CHANGED = { centralpoint: 2 }; // exercises of the pool whose items changed since 1.2.0: id → their version now
+// v1.4: Rotate version 2 (role-blind options; DECISIONS 18 Dec): epoch 4 from the 1.4 release day, below
+const CHANGED = { centralpoint: 2, rotate: 2 }; // exercises of the pool whose items changed since 1.2.0: id → their version now
 // v1.3: dims and variant names a version appends (at their first, 1.2.0 meaning) are left out of the params hashed, so
 // an item 1.2.0 dealt with fewer keys still matches; a dealt item at another value keeps its keys and differs
 const ADDED = { orient: { view: 0, variant: 'map' } };
@@ -380,16 +383,19 @@ function testSameAs12(t) {
     if (itemDigest(PX, x) === want[i][1]) same++; else dOff.push(day + '#' + (i + 1) + ' ' + x.exId);
   }));
   t.eq(dSlot, [], `every Daily slot holds 1.2.0's exercise (${slots} items on ${DAILY_12.length} dates from ${DAILY_12[0][0]})`);
-  // epoch 1's dates (v1.1's rule; review RV-code-1.3 M1: Orient's map, frozen with no variants, not its 3D board)
+  // epoch 1's dates (v1.1's rule; review RV-code-1.3 M1: Orient's map, frozen with no variants, not its 3D board); the
+  // changed exercises (v1.4: Rotate) hold 1.2.0's slots with other items there too (archive play)
   const e1Off = [];
-  let e1n = 0;
+  let e1n = 0, e1Changed = 0;
   DAILY_12_E1.forEach(([day, want]) => E.daily.items(day).forEach((x, i) => {
     e1n++;
-    if (x.exId !== want[i][0] || itemDigest(PX, x) !== want[i][1]) e1Off.push(day + '#' + (i + 1) + ' ' + x.exId);
+    if (x.exId !== want[i][0]) { e1Off.push(day + '#' + (i + 1) + ' ' + x.exId); return; }
+    if (CHANGED[x.exId] !== undefined) { if (itemDigest(PX, x) !== want[i][1]) e1Changed++; return; }
+    if (itemDigest(PX, x) !== want[i][1]) e1Off.push(day + '#' + (i + 1) + ' ' + x.exId);
   }));
-  t.eq(e1Off, [], `every epoch-1 Daily item is 1.2.0's (${e1n} items on ${DAILY_12_E1.length} dates from ${DAILY_12_E1[0][0]})`);
+  t.eq(e1Off, [], `every epoch-1 Daily item of an unchanged exercise is 1.2.0's, every slot 1.2.0's exercise (${e1n} items on ${DAILY_12_E1.length} dates from ${DAILY_12_E1[0][0]}; ${e1Changed} Rotate items differ)`);
   t.eq(dOff, [], `every Daily item of an unchanged exercise is 1.2.0's (${same} items)`);
-  t.ok(changed > 0, `the items of the changed exercises do differ (${changed} Central Point items: archive play under epoch 2, epoch 3 from the release day)`);
+  t.ok(changed > 0, `the items of the changed exercises do differ (${changed} Central Point and Rotate items: archive play under epochs 2 and 3, epochs 3 and 4 from their release days)`);
   // the Climb, rung by rung (no miss and one miss)
   let cSame = 0, cChanged = 0;
   const cOff = [], cSlot = [];
@@ -403,7 +409,7 @@ function testSameAs12(t) {
     }
   });
   t.eq(cSlot, [], `every Climb rung holds 1.2.0's exercise (${CLIMB_12.length} runs from ${CLIMB_12[0][0]}, 40 items each)`);
-  t.eq(cOff, [], `every Climb item of an unchanged exercise is 1.2.0's (${cSame} items; ${cChanged} Central Point items differ)`);
+  t.eq(cOff, [], `every Climb item of an unchanged exercise is 1.2.0's (${cSame} items; ${cChanged} Central Point and Rotate items differ)`);
 }
 
 /* ============================================================ epoch 3 (v1.3) */
@@ -414,7 +420,7 @@ function testSameAs12(t) {
 function testEpoch3(t) {
   t.section('daily: epoch 3 deals Central Point version 2\'s items from the 1.3 release day');
   const P0 = t.context().PX, eps = P0.engine.config.daily2.epochs, e3 = eps[2];
-  t.ok(eps.length === 3 && e3.n === 3 && e3.ramp === true && JSON.stringify(e3.pool) === JSON.stringify(eps[1].pool), 'epoch 3: the ramp and epoch 2\'s pool');
+  t.ok(eps.length >= 3 && e3.n === 3 && e3.ramp === true && JSON.stringify(e3.pool) === JSON.stringify(eps[1].pool), 'epoch 3: the ramp and epoch 2\'s pool');
   t.ok(e3.from === null || /^\d{4}-\d{2}-\d{2}$/.test(e3.from), 'it ships off (null) in test builds and starts on the release day in a release (' + e3.from + ')');
   if (e3.from === null) t.eq(P0.engine.daily.epoch('2027-06-01').n, 2, 'while it is off, every later date stays under epoch 2');
   t.eq(P0.engine.daily.poolFor('2019-05-04').map((d) => d.id), eps[0].pool.filter((id) => P0.ex.get(id)), 'a date before the first epoch (a clock set years back) deals from epoch 1\'s pool, never a newer exercise');
@@ -451,6 +457,59 @@ function testEpoch3(t) {
     `the Climb of that week climbs epoch 3's pool, its Central Point rungs version 2's (${rungs.length} rungs in attempts A-C)`);
 }
 
+/* ============================================================ epoch 4 (v1.4) */
+
+// Epoch 4 begins epoch 3's rule and pool again on the 1.4 release day (its `from` ships null and is set at release, as
+// epoch 3's was), because Rotate version 2 deals other Rotate items (role-blind options; DECISIONS 18 Dec). As with
+// epoch 3: a result a 1.3 copy stores on such a date (epoch 3) is never scored as epoch 4's ramp, and a part-way one
+// starts again. A Rotate challenge code made by 1.3 (version 1) is refused in plain words by js/ui/share.js.
+function testEpoch4(t) {
+  t.section('daily: epoch 4 deals Rotate version 2\'s items from the 1.4 release day');
+  const P0 = t.context().PX, eps = P0.engine.config.daily2.epochs, e3 = eps[2], e4 = eps[3];
+  // (Spin: epochs 1–3 freeze both its forms; epoch 4 deals its trainVariants, same or mirror only since 1.4: DECISIONS
+  // 18 Dec, lead, on EL's fix round 2)
+  const noSpin = (v) => JSON.stringify(Object.keys(v || {}).filter((k) => k !== 'spin').sort().map((k) => [k, v[k]]));
+  t.ok(eps.length === 4 && e4 && e4.n === 4 && e4.ramp === true && JSON.stringify(e4.pool) === JSON.stringify(e3.pool) && noSpin(e4.variants) === noSpin(e3.variants) && !('spin' in e4.variants),
+    'epoch 4: the ramp, epoch 3\'s pool and its frozen variants, Spin\'s from its trainVariants');
+  t.ok(eps.slice(0, 3).every((ep) => JSON.stringify(ep.variants.spin) === JSON.stringify(['samediff', 'pick'])), 'epochs 1–3 keep Spin\'s two forms frozen, so their days stay as they were');
+  t.ok(e4.from === null || (/^\d{4}-\d{2}-\d{2}$/.test(e4.from) && e4.from > e3.from), 'it ships off (null) in test builds and starts on the release day in a release (' + e4.from + ')');
+  if (e4.from === null) t.eq(P0.engine.daily.epoch('2027-06-01').n, 3, 'while it is off, every later date stays under epoch 3');
+  const START = '2027-01-24', PX = mk(t), E = PX.engine, D = E.daily, U = PX.util;
+  const before = U.addDays(START, -1), days = [before, START, U.addDays(START, 7)];
+  const off = days.map((d) => JSON.stringify(D.items(d)));
+  E.config.daily2.epochs[3].from = START;
+  t.eq(days.map((d) => D.epoch(d).n), [3, 4, 4], 'the day before is epoch 3; from the start day, epoch 4');
+  // the same items as epoch 3 would deal (one rule, one pool), but Spin's take its trainVariants
+  const spin = PX.ex.get('spin'), spinTv = spin.trainVariants && spin.trainVariants.length ? spin.trainVariants : spin.variants;
+  const sameBut = days.map((d, k) => {
+    const now = D.items(d), was = JSON.parse(off[k]);
+    if (k === 0) return JSON.stringify(now) === off[k];
+    return now.length === was.length && now.every((x, i) => x.exId !== 'spin' ? JSON.stringify(x) === JSON.stringify(was[i]) : x.seed === was[i].seed && x.index === was[i].index && was[i].exId === 'spin' && spinTv.includes(x.params.variant));
+  });
+  t.eq(sameBut, [true, true, true], 'epoch 4 deals the same items as epoch 3 would on its dates (one rule, one pool), Spin\'s of its trainVariants');
+  t.ok(D.number(START) === D.number(before) + 1, 'the numbers run on across the change (#' + D.number(before) + ', #' + D.number(START) + ')');
+  const rot = PX.ex.get('rotate'), late = [];
+  for (let i = 0; i < 28; i++) D.items(U.addDays(START, i)).forEach((x) => { if (x.exId === 'rotate') late.push(x); });
+  t.ok(rot.version === 2 && late.length >= 4 && late.every((x) => { const it = rot.generate(PX.rng(x.seed), x.params); return PX.ex.validParams(rot, x.params) === true && it.v === 2 && rot.validate(it) === true; }),
+    `its Rotate items are version 2's: valid settings, valid items (${late.length} in 28 days)`);
+  const day = U.addDays(START, 2), now = at(day, 9), rec = newRecord(PX, T0);
+  runDaily(E, rec, now, []);
+  const e = rec.daily[day];
+  t.ok(e && e.ep === 4 && e.points === 36 && D.onRamp(day, e) && D.history(rec).ramp.n === 1, 'a whole attempt on epoch 4 is stored with epoch 4 and its points, and counts in the points histogram');
+  const r2 = newRecord(PX, T0);
+  r2.daily[day] = Object.assign({}, e, { ep: 3 });
+  const h2 = D.history(r2);
+  t.ok(!D.onRamp(day, r2.daily[day]) && h2.ramp.n === 0 && h2.plain.n === 1 && D.status(r2, now).done, 'a result stored under epoch 3 on that date (a 1.3 copy) is not scored as epoch 4\'s ramp: a plain result outside the points histogram');
+  const r3 = newRecord(PX, T0);
+  r3.daily[day] = Object.assign({}, e, { ep: 3, partial: true, answered: 3, right: 3, points: 6, outcomes: [1, 1, 1, null, null, null, null, null] });
+  const p3 = E.modes.start(r3, 'daily', { now });
+  t.ok(p3.daily.scored && !p3.daily.resumed && p3.daily.n === 0 && p3.daily.ep === 4, 'a part-way epoch-3 attempt on that date starts again under epoch 4 (its answers were to other items)');
+  const wk = E.climb.week(Date.UTC(2027, 0, 27, 12)), rungs = [];
+  for (const a of ['A', 'B', 'C']) for (let r = 1; r <= 20; r++) { const x = E.climb.item(wk, a, r, 0); if (x.exId === 'rotate') rungs.push(x); }
+  t.ok(JSON.stringify(E.daily.poolFor(wk).map((d) => d.id)) === JSON.stringify(e4.pool) && rungs.length > 0 && rungs.every((x) => rot.generate(PX.rng(x.seed), x.params).v === 2),
+    `the Climb of that week climbs epoch 4's pool, its Rotate rungs version 2's (${rungs.length} rungs in attempts A-C)`);
+}
+
 /* ============================================================ the hook leaves other records alone */
 
 function testOthers(t) {
@@ -474,5 +533,6 @@ export async function run(t) {
   testVoidGuard(t);
   testSameAs12(t);
   testEpoch3(t);
+  testEpoch4(t);
   testOthers(t);
 }

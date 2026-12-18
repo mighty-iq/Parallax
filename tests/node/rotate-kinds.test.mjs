@@ -8,8 +8,9 @@
       key scores right and every other response wrong, malformed responses wrong, determinism, a JSON round trip, no
       fallbacks; checked again here without the validator: chirality and symmetry by brute force over the 48 signed
       permutations, the copies found again from the cells, the mirror shape a mirror image of the figure, every arm
-      readable, every option's picture apart from the others at a phone's option size, the role-blind picture rule
-      (a turn's copy and mirror pictures equally far from the reference); per kind its own structure (tubes: the
+      readable, every option's picture apart from the others at a phone's option size, the role-blind picture rule of
+      Rotate version 2 (tests/node/rotate-cues.mjs: a turn's copy and flip pictures about equally far from the
+      reference by both picture metrics, the metrics agreeing which is nearer); per kind its own structure (tubes: the
       centreline samples, ≤ 0.1 apart, through every cell in order; branched blocks: one junction, three ends; balls
       and sticks: a tree of sticks of one length on the level's lattice)
    3. balance: same and mirror equally often, copies spread over the four positions, copies and mirrors turned alike
@@ -19,10 +20,14 @@
       the others, the most alike pair) and each kind's own cues (tubes: the end arms' angle on screen, the sharp bends
       on screen; branched blocks and balls: the longest and the shortest arm or stick on screen): each ≤ chance + 10
       points; a cell over by less than two standard errors is printed as sampling noise
-   4b. the cube form's two scoped 2D readings, capped per cell (pick: the most alike pair; same or mirror: the 2D distance)
+   4b. the picture solvers of every Rotate form (tests/node/rotate-cues.mjs; the cube forms' in rotate.test.mjs): from
+      60° on, every level of every dim and every axis × angle cell within chance + 10 points; at 20° and 40° the scoped
+      caps (DECISIONS 18 Dec, Rotate version 2). The pick cells the generator does not deal (lib.excluded: the
+      horizontal axis, and the vertical axis at 160° and 180°) are left out of the solvers and their fallbacks reported
    5. the fallback construction for every params combination; generation time (CPU, p95 < 20 ms at the hardest level)
    6. learn data: each kind's goals, parts, demo seeds, its own Try (practice entries with forVariant), tips */
 import { MANIFEST, deepDiff } from './run.mjs';
+import * as CUES from './rotate-cues.mjs';
 
 const FILES = [...MANIFEST, 'js/ex/rotate/gen.js', 'js/ex/rotate/learn.js'];
 const N_ITEMS = +(process.env.PX_KIND_ITEMS || 10000);
@@ -46,7 +51,6 @@ export async function run(t) {
   t.ok(def && Array.isArray(def.kinds) && def.kinds.length >= 1, 'rotate declares its figure kinds');
   if (!def) return;
   definition(t, PX, def);
-  cubeForm(t, PX, def);
   for (const K of def.kinds) {
     if (ONLY && !ONLY.includes(K.id)) continue;
     for (const base of ['samediff', 'pick']) {
@@ -133,7 +137,7 @@ function hausdorff(a, b) {
 function items(t, PX, def, K, v) {
   t.section(K.id + ' (' + v + '): items');
   const L = def.lib, combos = PX.ex.enumerate(def).filter((p) => p.variant === v), per = Math.ceil(N_ITEMS / combos.length);
-  const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, shape: 0, chiral: 0, keyAgain: 0, mirror: 0, arms: 0, apart: 0, blind: 0, own: 0 };
+  const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, exclN: 0, exclFallbacks: 0, scopedN: 0, scopedFallbacks: 0, shape: 0, chiral: 0, keyAgain: 0, mirror: 0, arms: 0, apart: 0, blind: 0, own: 0 };
   const firstBad = [], pool = [], pxApart = [];
   let minShare = Infinity, maxBend = 0;
   for (const params of combos) {
@@ -144,15 +148,16 @@ function items(t, PX, def, K, v) {
       tally.n++;
       const ok = def.validate(item);
       if (ok !== true) { tally.invalid++; if (firstBad.length < 3) firstBad.push(`${PX.ex.paramsKey(params)} seed ${seed}: ${ok}`); continue; }
-      if (item.fallback) tally.fallbacks++;
+      const excl = L.excluded(params), fs = FALLBACK_SCOPED[v], scopedCell = fs && params.angle === fs.angle && params.axis === fs.axis;
+      if (excl) { tally.exclN++; if (item.fallback) tally.exclFallbacks++; } else if (scopedCell) { tally.scopedN++; if (item.fallback) tally.scopedFallbacks++; } else if (item.fallback) tally.fallbacks++;
       if (!def.score(item, item.key).correct) tally.keyWrong++;
       for (const r of others(item)) if (def.score(item, r).correct) tally.otherRight++;
       if (s === 0) for (const r of MALFORMED) { try { if (def.score(item, r).correct) tally.malformed++; } catch (e) { tally.malformed++; } }
       if (s % 11 === 0 && deepDiff(def.generate(PX.rng(seed), params), item) !== null) tally.nondet++;
       if (s % 11 === 5 && deepDiff(JSON.parse(JSON.stringify(item)), item) !== null) tally.json++;
       if (item.kind !== K.id) tally.shape++;
-      // independent checks on a third of the items (they cost more than the validator's own)
-      if (s % 3 === 0) {
+      // independent checks on a quarter of the items (they cost more than the validator's own)
+      if (s % 4 === 0) {
         const f = shapeFacts(item.shapes[0]);
         if (!f.chiral || f.sym !== 1) tally.chiral++;
         if (!congruent(item.shapes[1], item.shapes[0].map((c) => [-c[0], c[1], c[2]]))) tally.mirror++;
@@ -177,17 +182,11 @@ function items(t, PX, def, K, v) {
             pxApart.push(d * pxPerUnit); // a mirror and the reference, or two options
           }
         }
-        // the role-blind rule: each shown turn's copy and mirror pictures equally far from the reference (within 0.3,
-        // same-or-mirror 0.15), neither within SIMILAR of it (both in the kind's units)
-        const u = unitOf(item), bal = (item.answer === 'yesno' ? 0.15 : 0.3) * u, sim = L.SIMILAR * u;
-        for (const g of item.figs) {
-          const pr = L.project(item.shapes[0], L.mul(L.rotAxis(g.ax, g.deg), M[0]), item.radius), fl = pr.c2.map((q) => [L.RASTER - q[0], q[1]]);
-          const dc = hausdorff(pics[0].c2, pr.c2) / pr.unit, df = hausdorff(pics[0].c2, fl) / pr.unit;
-          if (dc < sim - 1e-9 || df < sim - 1e-9 || Math.abs(dc - df) > bal + 1e-9) tally.blind++;
-        }
+        // the role-blind rule of version 2 (tests/node/rotate-cues.mjs)
+        if (CUES.roleBlind(L, item, L.SIMILAR) !== true) tally.blind++;
         if (!ownStructure(L, K.id, item)) tally.own++;
       }
-      pool.push(item);
+      if (!excl) pool.push(item); // the solvers judge the cells the generator deals
     }
   }
   for (const m of firstBad) t.fail('invalid item: ' + m);
@@ -199,7 +198,8 @@ function items(t, PX, def, K, v) {
   t.eq(tally.malformed, 0, `${v}: malformed responses score wrong and never throw`);
   t.eq(tally.nondet, 0, `${v}: same seed → same item`);
   t.eq(tally.json, 0, `${v}: items survive a JSON round trip`);
-  t.eq(tally.fallbacks, 0, `${v}: no item needed the fallback construction`);
+  t.eq(tally.fallbacks, 0, `${v}: no item needed the fallback construction` + (tally.exclN ? ` (where the pick form is not dealt, lib.excluded: ${tally.exclFallbacks} of ${tally.exclN})` : ''));
+  if (FALLBACK_SCOPED[v]) t.ok(tally.scopedFallbacks <= FALLBACK_SCOPED[v].cap * tally.scopedN, `${v}: the scoped cell (20° about the horizontal axis) needed the fallback in ${tally.scopedFallbacks} of ${tally.scopedN} items (at most ${(100 * FALLBACK_SCOPED[v].cap).toFixed(0)} %)`);
   t.eq(tally.shape, 0, `${v}: every item names its kind`);
   t.eq(tally.chiral, 0, `${v}: every figure is chiral and has no rotational symmetry (brute force over the 48 signed permutations)`);
   t.eq(tally.mirror, 0, `${v}: the second shape is the mirror image of the figure`);
@@ -209,7 +209,7 @@ function items(t, PX, def, K, v) {
   t.eq(tally.apart, 0, `${v}: options and the reference look different (Hausdorff ≥ ${def.lib.SIMILAR} ${K.id === 'balls' ? 'stick lengths' : 'cube units'}; a copy may resemble the reference)`);
   const q = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))];
   t.ok(pxApart.length > 0 && q(pxApart, 0) >= 4, `${v}: pictures apart at a phone's option size (${OPT_PX} px; options pairwise, mirrors and the reference): smallest ${pxApart.length ? q(pxApart, 0).toFixed(1) : '–'} px, 1st percentile ${pxApart.length ? q(pxApart, 0.01).toFixed(1) : '–'} px, median ${pxApart.length ? q(pxApart, 0.5).toFixed(1) : '–'} px`);
-  t.eq(tally.blind, 0, `${v}: every shown turn's copy and mirror pictures sit about equally far from the reference (role-blind)`);
+  t.eq(tally.blind, 0, `${v}: every shown turn's copy and flip pictures sit about equally far from the reference by both picture metrics, the metrics agreeing which is nearer (role-blind)`);
   console.log(`       ${v} readability: smallest arm share ${(100 * minShare).toFixed(1)} %, closest bend ${(Math.acos(maxBend) * 180 / Math.PI).toFixed(1)}°; pictures apart at ${OPT_PX} px: smallest ${pxApart.length ? q(pxApart, 0).toFixed(1) : '–'} px, 1st percentile ${pxApart.length ? q(pxApart, 0.01).toFixed(1) : '–'} px, median ${pxApart.length ? q(pxApart, 0.5).toFixed(1) : '–'} px (${tally.n} items)`);
   t.eq(tally.own, 0, `${v}: the kind's own structure holds (${OWN_TEXT[K.id] || '—'})`);
   return pool;
@@ -390,14 +390,13 @@ function pictureOf(L, item, g) {
   }
   return out;
 }
-const CUES = { tubes: ['ends', 'sharp'], branched: ['longest', 'shortest'], balls: ['longest', 'shortest'] };
+const KIND_CUES = { tubes: ['ends', 'sharp'], branched: ['longest', 'shortest'], balls: ['longest', 'shortest'] };
 function dist(f, a, b) { return f === 'aspect' ? Math.abs(Math.log(a[f] / b[f])) : Math.abs(a[f] - b[f]); }
 
 // Per item: { solver: { hit, chance } } for pick items (the pair each names) or { solver: { score, label } } for
 // same-or-mirror items (a threshold cue).
 function scoresOf(L, def, item, rng) {
-  const ref = pictureOf(L, item, item.ref), opts = item.figs.map((g) => pictureOf(L, item, g)), out = {}, cues = CUES[item.kind] || [];
-  const pd = (o) => L.picDistance(ref.pic, o.pic);
+  const ref = pictureOf(L, item, item.ref), opts = item.figs.map((g) => pictureOf(L, item, g)), out = {}, cues = KIND_CUES[item.kind] || [];
   if (item.answer === 'multi') {
     const ch = def.chance(item.params), hit = (pair) => ({ hit: pair[0] === item.key[0] && pair[1] === item.key[1] ? 1 : 0, chance: ch });
     for (const f of ['area', 'visible', 'aspect'].concat(cues)) {
@@ -409,87 +408,18 @@ function scoresOf(L, def, item, rng) {
       out['blind: odd ones out by ' + f] = hit(lowTwo(opts.map((o, i) => -meanTo(i)), rng));
       out['blind: most like the others by ' + f] = hit(lowTwo(opts.map((o, i) => meanTo(i)), rng));
     }
-    out['stem: most like the reference in 2D (picture distance)'] = hit(lowTwo(opts.map(pd), rng));
-    out['stem: least like the reference in 2D'] = hit(lowTwo(opts.map((o) => -pd(o)), rng));
-    out['blind: most alike pair in 2D'] = hit(alikePair(opts, (a, b) => L.picDistance(a.pic, b.pic), rng));
+    // (the 2D picture solvers: section 4b, tests/node/rotate-cues.mjs)
   } else {
     const label = item.key === true, o = opts[0];
     for (const f of ['area', 'visible', 'aspect'].concat(cues)) {
       out['stem by ' + f] = { score: dist(f, o, ref), label };
       out['blind by ' + f] = { score: o[f], label };
     }
-    out['stem: picture distance (2D)'] = { score: pd(o), label };
   }
   return out;
 }
 
-// Scoped exception (DECISIONS 2026-12-18, RK): in the pick form two copies are turned about one axis by angles at most
-// 40° apart, and so are the two mirrors, so the two most alike pictures are usually a same-role pair, and half of those
-// are the copies. The cube form reads the same (about 30 % pooled, 40 % on horizontal turns: printed below from cube
-// items); bounded here at a cap, not at chance + 10, until a format change (requests.md).
-const SCOPED = { 'blind: most alike pair in 2D': 0.45 };
-let CUBE_PAIR = null; // the cube form's reading of that cue (cubeForm), printed beside each kind's pick form
-
-/* ---------- 4b. the cube form's two scoped readings (DECISIONS 2026-12-18, lead, on RK's requests item 5) ----------
-   Rotate's cube items are unchanged since 1.0 (a fix changes the Daily, Climb seeds and challenge codes, so it waits
-   for a Rotate version 2), and two 2D readings sit over chance + 10 there: scoped exceptions with per-cell caps.
-   (a) pick: "the two options whose pictures are most alike are the copies" (role blind): ≤ 45 % in every cell (every
-       level of every dim, and the pool), as on the kinds;
-   (b) same or mirror: "the right picture looks like the left one" (the 2D distance, best threshold, two-fold
-       cross-validated): ≤ 85 % at 20°, ≤ 67 % at 40°, ≤ 60 % from 60° on; per angle level, and per level of the other
-       dims within each angle band where the cell holds ≥ 200 items (from 60° on: the pool and every axis and cubes level).
-   14 items per cube combination (2,016 per form), seeds of their own. */
-const CUBE_PER_COMBO = 14;
-const CUBE_CAP_PAIR = 0.45;
-const CUBE_CAP_SD = (angleLevel) => (angleLevel === 0 ? 0.85 : angleLevel === 1 ? 0.67 : 0.60);
-function cubeForm(t, PX, def) {
-  t.section('the cube form: two scoped 2D readings per cell');
-  const L = def.lib, rng = lcg(11), pair = new Map(), sd = new Map();
-  const add = (m, k, f) => { const c = m.get(k) || { n: 0, hit: 0, s: [], y: [] }; f(c); c.n++; m.set(k, c); };
-  for (const variant of ['pick', 'samediff']) {
-    for (const p of PX.ex.enumerate(def).filter((q) => q.variant === variant)) {
-      for (let s = 0; s < CUBE_PER_COMBO; s++) {
-        const it = def.generate(PX.rng(PX.rng.hash('rotate-kinds-cubeform', PX.ex.paramsCode(def, p), s)), p);
-        if (it.kind || it.variant !== variant) continue;
-        const pic = (g) => L.project(it.shapes[g.s], L.fromQuat(g.q), it.radius);
-        if (variant === 'pick') {
-          const pics = it.figs.map(pic), ab = alikePair(pics, (a, b) => L.picDistance(a, b), rng);
-          const hit = ab[0] === it.key[0] && ab[1] === it.key[1] ? 1 : 0;
-          for (const k of ['all'].concat(def.dims.map((d) => d.key + '=' + p[d.key]))) add(pair, k, (c) => { c.hit += hit; });
-        } else {
-          const d = L.picDistance(pic(it.ref), pic(it.figs[0])), band = Math.min(p.angle, 2);
-          add(sd, 'angle=' + p.angle, (c) => { c.s.push(d); c.y.push(it.key === true); });
-          for (const k of ['all'].concat(def.dims.filter((x) => x.key !== 'angle').map((x) => x.key + '=' + p[x.key]))) {
-            add(sd, k + (band === 2 ? ', from 60°' : band === 1 ? ', at 40°' : ', at 20°') + '|' + band, (c) => { c.s.push(d); c.y.push(it.key === true); });
-          }
-        }
-      }
-    }
-  }
-  const pct = (x) => (100 * x).toFixed(1) + ' %';
-  const pairRows = [...pair].map(([k, c]) => ({ k, n: c.n, acc: c.hit / c.n }));
-  const pairOver = pairRows.filter((r) => r.acc > CUBE_CAP_PAIR);
-  const pairWorst = pairRows.filter((r) => r.k !== 'all').sort((a, b) => b.acc - a.acc)[0];
-  CUBE_PAIR = pairRows.filter((r) => r.k === 'all' || r.k.startsWith('axis=')).map((r) => r.k + ' ' + pct(r.acc)).join(', ');
-  t.ok(pairRows.length && pairRows.every((r) => r.n >= MIN_CELL) && !pairOver.length, `cube pick: "the two most alike pictures are the copies" ≤ ${pct(CUBE_CAP_PAIR)} in every cell (${pairRows.length} cells of ≥ ${MIN_CELL} items; pool ${pct(pair.get('all').hit / pair.get('all').n)}, worst ${pairWorst.k} ${pct(pairWorst.acc)})` + (pairOver.length ? '; over: ' + pairOver.map((r) => r.k + ' ' + pct(r.acc)).join(', ') : ''));
-  const sdRows = [];
-  for (const [k, c] of sd) {
-    if (c.n < MIN_CELL) continue; // the 20° and 40° bands of an axis or cubes level (56 items): judged in their angle cell
-    const band = k.startsWith('angle=') ? Math.min(+k.slice(6), 2) : +k.split('|')[1];
-    const cap = k.startsWith('angle=') ? CUBE_CAP_SD(+k.slice(6)) : CUBE_CAP_SD(band);
-    sdRows.push({ k: k.split('|')[0], n: c.n, acc: cvThreshold(c.s, c.y), cap });
-  }
-  const sdOver = sdRows.filter((r) => r.acc > r.cap);
-  const angleCells = sdRows.filter((r) => r.k.startsWith('angle=')).sort((a, b) => +a.k.slice(6) - +b.k.slice(6));
-  const worstRel = [...sdRows].sort((a, b) => (b.acc - b.cap) - (a.acc - a.cap))[0];
-  console.log('       cube same or mirror, 2D distance (best threshold) per angle: ' + angleCells.map((r) => [20, 40, 60, 80, 100, 120, 140, 160, 180][+r.k.slice(6)] + '° ' + pct(r.acc)).join(', '));
-  console.log('       cube same or mirror, from 60° on per level: ' + sdRows.filter((r) => r.k.indexOf('from 60°') >= 0).map((r) => r.k.replace(', from 60°', '') + ' ' + pct(r.acc)).join(', ') + '; closest to its cap: ' + worstRel.k + ' ' + pct(worstRel.acc) + ' against ' + pct(worstRel.cap));
-  console.log('       cube pick, most alike pair in 2D per cell: ' + pairRows.map((r) => r.k + ' ' + pct(r.acc)).join(', '));
-  t.ok(angleCells.length === 9 && !sdOver.length, `cube same or mirror: "the right picture looks like the left one" ≤ 85 % at 20°, ≤ 67 % at 40°, ≤ 60 % from 60° on (${sdRows.length} cells of ≥ ${MIN_CELL} items; closest to its cap ${worstRel.k} ${pct(worstRel.acc)} against ${pct(worstRel.cap)})` + (sdOver.length ? '; over: ' + sdOver.map((r) => r.k + ' ' + pct(r.acc) + ' > ' + pct(r.cap)).join(', ') : ''));
-}
-
 function solvers(t, PX, def, K, v, pool) {
-  if (pool[0] && pool[0].answer === 'multi' && CUBE_PAIR) console.log('       the cube form, most alike pair in 2D (for comparison): ' + CUBE_PAIR);
   t.section(v + ': shortcut solvers per level');
   const L = def.lib, rng = lcg(7), cells = new Map(), totals = new Map();
   const yesno = pool[0] && pool[0].answer === 'yesno', chance = def.chance({ variant: v });
@@ -505,16 +435,12 @@ function solvers(t, PX, def, K, v, pool) {
       }
     }
   }
-  const over = [], near = [], report = [], scoped = [], broke = [];
+  const over = [], near = [], report = [];
   let worst = null, nCells = 0;
   const judge = (key, c, into) => {
     if (c.n < MIN_CELL) return;
     const acc = yesno ? cvThreshold(c.s, c.y) : c.hit / c.n, gap = acc - chance, se = Math.sqrt(acc * (1 - acc) / c.n), name = key.split('|')[0];
     if (into) { into.push(name + ' ' + (100 * acc).toFixed(1) + ' %'); }
-    if (Object.prototype.hasOwnProperty.call(SCOPED, name)) { // a scoped exception: its own cap (DECISIONS)
-      (acc <= SCOPED[name] ? scoped : broke).push(key.split('|')[1] + ' ' + (100 * acc).toFixed(1) + ' %');
-      return;
-    }
     nCells++;
     if (!worst || gap > worst.gap) worst = { key, gap, acc, n: c.n };
     if (gap <= BOUND) return;
@@ -523,13 +449,43 @@ function solvers(t, PX, def, K, v, pool) {
   for (const [key, c] of totals) judge(key, c, report);
   for (const [key, c] of cells) judge(key, c, null);
   console.log(`       ${v} shortcut solvers (all items): ` + report.join('; '));
-  if (!yesno) {
-    console.log(`       ${v}: scoped (cap ${Object.values(SCOPED).map((x) => (100 * x).toFixed(0) + ' %').join(', ')}): ${Object.keys(SCOPED).join(', ')}: ${scoped.join(', ')}`);
-    t.ok(broke.length === 0, `${v}: the scoped cue (${Object.keys(SCOPED).join(', ')}, inherited from the cube form's pick format) stays within its cap at every level` + (broke.length ? '; over: ' + broke.join(', ') : ''));
-  }
   if (near.length) console.log(`       ${v}: over chance + 10 by less than two standard errors (sampling noise, not failed): ` + near.join(', '));
   if (worst) console.log(`       ${v}: closest cell ${worst.key} ${(100 * worst.acc).toFixed(1)} % over ${worst.n} items (bound ${(100 * (chance + BOUND)).toFixed(1)} %)`);
   t.ok(over.length === 0, `${v}: every solver within chance + 10 points (${(100 * (chance + BOUND)).toFixed(1)} %) on the pool and at every level of every dim (${nCells} cells; closest ${worst ? worst.key + ' ' + (100 * worst.acc).toFixed(1) + ' % over ' + worst.n : '–'})` + (over.length ? '; over: ' + over.slice(0, 6).join(', ') : ''));
+  pictureSolvers(t, def, v, pool);
+}
+
+/* ---------- 4b. the picture solvers of every form (tests/node/rotate-cues.mjs) ---------- */
+
+// Scoped exceptions (DECISIONS 18 Dec, Rotate version 2): at 20° and 40° a turned copy nearly overlaps the reference,
+// so its flip can sit as far from the reference only where the reference looks nearly mirror-symmetric, and the
+// same-or-mirror cues read above chance + 10 in some 20° cells. [cap at 20°, cap at 40°] per kind: the highest reading
+// on these items plus 5 points, rounded up (the readings are printed beside each form). The pick forms need none.
+// Branched blocks at 20° about the horizontal axis stand apart (85 % "distance less its flip's (M)"): few branched
+// figures allow a role-blind item there at all (FALLBACK_SCOPED, below; requests.md asks the lead whether that cell
+// should be dealt).
+const SD = (h, hf, m, mf) => ({ 'distance from the left picture (H)': h, 'distance less its flip\'s (H)': hf, 'distance from the left picture (M)': m, 'distance less its flip\'s (M)': mf });
+export const KIND_CAPS = {
+  tubes: SD([0.67, 0.58], [0.69, 0.63], [0.69, 0.61], [0.70, 0.64]), // readings 61.1/52.5, 63.9/57.1, 63.9/55.7, 64.3/58.6 %
+  branched: SD([0.73, 0.63], [0.78, 0.65], [0.79, 0.63], [0.91, 0.72]), // 67.1/57.1, 72.1/60.0, 73.2/57.1, 85.4/66.1 %
+  balls: SD([0.70, 0.60], [0.72, 0.60], [0.77, 0.65], [0.75, 0.71]), // 64.3/55.0, 66.8/54.3, 71.4/59.3, 69.6/65.7 %
+};
+// Fallback items allowed in one cell only (DECISIONS 18 Dec): branched blocks' same-or-mirror form at 20° about the
+// horizontal axis, where a branched figure's turned copy and its flip both kept apart from the reference and equally far
+// from it are rare (about one figure in 45 allows it; 11 of the cell's 280 items here): at most this share of them.
+export const FALLBACK_SCOPED = { branched: { angle: 0, axis: 1, cap: 0.06 } };
+function pictureSolvers(t, def, v, pool) {
+  t.section(v + ': picture solvers per cell');
+  const L = def.lib, acc = new Map(), rng = CUES.lcg(31), chance = def.chance({ variant: v });
+  for (const it of pool) CUES.add(acc, it.params, CUES.pictureCues(L, it, rng));
+  const J = CUES.judge(acc, chance, def.lib.isPickV(v) ? null : KIND_CAPS[def.lib.kindOf(v)]);
+  const worstBy = {};
+  for (const r of J.rows) { const w = worstBy[r.name]; if (!w || r.acc > w.acc) worstBy[r.name] = r; }
+  console.log(`       ${v} picture solvers, worst cell each (${J.cells} cells of ≥ ${CUES.MIN_CELL}): ` + Object.values(worstBy).map(CUES.fmtRow).join('; '));
+  console.log(`       ${v}: highest reading at 20° / 40° per solver (scoped cells): ` + CUES.fmtScoped(CUES.scopedReadings(J.rows)));
+  if (J.near.length) console.log(`       ${v}: over chance + 10 by less than two standard errors (sampling noise): ` + J.near.map(CUES.fmtRow).join('; '));
+  t.ok(J.cells > 100 && J.over.length === 0, `${v}: every picture solver within chance + 10 points (${(100 * (chance + CUES.BOUND)).toFixed(1)} %) in every cell from 60° on and at 20° and 40° outside the scoped caps (${J.cells} cells; worst ${J.worst ? CUES.fmtRow(J.worst) : '–'})` + (J.over.length ? '; over: ' + J.over.slice(0, 8).map(CUES.fmtRow).join(', ') : ''));
+  t.eq(J.broke.map(CUES.fmtRow), [], `${v}: the scoped cells stay within their caps`);
 }
 
 /* ---------- 5. fallbacks and timing ---------- */
@@ -580,7 +536,38 @@ function learn(t, PX, def) {
       if (d.kind) t.eq(it.key === true ? 'same' : it.key === false ? 'mirror' : 'pick', d.kind, `${K.id}: demo seed ${d.seed} gives a ${d.kind} item`);
       t.ok(PX.ex.difficulty(def, d.params) <= PX.ex.minDifficulty(def) + 0.61, K.id + ': its demo is at the easiest levels');
     }
+    // version 2: what each demo's comment says differs (the cells the mirror moves: tubes the last arm, branched blocks
+    // the side branch, balls a ball at the end of a stick from the three-stick ball)
+    for (const d of demos) {
+      const it = def.generate(PX.rng(d.seed), d.params), cells = it.shapes[0], diff = it.diff[0], n = cells.length;
+      if (K.id === 'tubes') t.ok(diff.length >= 2 && diff[diff.length - 1] === n - 1 && diff[diff.length - 1] - diff[0] === diff.length - 1, `tubes: demo seed ${d.seed}: the last arm differs (cells ${diff.join(', ')})`);
+      if (K.id === 'branched') {
+        let bs = n;
+        for (let i = 1; i < n; i++) { const a = cells[i], b = cells[i - 1]; if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) !== 1) { bs = i; break; } }
+        t.ok(diff.length > 0 && diff.every((i) => i >= bs), `branched: demo seed ${d.seed}: the side branch differs (cells ${diff.join(', ')}; the branch from cell ${bs})`);
+      }
+      if (K.id === 'balls') {
+        const b2 = it.bond2, nb = (i) => cells.map((y, j) => j).filter((j) => j !== i && (cells[i][0] - cells[j][0]) ** 2 + (cells[i][1] - cells[j][1]) ** 2 + (cells[i][2] - cells[j][2]) ** 2 === b2);
+        t.ok(diff.length === 1 && nb(diff[0]).length === 1 && nb(nb(diff[0])[0]).length === 3, `balls: demo seed ${d.seed}: one ball differs, at the end of a stick from a three-stick ball (ball ${diff.join(', ')})`);
+      }
+    }
     const own = (L.practice || []).filter((x) => x && x.forVariant === K.of.samediff);
+    // fixed Try items (practice entries with a seed): valid items, never the fallback; branched blocks' first has an
+    // upright column (depth reads at once), balls' first is a "same" item whose turn shows (picture distance ≥ 0.3)
+    for (const x of own.filter((e) => Number.isInteger(e.seed))) {
+      const it = def.generate(PX.rng(x.seed), x.params);
+      t.ok(def.validate(it) === true && !it.fallback, `${K.id}: the fixed Try item (seed ${x.seed}) is valid and not the fallback`);
+      if (K.id === 'branched' && x === own[0]) {
+        const G = def.lib, M0 = G.fromQuat(it.ref.q), up = it.shapes[0].map((c) => G.mulv(M0, c));
+        let col = false;
+        for (let i = 0; i < up.length; i++) for (let j = 0; j < up.length; j++) if (i !== j && Math.abs(up[i][1] - up[j][1]) > 0.9 && Math.hypot(up[i][0] - up[j][0], up[i][2] - up[j][2]) < 0.6) col = true;
+        t.ok(col, `branched: Try 1 (seed ${x.seed}) has an upright column of cubes in its reference picture`);
+      }
+      if (K.id === 'balls' && x === own[0]) {
+        const P = CUES.pictures(def.lib, it), m = CUES.METRICS.M(P.ref.c, P.opts[0].c);
+        t.ok(it.key === true && m >= 0.3, `balls: Try 1 (seed ${x.seed}) is a "same" item whose turn shows (mean picture distance ${m.toFixed(2)} ≥ 0.3)`);
+      }
+    }
     t.ok(own.length >= 3 && own.length <= 5 && own.every((x) => valid(x.params) && L.goals[x.params.variant]), K.id + ': its own Try, 3–5 practice items of its variants');
     t.ok(own.length > 0 && own[0].params.variant === K.of.samediff && PX.ex.difficulty(def, own[0].params) <= PX.ex.minDifficulty(def) + 0.31, K.id + ': Try 1 is its same-or-mirror form at the easiest settings');
     t.ok(own.some((x) => x.params.variant === K.of.pick), K.id + ': its Try reaches the pick form too');

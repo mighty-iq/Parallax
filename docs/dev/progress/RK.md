@@ -48,6 +48,20 @@ Times are UTC.
   mirror 2D distance 77.2 % at 20° (cap 85 %), 63.8 % at 40° (cap 67 %), from 60° on at most 59.4 % (axis=0) and 58.9 %
   (160°) against 60 %. No cube item changed; the file stays within its 200 s weight.
 
+- 2026-12-18 14:56 UTC: **Rotate version 2** (DECISIONS 18 Dec, lead and RK). One role-blind option selector for
+  the cube forms, the kinds and the elite levels (gen.js blindOptions; cube forms through the kinds' builder), sides
+  and answers drawn once per seed, the pair rule binding on vertical and oblique 20–60° cells, `version: 2`, items
+  `v: 2`; lib.excluded for the cells where the pick form is not dealt (no registry hook: requests.md); Daily epoch 4
+  (`from: null`); demos and two fixed Try items chosen again and looked at on screen. Tests: tests/node/rotate-cues.mjs
+  (the shared picture solvers and the role-blind check), rotate 312/0 (14,400 cube items), rotate-kinds 437/0,
+  elite-items 317/0, daily 125/0 (epoch 4 section), 31 other files 4,232/0, shards at 900 s. Open: requests.md items
+  1–3 (the hook, branched at 20° horizontal, the pair structure).
+- 2026-12-18 15:38 UTC: the lead's additions: Spin frozen in Daily epochs 1–3 (epoch 4 takes trainVariants), Spin's
+  trainVariants line held on rk-v2-wip (elite level 3 would never be dealt; the mix baseline changes: requests.md item
+  7); Rotate's elite labels in plain words. Final runs: rotate 312/0, rotate-kinds 437/0, elite-items 317/0, daily
+  126/0, 12 more files 1,587/0, shards 900 s; browser harness_rotate 91/0, fit rotate 16/0, rotate_kinds 148/3 and
+  elite 237/2 (both pre-existing, requests.md item 10).
+
 ## Design (decided 09:09 UTC; reasons below)
 
 1. **A kind is a pair of appended variants** of Rotate, as Knots' ring is: `tubes` / `tubes-pick`,
@@ -74,5 +88,7 @@ Times are UTC.
 3. **Train mix**: FORMS gains rotate:tubes, rotate:branched, rotate:balls; a form token names both its variants.
 
 ## Open
-- The flip-comparison shortcut on tubes and branched blocks and on every pick form (requests.md part 2, item 2).
-- Generation cost of balls at 20° vertical or horizontal turns with 7–8 balls (requests.md part 2, item 3).
+- Rotate version 2 (requests.md, RK 18 Dec 15:38 UTC): the registry hook for the excluded pick cells; branched blocks'
+  same-or-mirror form at 20° about the horizontal axis; the pair structure a combined solver reads (and the measured
+  per-seed pair targets). The flip-comparison shortcut and the balls' generation cost at 20° (part 2 items 2 and 3) are
+  closed by version 2 (the "nearer or farther than its own flip" solvers; p95 at 20° within 43 ms).
