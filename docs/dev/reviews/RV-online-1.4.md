@@ -223,3 +223,88 @@ but the notice says "everything the server stores about you"; one clause in the 
 - The browser suites (tests/e2e/online.py and the others) were not rerun; one headless-browser probe only.
 - Whether each exercise's `score()` agrees with what the app shows the player (the verify job relies on it; its fixtures
   pass).
+
+## Re-check, 2026-12-18
+
+Written 2026-12-18 13:05 UTC, on an export of e2259e4 (server: db5a906 255d54e 3d9a7a8 1c3a113 ab618f9 00e09d1; app:
+48b7f48 a3573f8 b4e250c 0b20bc5 ffd4dd2 a7fb9b3 ab4608d 0f042d3; contract in docs/dev/v1.4/ONLINE.md "Changes", 18 Dec).
+Runs: `node tests/node/run.mjs online-` 950/0; the local integration 72/72 (with its 300-player read bound);
+tests/e2e/online.py 115/0. My probes again: the local Worker with DEV_METER and the Discord mock, the deploy script with
+a stand-in `wrangler`, the verify job's functions, and a headless browser running the app against the local Worker.
+
+Outline: both highs fixed; M1, M2, M4, M5 fixed, M3 partly; ten lows fixed, L1 and L3 partly; new: 0 high, 0 medium,
+3 low.
+
+### Highs
+- H1 fixed. Browser: a device that never started a sign-in opened a link carrying a code minted by another account and
+  showed "This sign-in was not started on this device", made no exchange call and stayed signed out; a device whose own
+  sign-in start had been cut off opened such a link, sent its nonce, got 400 `device` and stayed signed out; the other
+  account's export held no donation and no snapshot. Requests: an exchange without the nonce or with another device's
+  gives 400 `device` and spends the code; the starting device with its nonce signs in; a start without `nh`, or with a
+  return path outside the app's (`..`, `//`, an absolute address, a query) gives 400; a forged state gives 400. Sharing
+  needs a switch turned on on the device, and nothing is sent on its own in the visit of the sign-in (read in
+  js/ui/online.js).
+- H2 fixed. Stand-in `wrangler`: a failed or unreadable `secret list` stops the deploy with exit 1 before any secret is
+  set; a DEV secret is refused first; a missing key with 3 accounts is refused and nothing is set; a missing key on an
+  empty players table makes the key and writes its fingerprint; a present key is kept. A Worker started with another key
+  answers /v1/health 503 `key` and returns a sign-in as `#/online?error=server`; with the right key, 200.
+
+### Mediums
+- M1 fixed. 300 players posted through the API (300 Dailies, 100 Climb runs), then rows read and D1 calls from the
+  DEV_METER headers: a board signed out 1 row (D1's copy), then 0 (edge hit); with a junk token 0 rows, 1 call, edge
+  hit, so a header no longer bypasses the cache; signed in mid-board and in last place 27 rows, 5 calls; the Climb 27;
+  the community goal 3; most improved 0 (edge copy); a profile 1. A sign-in start writes nothing (signed state). PATCH
+  /me: the 41st of a day gives 429; a second rename in a day gives 429. The kept sums equal a full rebuild after posts,
+  "post my results" off and on and an account deletion (hist 54 rows, tally 298, weeks, entries 397), with no negative
+  counts.
+- M2 fixed. A fake 5 of 5 on a challenge is off the page after the verify job and the poster's `me` says `flagged`; a
+  spec whose exId differs from its code is scored on the code's items (honest answers ok); a code with version 99 and a
+  valid check character is `old-version`; a code whose check fails is flagged.
+- M3 partly. A `cannot` list other than [] or the pool's WebGL exercises (rotate, slice and views this week) is flagged;
+  a run with three posted skips still passes (4 of 4 runs), so a modified client keeps three free passes per run. The
+  WebGL list itself can be claimed to leave out the three 3D exercises; that cannot be told from a device without
+  WebGL, an accepted residue. Suggest counting a skipped rung as a miss for ranking, or flagging any run with a skip for
+  a look.
+- M4 fixed. Most improved comes from re-scored Dailies (rule `daily-points-2w`); a snapshot with level 1000 gives 400,
+  Vz 148 gives 201; a profile's snapshot says `selfReported`. Residue of any rise rule: deliberately poor early Dailies
+  inflate a rise, at the cost of those Dailies' ranks.
+- M5 fixed. With posting off, a challenge result gives 403 `posting-off` and the player's earlier result leaves the
+  page; the notice, the in-app notice and the Settings line say challenge results are included.
+
+### Lows
+- L1 partly: the return path is held to the app's own path (confirmed); keeping the token in the storage of an origin
+  the owner's other Pages apps share was accepted (DECISIONS 18 Dec).
+- L2 fixed: "M1RA" beside "Mira" gives 409; one rename a day.
+- L3 partly: the flag is set by uid and the log shows an id, a day and the start of the uid, never the nickname. But the
+  workflow hands the input to the step as `env: PLAYER` (.github/workflows/server.yml:139), and GitHub prints a step's
+  env values at the head of its public log; read the input from `$GITHUB_EVENT_PATH` in the script instead (reasoning,
+  from how Actions logs steps).
+- L4 fixed (read): secrets only on the steps that use them, actions pinned by commit. I could not compare the pinned
+  commits with their tags (no GitHub access to those repositories here).
+- L5 fixed (read): a failed sign-out is tried again at the next online moment (`bye`), and the toast says so.
+- L6 fixed: the verify job prints counts and reason words, no ids (confirmed).
+- L7 fixed (read): every step of the idle chain and both payload builders check `stopIdle()` again.
+- L8 fixed: the verify job runs hourly; board entries, a profile's Dailies and its Climb best carry `checked`.
+- L9 fixed: the answer's `id` is the result's and `challenge` the challenge's (confirmed).
+- L10 fixed (read, and the server's own tests): pages of 50 reports with `next`.
+- L11 fixed: the Discord mock saw every access token revoked (3 revoked, none left live).
+- L12 fixed: the export adds `reportsMade` with `target_pid` and `weekTotals`; its `about` text and the notice explain
+  the count of reports about the player.
+
+### New
+- N1 LOW (confirmed). The stored most-improved copy (`cache` row `improved`) keeps a deleted player's id, nickname and
+  Daily means until it is next written: hourly by the verify job after release, and before that only once the copy is
+  12 hours old. Reads leave the player out once the edge minute has passed, but "deleted at once" is then not literal;
+  server/src/db.js deleteAllStatements drops only the `board:%` rows. Fix: delete the `improved` row there too (the
+  next read recomputes it from the tally rows), or rewrite it without the player.
+- N2 LOW (read). A profile snapshot is refused whole when Daily days or weeks at the goal grow faster than a day a day
+  since the first kept snapshot (server/src/validate.js snapshot), which a legitimate import or a merge of another
+  device's record does; the app ignores that 400 and tries again each day (js/ui/online.js snapshotSoon), so the public
+  profile stops updating without a word. Fix: clamp the counts to the cap and keep the rest, or tell the player.
+- N3 LOW (confirmed in part). When the app refuses a login code it did not start, the code stays in the address bar
+  (`#/online?login=…`, alive for 2 minutes). A start link carrying an attacker's `nh`, if the victim authorises it at
+  Discord, makes a code for the victim's account that the attacker could redeem with their own nonce, should it leak
+  from that address bar in time (reasoning). Fix: replace the route as soon as `login=` has been read, whatever the
+  outcome.
+
+Not checked, as before: anything live (Cloudflare, Discord, Actions).
