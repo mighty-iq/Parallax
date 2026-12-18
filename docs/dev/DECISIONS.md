@@ -1039,3 +1039,10 @@
 - 2026-12-18 (EL, fix round 2): elite Spin's five-option picks pose their options both ways (two or three at +angle, the rest at −angle, each within 10° of it, 16° past 150°) and take, of six shapes, the one whose copy and mirror at the item's turns lie most nearly as far from the reference by corners and by outlines (blindCost): no picture rule tells the copies, the mirrors or how many copies there are (worst cue per cell 13.0 % against a bound of 14 %; RV-items-1.4 M3).
 - 2026-12-18 (EL, fix round 2): elite Spin deals no four-option picks (def.elite.skip, a new optional field of the ladder): "the two least like the reference" stayed at 27–36 % per cell in every posing and shape choice tried (bound 26.7 %), because a copy is a pure turn of the reference and a mirror is not. Elite levels 1 and 2 are same-or-mirror at the top angles, level 3 the five-option picks; the top level stays 129 (RV-items-1.4 M2, L3).
 - 2026-12-18 (EL, fix round 2): ordinary Spin stays version 1 in 1.4. Its four-option picks read 33–45 % per cell on the alike and unlike pair cues (as released since 1.0), and the elite fix (no four-option picks) is no fix for the ordinary pool; a Spin version 2 needs a format change with its own Daily epoch, proposed for after 1.4 (requests.md).
+- 2026-12-18 (lead, on the online re-check round; ON-server-2's proposals adopted): a Climb skip that the verify job's
+  replay cannot pin on a fallback item counts as a miss on the board; the result stays posted with its own detail (an
+  honest device that voided one item twice loses that rung's pass: the cost of having no free passes; dealing a seeded
+  replacement instead of a skip is a 1.5 idea). Snapshot counts are clamped, never refused, with growth allowed at two
+  days a day and two weeks a week from the first kept snapshot, so a merged or imported record catches up and the app
+  can say which numbers wait. Deleting an account also drops it from the stored most-improved copy and this data
+  centre's edge copies before the answer. The admin workflow reads its input from the event file and masks it.
