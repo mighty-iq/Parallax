@@ -404,6 +404,26 @@ For the lead:
 5. tests/node/run.mjs WEIGHTS: online-verify.test.mjs now takes 9-12 s here (a few more Climb replays), still near 9.
 
 
+## 2026-12-18 14:18 UTC, FE (Form fix round: RV-items-1.4 H2, M4, L7; the Enlarge check)
+1. **Enlarge covers part of option D on phones (js/ui/play.js, css/play.css; EL's).** On Form items the button sits over the
+   bottom of option D's picture: at 360 × 640 strips of 58–71 × 10–20 px of a 71–97 px picture box, at 390 × 844 77–85 ×
+   10–18 px of 123–139 px (tests/e2e/form_elite.py prints them as notes; a screenshot showed the button over D's solid).
+   Proposal: when Enlarge is offered, the grid keeps a strip for it under the last row (or the button sits under the grid);
+   then the note in form_elite.py can become a check. Otherwise Enlarge works for Form: the sheet (the pattern and one option
+   at 202 px on 360 × 640) fits with no scrolling, the option's shortest edge grows 2.2–3.4 times (6–16 px in the grid,
+   15–70 px in the sheet), and since 18 Dec it draws Form's plain look as the item does (css/ex/form.css; checked in
+   form_elite.py at 360 × 640 and 390 × 844).
+2. **Texts for Form version 5 (CHANGELOG, guide; not my files).** A CHANGELOG 1.4.0 line: Form's foil level 0 rebalanced
+   (the solid in other proportions no longer carries the right solid's marks every time); Form challenge codes made with
+   1.3 (Form version 4) are refused as another version. The guide does not describe that foil's marking, so it needs no
+   change; a figure of Form's Try 4 (now seed 786) changes if the guide's figures are rebuilt.
+3. **Rules at a third by design.** Form's foil-0 marking rules (form.test `tol`) sit at a third, the floor once the odd-sized
+   solid is set aside; the tests allow two standard errors over chance + 10. Cells of the elite test (600 items) read up to
+   37 % against a limit near 39 %; shortcut-levels lists some Form cells as "over by less than two standard errors". A
+   reviewer who bounds these rules at 35 % without sampling error will see such cells (DECISIONS 18 Dec, FE).
+4. **Times.** Foil-0 marked items now build both kinds of twin: 2–6 ms an ordinary item, 6–12 ms an elite one (the elite
+   timing check: p95 5–7 ms CPU at the hardest level). CI weights unchanged (elite-form 319 s, elite-form-b 187 s alone).
+
 ## 2026-12-18 14:14 UTC, EL fix round 2 (Spin items, elite UI, the player): requests and notes for the lead
 1. **Texts to update** (guide, What's new 1.4, CHANGELOG 1.4.0, repo CLAUDE.md's 1.4 line, DISCORD-v1.4.md if it names
    them): Spin's elite levels are now 1 shapes of 10 squares and 2 shapes of 11 squares (same or mirror only), 3 five

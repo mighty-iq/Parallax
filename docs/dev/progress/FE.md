@@ -65,3 +65,37 @@ docs/research/v1.4/R-items.md §9.0 and §9.3; mechanism: js/engine/elite.js (bu
   registry's default for every ordinary combination (Form's `at` values included); the shared validator code paths of
   ordinary items unchanged (refactors checked: digests equal; the rays rewritten in scalars give identical shares on
   1,008 pictures; the cut check's skipped edges give identical answers on 20,000 synthetic patterns).
+
+## Fix round (RV-items-1.4 H2, M4, L7; the player's Enlarge), 18 Dec
+- 12:40–14:18 UTC. Scope: the lead's fix round after docs/dev/reviews/RV-items-1.4.md. Commits 74daed9, b36d341 and the
+  last of the round (code and tests), then this note, DECISIONS and requests.md.
+- **H2 and M4 (Form version 5).** Measured first, version 4 at foil level 0: the option marked like the odd-sized one is the
+  key in 100 % of items (ordinary marks 2–6 and elite 2–6 alike); marks-Hamming "most like the others" 46–49 %; "most like
+  the others, the odd size aside" 87–99 %; "least like the other two of its size" 37–42 % (ordinary, unmeasured before).
+  Version 5 (js/ex/form/gen.js marksFoils): the solid in other proportions is marked like the right solid in a third of
+  items and like a wrong solid of the set in the rest; both kinds are built and the kind is drawn once both can make a set;
+  the right solid's role among the three of its size by marking differences is drawn from the roles the item's sets offer
+  (schemes with a mean of a third for "most" and "least"), and its place beside the twin per scheme. Fresh seeds, 1,500
+  items per level: every such rule 31–36 %, "most like the others" over all four 16–18 %; the twin share a third
+  (31–35 % per level). Mirror foils at foil level 0 in 67–71 % of half-mark items (version 4: 68–75 %). Foil level 1
+  and every other level byte-identical to version 4 (864 ordinary and 90 elite foil-1 items compared with HEAD's gen.js).
+- **Tests.** form.test.mjs: the version (5), the proportion foil's marking (the pattern's or a wrong solid's of the set),
+  eight foil-0 marking rules in shortcutScores (bounded at chance + 10 with two standard errors: `tol`; shortcut-levels and
+  elite-form take them through the export), and the twin design (exactly one option marked like the odd-sized solid; the
+  right one in a third, within three standard errors). elite-form.test.mjs: the twin in the feature check and its share per
+  level; the one-third rules with two standard errors over the level too.
+- **L7.** Elite items carry params.kind (extraParams 'kind'; the validator checks it); the compound and many-faced tips
+  trigger on the kind (learn.js), the form test checks every elite kind has its one tip.
+- **Tutorial.** Try 4 moved from seed 137 to 786 (its answer had moved onto Try 3's place): a box, the wrong size half the
+  pattern's, no mirror image; lib.TUTORIAL updated. The harness's half-mark worked example (seed 2) keeps its mirror image.
+- **Enlarge (EL, js/ui/play.js 902aeef), Form at 360 × 640 and 390 × 844.** The sheet fits without scrolling; the pattern
+  and one option at 202 px on 360 × 640; the option's shortest edge grows 2.2–3.4 times (6–16 px in the grid, 15–70 px in the
+  sheet). It drew the starter band's tones instead of the plain look (the plain rules hung on the stem's and the cells'
+  classes): the pictures now carry .is-plain too (view.js, css/ex/form.css), and the sheet matches the item's fills and
+  strokes. The button covers a strip of option D's picture (10–20 px of 71–139 px): requests.md, FE fix round, item 1.
+  form_elite.py checks the sheet on every phone item (look, size, fit) and prints the covered strip.
+- **Runs** (final code): form.test 213/0; elite-form 56/0 and elite-form-b 44/0 at 10,000 items per level (elite timing
+  p95 6.6 ms CPU on a busy machine); elite.test 123/0 and shortcut-levels (form) 4/0; regression `game daily formats wave3
+  firstband engine core section overlap mix plateau dims bets record events pooled rebase measure trend practise shards
+  chimera` 4,009 checks in 28 files; browser (a copy of build with these files): form_elite 98/0, harness_form 263/0,
+  fit.py --ex form 16/0, phones.py dat 33/0.

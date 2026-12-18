@@ -1046,6 +1046,32 @@
   days a day and two weeks a week from the first kept snapshot, so a merged or imported record catches up and the app
   can say which numbers wait. Deleting an account also drops it from the stored most-improved copy and this data
   centre's edge copies before the answer. The admin workflow reads its input from the event file and masks it.
+- 2026-12-18 (FE, on RV-items-1.4 H2 and M4): Form version 5. At foil level 0 the solid in other proportions carries the
+  right solid's marking in a third of items and the marking of one of the two wrong solids of the set in the rest (version 4:
+  always the right solid's, so "the option marked like the odd-sized one" found the key in every item, ordinary marked kinds
+  and elite alike, and the marks-Hamming "most like the others" read 46–49 %). Both kinds of twin are built and the kind is
+  drawn only once both can make a set, so the third holds exactly (an item where only one can is built anew; distinct pictures
+  are checked inside the set search, so no set is lost after the draw). The right solid's role among the three of its size by
+  marking differences (the most like the other two, the least, between, tied) is drawn from the roles the item's sets offer, in
+  schemes whose mean is a third for "most" and for "least", and its place beside the twin is set per scheme so that "least
+  like the others" over all four reads a third too. A third is the floor, not chance + 10 minus a margin: once the odd-sized
+  solid is set aside (proportions only, a reported partial strategy) three options remain, and a rule and its reverse cannot
+  both read under a third. So these rules (the twin rule and its reverse, marks-Hamming most and least like the others over
+  all four, the odd size aside, and among the three) are bounded at chance + 10 with two standard errors of sampling
+  (tests/node/form.test.mjs `tol`, elite-form), and the twin share is checked at a third within three standard errors.
+  Measured on fresh seeds, 1,500 items per level: every such rule 31–36 % (ordinary marks 2–6 and elite 2–6), "most like the
+  others" over all four 16–18 %. Mirror foils in 67–71 % of half-mark items at foil level 0 (version 4: 68–75 %): the mirror
+  image's marking first among the twin's sources and a mirror bonus of 0.3 there (0.15 elsewhere). Items at foil level 1 and
+  every other level are byte-identical to version 4 (elite items gain params.kind). Contained: Form is in no Daily or Climb
+  pool (the Daily epochs leave PAT formats out), ratings carry over by id, and Form 4 challenge codes get the existing "made
+  with another version" refusal. Try 4 of the tutorial moved to seed 786 (a box, the wrong size half the pattern's).
+- 2026-12-18 (FE, on RV-items-1.4 L7): elite items name their solid's kind in params (`kind`, a new extraParam set on elite
+  items only, checked by the validator), and the tips about compound solids (tower, hip) and many-faced prisms (hex, oct,
+  step, zig) trigger on it; "from below" stays on level 6 and the fold chain on every level.
+- 2026-12-18 (FE): Form's plain line drawing rides on its pictures too (.is-plain on .fm-svg and .fm-opt-svg, beside the
+  stem's and the cells' classes), so the player's Enlarge sheet, which shows copies of the pictures under .ex-form, draws them
+  as the item does (it showed the starter band's tones before). The Enlarge button covers a strip of option D's picture on
+  phones (requests.md, FE fix round, item 1): reported in tests/e2e/form_elite.py, not failed there.
 - 2026-12-18 (EL, fix round 2): a level shows past 100 only once 10 rated elite answers exist (config.elite.minAnswers; rec.elite[id].n, counted by an answer hook, kept as a whole count, the larger in a merge). E.elite.shows() replaces E.elite.on() in the level displays (estimator shown, the Library, Today, the elite bar and rows), so switching on never shows an unearned "100 + 7" built from ordinary items alone (fresh player F1).
 - 2026-12-18 (EL, fix round 2): past 100 the settings name the elite step the level works in (the lowest elite level whose hardest item is at or above it, so it grows with the level) as "elite settings 1 to 2 of 5, the newest: 14 cubes", never the free dims: Rotate's angle sat lower there than at the top of 1–100 and read as a step down, and "elite level 4 of 5" beside "100 + 4" read as two numberings.
 - 2026-12-18 (EL, fix round 2): plain ladder words for Rotate and Form live in a PLAIN table in js/engine/elite.js (label(), names()) until their own gen.js labels say the same: the exercises' files belong to other builders this round.
