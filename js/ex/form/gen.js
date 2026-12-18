@@ -24,7 +24,8 @@
    down), showing at least three faces clearly, all seen from one camera (version 4: isometric wherever a
    wrong-size solid is dealt, so drawn proportions are true ones; else 35° or 60° per item; keyView). Foils (dim 'foil', 'clear' or 'close'): on marked
    kinds above the band, at level 0 one proportion foil (one size off by at least a quarter) with two
-   mark foils; at level 1 three mark foils. The plain kind: at level 0 two kinds of solid, two of each
+   mark foils, the proportion foil marked like the key in a third of items and like one of the mark
+   foils in the rest (version 5); at level 1 three mark foils. The plain kind: at level 0 two kinds of solid, two of each
    (one length apart by half again or more within each pair); at level 1 the pattern's kind four
    times, each foil one or two lengths a quarter or more off. A mark foil
    moves marks only to congruent faces (R3 §8.6), a half mark possibly turned, so face shapes never
@@ -683,6 +684,12 @@
     return out;
   }
   function mkey(m) { return m.map(function (x) { return typeof x === 'object' ? 'h' + x.h : String(x); }).join(','); }
+  // how many faces two markings mark differently (a half mark turned counts)
+  function markDiff(a, b) {
+    var n = 0;
+    for (var i = 0; i < a.length; i++) { var x = a[i], y = b[i]; if (typeof x === 'object' ? typeof y !== 'object' || x.h !== y.h : x !== y) n++; }
+    return n;
+  }
   // One name per marked solid: arrangements that a turn of the solid carries onto each other share it.
   function canon(s, A, m) { var best = null; A.forEach(function (a) { var k = mkey(carry(s, a, m)); if (best === null || k < best) best = k; }); return best; }
   function markedSeen(s, m, v) { return seenFaces(s, v).filter(function (f) { return m[f]; }).length; }
@@ -1181,13 +1188,28 @@
     // apart, foil level 0: the solid in other proportions is the lure (one shade in view), so that neither
     // the marks a picture shows nor its sizes single out the right solid among the other three (elite: no two marks
     // in view meet)
-    if (p.foil === 0) for (var s = 0; s < 3; s++) {
-      var st = stretched(rng, S), sv = null;
-      for (var tw = 0; tw < (lures ? 6 : 1) && st && !sv; tw++) {
-        var vw = randomView(rng, st, M, p.view, el, gap(st));
-        if (vw && (!lures || (chain ? meetSeen(st, M, vw) === 0 : markedSeen(st, M, vw) < 2))) sv = vw;
+    // Version 5 (RV-items-1.4 H2 and M4): it carries the right solid's marking or a wrong solid's of the set, the right solid's in a
+    // third of items, so neither "the option marked like the odd-sized one" nor "the marking two options share" points at the right
+    // solid (in version 4 it always carried the right solid's, and that pair found the key in every item at foil level 0). Both kinds
+    // are built first and the kind is drawn once both can make a set: an item where only one can is built anew, so the third holds
+    // exactly. Wrong solids' markings: up to four at random among those a set may hold (with lures, wrong solids that show two marks
+    // meeting); the right solid's gets as many tries.
+    var srcs = [], tk = {}, kM = mkey(M);
+    if (p.foil === 0) {
+      rshuffle(rng, pool.filter(function (o) { return !(lures && o.lure); })).forEach(function (o) { var kk = mkey(o.marks); if (!tk[kk] && srcs.length < 4) { tk[kk] = 1; srcs.push(o.marks); } });
+      srcs = srcs.map(function () { return M; }).concat(srcs);
+      for (var s = 0; s < 3; s++) {
+        var st = stretched(rng, S);
+        if (!st) continue;
+        srcs.forEach(function (sm, si) {
+          var sv = null;
+          for (var tw = 0; tw < (lures ? 6 : 1) && !sv; tw++) {
+            var vw = randomView(rng, st, sm, p.view, el, gap(st));
+            if (vw && (!lures || (chain ? meetSeen(st, sm, vw) === 0 : markedSeen(st, sm, vw) < 2))) sv = vw;
+          }
+          if (sv && !possible(S, M, st, sm, sv)) pool.push({ kind: 'shape', solid: st, marks: sm, view: sv, orbit: 'shape' + s + '.' + si, lure: lures, twin: mkey(sm) });
+        });
       }
-      if (sv && !possible(S, M, st, M, sv)) pool.push({ kind: 'shape', solid: st, marks: M, view: sv, orbit: 'shape' + s, lure: lures });
     }
     var nShape = pool.filter(function (o) { return o.kind === 'shape'; }).length, nOrb = {};
     pool.forEach(function (o) { if (o.kind !== 'shape') nOrb[o.orbit] = 1; });
@@ -1196,17 +1218,66 @@
     var want = SOLVERS.map(function () { return rng.chance(0.25) ? 1 : 0; }), best = null, bestScore = INF;
     // elite: the largest and the smallest marked area drawn join the balance (the right solid shows two marks meeting)
     var wantA = chain ? [rng.chance(0.25) ? 1 : 0, rng.chance(0.25) ? 1 : 0] : null, ka = chain ? markArea(key) : 0, pa = chain ? pool.map(markArea) : null;
-    var idx = rshuffle(rng, pool.map(function (_, i) { return i; })).slice(0, 14);
+    // foil level 0: up to 11 wrong solids of the right size (those whose marking a solid in other proportions carries first) and 4 solids
+    // in other proportions of each kind go into the search
+    var all0 = pool.map(function (_, i) { return i; }), idx, cands = [];
+    if (p.foil === 0) {
+      var ns = rshuffle(rng, all0.filter(function (i) { return pool[i].kind !== 'shape'; })), sh0 = rshuffle(rng, all0.filter(function (i) { return pool[i].kind === 'shape'; }));
+      ns = ns.filter(function (i) { return tk[mkey(pool[i].marks)]; }).concat(ns.filter(function (i) { return !tk[mkey(pool[i].marks)]; }));
+      idx = ns.slice(0, 11).concat(sh0.filter(function (i) { return pool[i].twin === kM; }).slice(0, 4), sh0.filter(function (i) { return pool[i].twin !== kM; }).slice(0, 4));
+    } else idx = rshuffle(rng, all0).slice(0, 14);
     for (var a = 0; a < idx.length; a++) for (var b = a + 1; b < idx.length; b++) for (var c = b + 1; c < idx.length; c++) {
       var tri = [idx[a], idx[b], idx[c]], set = tri.map(function (i) { return pool[i]; });
       if (set[0].orbit === set[1].orbit || set[0].orbit === set[2].orbit || set[1].orbit === set[2].orbit) continue;
       if (set.filter(function (o) { return o.kind === 'shape'; }).length !== (p.foil === 0 ? 1 : 0)) continue;
+      var so = null, wo = null, tw0 = -1;
+      if (p.foil === 0) { // the solid in other proportions marked like the right solid (0) or like a wrong solid of the set (1)
+        so = set.filter(function (o) { return o.kind === 'shape'; })[0]; wo = set.filter(function (o) { return o.kind !== 'shape'; });
+        tw0 = so.twin === kM ? 0 : so.twin === mkey(wo[0].marks) || so.twin === mkey(wo[1].marks) ? 1 : -1;
+        if (tw0 < 0) continue;
+      }
       if (lures && set.filter(function (o) { return o.lure; }).length !== 1) continue; // one lure; the others show both shades
       var sh = shares([kf].concat(tri.map(function (i) { return pf[i]; }))), score = 0;
       for (var k = 0; k < sh.length; k++) score += WEIGHTS[k] * Mth.abs(sh[k] - want[k]);
       if (chain) { var ar = [ka].concat(tri.map(function (i) { return pa[i]; })); score += 1.5 * Mth.abs(pickShare(ar, true) - wantA[0]) + 1.5 * Mth.abs(pickShare(ar, false) - wantA[1]); }
       if (set.some(function (o) { return o.kind === 'mirror'; })) score -= 0.15;
+      if (p.foil === 0) { // chosen below, once the twin and the roles are drawn
+        var d01 = markDiff(M, wo[0].marks), d02 = markDiff(M, wo[1].marks), d12 = markDiff(wo[0].marks, wo[1].marks);
+        var s3 = [d01 + d02, d01 + d12, d02 + d12], s4 = [s3[0] + markDiff(M, so.marks), s3[1] + markDiff(wo[0].marks, so.marks), s3[2] + markDiff(wo[1].marks, so.marks)];
+        cands.push({ set: set, tw: tw0, score: score, m3: pickShare(s3, false), l3: pickShare(s3, true), m4: pickShare(s4, false), l4: pickShare(s4, true) });
+        continue;
+      }
       if (score < bestScore - 1e-9) { bestScore = score; best = set; }
+    }
+    // Foil level 0: how alike the markings are (faces marked differently) must not single out the right solid among the three of its
+    // size either, with or without the odd-sized solid's twin. Its role among the three, by the sum of its differences from the other
+    // two, is drawn from the roles this item's sets offer, so that it is the most like the others in a third of items and the least
+    // like them in a third (ties shared): c the most, o the least, m strictly between, n tied for the most, x tied for the least, e all
+    // three alike; schemes c o m a third each, or c o n x a sixth, a sixth, a third, a third, or c x (a third, two thirds), or o n, or e
+    // alone. An item whose sets offer none of them, for either kind of twin, is built anew. Every such cue then reads a third on
+    // average: what a solver gets by guessing once it has set the odd-sized solid aside.
+    if (p.foil === 0) {
+      var roleOf = function (q) { return q.m3 === 1 ? 'c' : q.l3 === 1 ? 'o' : q.m3 === 0 && q.l3 === 0 ? 'm' : q.m3 === 0.5 && q.l3 === 0 ? 'n' : q.m3 === 0 && q.l3 === 0.5 ? 'x' : 'e'; };
+      var schemeOf = function (list) {
+        var T = {};
+        list.forEach(function (q) { var y = roleOf(q); (T[y] || (T[y] = [])).push(q); });
+        var sc0 = T.c && T.o && T.m ? [['c', 1], ['o', 1], ['m', 1]] : T.c && T.o && T.n && T.x ? [['c', 1], ['o', 1], ['n', 2], ['x', 2]]
+          : T.c && T.x ? [['c', 1], ['x', 2]] : T.o && T.n ? [['o', 1], ['n', 2]] : T.e ? [['e', 1]] : null;
+        return sc0 ? { T: T, s: sc0 } : null;
+      };
+      var sk0 = schemeOf(cands.filter(function (q) { return q.tw === 0; })), sk1 = schemeOf(cands.filter(function (q) { return q.tw === 1; }));
+      if (!sk0 || !sk1) { stats.noSet++; return null; }
+      var twin = rint(rng, 0, 2) === 0 ? 0 : 1, sk = twin === 0 ? sk0 : sk1, tot = 0, role = null;
+      sk.s.forEach(function (x) { tot += x[1]; });
+      var u = rint(rng, 0, tot - 1);
+      sk.s.forEach(function (x) { if (role === null) { if (u < x[1]) role = x[0]; else u -= x[1]; } });
+      // beside the odd-sized solid's twin: the right solid the least like the others in half the items where the twin is a wrong solid,
+      // the most like them only where it is the twin
+      var tl4 = twin === 0 ? 0 : role === 'o' ? 1 : role === 'c' ? 0 : role === 'm' ? (rng.chance(0.5) ? 1 : 0) : 0.5, tm4 = twin === 0 ? 1 : 0;
+      sk.T[role].forEach(function (q) {
+        var sc = q.score + 2 * Mth.abs(q.l4 - tl4) + Mth.abs(q.m4 - tm4);
+        if (sc < bestScore - 1e-9) { bestScore = sc; best = q.set; }
+      });
     }
     if (!best) { stats.noSet++; return null; }
     var perm = rshuffle(rng, [0, 1, 2, 3]), all = [key].concat(best);
@@ -1939,6 +2010,7 @@
     if (p.solid !== 3 || p.marks !== 6 || !(Number.isInteger(p.view) && p.view >= 0 && p.view <= 2) || !(p.foil === 0 || p.foil === 1)) return 'params are not valid elite form params';
     if (item.elite !== e) return 'item.elite does not match its params';
     if (!S || eliteKinds(e).indexOf(S.kind) < 0) return 'elite: the solid is not of the level\'s kinds';
+    if (p.kind !== undefined && p.kind !== S.kind) return 'elite: params name another kind of solid';
     if (!okSolid(S) || S.mirror) return 'the solid is not a closed solid';
     function sameVerts(A, B) { return A.verts.length === B.verts.length && A.verts.every(function (v, i) { return len(sub(v, B.verts[i])) < 1e-9; }); }
     if (!okDims(S.kind, S.dims) || !sameVerts(BUILD[S.kind](S.dims), S)) return 'elite: the solid is not its stated sizes';
@@ -2062,6 +2134,9 @@
     if (!item) item = e ? fallbackElite(p) : fallback(p);
     item.seed = rng.seed;
     item.params = e ? PX.util.deepCopy(item.params) : params ? PX.util.deepCopy(params) : p;
+    // an elite item names its solid's kind, so a tip can describe the item itself (RV-items-1.4 L7: a compound or a many-faced solid,
+    // not every item of the level)
+    if (e) item.params.kind = item.solid.kind;
     return item;
   }
   function fallback(p) {
@@ -2133,7 +2208,9 @@
   var MARK_AT = [-1.5, -0.9, -0.4, -0.15, 0, 0.6, 1.2];
   var DIMS_FOR_B = [{ key: 'solid', step: 0.5 }, { key: 'marks', step: 0.6, at: MARK_AT }, { key: 'view', step: 0.5 }, { key: 'foil', step: 0.8 }];
   PX.ex.define({
-    id: 'form', version: 4, code: 'EX-19', name: 'Form', short: 'Form',
+    // version 5 (RV-items-1.4 H2 and M4): at foil level 0 the solid in other proportions carries the right solid's marking in a third of
+    // items and a wrong solid's in the rest, and how alike the markings are no longer singles out the right solid (marksFoils)
+    id: 'form', version: 5, code: 'EX-19', name: 'Form', short: 'Form',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train', answer: 'choice', nOptions: 4, pat: true,
     bet: 'format', format: 'form:pattern-to-solid', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     starter: { dim: 'marks', levels: 1 },
@@ -2169,7 +2246,7 @@
         '*': 'From the plain kind on, fold lines are drawn plain and the solids are plain line drawings, as on the official sample.',
       },
     },
-    generate: generateFresh, extraParams: ['task', 'elite'], validate: validate, score: score,
+    generate: generateFresh, extraParams: ['task', 'elite', 'kind'], validate: validate, score: score,
     lib: {
       LEVEL_TAGS: LEVEL_TAGS, rangeOf: rangeOf, plainFolds: plainFolds, MARK_LABELS: MARK_LABELS, BAND_RATIO: BAND_RATIO, looksSolid: looksSolid, pictureKey: pictureKey, picturesApart: picturesApart, LOOK_DET: LOOK_DET, LOOK_MIN: LOOK_MIN, LOOK_MAX: LOOK_MAX, okDims: okDims,
       sizeFoils: sizeFoils, keyView: keyView, anyView: anyView, viewOk: viewOk, ISO: ISO, RIGHTS: RIGHTS, SIZE_GAP: SIZE_GAP, gapNeed: gapNeed, trueLogs: trueLogs, drawnOff: drawnOff, truestView: truestView, extentsOf: extentsOf, buildPlain: buildPlain, buildMarked: buildMarked, volume: volume, resized: resized, sizeDist: sizeDist, plainFeats: plainFeats,

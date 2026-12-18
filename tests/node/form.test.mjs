@@ -41,7 +41,7 @@ const pk = (p) => `${p.solid}${p.marks}${p.view}${p.foil}`;
 
 function testDefinition(t, PX, def) {
   t.eq([def.id, def.version, def.code, def.abilities, def.role, def.answer, def.nOptions, def.pat],
-    ['form', 4, 'EX-19', ['Vz'], 'train', 'choice', 4, true], 'definition fields (a PAT-format exercise; version 3: the test\'s kinds of item; version 4: one camera height per item)');
+    ['form', 5, 'EX-19', ['Vz'], 'train', 'choice', 4, true], 'definition fields (a PAT-format exercise; version 3: the test\'s kinds of item; version 4: one camera height per item; version 5: the marking of the solid in other proportions at foil level 0)');
   t.eq(def.dims.map((d) => [d.key, d.levels.length]), [['solid', 4], ['marks', 7], ['view', 3], ['foil', 2]], 'dims');
   t.eq(def.dims[0].levels[3], 'L-, T- and U-prisms', 'a fourth solid level: the non-convex prisms (O51)');
   t.eq(def.dims[3].levels, ['clear', 'close'], 'foils: clear (another kind, a size well off, or the marks) or close (the pattern\'s kind in every option); no level names marks, which the plain kind lacks');
@@ -321,13 +321,15 @@ function testItems(t, PX, def, L, pool) {
       continue;
     }
     // Partial shading: foils move marks only to congruent faces (R3 §8.6): per face shape, as many shaded
-    // and half-shaded faces as in the pattern; the proportion foil carries the pattern's own marks.
+    // and half-shaded faces as in the pattern; the proportion foil carries the pattern's own marks or, since version 5, those of a
+    // wrong solid of the set.
     const tally = (S, mk) => { const o = {}; mk.forEach((x, f) => { if (x) { const k = shapeOf(S, f) + (typeof x === 'object' ? '#h' : '#f'); o[k] = (o[k] || 0) + 1; } }); return JSON.stringify(Object.entries(o).sort()); };
     const kt = tally(it.solid, m);
     it.options.forEach((o, i) => {
       if (i === it.key) return;
       nFoil++;
-      if (o.kind === 'shape' ? JSON.stringify(o.marks) === JSON.stringify(m) : tally(o.solid, o.marks) === kt && JSON.stringify(o.solid.verts) === JSON.stringify(it.solid.verts)) congruentOk++;
+      const twinOk = (mk) => [m].concat(it.options.filter((q, j) => j !== it.key && q.kind !== 'shape').map((q) => q.marks)).some((x) => JSON.stringify(x) === JSON.stringify(mk));
+      if (o.kind === 'shape' ? twinOk(o.marks) : tally(o.solid, o.marks) === kt && JSON.stringify(o.solid.verts) === JSON.stringify(it.solid.verts)) congruentOk++;
     });
     if (it.options.every((o) => L.TILT_SETS[p.view].includes(o.view.tilt))) viewOk++;
     if (!(it.solid.kind === 'box' && new Set(it.solid.dims).size < 3)) noCube++;
@@ -348,7 +350,7 @@ function testItems(t, PX, def, L, pool) {
   console.log(`       form starter-band patterns (dashed folds) with a cut along another face: ${dashedTouch} of ${nBand}`);
   t.eq(lvl, N, 'the solid is of the level\'s kinds');
   t.eq(marksOk, N, 'marks as the level says (starter: one shaded; plain: none; shaded: two; shaded + half; two shaded + half; shaded + two halves)');
-  t.eq(congruentOk, nFoil, `with half marks, mark foils move marks only to congruent faces; proportion foils keep the pattern's marks (${nFoil} foils)`);
+  t.eq(congruentOk, nFoil, `with half marks, mark foils move marks only to congruent faces; proportion foils carry the pattern's marks or a wrong solid's of the set (${nFoil} foils)`);
   t.ok(nPlain >= 1400 && plainOk === nPlain, `plain: no marks; foil 0 two kinds, two of each, each pair one length apart by half again or more; foil 1 three of the kind with one or two lengths a quarter off; four different solids (${plainOk}/${nPlain})`);
   t.ok(nJoined >= 1000 && joinedOk === nJoined, `shaded faces: two shades that meet on the solid are joined by a fold line in the pattern (${joinedOk}/${nJoined})`);
   t.ok(nApart >= 1000 && apartOk === nApart, `shaded, apart in the pattern (the net distance): the shades meet on the solid, lie on pieces not joined in the pattern, both show on the right solid, and one wrong solid shows shades that do not meet (the net-adjacency lure) (${apartOk}/${nApart})`);
@@ -455,6 +457,30 @@ function itemScores(L, it, p) {
     if (lv >= 4) put('a half mark seen', F.map((x) => x.halves), true);
     put('proportions only', it.options.map((o) => (o.solid.dims.join() === it.solid.dims.join() ? 1 : 0)), true, true);
   }
+  // Marked kinds at foil level 0 (version 5; RV-items-1.4 H2 and M4): the markings compared across the options, faces marked
+  // differently counted face by face. Once the odd-sized solid is set aside (proportions only) three options remain, so a rule
+  // that chooses among them reads a third by guessing: these are held at a third by the generator and bounded at chance + 10
+  // with two standard errors of sampling (tol).
+  if (lv >= 2 && p.foil === 0) {
+    const O = it.options, mk = (x) => (typeof x === 'object' ? 'h' + x.h : String(x)), md = (a, b) => a.reduce((s, x, i) => s + (mk(x) === mk(b[i]) ? 0 : 1), 0);
+    const putT = (name, scores, high) => { out[name] = { hit: shareOf(scores, key, high), chance: 0.25, info: false, tol: true }; };
+    const sum4 = O.map((a, i) => O.reduce((s, b, j) => s + (i === j ? 0 : md(a.marks, b.marks)), 0));
+    putT('marks most like the others', sum4, false);
+    putT('marks least like the others', sum4, true);
+    const odd = O.map((o, i) => (o.solid.dims.join() !== it.solid.dims.join() ? i : -1)).filter((i) => i >= 0);
+    if (odd.length === 1) {
+      const s = odd[0], same = [0, 1, 2, 3].filter((i) => i !== s), among = (c) => (c.includes(key) ? 1 / c.length : 0);
+      const twins = same.filter((i) => md(O[i].marks, O[s].marks) === 0), rest = same.filter((i) => !twins.includes(i));
+      out['marked like the odd-sized solid'] = { hit: among(twins.length ? twins : same), chance: 0.25, info: false, tol: true };
+      out['marked unlike the odd-sized solid'] = { hit: among(rest.length ? rest : same), chance: 0.25, info: false, tol: true };
+      const aside = (sc, high) => sc.map((x, i) => (i === s ? (high ? -Infinity : Infinity) : x));
+      const sum3 = O.map((a, i) => (i === s ? 0 : same.reduce((t2, j) => t2 + (i === j ? 0 : md(a.marks, O[j].marks)), 0)));
+      putT('marks most like the others, odd size aside', aside(sum4, false), false);
+      putT('marks least like the others, odd size aside', aside(sum4, true), true);
+      putT('marks most like the other two of its size', aside(sum3, false), false);
+      putT('marks least like the other two of its size', aside(sum3, true), true);
+    }
+  }
   return out;
 }
 // Four pools: the starter band, plain, shaded, and the half-mark levels (partial shading).
@@ -463,24 +489,40 @@ function testShortcuts(t, PX, def, L, pool) {
     t.section('form: shortcut solvers, ' + name);
     shortcutPool(t, L, pool.filter(f), name);
   }
+  // version 5 (RV-items-1.4 H2): at foil level 0 the solid in other proportions carries the marking of exactly one other option, the
+  // right solid's in a third of items (version 4: always the right solid's, so "the one marked like it" found the key every time)
+  t.section('form: marked kinds at foil level 0, the marking of the solid in other proportions');
+  let n0 = 0, one = 0, toKey = 0;
+  for (const { it, p } of pool) {
+    if (p.marks < 2 || p.foil !== 0) continue;
+    n0++;
+    const odd = it.options.findIndex((o) => o.solid.dims.join() !== it.solid.dims.join()), om = JSON.stringify(it.options[odd].marks);
+    const tw = it.options.map((o, i) => (i !== odd && JSON.stringify(o.marks) === om ? i : -1)).filter((i) => i >= 0);
+    if (tw.length === 1) { one++; if (tw[0] === it.key) toKey++; }
+  }
+  const q = toKey / Math.max(one, 1), se = Math.sqrt(q * (1 - q) / Math.max(one, 1));
+  t.ok(n0 >= 1000 && one === n0, `marked like exactly one other option (${one}/${n0})`);
+  t.ok(Math.abs(q - 1 / 3) <= 3 * se, `marked like the right solid in a third of items (${(100 * q).toFixed(1)} %), like a wrong one in the rest`);
 }
 function shortcutPool(t, L, pool, title) {
-  const acc = {}, cnt = {}, info = {}, byFoil = {};
+  const acc = {}, cnt = {}, info = {}, tol = {}, byFoil = {};
   t.ok(pool.length >= 1400, `${pool.length} items`);
   for (const { it, p } of pool) {
     for (const [name, sc] of Object.entries(itemScores(L, it, p))) {
-      acc[name] = (acc[name] || 0) + sc.hit; cnt[name] = (cnt[name] || 0) + 1; info[name] = sc.info;
-      if (!sc.info) { const k = name + ' @ foil ' + p.foil; byFoil[k] = byFoil[k] || [0, 0]; byFoil[k][0] += sc.hit; byFoil[k][1]++; }
+      acc[name] = (acc[name] || 0) + sc.hit; cnt[name] = (cnt[name] || 0) + 1; info[name] = sc.info; tol[name] = !!sc.tol;
+      if (!sc.info) { const k = name + ' @ foil ' + p.foil; byFoil[k] = byFoil[k] || [0, 0, !!sc.tol]; byFoil[k][0] += sc.hit; byFoil[k][1]++; }
     }
   }
+  // tol: a rule whose design value is a third (marked kinds, foil level 0), judged at chance + 10 with two standard errors
+  const lim = (a, n, tl) => LIMIT + (tl ? 2 * Math.sqrt(a * (1 - a) / n) : 0);
   const line = [];
   for (const name of Object.keys(acc)) {
     const a = acc[name] / cnt[name];
-    line.push(`${name}${info[name] ? ' (reported)' : ''} ${(a * 100).toFixed(1)}%`);
-    if (!info[name]) t.ok(a <= LIMIT, `shortcut "${name}" ${(a * 100).toFixed(1)} % ≤ chance + 10`);
+    line.push(`${name}${info[name] ? ' (reported)' : ''} ${(a * 100).toFixed(1)}%${tol[name] ? ` of ${cnt[name]}` : ''}`);
+    if (!info[name]) t.ok(a <= lim(a, cnt[name], tol[name]), `shortcut "${name}" ${(a * 100).toFixed(1)} % ≤ chance + 10${tol[name] ? ' (two standard errors allowed: a third by design)' : ''}`);
   }
   console.log(`       form shortcuts (${title}): ` + line.join(', '));
-  const over = Object.entries(byFoil).filter(([, v]) => v[0] / v[1] > LIMIT).map(([k, v]) => `${k} ${(v[0] / v[1] * 100).toFixed(1)}%`);
+  const over = Object.entries(byFoil).filter(([, v]) => v[0] / v[1] > lim(v[0] / v[1], v[1], v[2])).map(([k, v]) => `${k} ${(v[0] / v[1] * 100).toFixed(1)}%`);
   t.ok(!over.length, 'every bounded solver stays within chance + 10 at each foil level' + (over.length ? ': ' + over.join('; ') : ''));
 }
 
@@ -595,13 +637,17 @@ function testLearn(t, PX, def) {
   t.ok(ds.every((x, i) => i === 0 || x >= ds[i - 1] - 1e-9), `practice goes from easy to harder (${ds.map((x) => x.toFixed(2)).join(', ')})`);
   for (const tip of L.tips || []) {
     const tr = tip.when || {};
-    // 1.4: a tip may trigger on an elite level (params.elite, 1 … the ladder's length; js/engine/elite.js)
+    // 1.4: a tip may trigger on an elite level (params.elite, 1 … the ladder's length; js/engine/elite.js) or on an elite solid's kind
+    // (params.kind, set on elite items only)
     const eliteOk = tr.dim === 'elite' && def.elite && (tr.levels || []).length > 0 && tr.levels.every((l) => Number.isInteger(l) && l >= 1 && l <= def.elite.levels.length);
-    t.ok(tip.id && tip.text && tr.dim && (eliteOk || def.dims.some((d) => d.key === tr.dim && (tr.levels || []).every((l) => l >= 0 && l < d.levels.length))), `tip ${tip.id} has a valid trigger`);
+    const kindOk = tr.dim === 'kind' && def.extraParams.includes('kind') && (tr.levels || []).length > 0 && tr.levels.every((k) => def.lib.F2_KINDS.concat(def.lib.COMPOUND).includes(k));
+    t.ok(tip.id && tip.text && tr.dim && (eliteOk || kindOk || def.dims.some((d) => d.key === tr.dim && (tr.levels || []).every((l) => l >= 0 && l < d.levels.length))), `tip ${tip.id} has a valid trigger`);
   }
-  const eliteTips = (L.tips || []).filter((x) => x.when && x.when.dim === 'elite');
-  t.ok(eliteTips.length === 4 && (L.tips || []).slice(0, 4).every((x) => x.when.dim === 'elite') && [1, 2, 3, 4, 5, 6].every((e) => eliteTips.some((x) => x.when.levels.includes(e))),
-    'elite tips come first and every elite level has one (the fold chain, more faces, compound solids, from below)');
+  const isElite = (x) => x.when && (x.when.dim === 'elite' || x.when.dim === 'kind'), eliteTips = (L.tips || []).filter(isElite);
+  const byLevel = eliteTips.filter((x) => x.when.dim === 'elite'), byKind = eliteTips.filter((x) => x.when.dim === 'kind');
+  t.ok(eliteTips.length === 4 && (L.tips || []).slice(0, 4).every(isElite) && [1, 2, 3, 4, 5, 6].every((e) => byLevel.some((x) => x.when.levels.includes(e)))
+    && def.lib.F2_KINDS.concat(def.lib.COMPOUND).every((k) => byKind.filter((x) => x.when.levels.includes(k)).length === 1),
+    'elite tips come first: every elite level has one (the fold chain, from below) and every elite solid its own (more faces, compound solids; RV-items-1.4 L7)');
   t.ok((L.tips || []).length >= 3, 'just-in-time tips');
   t.eq((L.strategies || []).map((s) => s.id), ['imagery', 'analytic', 'switch'], 'strategy cards: imagery, analytic, when to switch');
   t.ok(L.strategies.every((s) => s.title && s.text && Array.isArray(s.steps) && s.steps.length >= 2 && s.when), 'every card has a title, a text, steps and when to use it');

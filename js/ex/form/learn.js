@@ -43,11 +43,13 @@
       { params: { solid: 0, marks: 2, view: 0, foil: 0, task: 'tutorial' }, tip: 'shaded', seed: 137 },
     ],
     tips: [
-      // 1.4 elite levels (params.elite; first, so an elite item shows its own tip before an older one; the most specific
-      // first): each covers its level and the ones above
+      // 1.4 elite levels (first, so an elite item shows its own tip before an older one; the most specific first): from below
+      // by the level (params.elite: every picture at level 6), the solids by the item's own kind (params.kind, set on elite items
+      // only; RV-items-1.4 L7: by level, about half of the level 5 and 6 items showed a tip about another solid), the fold
+      // chain at every level
       { id: 'elite-below', when: { dim: 'elite', levels: [6] }, text: 'Elite: seen from below. Find the base in the pattern first, then work up from it.' },
-      { id: 'elite-compound', when: { dim: 'elite', levels: [5, 6] }, text: 'Elite: a box with a pyramid or a hipped roof. Find where the roof meets the walls first.' },
-      { id: 'elite-faces', when: { dim: 'elite', levels: [4, 5, 6] }, text: 'Elite: more faces. Find the two end faces first: every other face runs between them.' },
+      { id: 'elite-compound', when: { dim: 'kind', levels: ['tower', 'hip'] }, text: 'Elite: a box with a pyramid or a hipped roof. Find where the roof meets the walls first.' },
+      { id: 'elite-faces', when: { dim: 'kind', levels: ['hex', 'oct', 'step', 'zig'] }, text: 'Elite: more faces. Find the two end faces first: every other face runs between them.' },
       { id: 'elite-chain', when: { dim: 'elite', levels: [1, 2, 3, 4, 5, 6] }, text: 'Elite: marks that meet lie 3 or more folds apart. Fold the pieces between them one at a time.' },
       { id: 'one', when: { dim: 'marks', levels: [0] }, text: 'Starter items: one shaded face. First drop the solids of the wrong size, then check that the shaded face has the shape it has in the pattern.' },
       { id: 'shape', when: { dim: 'foil', levels: [0] }, text: 'First check the shape: compare the face shapes and sizes in the pattern with each solid.' },

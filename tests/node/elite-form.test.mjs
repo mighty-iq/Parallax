@@ -210,6 +210,13 @@ function featureCheck(PX, L, item, e, bal) {
   if (other.length !== (p.foil === 0 ? 1 : 0)) return 'the solid in other proportions';
   const lures = item.options.map((o, i) => (i !== item.key && meetCount(L, o) === 0 ? i : -1)).filter((i) => i >= 0);
   if (lures.length !== 1 || (other.length && lures[0] !== other[0]) || meetCount(L, K) < 1) return 'the lure';
+  // version 5 (RV-items-1.4 H2): the solid in other proportions carries the marking of exactly one other option, the right solid's in a
+  // third of items
+  if (other.length) {
+    const om = JSON.stringify(item.options[other[0]].marks), tw = item.options.map((o, i) => (i !== other[0] && JSON.stringify(o.marks) === om ? i : -1)).filter((i) => i >= 0);
+    if (tw.length !== 1) return 'the solid in other proportions marked like exactly one other option';
+    bal.twinKey += tw[0] === item.key ? 1 : 0; bal.twinN++;
+  }
   return null;
 }
 
@@ -221,7 +228,7 @@ function items(t, PX, def, levels) {
     t.section(`form: elite level ${e} (${I.levels[e - 1].label}), items`);
     const cs = EL.candidates(def).filter((c) => c.e === e), per = Math.ceil(PER_LEVEL / cs.length);
     const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, feat: 0 };
-    const bal = { pos: [0, 0, 0, 0], kinds: {}, el: {}, px30: 0, pxN: 0 }, firstBad = [];
+    const bal = { pos: [0, 0, 0, 0], kinds: {}, el: {}, px30: 0, pxN: 0, twinKey: 0, twinN: 0 }, firstBad = [];
     for (const c of cs) {
       const cell = cells[c.key] = { e, params: c.params, items: [] };
       for (let s = 0; s < per; s++) {
@@ -256,6 +263,7 @@ function items(t, PX, def, levels) {
     const kinds = KINDS[e], kn = kinds.map((k) => bal.kinds[k] || 0), floor = e >= 5 ? 0.06 : 0.1;
     t.ok(kn.every((x) => x / tot >= floor), `every kind of the level comes up (${kinds.map((k, i) => k + ' ' + (100 * kn[i] / tot).toFixed(0) + '%').join(', ')})`);
     if (e >= 5) { const cmp = COMPOUND.reduce((a, k) => a + (bal.kinds[k] || 0), 0) / tot; t.ok(cmp > 0.4 && cmp < 0.6, `compound solids about every other item (${(100 * cmp).toFixed(0)} %)`); }
+    if (bal.twinN) { const q = bal.twinKey / bal.twinN, se = Math.sqrt(q * (1 - q) / bal.twinN); t.ok(Math.abs(q - 1 / 3) <= 3 * se, `foil level 0: the solid in other proportions is marked like the right solid in a third of items (${(100 * q).toFixed(1)} % of ${bal.twinN}), like a wrong one in the rest`); }
     console.log(`       form elite level ${e}: cameras ${JSON.stringify(bal.el)}; shortest pattern edge at 390 × 844 ≥ 30 px (R3 §8.6) in ${(100 * bal.px30 / bal.pxN).toFixed(0)} % of items`);
   }
   return cells;
@@ -321,9 +329,11 @@ function drawn(L, o) {
   });
   return { mark, size: (x1 - x0) * (y1 - y0) };
 }
+// rules whose design value is a third (form.test's tol: markings compared at foil level 0), judged with two standard errors over the level too
+const TOL = new Set();
 function eliteScores(PX, def, item) {
   const L = def.lib, out = {}, key = item.key;
-  for (const [name, x] of Object.entries(formScores(PX, def, item, item.params))) if (!SHORTCUT_EXEMPT.includes(name) && !x.info) out[name] = x.hit;
+  for (const [name, x] of Object.entries(formScores(PX, def, item, item.params))) if (!SHORTCUT_EXEMPT.includes(name) && !x.info) { out[name] = x.hit; if (x.tol) TOL.add(name); }
   const meet = item.options.map((o) => meetCount(L, o, true));
   const fh = item.options.map((o) => (meetCount(L, o, false) ? 1 : 0));
   const D = item.options.map((o) => drawn(L, o));
@@ -358,9 +368,9 @@ function solvers(t, PX, def, cells, levels) {
     }
     let worst = null, over = 0;
     for (const [name, list] of Object.entries(level)) {
-      const acc = list.reduce((a, x) => a + x, 0) / list.length;
+      const acc = list.reduce((a, x) => a + x, 0) / list.length, tl = TOL.has(name) ? 2 * Math.sqrt(acc * (1 - acc) / list.length) : 0;
       if (!worst || acc > worst.acc) worst = { name, acc };
-      if (acc > CHANCE + BOUND) { over++; t.fail(`level ${e}, ${name}: ${(100 * acc).toFixed(1)} % > chance 25 % + 10`); }
+      if (acc > CHANCE + BOUND + tl) { over++; t.fail(`level ${e}, ${name}: ${(100 * acc).toFixed(1)} % > chance 25 % + 10${tl ? ' + two standard errors (a third by design)' : ''} (${list.length} items)`); }
     }
     t.eq(over, 0, `level ${e} (${I.levels[e - 1].label}): ${Object.keys(level).length} solvers within chance + 10 points over the level`);
     report.push(`level ${e}: worst ${worst.name} ${(100 * worst.acc).toFixed(1)} %` + (worstCell ? `, worst cell ${worstCell.cell} ${worstCell.name} ${(100 * worstCell.acc).toFixed(1)} %` : ''));
