@@ -83,8 +83,9 @@ function testModel(t) {
   // v1.1: js/engine/section.js (Section mode, B7) adds 'section' when it is loaded; v1.2 (record
   // format 4): js/engine/events.js adds 'events', js/engine/record.js plateau, bets, measure and game;
   // js/engine/rebase.js 'scalev' (which build wrote each level stamp, RV-code-1.2 L5); v1.3: js/engine/assess.js
-  // 'practised' (the check tasks a player chose to practise, DECISIONS 1 Dec)
-  t.eq(fields.map((f) => f.key).filter((k) => k !== 'section').sort(), ['bets', 'eng', 'events', 'game', 'lab', 'measure', 'path', 'plateau', 'practised', 'scalev', 'spatial', 'strategies', 'timed', 'train'], 'engine-owned record fields');
+  // 'practised' (the check tasks a player chose to practise, DECISIONS 1 Dec); v1.4: js/engine/elite.js 'elite' (the
+  // elite switches and offers, docs/dev/v1.4/ELITE.md)
+  t.eq(fields.map((f) => f.key).filter((k) => k !== 'section').sort(), ['bets', 'elite', 'eng', 'events', 'game', 'lab', 'measure', 'path', 'plateau', 'practised', 'scalev', 'spatial', 'strategies', 'timed', 'train'], 'engine-owned record fields');
   for (const f of fields) {
     const d = f.def();
     t.eq(f.fix(clone(d)), d, `${f.key}: the default survives its fixer`);

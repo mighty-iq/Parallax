@@ -37,8 +37,9 @@
    gains the elite candidates; warm-up, easier, closing and fluency items stay ordinary, and a target item stays
    ordinary with probability config.elite.ordinaryShare, so about one item in three at the top is an ordinary
    top-band item (R-items §9.0 rule 4).
-   Record: rec.elite = { <exId>: { on: 0 | 1, t, offered?, later?, never? } } (times in ms), registered with the store
-   when one is loaded (repair, pooled rule) and with the two-tab merge; events 'elite' { on, via, offer, level }. */
+   Record: rec.elite = { <exId>: { on: 0 | 1, t, offered?, later?, never? } } (times in ms), an engine field (E.field:
+   the repair; E.pooled: the community export carries it) with its own two-tab merge; events 'elite' { on, via, offer,
+   level }. */
 (function (PX) {
   'use strict';
 
@@ -359,13 +360,14 @@
   if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('pick', pickHook, { id: 'elite.pick', order: 88 });
   if (E.events && typeof E.events.define === 'function') E.events.define('elite', { owner: 'EL', fields: { on: 'bool', via: 'token', offer: 'token', level: 'int' } });
   if (E.merge && typeof E.merge.register === 'function') E.merge.register('elite', function (theirs, mine) { return merge(theirs, mine); });
+  // an engine field like the others (js/ui/app.js registers E.fields() with the store at boot), and its pooled rule
+  if (typeof E.field === 'function') E.field('elite', function () { return {}; }, function (v) { return fix(v); });
+  if (typeof E.pooled === 'function') E.pooled('elite', function (v) { return fix(v) || {}; });
   var S0 = PX.core && PX.core.store;
-  if (S0 && typeof S0.field === 'function') {
-    try { S0.field('elite', function () { return {}; }, function (v) { return fix(v); }); } catch (e) { /* registered already */ }
-    try { if (typeof S0.exportRule === 'function') S0.exportRule('elite', { pooled: function (v) { return fix(v) || {}; } }); } catch (e) { /* none */ }
+  if (S0 && typeof S0.header === 'function') {
     // the pooled export's header: how an elite row's code reads (code = base code + count × e; e = 1 … n)
     try {
-      if (typeof S0.header === 'function') S0.header('eliteCodes', function () {
+      S0.header('eliteCodes', function () {
         var out = {};
         ids().forEach(function (id) {
           var d = PX.ex.get(id), I = info(d);

@@ -417,6 +417,7 @@ export const WEIGHTS = {
   'firstband.test.mjs': 7, 'level.test.mjs': 14, 'wordlinks.test.mjs': 32,
   'mix.test.mjs': 6, // v1.3 "Your Train mix"
   'online-verify.test.mjs': 6, // v1.4 Parallax Online: the verify job re-scores simulated players' results
+  'elite-items.test.mjs': 150, 'elite.test.mjs': 5, // v1.4 elite levels: 10,000 items per elite level; the engine and simulations
 };
 export function weightOf(f) { return Object.prototype.hasOwnProperty.call(WEIGHTS, f) ? WEIGHTS[f] : 2; }
 export function shardFiles(files, k, n) {
