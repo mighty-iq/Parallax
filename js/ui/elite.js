@@ -1,13 +1,14 @@
 /* PX.ui.elite: elite levels on screen (1.4; docs/dev/v1.4/ELITE.md; R-items §9.6). The rules and the writes are
    js/engine/elite.js (PX.engine.elite); this file draws them, saves, and keeps the screens in step.
 
-     pageSwitch(def) → the exercise page's "Elite levels" block (library.js puts it under the Train mix switch), or
-                       null for an exercise without elite levels: a switch, one line on what it adds and that nothing
-                       changes until the level gets there; Spin's names Speed mode first (R-items §9.2 S+0)
-     bar(def, value, opts) → a level bar on the player's own scale: 1–100, or with the exercise's switch on up to its
-                       hardest elite item's level, with a mark at 100 (css/elite.css)
+     pageSwitch(def) → the exercise page's "Elite levels" block (library.js puts it in the Your level panel, under the
+                       level: fix round 2, a fresh player found it nowhere at the foot of Practise), or null for an
+                       exercise without elite levels: a switch, one line on what it adds and that nothing changes until
+                       the level gets there; Spin's names Speed mode first (R-items §9.2 S+0)
+     bar(def, value, opts) → a level bar on the player's own scale: 1–100, or with the exercise's level shown past 100
+                       (E.elite.shows: the switch on and elite answers in) up to its hardest elite item's, marked at 100
      shown(def, x, rec) → a level row ({ level, lo, hi, settings, … }, as stats.overview or the Library give it) with the
-                       elite level, range and settings when the switch is on; x itself otherwise
+                       elite level, range and settings when E.elite.shows; x itself otherwise
      num(level) → '100 + 12' past 100, else the number
    Hooks: summary:panels (id elite.offer, order 30): the one-time offer at the top of the ladder (the first exercise of
    the session whose shown level is ≥ 95 with the low end of its range ≥ 90; E.elite.offerDue), with Switch on, Not now
@@ -30,13 +31,15 @@
   function nameOf(def) { return def.short || def.name; }
   function save() { try { store().save(); } catch (e) { log('save', e); } }
   function on(def, r) { var E = EL(); return !!E && E.on(r || rec(), def); }
+  // the level past 100 on screen: the switch on and config.elite.minAnswers rated elite answers in (E.elite.shows)
+  function shows(def, r) { var E = EL(); return !!E && (typeof E.shows === 'function' ? E.shows(r || rec(), def) : E.on(r || rec(), def)); }
 
   function num(level) { var E = EL(); return E ? E.fmt(level) : String(Math.round(level)); }
 
   /* ---------- levels on the player's scale ---------- */
 
   function bar(def, value, opts) {
-    var E = EL(), top = def && E && on(def) ? E.topLevel(def) : 100;
+    var E = EL(), top = def && E && shows(def) ? E.topLevel(def) : 100;
     if (!(top > 100)) return ui.bar(value, 100, opts);
     var b = ui.bar(value, top, opts);
     b.classList.add('px-bar--elite');
@@ -47,7 +50,7 @@
   // A row's level with the switch on: the rating's level past 100 and the settings there (est.level, opts.elite).
   function shown(def, x, r) {
     var E = EL();
-    if (!def || !x || !E || !on(def, r) || !isNum(x.level)) return x;
+    if (!def || !x || !E || !shows(def, r) || !isNum(x.level)) return x;
     var lv;
     try { lv = PX.engine.est.level(def, PX.engine.est.get(r || rec(), def, {}), { elite: true }); } catch (e) { return x; } // elite exercises keep one rating (never perDisplay)
     var out = {};
@@ -59,13 +62,17 @@
 
   /* ---------- words ---------- */
 
-  // "double-oblique turns, then 14 cubes, 16 cubes, equal end arms and the copies among five"
+  // "turns about axes tilted two ways, 14 cubes, 16 cubes, end arms of the same length and five options with one to
+  // three turned copies": the ladder in plain words (E.elite.names: the exercise's labels or the engine's plainer ones)
   function ladderWords(def) {
-    var I = EL() && EL().info(def);
+    var E = EL(), I = E && E.info(def);
     if (!I) return '';
-    var L = I.levels.map(function (x) { return x.label; });
+    var L = typeof E.names === 'function' ? E.names(def, I.n) : I.levels.map(function (x) { return x.label; });
     return L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0];
   }
+  function minAnswers() { var c = PX.engine.config.elite; return c && isNum(c.minAnswers) ? c.minAnswers : 0; }
+  // where the switch is, as the offer and its answers say it
+  function where(def) { return nameOf(def) + '’s page in the Library, under Your level'; }
   function speedFirst(def) { return def.id === 'spin'; }
   function gate() { var c = PX.engine.config.elite; return c && isNum(c.gate) ? c.gate : 95; }
   var SPEED_WORDS = 'Speed mode is the first way past the top: deadlines on items you already solve, down to 0.3 s, with a timed level of its own. ';
@@ -73,8 +80,14 @@
   /* ---------- the exercise page ---------- */
 
   function pageText(def) {
-    return (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one setting at a time: ' + ladderWords(def) +
+    var t = (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
       '. They come only once your level reaches about ' + gate() + ', mixed with items from the top of 1–100; until then nothing changes. Off: back to levels 1–100 at once, nothing lost.';
+    var E = EL(), m = minAnswers();
+    if (on(def) && !shows(def) && m > 0) { // switched on, no level past 100 yet: say when it comes (fix round 2)
+      var n = E.state(rec(), def.id).n;
+      t += ' Your level stays on 1–100 until your first ' + m + ' elite answers are in' + (n > 0 ? ' (' + n + ' so far)' : '') + '.';
+    }
+    return t;
   }
   function pageSwitch(def) {
     var E = EL();
@@ -129,23 +142,39 @@
     }
     return null;
   }
+  // The summaries this session drew the offer on (RV-code-1.4 L3): offerSeen marks the offer seen as the panel is
+  // built, so the same summary drawn again would find the mark and lose the panel; it gets the same panel back
+  // instead, answered if it was.
+  var drawn = typeof WeakMap === 'function' ? new WeakMap() : null;
   function offerPanel(ctx) {
-    var o = offerFor(ctx);
+    var again = drawn && ctx && ctx.res && typeof ctx.res === 'object' ? drawn.get(ctx.res) : undefined;
+    var o = again || offerFor(ctx);
     if (!o) return null;
-    var E = EL(), def = o.def, K = PX.ui.kit, r = rec();
-    try { E.offerSeen(r, def.id, Date.now(), o.lv); save(); } catch (e) { log('offer seen', e); }
+    var E = EL(), def = o.def, K = PX.ui.kit;
+    if (!again) {
+      try { E.offerSeen(rec(), def.id, Date.now(), o.lv); save(); } catch (e) { log('offer seen', e); }
+      if (drawn && ctx.res && typeof ctx.res === 'object') drawn.set(ctx.res, o);
+    }
     var p = K.panel({ title: nameOf(def) + ': the top of the ladder', className: 'pl-panel px-elite-offer' });
     p.el.setAttribute('data-elite-offer', def.id);
-    var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite' });
+    var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite', tabindex: '-1' });
     p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (likely ' + o.lv.lo + '–' + o.lv.hi + '), at the top of ' + nameOf(def) + '’s levels 1–100.'));
     if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
-    p.body.appendChild(h('p', 'Elite levels go on past 100, one setting at a time: ' + ladderWords(def) +
-      '. They come only when your level reaches them, mixed with items from the top of 1–100, and you can switch them off on ' + nameOf(def) + '’s page at any time.'));
+    p.body.appendChild(h('p', 'Elite levels go on past 100, one new setting at a time: ' + ladderWords(def) +
+      '. They come only when your level reaches them, mixed with items from the top of 1–100. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
     var row = h('div.px-data-row.px-elite-actions');
     var buttons = [];
-    function done(text) {
+    var page = ui.button('Open ' + nameOf(def) + '’s page', { kind: 'ghost', small: true, go: 'exercise/' + def.id });
+    page.setAttribute('data-elite-go', 'page');
+    page.hidden = true;
+    function done(text, quiet) {
+      o.answered = text;
       buttons.forEach(function (b) { b.disabled = true; });
       status.textContent = text;
+      page.hidden = false;
+      // the focus goes to the line that says what happened (RV-code-1.4 L4): with the buttons disabled it would fall
+      // to the page top for keyboard and switch users
+      if (!quiet) try { status.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
     if (speedFirst(def)) {
       var sp = ui.button('Start Speed', { kind: 'secondary', small: true, onClick: function () {
@@ -157,13 +186,13 @@
     }
     var yes = ui.button('Switch on elite levels', { kind: 'primary', small: true, onClick: function () {
       var res = E.set(rec(), def.id, true, Date.now(), 'offer');
-      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + '. They start when your next session reaches them.'); }
+      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + '. They start when your next session reaches them; your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
     } });
     var later = ui.button('Not now', { kind: 'ghost', small: true, onClick: function () {
-      E.offerAnswer(rec(), def.id, 'later', Date.now()); save(); done('Asked again in four weeks at the earliest. The switch is on ' + nameOf(def) + '’s page.');
+      E.offerAnswer(rec(), def.id, 'later', Date.now()); save(); done('Asked again in four weeks at the earliest. The switch is on ' + where(def) + '.');
     } });
     var never = ui.button('Don’t ask again', { kind: 'ghost', small: true, onClick: function () {
-      E.offerAnswer(rec(), def.id, 'never', Date.now()); save(); done('This offer will not come again. The switch stays on ' + nameOf(def) + '’s page.');
+      E.offerAnswer(rec(), def.id, 'never', Date.now()); save(); done('This offer will not come again. The switch stays on ' + where(def) + '.');
     } });
     yes.setAttribute('data-elite-answer', 'on');
     later.setAttribute('data-elite-answer', 'later');
@@ -172,6 +201,8 @@
     row.appendChild(yes); row.appendChild(later); row.appendChild(never);
     p.body.appendChild(row);
     p.body.appendChild(status);
+    p.body.appendChild(h('p.px-elite-page-go', page));
+    if (o.answered) done(o.answered, true); // the same summary drawn again after an answer
     return { el: p.el, order: 30, invite: 'milestone', inviteOpts: { exId: def.id } };
   }
 
@@ -179,5 +210,5 @@
     try { return offerPanel(ctx); } catch (e) { log('offer', e); return null; }
   }, { id: 'elite.offer', order: 30 });
 
-  PX.ui.elite = { pageSwitch: pageSwitch, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, ladderWords: ladderWords, pageText: pageText } };
+  PX.ui.elite = { pageSwitch: pageSwitch, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, ladderWords: ladderWords, pageText: pageText } };
 })(window.PX);

@@ -87,3 +87,24 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
     format change (requests.md).
   Tests: spin, elite.test, elite-items 538/0 (the review's picture measures added on every Spin form); elite-items now
   about 320 s under load (CI weight 230).
+- 2026-12-18 13:15: B1, B2, B3, B7 done.
+  - B1: the elite switch sits in the Your level panel right under the level (js/ui/library.js), on the first screen at
+    390 × 844 (it was 2,900 px down, at the foot of Practise); the offer and its answers say "Rotate's page in the
+    Library, under Your level", and an answer shows "Open Rotate's page".
+  - B2: plain words: Spin's own labels; Rotate's and Form's through a PLAIN table in js/engine/elite.js (label(),
+    names()) until their gen.js labels say the same (requests.md): "turns about axes tilted two ways", "end arms of the
+    same length", "five options with one to three turned copies", "shaded marks 3 folds apart", "prisms with more
+    faces, some with notches or steps", "solids made of two parts".
+  - B3: rec.elite[id].n counts rated elite answers (answer hook order 40; repair: whole counts; merge: the larger);
+    E.elite.shows(rec, def) = switch on and n ≥ config.elite.minAnswers (10). The level displays ask shows() instead
+    of on() (js/engine/estimator.js shown, js/ui/library.js level, js/ui/home.js, js/ui/elite.js bar and shown: one
+    word each), so switching on moves nothing until ten elite answers; the page line says so ("until your first 10
+    elite answers are in (3 so far)"). Past 100 the settings name the elite step the level works in, the lowest
+    level whose hardest item is at or above it (grows with the level), as "elite settings 1 to 2 of 5, the newest:
+    14 cubes", never the free angle.
+  - B7: RV-code L3 (the same summary drawn again keeps its offer, answered if it was: a WeakMap of drawn summaries),
+    L4 (an answer moves the focus to the status line, tabindex −1), L6 (game.js near() counts a best past 100 as 100
+    while the level is not shown past 100; the Library's best reads "elite level 100 + 12").
+  Tests: elite.test 123/0; engine, game, online-social, online-validate, rotate-kinds-deal, chimera, plateau, mix,
+  pooled, record4, events, hooks, online-ui, measure, trend, daily, shards pass (online-verify's one failure is in
+  tools/online-verify.mjs, another agent's uncommitted work); e2e elite page + offer 59/0, form_elite page 5/0.

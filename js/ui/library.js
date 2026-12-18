@@ -331,7 +331,7 @@
       var st = E().est.get(rec, def, opts, now);
       if (!(st.n > 0)) return { n: 0, total: total };
       // 1.4: with the exercise's elite switch on, the level goes on past 100 and names the elite settings there
-      var eon = !!E().elite && E().elite.on(rec, def), lv = E().est.level(def, st, eon ? { elite: true } : undefined), sb = null;
+      var eon = !!E().elite && E().elite.shows(rec, def), lv = E().est.level(def, st, eon ? { elite: true } : undefined), sb = null;
       try { sb = def.starter && typeof E().est.starter === 'function' ? E().est.starter(def, st) : null; } catch (e2) { sb = null; }
       return { n: st.n, total: total, level: lv.level, lo: lv.lo, hi: lv.hi, sd: st.sd, last: st.last, settings: settingsText(def, lv.settings), params: lv.settings ? lv.settings.params : null, exact: lv.exact, starter: sb };
     } catch (e) { return { n: 0, total: total }; }
@@ -997,22 +997,24 @@
     if (why) host.appendChild(h('p.px-notice.px-notice--warn.px-ex-note', PX.ui.kit.icon('warn'), h('span', why === 'coming soon' ? 'This exercise is coming soon: its screen is still being built. Your level and its settings below are already kept.' : why)));
 
     var top = h('div.px-ex-top');
+    // 1.4 (docs/dev/v1.4/ELITE.md): the "Elite levels" switch right under the level it extends (js/ui/elite.js; fix
+    // round 2: at the foot of Practise a fresh player on a phone never found it)
     var lvPanel = section('Your level', [
       levelBlock(def, lv, true),
+      PX.ui.elite ? PX.ui.elite.pageSwitch(def) : null,
       factsList([
         ['Path', 'stage ' + pi.stage + ' of 10' + (pi.passed ? ', ' + pi.passed + (pi.passed === 1 ? ' stage passed' : ' stages passed') : '')],
       ]),
       pathNote(def, rec),
       factsList([
         ['Answers', lv.n ? lv.n + ', last ' + ago(lv.last, now) : 'none yet'],
-        best ? ['Best whole block', levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right), ' + U.fmtDate(best.at, 'long')] : null,
+        // 1.4: a best past 100 says it was elite, also once the switch is off and the bar ends at 100 (RV-code-1.4 L6)
+        best ? ['Best whole block', (best.level > 100.5 ? 'elite ' : '') + levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right), ' + U.fmtDate(best.at, 'long')] : null,
       ]),
       lv.n ? h('div.px-data-row', ui.button('Learning curve', { kind: 'ghost', small: true, go: 'progress?ex=' + def.id }), ui.button('Trials in the Log', { kind: 'ghost', small: true, go: 'log?ex=' + def.id })) : null,
     ].concat(exerciseLines(def, rec, now)), { 'data-section': 'level' });
     // v1.3 (docs/dev/v1.3/MIX.md): the "In your Train mix" switch under the ways to practise (js/ui/trainmix.js)
-    // 1.4 (docs/dev/v1.4/ELITE.md): the "Elite levels" switch beside it, for an exercise with elite levels (js/ui/elite.js)
-    var prPanel = section('Practise', [optionList(def, rec, now), PX.ui.trainmix ? PX.ui.trainmix.pageSwitch(def) : null,
-      PX.ui.elite ? PX.ui.elite.pageSwitch(def) : null], { 'data-section': 'practise' });
+    var prPanel = section('Practise', [optionList(def, rec, now), PX.ui.trainmix ? PX.ui.trainmix.pageSwitch(def) : null], { 'data-section': 'practise' });
     top.appendChild(lvPanel);
     top.appendChild(prPanel);
     host.appendChild(top);

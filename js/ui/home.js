@@ -404,7 +404,7 @@
       var row = { ex: e.id, n: st.n, last: st.last || 0 };
       try {
         if (est && typeof est.level === 'function' && e.def) {
-          var eon = !!PX.engine.elite && PX.engine.elite.on(rec, e.def); // 1.4: the elite switch on: the level goes on past 100
+          var eon = !!PX.engine.elite && PX.engine.elite.shows(rec, e.def); // 1.4: the elite switch on (and elite answers): past 100
           var lv = est.level(e.def, st, eon ? { elite: true } : undefined);
           row.level = Math.round(lv.level); row.lo = Math.round(lv.lo); row.hi = Math.round(lv.hi);
           if (lv.settings && typeof lv.settings === 'string') row.settings = lv.settings;

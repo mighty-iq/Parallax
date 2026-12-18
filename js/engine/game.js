@@ -360,7 +360,11 @@
       if (bests.indexOf(id) >= 0) return;
       var b = bestOf(rec, id), top = null;
       plan.blocks[id].forEach(function (x) { if (isNum(x.level) && (top === null || x.level > top)) top = x.level; });
-      if (b && top !== null && b.level - top >= 1 && b.level - top <= 3) out.push({ exId: id, best: b.level, top: top, gap: b.level - top });
+      // 1.4: a best block past 100 (the elite levels) counts as 100 while the level is not shown past 100 (switch off),
+      // so the line still comes on the 1–100 scale (RV-code-1.4 L6)
+      var bl = b ? b.level : null;
+      if (bl !== null && bl > 100 && !(E.elite && typeof E.elite.shows === 'function' && E.elite.shows(rec, id))) bl = 100;
+      if (b && top !== null && bl - top >= 1 && bl - top <= 3) out.push({ exId: id, best: bl, top: top, gap: bl - top });
     });
     return out;
   }

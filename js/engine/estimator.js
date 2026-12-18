@@ -289,7 +289,7 @@
   // The one function that turns a stored rating into the level a session shows.
   // 1.4: with the player's elite switch on (untimed levels only), the level goes on past 100 (level(), opts.elite).
   function shown(rec, def, opts) {
-    var el = !(opts && opts.timed) && !!E.elite && E.elite.on(rec, def);
+    var el = !(opts && opts.timed) && !!E.elite && E.elite.shows(rec, def); // the switch on and elite answers to stand on
     var st = get(rec, def, opts), lv = level(def, st, el ? { elite: true } : undefined);
     var out = { level: lv.level, lo: lv.lo, hi: lv.hi, exact: lv.exact, settings: lv.settings, mu: st.mu, sd: st.sd };
     if (el) out.elite = lv.elite;

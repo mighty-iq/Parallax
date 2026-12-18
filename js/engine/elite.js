@@ -20,7 +20,9 @@
 
      info(def) → { levels, base, n, count, cum } | null      the declared ladder, checked (null: no elite levels)
      available(def) / ids()                                 exercises with elite levels
-     on(rec, def | id) → bool        state(rec, id) → { on, t, offered, later, never }
+     on(rec, def | id) → bool        state(rec, id) → { on, t, offered, later, never, n }
+     shows(rec, def | id) → bool     the switch is on and config.elite.minAnswers rated elite answers exist (n): only then
+                                     do the screens show the level past 100 (fix round 2: no unearned "100 + 7")
      set(rec, id, on, now, via) → { ok, changed, event }     (writes; the caller saves) via: page | offer | plateau | …
      offerDue(rec, def, lv, now) → bool   the shown level lv ({ level, lo }) is at the top (≥ offer.level, its low end
                                           ≥ offer.lo), the switch is off, no Don't ask again, no Not now still running
@@ -30,7 +32,9 @@
                           person pool of E.dims.pool) and the elite ones (with the person offsets of their base levels)
      byKey(def, key), decode(def, code) → params | null, encode(def, params), rowParams(def, row, version)
      levelOf(def, b) → the level on the same scale, not clamped at 100 (at most the hardest elite item's)
-     topLevel(def), settingsAt(def, b) → settings for an elite level (the shape of est.settingsAt's), names(def, e)
+     topLevel(def), settingsAt(def, b) → settings for an elite level (the shape of est.settingsAt's: one entry that
+                          says which elite settings and what is new there), names(def, e), label(def, L) (plain words),
+                          settingsWords(def, e)
      fmt(level) → '100 + 12' past 100, else the number as text
    Hook: pick (order 88: after the hooks that set an item's kind and filters, before Your Train mix's forms (89) and
    dims.scoped (90, the last), whose filters hold for elite candidates too, as earlier ones do): in Train and
@@ -38,9 +42,10 @@
    gains the elite candidates; warm-up, easier, closing and fluency items stay ordinary, and a target item stays
    ordinary with probability config.elite.ordinaryShare, so about one item in three at the top is an ordinary
    top-band item (R-items §9.0 rule 4).
-   Record: rec.elite = { <exId>: { on: 0 | 1, t, offered?, later?, never? } } (times in ms), an engine field (E.field:
-   the repair; E.pooled: the community export carries it) with its own two-tab merge; events 'elite' { on, via, offer,
-   level }. */
+   Hook: answer (order 40): a rated answer on an elite item counts in rec.elite[id].n.
+   Record: rec.elite = { <exId>: { on: 0 | 1, t, offered?, later?, never?, n? } } (times in ms; n rated elite answers),
+   an engine field (E.field: the repair; E.pooled: the community export carries it) with its own two-tab merge; events
+   'elite' { on, via, offer, level }. */
 (function (PX) {
   'use strict';
 
@@ -56,6 +61,7 @@
     gate: 95,                                     // elite candidates join once the rating's level reaches this
     offer: { level: 95, lo: 90, laterDays: 28 },  // the offer: level ≥ 95 with the range's low end ≥ 90; Not now: 4 weeks
     ordinaryShare: 0.3,                           // a target item stays an ordinary top-band item this often
+    minAnswers: 10,                               // the level shows past 100 once this many rated elite answers exist
     modes: ['train', 'free'],                     // Free play: its adaptive items only (fixed settings never meet the hook)
     ordinary: ['warmup', 'easy', 'last', 'fluency', 'recheck', 'fixed', 'timed', 'set', 'probe', 'daily', 'climb', 'threshold'],
   });
@@ -223,40 +229,51 @@
     var n = Math.round(level);
     return n > 100 ? '100 + ' + (n - 100) : String(n);
   }
+  // Plain words for ladder labels an exercise has not reworded yet (fix round 2: a fresh player read "equal end arms"
+  // and "the copies among five" as jargon). Keyed exercise id + '.' + level key; names(), settingsAt() and the screens
+  // use them. An entry goes once the exercise's own label says the same (requests.md: Rotate's and Form's gen.js).
+  var PLAIN = {
+    'rotate.oblique2': 'turns about axes tilted two ways', 'rotate.cubes14': '14 cubes', 'rotate.cubes16': '16 cubes',
+    'rotate.ends': 'end arms of the same length', 'rotate.five': 'five options with one to three turned copies',
+    'form.chain3': 'shaded marks 3 folds apart', 'form.chain4': 'shaded marks 4 folds apart', 'form.chain5': 'shaded marks 5 folds apart',
+    'form.faces': 'prisms with more faces, some with notches or steps', 'form.compound': 'solids made of two parts',
+  };
+  function label(def, L) {
+    var k = def && L ? def.id + '.' + L.key : '';
+    return hasOwn.call(PLAIN, k) ? PLAIN[k] : L ? L.label : '';
+  }
   function names(def, e) {
     var I = info(def);
-    return I ? I.levels.slice(0, Math.max(0, Math.min(I.n, e))).map(function (L) { return L.label; }) : [];
+    return I ? I.levels.slice(0, Math.max(0, Math.min(I.n, e))).map(function (L) { return label(def, L); }) : [];
   }
-  // Settings for display at difficulty b past the ordinary top: among the elite candidates of the first variant that
-  // has them, those within 0.15 logits of the closest; of these the highest elite level, then the closest. The shape of
-  // est.settingsAt's result: { params, b, dims: [{ key, label, index, of, value }], elite: { e, names } }; the base dims
-  // show their elite values through def.elite.show(params) → { <dim key>: value } (Rotate's axis and cubes).
+  // Settings for display at difficulty b past the ordinary top (fix round 2): the elite step a player at b works in,
+  // that is the lowest elite level whose hardest item is at or above b (less 0.05 logits), else the top one; of its
+  // candidates the closest to b. This grows with b (each level's hardest item lies above the level before's). The
+  // shape of est.settingsAt's result: { params, b, dims, elite: { e, names } }, where dims holds one entry that says
+  // what is new there in plain words, { key: 'elite', label: 'Elite settings', index: e, of: n + 1, value: e,
+  // text: 'elite settings 1 to 2 of 5, the newest: 14 cubes' }, and no dim values: the free dims (Rotate's and Spin's
+  // angle) sit lower there than at the top of 1–100 and read as a step down (a fresh player's "Handles angle 120°"
+  // after 180°), and "elite level 4 of 5" beside "100 + 4" would read as two numberings of one level.
   function settingsAt(def, b) {
-    var list = candidates(def);
-    if (!list.length || !isNum(b)) return null;
-    var vs = def.variants || [null], pool = [];
-    for (var i = 0; i < vs.length && !pool.length; i++) pool = list.filter(function (c) { return vs[i] === null || c.params.variant === vs[i]; });
-    var best = Infinity;
-    pool.forEach(function (c) { var d = Math.abs(c.b - b); if (d < best) best = d; });
+    var list = candidates(def), I = info(def);
+    if (!list.length || !isNum(b) || !I) return null;
+    var hardest = [];
+    list.forEach(function (c) { if (!(hardest[c.e] >= c.b)) hardest[c.e] = c.b; });
+    var e = 0;
+    for (var k = 1; k <= I.n && !e; k++) if (isNum(hardest[k]) && hardest[k] >= b - 0.05) e = k;
+    if (!e) for (k = I.n; k >= 1 && !e; k--) if (isNum(hardest[k])) e = k;
     var pick = null;
-    pool.forEach(function (c) {
-      var d = Math.abs(c.b - b);
-      if (d > best + 0.15) return;
-      if (!pick || c.e > pick.e || (c.e === pick.e && d < Math.abs(pick.b - b))) pick = c;
-    });
+    list.forEach(function (c) { if (c.e === e && (!pick || Math.abs(c.b - b) < Math.abs(pick.b - b))) pick = c; });
     if (!pick) return null;
-    var show = typeof def.elite.show === 'function' ? def.elite.show(pick.params) || {} : {};
-    var dims = def.dims.map(function (dim, d) {
-      var v = hasOwn.call(show, dim.key) ? show[dim.key] : dim.levels[pick.lv[d]];
-      return { key: dim.key, label: dim.label, index: pick.lv[d], of: dim.levels.length, value: v };
-    });
-    (isArray(show.extra) ? show.extra : []).forEach(function (x) {
-      if (!isObj(x) || typeof x.key !== 'string') return;
-      var o = { key: x.key, label: x.label || x.key, index: 1, of: 2, value: x.value };
-      if (typeof x.text === 'string' && x.text) o.text = x.text; // the words for a setting that is no dim ('equal end arms')
-      dims.push(o);
-    });
-    return { params: M.copyParams(pick.params), b: pick.b, dims: dims, elite: { e: pick.e, names: names(def, pick.e) } };
+    var dims = [{ key: 'elite', label: 'Elite settings', index: e, of: I.n + 1, value: e, text: settingsWords(def, e) }];
+    return { params: M.copyParams(pick.params), b: pick.b, dims: dims, elite: { e: e, names: names(def, e) } };
+  }
+  // 'the first of 5 elite settings: turns about axes tilted two ways', 'elite settings 1 to 3 of 5, the newest: 16 cubes'
+  function settingsWords(def, e) {
+    var I = info(def);
+    if (!I || !(e >= 1 && e <= I.n)) return '';
+    var L = label(def, I.levels[e - 1]);
+    return e === 1 ? 'the first of ' + I.n + ' elite settings: ' + L : 'elite settings 1 to ' + e + ' of ' + I.n + ', the newest: ' + L;
   }
 
   /* ---------- the record ---------- */
@@ -266,7 +283,25 @@
   function state(rec, id) {
     var x = entry(rec, typeof id === 'string' ? id : id && id.id);
     return { on: !!(x && x.on === 1), t: x && isNum(x.t) ? x.t : null, offered: x && isNum(x.offered) ? x.offered : null,
-      later: x && isNum(x.later) ? x.later : null, never: !!(x && x.never === 1) };
+      later: x && isNum(x.later) ? x.later : null, never: !!(x && x.never === 1), n: x && count(x.n) ? x.n : 0 };
+  }
+  function count(v) { return typeof v === 'number' && v % 1 === 0 && v >= 0 && v < 1e9; }
+  // The screens show the level past 100 only with the switch on and enough rated elite answers to stand on: before
+  // them the rating's level past 100 comes from ordinary items alone (fix round 2, from the fresh player F1).
+  function shows(rec, def) {
+    var d = defOf(def);
+    if (!on(rec, d)) return false;
+    var m = cfg().minAnswers;
+    return state(rec, d.id).n >= (isNum(m) ? m : 0);
+  }
+  // A rated answer on an elite item (step.params.elite) adds to n; voided, unrated and fluency answers never do.
+  function countHook(plan, rec, step, result, out) {
+    if (!out || out.rated !== true || !step || !step.params || !(step.params.elite >= 1) || !rec) return null;
+    var d = defOf(step.exId);
+    if (!d || !available(d)) return null;
+    var s = slot(rec, d.id);
+    s.n = (count(s.n) ? s.n : 0) + 1;
+    return null;
   }
   function on(rec, def) {
     var d = defOf(def);
@@ -320,6 +355,7 @@
       var o = { on: x.on === 1 || x.on === true ? 1 : 0, t: fixTime(x.t) === undefined ? null : fixTime(x.t) };
       ['offered', 'later'].forEach(function (k) { if (fixTime(x[k]) !== undefined) o[k] = fixTime(x[k]); });
       if (x.never === 1 || x.never === true) o.never = 1;
+      if (count(x.n) && x.n > 0) o.n = x.n;
       out[id] = o;
     });
     return out;
@@ -336,6 +372,8 @@
       if (off.length) o.offered = Math.min.apply(null, off);
       if (lat.length) o.later = Math.max.apply(null, lat);
       if (x.never === 1 || y.never === 1) o.never = 1;
+      var ns = [x.n, y.n].filter(count);
+      if (ns.length) o.n = Math.max.apply(null, ns); // each tab counted its own answers on top of what they share
       out[id] = o;
     });
     return fix(out);
@@ -363,6 +401,7 @@
   /* ---------- registration ---------- */
 
   if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('pick', pickHook, { id: 'elite.pick', order: 88 });
+  if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('answer', countHook, { id: 'elite.count', order: 40 });
   if (E.events && typeof E.events.define === 'function') E.events.define('elite', { owner: 'EL', fields: { on: 'bool', via: 'token', offer: 'token', level: 'int' } });
   if (E.merge && typeof E.merge.register === 'function') E.merge.register('elite', function (theirs, mine) { return merge(theirs, mine); });
   // an engine field like the others (js/ui/app.js registers E.fields() with the store at boot), and its pooled rule
@@ -385,11 +424,11 @@
 
   E.elite = {
     info: info, problem: problem, available: available, ids: ids, levelIn: levelIn,
-    on: on, state: state, set: set, offerDue: offerDue, offerSeen: offerSeen, offerAnswer: offerAnswer,
+    on: on, shows: shows, state: state, set: set, offerDue: offerDue, offerSeen: offerSeen, offerAnswer: offerAnswer,
     candidates: candidates, extend: extend, byKey: byKey, codes: function (def) { return cands(def).byCode; },
     decode: decode, encode: encode, rowParams: rowParams,
-    levelOf: levelOf, topLevel: topLevel, topB: topB, fmt: fmt, names: names, settingsAt: settingsAt, exactLevel: exactLevel,
+    levelOf: levelOf, topLevel: topLevel, topB: topB, fmt: fmt, names: names, label: label, settingsAt: settingsAt, settingsWords: settingsWords, exactLevel: exactLevel,
     fix: fix, merge: merge,
-    _: { pickHook: pickHook, check: check },
+    _: { pickHook: pickHook, countHook: countHook, check: check },
   };
 })(window.PX);

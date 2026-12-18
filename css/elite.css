@@ -15,8 +15,8 @@
 }
 .ex-elite-tag[hidden] { display: none; }
 
-/* ---------- the exercise page (under the Train mix switch) ---------- */
-.px-elite-page { display: grid; gap: var(--s2, 0.5rem); margin-top: var(--s4, 1rem); padding-top: var(--s4, 1rem); border-top: 1px solid var(--rule, #D3D8D5); }
+/* ---------- the exercise page (in the Your level panel, under the level) ---------- */
+.px-elite-page { display: grid; gap: var(--s2, 0.5rem); margin-top: var(--s3, 0.75rem); padding-top: var(--s3, 0.75rem); border-top: 1px solid var(--rule, #D3D8D5); }
 .px-elite-page .px-setting { gap: 0; }
 .px-elite-page .px-field-hint { margin: 0; max-width: var(--measure, 40rem); }
 .px-elite-status { margin: 0; min-height: 1.2em; }
@@ -24,6 +24,9 @@
 /* ---------- the offer on the summary ---------- */
 .px-elite-offer p { max-width: var(--measure, 40rem); }
 .px-elite-actions { flex-wrap: wrap; gap: var(--s2, 0.5rem); }
+.px-elite-offer .px-elite-page-go { margin: 0; }
+.px-elite-status:focus { outline: none; }
+.px-elite-status:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
 
 /* ---------- a level bar on the elite scale: a mark where 100 is ---------- */
 .px-bar.px-bar--elite { position: relative; }

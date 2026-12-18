@@ -55,11 +55,15 @@ function muAt(PX, id, level, elite) {
   return (lo + hi) / 2;
 }
 // A record with ratings at `level` on the given exercises (switches on when `on`).
-function topRecord(PX, ids, level, on) {
+// on: the switch on, with `answers` rated elite answers in (default: config.elite.minAnswers, so levels show past 100)
+function topRecord(PX, ids, level, on, answers) {
   const rec = newRecord(PX, T0 - 400 * DAY);
   for (const id of ids) {
     rec.ex[id] = { mu: muAt(PX, id, level, true), sd: 0.3, n: 400, nRight: 320, last: T0 - DAY, seen: {}, best: {}, hist: [] };
-    if (on) PX.engine.elite.set(rec, id, true, T0 - DAY, 'page');
+    if (on) {
+      PX.engine.elite.set(rec, id, true, T0 - DAY, 'page');
+      rec.elite[id].n = answers === undefined ? PX.engine.config.elite.minAnswers : answers;
+    }
   }
   return rec;
 }
@@ -141,6 +145,15 @@ function record(t, PX) {
   const m = EL.merge({ rotate: { on: 1, t: 10, offered: 5, later: 50 }, spin: { on: 0, t: 1, never: 1 } },
     { rotate: { on: 0, t: 20, offered: 7, later: 40 }, spin: { on: 1, t: 2 } });
   t.eq(m, { rotate: { on: 0, t: 20, offered: 5, later: 50 }, spin: { on: 1, t: 2, never: 1 } }, 'merge: the later switch, the first offer, the later Not now, Don\'t ask again from either');
+  // fix round 2: n, the rated elite answers: kept by the repair (whole counts only), the larger in a merge
+  t.eq(EL.fix({ rotate: { on: 1, t: 1, n: 12 }, spin: { on: 1, t: 1, n: -3 }, form: { on: 0, t: 1, n: 2.5 } }), { form: { on: 0, t: 1 }, rotate: { on: 1, t: 1, n: 12 }, spin: { on: 1, t: 1 } }, 'the repair keeps n as a whole count');
+  t.eq(EL.merge({ rotate: { on: 1, t: 5, n: 14 } }, { rotate: { on: 1, t: 9, n: 30 } }).rotate.n, 30, 'merge: the larger n');
+  const hk = newRecord(PX, T0), step = (elite, ex = 'rotate') => ({ exId: ex, params: elite ? { angle: 3, elite } : { angle: 3 } });
+  EL._.countHook({}, hk, step(2), {}, { rated: true });
+  EL._.countHook({}, hk, step(0), {}, { rated: true });
+  EL._.countHook({}, hk, step(1), {}, { rated: false });
+  EL._.countHook({}, hk, step(1, 'fold'), {}, { rated: true });
+  t.eq(clone(hk.elite), { rotate: { on: 0, t: null, n: 1 } }, 'the answer hook counts rated elite answers only');
   const r1 = newRecord(PX, T0), r2 = newRecord(PX, T0);
   EL.set(r1, 'rotate', true, T0 + 10, 'page');
   EL.set(r2, 'spin', true, T0 + 20, 'page');
@@ -160,6 +173,21 @@ function levels(t, PX) {
     t.ok(so.level === 100 && !('elite' in so) && so.settings && !so.settings.elite, `${id}: switch off, the level stops at 100 with today's shape`);
     t.ok(sn.level === 115 && sn.elite === true && sn.settings.elite && sn.settings.elite.e >= 1, `${id}: switch on, ${EL.fmt(sn.level)} with an elite setting (level ${sn.settings.elite.e})`);
     t.eq(sn.settings.elite.names, EL.names(def, sn.settings.elite.e), `${id}: the settings name the elite levels up to it`);
+    // fix round 2: the settings say what is new there (one entry, plain words), never the free dims (a lower angle)
+    const I = EL.info(def), d0 = sn.settings.dims;
+    t.ok(d0.length === 1 && d0[0].key === 'elite' && d0[0].of === I.n + 1 && d0[0].value === sn.settings.elite.e &&
+      d0[0].text === EL.settingsWords(def, sn.settings.elite.e) && d0[0].text.endsWith(': ' + EL.label(def, I.levels[sn.settings.elite.e - 1])),
+      `${id}: the settings at ${EL.fmt(sn.level)} read "${d0[0] && d0[0].text}"`);
+    // … and the elite step they name grows with the level, from the first at 100 + 1 to the last at the top
+    const lo0 = E.model.range(def).max, hiB = EL.topB(def);
+    let prevE = 0, grows = true, firstE = 0, lastE = 0;
+    for (let i = 0; i <= 80; i++) { const st = EL.settingsAt(def, lo0 + 1e-6 + (hiB - lo0) * i / 80); if (st.elite.e < prevE) grows = false; prevE = st.elite.e; if (i === 0) firstE = st.elite.e; lastE = st.elite.e; }
+    t.ok(grows && firstE === 1 && lastE === I.n, `${id}: the named elite step grows with the level (${firstE} … ${lastE})`);
+    // fix round 2 (a fresh player): switched on before any elite answer, the level does not move
+    const n0 = topRecord(PX, [id], 115, true, 0), s0 = E.est.shown(n0, def);
+    t.ok(s0.level === 100 && !('elite' in s0) && !EL.shows(n0, def) && EL.on(n0, def), `${id}: switched on with no elite answers yet, the level stays at 100 with today's shape`);
+    const n9 = topRecord(PX, [id], 115, true, E.config.elite.minAnswers - 1);
+    t.ok(E.est.shown(n9, def).level === 100 && EL.shows(topRecord(PX, [id], 115, true), def), `${id}: past 100 from the ${E.config.elite.minAnswers}th rated elite answer`);
     const hi = topRecord(PX, [id], top + 30, true);
     t.ok(E.est.shown(hi, def).level === top, `${id}: the scale ends at the hardest elite item (${EL.fmt(top)})`);
     // below 100 the switch changes nothing but the flag
@@ -246,6 +274,9 @@ function dealing(t) {
     t.eq(refused, Math.min(50, el.length), `${id}: PX.ex.decodeParams refuses them (every older reader skips the rows)`);
     const rated = el.filter((s) => s.out.rating);
     t.ok(rated.length > 0 && rated.every((s) => s.out.rating.b === s.step.b && def.difficulty(s.step.params) > max), `${id}: rated on the elite item's own difficulty (above the ordinary top)`);
+    // fix round 2: the rated elite answers are counted (the level shows past 100 from config.elite.minAnswers on)
+    const n0 = E.config.elite.minAnswers;
+    t.eq(E.elite.state(rec, id).n, n0 + el.filter((s) => s.out.rated === true).length, `${id}: rec.elite.${id}.n counts the ${el.filter((s) => s.out.rated === true).length} rated elite answers (and no ordinary or voided one)`);
     const levelsSeen = new Set(el.map((s) => s.step.params.elite));
     t.ok(levelsSeen.size === I.n, `${id}: every elite level is dealt (${[...levelsSeen].sort().join(', ')})`);
     // Free play: adaptive items meet the hook, fixed settings never

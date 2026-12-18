@@ -111,7 +111,7 @@ def run_page(b, C):
     to_route(page, 'exercise/form')
     page.wait_for_selector('[data-elite="page"][data-elite-ex="form"]', timeout=8000)
     words = page.locator('[data-elite="page"][data-elite-ex="form"]').inner_text()
-    C.ok('Elite levels' in words and 'marks 3 folds apart' in words and 'pictures from below' in words and 'compound solids' in words,
+    C.ok('Elite levels' in words and 'marks 3 folds apart' in words and 'pictures from below' in words and 'solids made of two parts' in words,
          f'the exercise page: the Elite levels switch, its line naming Form\'s ladder ({words[:160]!r})')
     sw = page.locator('[data-elite="page"][data-elite-ex="form"] input')
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
@@ -119,8 +119,15 @@ def run_page(b, C):
     page.locator('[data-elite="page"][data-elite-ex="form"] .px-switch').click()
     page.wait_for_timeout(400)
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
+    words = page.locator('[data-elite="page"][data-elite-ex="form"]').inner_text()
+    C.ok('100 +' not in lvl and 'until your first 10 elite answers are in' in words, f'switched on with no elite answers yet: the level does not move, the line says when it will ({lvl!r})')
+    # elite answers in (js/engine/elite.js counts rated elite answers in rec.elite.form.n): the level goes past 100
+    page.evaluate('(() => { const r = PX.core.store.state; r.elite.form.n = PX.engine.config.elite.minAnswers; PX.core.store.save(); })()')
+    to_route(page, 'exercise/form')
+    page.wait_for_selector('[data-elite="page"][data-elite-ex="form"]', timeout=8000)
+    lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     cap = page.locator('[data-section="level"]').inner_text()
-    C.ok('100 +' in lvl and 'folds apart' in cap, f'switched on: the level past 100 and the caption names the elite settings ({lvl!r}; {cap[:200]!r})')
+    C.ok('100 +' in lvl and 'folds apart' in cap, f'with elite answers in: the level past 100 and the caption names the elite settings ({lvl!r}; {cap[:200]!r})')
     page.locator('[data-elite="page"][data-elite-ex="form"]').screenshot(path=str(OUT / 'page_switch_390.png'))
     C.ok(not con.errors(), f'the page: no console errors {con.errors()[:3]}')
     ctx.close()

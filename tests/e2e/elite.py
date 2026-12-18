@@ -1,18 +1,23 @@
 """E2E: elite levels (1.4; docs/dev/v1.4/ELITE.md; js/ui/elite.js, css/elite.css and the level displays).
 
 At 390 x 844 (touch) and 1366 x 768:
-- the exercise page: "Elite levels" in the Practise panel under the Train mix switch on Rotate's and Spin's pages (none
-  on Fold's), off by default; its line names the ladder and the gate, Spin's names Speed mode first; switched on it is
-  stored and logged (via page) and the focus stays on it; levels past 100 read "100 + n" on the page, the Library
-  card and Progress, the bar's scale ends at the hardest elite level; switched off, every display is back at 100.
+- the exercise page: "Elite levels" in the Your level panel, right under the level and on the first screen, on
+  Rotate's and Spin's pages (none on Fold's), off by default; its line names the ladder in plain words and the gate,
+  Spin's names Speed mode first; switched on it is stored and logged (via page) and the focus stays on it; with no
+  elite answers yet the level does not move and the line says when it will (fix round 2); with them, levels past 100
+  read "100 + n" on the page, the Library card and Progress, the settings name the elite step, the bar's scale ends at
+  the hardest elite level; switched off, every display is back at 100 and a best past 100 reads "elite".
 - the plateau's ceiling card on Today offers the elite levels (switch off) and opens the exercise page.
 At 390 x 844 (touch): the offer on the session summary: none below level 95; at the top once (Rotate: Switch on, Not
-  now, Don't ask again; Spin: Start Speed first); Not now holds it back, Don't ask again for good, Switch on (via offer).
+  now, Don't ask again; Spin: Start Speed first), in plain words, saying where the switch is; an answer moves the focus to
+  its status line and shows a button to the page; the same summary drawn again keeps its panel (RV-code-1.4 L3, L4);
+  Not now holds it back, Don't ask again for good, Switch on (via offer).
 Elite items in Train at 360 x 640 and 390 x 844 (touch) and 1366 x 768: the Elite tag (a word, not colour alone) on
   elite items only; Rotate's 16-cube five-option picks and Spin's 11-cell five-option picks with the stem and every
   control on the screen (phones: no page scroll; option tiles at least 44 px); the five-option pick by keyboard (the
   digits, Enter; Confirm held until a pick, "Pick 1 to 3"); the summary prints levels past 100 as "100 + n".
 No console errors. Screenshots: tests/e2e/out/elite/ (looked at). Run: tests/e2e/pwslot.sh python3 tests/e2e/elite.py
+[page] [offer] [items] (default: all)
 """
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -24,13 +29,13 @@ OUT = OUT_ROOT / 'elite'
 OUT.mkdir(parents=True, exist_ok=True)
 
 # A rating whose shown level is `level` on the elite scale; the switch as given; the tutorial marked seen.
-SEED_JS = '''([id, level, on, sd]) => {
+SEED_JS = '''([id, level, on, sd, answers]) => {
   const E = PX.engine, def = PX.ex.get(id), r = PX.core.store.state, t = Date.now();
   let lo = -10, hi = 15;
   for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (E.est.level(def, { mu: m, sd, n: 100 }, { settings: false, elite: true }).exact < level) lo = m; else hi = m; }
   r.ex[id] = { mu: (lo + hi) / 2, sd, n: 400, nRight: 320, last: t, seen: {}, best: {}, hist: [] };
   r.elite = r.elite || {};
-  r.elite[id] = { on: on ? 1 : 0, t };
+  r.elite[id] = { on: on ? 1 : 0, t, n: on ? (answers === null ? E.config.elite.minAnswers : answers) : 0 }; // n: rated elite answers
   r.tour = r.tour || { seen: {} }; r.tour.seen = r.tour.seen || {}; r.tour.seen[id] = true;
   r.settings.measureOffers = false;
   PX.core.store.save();
@@ -64,8 +69,8 @@ def to_route(page, route):
     page.wait_for_timeout(250)
 
 
-def seed(page, ex, level, on, sd=0.3):
-    return page.evaluate(SEED_JS, [ex, level, on, sd])
+def seed(page, ex, level, on, sd=0.3, answers=None):
+    return page.evaluate(SEED_JS, [ex, level, on, sd, answers])
 
 
 def body_text(page):
@@ -126,13 +131,16 @@ def run_page(b, C, w, hgt, touch):
     boot(page)
     seed(page, 'rotate', 97, False)
     to_route(page, 'exercise/rotate')
-    page.wait_for_selector('[data-section="practise"] [data-elite="page"]', timeout=8000)
-    blk = page.locator('[data-section="practise"] [data-elite="page"]')
-    order = page.evaluate('''(() => { const m = document.querySelector('[data-section="practise"] [data-mix="page"]'), e = document.querySelector('[data-section="practise"] [data-elite="page"]');
-      return !!m && !!e && !!(m.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING); })()''')
+    page.wait_for_selector('[data-section="level"] [data-elite="page"]', timeout=8000)
+    blk = page.locator('[data-section="level"] [data-elite="page"]')
+    place = page.evaluate('''(() => { const n = document.querySelector('[data-section="level"] .px-lvl-num'), e = document.querySelector('[data-section="level"] [data-elite="page"]');
+      const sw = e && e.querySelector('.px-switch'), r = sw ? sw.getBoundingClientRect() : null;
+      return { after: !!n && !!e && !!(n.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING), top: r ? Math.round(r.top + scrollY) : null, inPractise: !!document.querySelector('[data-section="practise"] [data-elite="page"]') }; })()''')
     hint = blk.locator('.px-field-hint').inner_text()
-    C.ok(order and not blk.locator('input').is_checked() and 'Elite levels' in blk.inner_text(), f'{tag}: Rotate\'s page: "Elite levels" under the Train mix switch, off')
-    C.ok('double-oblique turns' in hint and 'copies among five' in hint and 'about 95' in hint and 'nothing changes' in hint, f'{tag}: its line names the ladder and the gate ({hint[:90]}…)')
+    C.ok(place['after'] and not place['inPractise'] and place['top'] is not None and place['top'] + 44 <= hgt and not blk.locator('input').is_checked() and 'Elite levels' in blk.inner_text(),
+         f'{tag}: Rotate\'s page: "Elite levels" right under the level, on the first screen (top {place["top"]} of {hgt}), off')
+    C.ok('turns about axes tilted two ways' in hint and 'five options with one to three turned copies' in hint and 'end arms of the same length' in hint
+         and 'equal end arms' not in hint and 'copies among five' not in hint and 'about 95' in hint and 'nothing changes' in hint, f'{tag}: its line names the ladder in plain words and the gate ({hint[:90]}…)')
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     C.ok('97' in lvl and '100 +' not in lvl, f'{tag}: level 97 reads as before ({lvl!r})')
     blk.screenshot(path=str(OUT / f'page_off_{w}.png'))
@@ -143,14 +151,27 @@ def run_page(b, C, w, hgt, touch):
     C.ok(page.evaluate('!!document.activeElement && !!document.activeElement.closest("[data-elite=page]")'), f'{tag}: the focus stays on the switch after the page redraws')
     page.wait_for_timeout(150)
     C.ok('on for Rotate' in page.locator('[data-elite="page"] .px-elite-status').inner_text(), f'{tag}: the status line says so after the redraw')
-    # past 100
+    hint = page.locator('[data-elite="page"] .px-field-hint').inner_text()
+    lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
+    C.ok('97' in lvl and '100 +' not in lvl and 'until your first 10 elite answers are in' in hint, f'{tag}: switched on with no elite answers, the level does not move and the line says when it will ({lvl!r})')
+    # a rating past the top, switched on, no elite answers yet: still 100, the settings of the top of 1–100
+    seed(page, 'rotate', 115, True, 0.3, 0)
+    to_route(page, 'exercise/rotate')
+    page.wait_for_selector('[data-section="level"] .px-lvl-num', timeout=8000)
+    lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
+    lt = page.locator('[data-section="level"]').inner_text()
+    C.ok('100 +' not in lvl and '100' in lvl and 'elite settings' not in lt and '0 so far' not in lt, f'{tag}: a rating past the top with no elite answers reads 100 ({lvl!r})')
+    page.locator('[data-section="level"]').screenshot(path=str(OUT / f'page_level_noanswers_{w}.png'))
+    # past 100, with elite answers in
     seed(page, 'rotate', 115, True)
     to_route(page, 'exercise/rotate')
     page.wait_for_selector('[data-section="level"] .px-lvl-num', timeout=8000)
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
+    lt = page.locator('[data-section="level"]').inner_text()
     top = page.evaluate('PX.engine.elite.topLevel(PX.ex.get("rotate"))')
     bar_top = page.evaluate('(() => { const b = document.querySelector("[data-section=level] .px-bar--elite"); return b ? +b.getAttribute("data-elite-top") : null; })()')
     C.ok('100 + 15' in lvl and bar_top == top, f'{tag}: level 115 reads "100 + 15" on the page ({lvl!r}), the bar runs to {bar_top} ({top})')
+    C.ok('elite settings 1 to 2 of 5, the newest: 14 cubes' in lt and 'angle' not in lt.split('Handles')[1].split('.')[0], f'{tag}: the settings name the elite step, no angle ({lt.split("Handles")[1][:80]!r})')
     page.locator('[data-section="level"]').screenshot(path=str(OUT / f'page_level_{w}.png'))
     to_route(page, 'library')
     page.wait_for_selector('.px-excard[data-ex="rotate"] .px-lvl-num', timeout=8000)
@@ -161,22 +182,25 @@ def run_page(b, C, w, hgt, touch):
     C.ok('100 + 15' in body_text(page), f'{tag}: Progress prints "100 + 15"')
     page.screenshot(path=str(OUT / f'progress_{w}.png'))
     # switched off: back at 100 everywhere
+    page.evaluate('(() => { const r = PX.core.store.state; r.ex.rotate.best = { block: { level: 112, acc: 0.8, n: 10, at: Date.now() } }; PX.core.store.save(); })()')
     to_route(page, 'exercise/rotate')
-    page.wait_for_selector('[data-section="practise"] [data-elite="page"]', timeout=8000)
-    page.locator('[data-section="practise"] [data-elite="page"] .px-switch').click()
+    page.wait_for_selector('[data-section="level"] [data-elite="page"]', timeout=8000)
+    page.locator('[data-section="level"] [data-elite="page"] .px-switch').click()
     page.wait_for_timeout(300)
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     s = page.evaluate(STATE_JS, 'rotate')
     C.ok(not s['st']['on'] and s['ev'][-1] == {'on': 0, 'via': 'page'} and '100 +' not in lvl and '100' in lvl, f'{tag}: switched off: logged, the page reads 100 ({lvl!r})')
+    best = page.locator('[data-section="level"]').inner_text()
+    C.ok('elite level 100 + 12' in best, f'{tag}: a best block past 100 says it was elite (RV-code-1.4 L6)')
     to_route(page, 'library')
     page.wait_for_selector('.px-excard[data-ex="rotate"] .px-lvl-num', timeout=8000)
     C.ok('100 +' not in page.locator('.px-excard[data-ex="rotate"] .px-lvl-num').inner_text(), f'{tag}: and the Library card')
     # Spin names Speed mode first; Fold has no switch
     to_route(page, 'exercise/spin')
-    page.wait_for_selector('[data-section="practise"] [data-elite="page"]', timeout=8000)
-    sh = page.locator('[data-section="practise"] [data-elite="page"] .px-field-hint').inner_text()
-    C.ok(sh.startswith('Speed mode is the first way past the top') and '10 cells' in sh, f'{tag}: Spin\'s line names Speed mode first ({sh[:70]}…)')
-    page.locator('[data-section="practise"]').screenshot(path=str(OUT / f'page_spin_{w}.png'))
+    page.wait_for_selector('[data-section="level"] [data-elite="page"]', timeout=8000)
+    sh = page.locator('[data-section="level"] [data-elite="page"] .px-field-hint').inner_text()
+    C.ok(sh.startswith('Speed mode is the first way past the top') and 'shapes of 10 squares' in sh, f'{tag}: Spin\'s line names Speed mode first ({sh[:70]}…)')
+    page.locator('[data-section="level"]').screenshot(path=str(OUT / f'page_spin_{w}.png'))
     to_route(page, 'exercise/fold')
     page.wait_for_selector('[data-section="practise"]', timeout=8000)
     C.ok(page.locator('[data-elite="page"]').count() == 0, f'{tag}: no switch on Fold\'s page')
@@ -193,7 +217,7 @@ def run_page(b, C, w, hgt, touch):
     C.ok('top of the ladder' in slot.inner_text() and slot.locator('[data-plateau-go="elite"]').count() == 1, f'{tag}: Today\'s ceiling card offers the elite levels')
     slot.screenshot(path=str(OUT / f'today_ceiling_{w}.png'))
     slot.locator('[data-plateau-go="elite"]').click()
-    page.wait_for_selector('[data-section="practise"] [data-elite="page"]', timeout=8000)
+    page.wait_for_selector('[data-section="level"] [data-elite="page"]', timeout=8000)
     C.ok(page.evaluate('location.hash').endswith('exercise/rotate') or page.locator('[data-elite-ex="rotate"]').count() == 1, f'{tag}: its button opens Rotate\'s page')
     page.evaluate("PX.ui.hooks.mute(true)")
     C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
@@ -219,8 +243,11 @@ def run_offer(b, C):
     end_session(page)
     off = page.locator('[data-elite-offer="rotate"]')
     C.ok(off.count() == 1 and 'Rotate: the top of the ladder' in off.inner_text(), f'{tag}: at the top, the summary offers Rotate\'s elite levels')
-    btns = off.locator('button').all_inner_texts()
+    btns = [x for x in off.locator('button:visible').all_inner_texts()]
     C.ok(btns == ['Switch on elite levels', 'Not now', 'Don’t ask again'], f'{tag}: Switch on, Not now, Don\'t ask again ({btns})')
+    ot = off.inner_text()
+    C.ok('five options with one to three turned copies' in ot and 'end arms of the same length' in ot and 'equal end arms' not in ot and 'copies among five' not in ot
+         and 'Rotate’s page in the Library, under Your level' in ot, f'{tag}: the offer in plain words, saying where the switch is')
     s = page.evaluate(STATE_JS, 'rotate')
     C.ok(s['st']['offered'] is not None and s['ev'][-1].get('offer') == 'shown', f'{tag}: the showing is stored and logged')
     off.screenshot(path=str(OUT / 'offer_rotate_390.png'))
@@ -231,6 +258,16 @@ def run_offer(b, C):
     days = page.evaluate('(s) => (s.later - Date.now()) / 86400000', s['st'])
     C.ok(s['ev'][-1] == {'offer': 'later'} and 27.9 < days < 28.1 and not s['st']['on'] and off.locator('button:disabled').count() == 3,
          f'{tag}: Not now: asked again in four weeks ({days:.2f} days), the buttons done')
+    foc = page.evaluate('(() => { const a = document.activeElement; return a ? String(a.className) : ""; })()')
+    C.ok('px-elite-status' in foc and off.locator('[data-elite-go="page"]').is_visible(), f'{tag}: the focus moves to the status line (RV-code-1.4 L4), a button opens Rotate\'s page ({foc!r})')
+    # RV-code-1.4 L3: the same summary drawn again keeps its panel (answered); another summary finds the offer seen
+    l3 = page.evaluate('''(() => { const r = PX.core.store.state, X = PX.ui.elite._;
+      r.elite.rotate.later = Date.now() - 1000; delete r.elite.rotate.never;
+      const res = { summary: { per: [{ exId: 'rotate', level: { after: 100, lo: 96, hi: 100 } }] } }, ctx = { res, rec: r, mode: 'train', now: Date.now() };
+      const a = X.offerPanel(ctx), offered = r.elite.rotate.later, b = X.offerPanel(ctx), c = X.offerPanel({ res: { summary: res.summary }, rec: r, mode: 'train', now: Date.now() });
+      const out = { a: !!a, b: !!b && b.el.getAttribute('data-elite-offer') === 'rotate', same: r.elite.rotate.later === offered, c: !!c };
+      r.elite.rotate.later = Date.now() + 28 * 86400000; PX.core.store.save(); return out; })()''')
+    C.ok(l3 == {'a': True, 'b': True, 'same': True, 'c': False}, f'{tag}: the same summary drawn again keeps the offer; another one does not ask (RV-code-1.4 L3) {l3}')
     go(page, {'mode': 'train', 'exId': 'rotate'})
     end_session(page)
     C.ok(page.locator('[data-elite-offer]').count() == 0, f'{tag}: the next summary does not ask again')
@@ -374,18 +411,22 @@ def run_items(b, C, w, hgt, touch):
     ctx.close()
 
 
-def main():
+def main(parts):
     C = Checks('elite')
+    want = lambda k: not parts or k in parts
     with sync_playwright() as p:
         b = launch(p)
-        for (w, hgt, touch) in [(390, 844, True), (1366, 768, False)]:
-            run_page(b, C, w, hgt, touch)
-        run_offer(b, C)
-        for (w, hgt, touch) in [(360, 640, True), (390, 844, True), (1366, 768, False)]:
-            run_items(b, C, w, hgt, touch)
+        if want('page'):
+            for (w, hgt, touch) in [(390, 844, True), (1366, 768, False)]:
+                run_page(b, C, w, hgt, touch)
+        if want('offer'):
+            run_offer(b, C)
+        if want('items'):
+            for (w, hgt, touch) in [(360, 640, True), (390, 844, True), (1366, 768, False)]:
+                run_items(b, C, w, hgt, touch)
         b.close()
     return C.summary()
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))  # parts: page, offer, items (default: all)
