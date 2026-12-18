@@ -1003,3 +1003,19 @@
   before release; ordinary Form's foil 0 and ordinary Spin's pick ("the two most unlike pictures are the copies",
   37 %) are measured with the same solvers and fixed in the same round if the change is contained (a version bump each,
   Spin's in Daily epoch 4).
+- 2026-12-18 (ON-app, on RV-online-1.4 L1 and RV-code-1.4 L1/L2): the session token stays in the Parallax record
+  (localStorage key `parallax.v1`, field `online`, rule `secret`), on the github.io origin it shares with the account's
+  other Pages sites. Any script on that origin could read it, as it could read the whole record; accepted for 1.4
+  because the token reaches only the online account (no Discord token is ever kept), the key name is Parallax's own,
+  sign out and account deletion end it on the server, and a domain of its own is the full fix (backlog). The field is
+  registered everywhere (never in a backup wherever the record is loaded) and absent from the record until a sign-in
+  starts, so a record that never went online is exactly 1.3's on the live site too.
+- 2026-12-18 (ON-app): the invitations' answers (Don't ask again, the Home card's Later) live in their own small field
+  `onlineAsk`, absent until an answer is given, kept in backups and never in the community export; the 1.4 setting
+  `onlineOffers` is gone (a registered setting would sit in every record). A signed-out player's kept answers wait in
+  memory only, so a Daily or Climb finished signed out can be posted after a sign-in started in the same visit.
+- 2026-12-18 (ON-app, on RV-online-1.4 H1 and M5): the sharing switches (public profile, training data) send only
+  after they were turned on on this device, for that player; automatic sends never happen in the visit of a sign-in,
+  but the player's own tap on a switch sends at once (it is this device's act). A result that ends while "Post my
+  results" is off is kept on the device for good (never posted later); results that ended while it was on and still
+  wait go out when it is switched on again.
