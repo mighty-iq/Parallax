@@ -50,3 +50,7 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
    five-option tiles of 105–115 px, Form's elite pictures from below (a compound solid hides its roof).
 9. **From part C (DECISIONS 18 Dec):** look at the "nearer than its own mirror" 2D reading from 60° up in a later Rotate
    version; generate the next item during feedback if ball-and-stick figures cause a delay on phones.
+10. **Rotate version 2 (the next version, with a new Daily epoch; DECISIONS 18 Dec):** pick items with copies set far
+    apart in orientation (or five options) so the most alike pair is no clue; same-or-mirror items with the kinds'
+    role-blind picture rule at 20–40°; the ordinary oblique 160–180° pick cells' picture-distance cue (26–27 %); challenge
+    codes say "made with Rotate 1" in plain words.
