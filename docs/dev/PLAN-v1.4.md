@@ -54,3 +54,12 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
     apart in orientation (or five options) so the most alike pair is no clue; same-or-mirror items with the kinds'
     role-blind picture rule at 20–40°; the ordinary oblique 160–180° pick cells' picture-distance cue (26–27 %); challenge
     codes say "made with Rotate 1" in plain words.
+11. **Engine check (found while seeding fresh players, 18 Dec):** a seeded player who answers 85 % right at random,
+    whatever the difficulty, ended at Rotate level 1 after 90 answers, while 95 % right reached level 91 after 70 and
+    100 % level 90 after 40. Errors on items far below the rating cost much more than the model's 3 % lapse allows.
+    Simulate players with 5–10 % lapses on easy items (warm-ups, easier and recheck items) and decide whether those
+    items should update the rating less.
+12. **From RV-code-1.4 (lows for the elite builder and Rotate's kinds):** the elite offer's "later" mark written when the
+    panel is built (latent); focus after answering the offer; a best of "100 + n" kept after the switch is off; the
+    kinds' tube and ball materials disposed on unmount; a release-notes line that a 1.4 backup opened in 1.3 shows the
+    new Rotate forms as "older version" rows in its Log.
