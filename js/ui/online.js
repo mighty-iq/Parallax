@@ -208,6 +208,8 @@
         params.error === 'server' ? 'Parallax Online could not finish the sign-in just now. Try again later.' : 'Discord did not finish the sign-in. Try again in a moment.' });
     }
     var code = typeof params.login === 'string' ? params.login : '';
+    // RV-online re-check N3: the one-time code leaves the address bar at once, whatever happens next
+    try { if (PX.core.router && typeof PX.core.router.forget === 'function') PX.core.router.forget(['login', 'error']); } catch (e) { /* mirror only */ }
     // a used code (back to the old address, a reload): nothing to do, and no "expired" line for a signed-in player
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(code) || usedLogins[code] || signedIn()) return Promise.resolve({ ok: false, message: '' });
     usedLogins[code] = 1;

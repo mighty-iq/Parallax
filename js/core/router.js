@@ -131,6 +131,18 @@
     return { route: cur.route, name: cur.name, arg: cur.arg, params: copyParams(cur.params) };
   }
 
+  // 1.4 (RV-online re-check N3): drop params from the current route and its hash mirror without telling the listeners,
+  // so a one-time value (a sign-in code) leaves the address bar while the screen that read it stays as it is
+  function forget(keys) {
+    if (!Array.isArray(keys) || !keys.length) return false;
+    var p = copyParams(cur.params), gone = false;
+    keys.forEach(function (k) { if (hasOwn.call(p, k)) { delete p[k]; gone = true; } });
+    if (!gone) return false;
+    cur = { route: cur.route, name: cur.name, arg: cur.arg, params: p };
+    writeHash(hashFor(cur));
+    return true;
+  }
+
   function on(fn) {
     listeners.push(fn);
     return function off() {
@@ -181,7 +193,7 @@
   try { if (win.addEventListener) win.addEventListener('hashchange', onHashChange); } catch (e) { /* mirror only */ }
 
   var api = PX.core.router = {
-    go: go, current: current, on: on, fromHash: fromHash, parse: parse, NAMES: NAMES,
+    go: go, current: current, on: on, forget: forget, fromHash: fromHash, parse: parse, NAMES: NAMES,
     mirror: function (on) { if (on !== undefined) mirrorOn = !!on; return mirrorOn; },
     guard: null,
   };

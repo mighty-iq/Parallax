@@ -797,6 +797,8 @@ def forged_link(p, site, wk):
     calls = worker_calls(page, wk.base)
     C.ok(msg == NOT_HERE and not page.evaluate('PX.ui.online.signedIn()') and not any(x['url'].endswith('/auth/exchange') for x in calls),
          f'a device that started no sign-in refuses the link, without a request ({msg!r})')
+    C.ok('login=' not in page.url and page.locator('.on-signin-msg').inner_text().strip() == NOT_HERE,
+         f'the refused code left the address at once, the refusal line stays ({page.url[-40:]})')  # RV-online re-check N3
     C.ok(online_state(page) is None and 'online' not in page.evaluate(SAVED_KEYS), 'and its record still holds no online block')
     shot(page, 'forged-link-refused')
     # a device with a sign-in of its own pending: the Worker refuses a code that another nonce started
