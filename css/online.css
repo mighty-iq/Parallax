@@ -71,6 +71,8 @@
 .on-extra { font-size: var(--fs-xs); }
 /* a result not re-scored yet (RV-online-1.4 L8): a word under the nickname */
 .on-checking { display: block; font-size: var(--fs-xs); }
+/* the counts a profile snapshot held back for now (POST /me/snapshot `clamped`) */
+.on-clamped { margin: calc(-1 * var(--s2)) 0 var(--s3); max-width: var(--measure); }
 .on-gap { text-align: center; color: var(--ink-3); padding: 0.1rem 0; border-bottom: 1px solid var(--rule); letter-spacing: 0.2em; }
 .on-me-line { margin: var(--s3) 0 0; font-weight: 600; }
 .on-rules { margin: var(--s3) 0 0; max-width: var(--measure); }

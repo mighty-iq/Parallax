@@ -358,6 +358,11 @@
     var data = EO().snapshot(rec(), now());
     if (!Object.keys(data).length) return Promise.resolve(null);
     return api('POST', '/me/snapshot', { data: data }).then(function (res) {
+      if (res.ok) { // counts past what the server shows yet come back in `clamped` (never refused): one line in Settings
+        var cl = res.data && Array.isArray(res.data.clamped) ? res.data.clamped : [];
+        o.clamp = EO().fixClamp({ day: day, list: cl });
+        emit('snapshot');
+      }
       if (res.ok || res.code === 'limit') { o.snap = day; saveIdle(); }
       else if (res.code === 'profile-private') setPlayer(Object.assign({}, p, { publicProfile: false }));
       else if (res.code === 'busy') tried.snap = null; // not sent: the next menu tries again
@@ -443,7 +448,8 @@
       'Delete my online account: everything above is deleted at once and cannot be brought back. Results other players posted on a challenge you made stay theirs; the challenge itself goes.',
       'Sign out ends the session on that device.',
       'Accounts not used signed in for 24 months are deleted automatically, with everything in them.']],
-    ['Fair play', ['Every posted result is re-scored automatically with the app’s own engine, within about an hour; a result whose score does not match its answers is flagged and leaves the boards and challenge pages. A result played on an older version of Parallax is left off the boards the same way, without a flag. Most improved counts re-scored Dailies only; profile stats are the player’s own report and say so. Players can report a nickname or a result; an admin decides.']],
+    // word for word as docs/privacy.md's "Fair play" (tests/node/online-ui.test.mjs checks it)
+    ['Fair play', ['Every posted Daily, Climb and challenge result is re-scored automatically with the app’s own engine, within about an hour. A result whose score does not match its answers is flagged and leaves the boards and challenge pages; its owner sees that it was flagged. A result played on an older version of Parallax is left off the boards the same way, without a flag. A Climb rung your device skipped (its item voided twice, by stutters or a drawing problem) counts as a miss on the board, because a posted run cannot show why it was skipped; a rung skipped on every device, where the app cannot build the item, does not. The most-improved board counts re-scored Dailies only; profile stats are the player’s own report and say so, with counts held to what the app can make by then (after an imported backup or a merge of two devices, Daily days and weeks at your goal catch up as days pass). Players can report a nickname or a result; an admin decides whether to hide it.']],
     ['Where it runs', ['Parallax Online runs on Cloudflare (Workers and the D1 database), under Cloudflare’s own privacy policy for network traffic. Sign-in goes through Discord under Discord’s policy, and Discord’s own minimum age applies.']],
     ['Contact', ['The issues page of the Parallax repository on GitHub: https://github.com/mighty-iq/Parallax/issues. Please post no personal details there: an issue is public. This is a plain-words notice, not legal advice.']],
   ];
@@ -671,6 +677,7 @@
     api('PATCH', '/me', body, { quiet: true }).then(function (res) {
       if (res.ok && res.data && res.data.player) {
         if (key !== 'postResults') setConsent(key, on); // turned on (or off) on this device: the consent behind it
+        if (key === 'publicProfile' && !on && O()) O().clamp = null; // the stats are deleted, and the line with them
         setPlayer(res.data.player);
         if (key === 'publicProfile' && on) snapshotSoon(true);
         if (key === 'donate' && on) donateSoon(true);
@@ -770,6 +777,9 @@
         var t = K().toggle({ key: 'online-' + x[0], label: x[1], checked: mine, hint: x[2] + (elsewhere ? ' ' + ELSEWHERE : ''), onChange: function (on) { setSwitch(x[0], on, t.querySelector('input')); } });
         if (elsewhere) t.setAttribute('data-elsewhere', '1');
         box.appendChild(t);
+        if (x[0] === 'publicProfile' && mine && o.clamp && o.clamp.list.length) {
+          box.appendChild(h('p.px-meta.on-clamped', { 'data-online': 'clamped' }, EO().clampLine(o.clamp.list)));
+        }
       });
       if (o.queue.length && p.postResults) {
         var post = ui.button('Post now', { kind: 'secondary', small: true });

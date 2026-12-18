@@ -25,6 +25,7 @@ export async function run(t) {
   const VAL = await import(pathToFileURL(path.join(t.root, 'server/src/validate.js')).href);
   testFix(t);
   testPending(t);
+  testClamp(t);
   testWords(t);
   testDaily(t, V, VAL);
   testKept(t, V);
@@ -61,7 +62,8 @@ function testFix(t) {
   const good = { v: 1, at: 5, token: 'A'.repeat(43), player: { id: 'p1a2b3', nickname: 'Mira', publicProfile: true, postResults: true, donate: false, admin: false },
     ret: { route: 'c/abc', at: 4 }, pending: { nonce: 'ab'.repeat(32), t: 3 }, consent: { pid: 'p1a2b3', publicProfile: true, donate: false }, bye: 'B'.repeat(43),
     daily: { '2026-12-17': { ep: 3, r: { 2200000000: [1, 2], 2300000000: { x: 1, y: 2 } }, ok: { 2200000000: 1, 2300000000: 0 } } },
-    climb: { '2026-12-14': { A: [[1, 0, 2, 1], [2, 0, true, 0]] } }, play: null, chal: {}, queue: [], sent: { 'daily:2026-12-16': { at: 1, status: 'posted' } }, snap: '2026-12-17', gift: '2026-12-14' };
+    climb: { '2026-12-14': { A: [[1, 0, 2, 1], [2, 0, true, 0]] } }, play: null, chal: {}, queue: [], sent: { 'daily:2026-12-16': { at: 1, status: 'posted' } }, snap: '2026-12-17', gift: '2026-12-14',
+    clamp: { day: '2026-12-17', list: [{ field: 'dailyDays', sent: 40, shown: 26, why: 'growth' }] } };
   t.eq(O.fix(copy(good)), good, 'a valid field is kept as it is');
   const bad = O.fix({ token: 'A'.repeat(43), player: { id: 'p1' }, daily: { x: {}, '2026-12-17': { r: { 5: () => 1, 6: 'text' }, ok: { 5: 2, 6: 1 } } }, queue: [{ kind: 'nope' }, 7], home: 'later' });
   t.ok(bad.daily['2026-12-17'].r[6] === null && !('5' in bad.daily['2026-12-17'].ok) && !('x' in bad.daily), 'responses of unknown shape are kept as null, unknown keys and marks dropped');
@@ -87,6 +89,22 @@ function testPending(t) {
   o.pending = { nonce: '1'.repeat(64), t: T0 - 2 * 86400000 };
   O.prune(o, T0);
   t.eq(o.pending, null, 'a stale one leaves the record');
+}
+
+/* ---------- a snapshot's held-back counts (POST /me/snapshot `clamped`, RV-online-1.4 re-check N2) ---------- */
+
+function testClamp(t) {
+  t.section('held-back snapshot counts');
+  const O = ctx(t).engine.online;
+  t.eq(O.clampLine([{ field: 'dailyDays', sent: 40, shown: 26, why: 'growth' }]),
+    'Your profile shows 26 Daily days for now (your record: 40); after a merge or an imported backup it catches up as days pass.', 'one count catching up (the Worker’s suggested line)');
+  t.eq(O.clampLine([{ field: 'dailyDays', sent: 400, shown: 31, why: 'limit' }, { field: 'climbBest', sent: 25, shown: 20, why: 'limit' }]),
+    'Your profile shows 31 Daily days and a best Climb of height 20 for now (your record: 400 and height 25); those are the most Parallax can count by now.', 'two counts past what the app can make');
+  t.eq(O.clampLine([{ field: 'weeksAtGoal', sent: 9, shown: 1, why: 'growth' }, { field: 'atlas', sent: 3, shown: 2, why: 'limit' }]),
+    'Your profile shows 1 week at your goal and 2 Atlas tiles for now (your record: 9 and 3); after a merge or an imported backup they catch up as days pass.', 'singular words; growth wins the closing words');
+  t.eq(O.clampLine([]), '', 'nothing held back: no line');
+  t.eq(O.fixClamp({ day: '2026-12-18', list: [{ field: 'nope', sent: 1, shown: 0, why: 'growth' }] }), null, 'unknown fields are dropped (and an empty list is no clamp)');
+  t.eq(O.fixClamp({ day: 'today', list: [{ field: 'atlas', sent: 3, shown: 2, why: 'limit' }] }), null, 'a clamp needs its UTC day');
 }
 
 /* ---------- words ---------- */
@@ -453,11 +471,15 @@ function testPrivacy(t) {
   // "Your choices", word for word (M5: the Settings line on Post my results says what the notice says)
   const postOff = (/var POST_OFF = '([^']+)';/.exec(src) || [])[1] || '';
   const app = block.replace(/'Post my results off: ' \+ POST_OFF/, () => JSON.stringify('Post my results off: ' + postOff)).replace(/’/g, '\'');
-  const sec = doc.slice(doc.indexOf('## Your choices'), doc.indexOf('\n## ', doc.indexOf('## Your choices') + 3));
-  const lines = sec.split('\n').slice(1).join('\n').split(/\n(?=- )|\n\n/).map((x) => x.replace(/^- /, '').replace(/\*\*/g, '').replace(/\s*\n\s*/g, ' ').replace(/’/g, '\'').trim()).filter(Boolean);
-  t.ok(lines.length >= 5, 'the notice lists the choices (' + lines.length + ')');
-  const missing = lines.filter((l) => !app.includes(l.replace(/"/g, '\\"')) && !app.includes(l));
-  t.eq(missing, [], 'every choice of docs/privacy.md is in the app word for word');
+  const lines = (head) => {
+    const sec = doc.slice(doc.indexOf('## ' + head), doc.indexOf('\n## ', doc.indexOf('## ' + head) + 3));
+    return sec.split('\n').slice(1).join('\n').split(/\n(?=- )|\n\n/).map((x) => x.replace(/^- /, '').replace(/\*\*/g, '').replace(/\s*\n\s*/g, ' ').replace(/’/g, '\'').trim()).filter(Boolean);
+  };
+  const choices = lines('Your choices'), fair = lines('Fair play');
+  t.ok(choices.length >= 5 && fair.length >= 1, 'the notice lists the choices (' + choices.length + ') and says how fair play works');
+  const missing = (ls) => ls.filter((l) => !app.includes(l.replace(/"/g, '\\"')) && !app.includes(l));
+  t.eq(missing(choices), [], 'every choice of docs/privacy.md is in the app word for word');
+  t.eq(missing(fair), [], 'docs/privacy.md’s Fair play is in the app word for word');
   const hint = (/var POST_HINT = '([^']+)' \+ POST_OFF/.exec(src) || [])[1] || '';
   t.ok(hint.endsWith('Off: ') && postOff.length > 10, 'the Settings line on Post my results ends with the notice’s own words');
 }

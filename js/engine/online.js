@@ -14,7 +14,8 @@
        climb: { <Monday>: { <A|B|C>: [[rung, misses before, response, ok], …] } }, play (the online challenge opened
        last: { id, seed, n, at, done (its result is taken) }) | null, chal: { <id>: { r, ok, at } }, queue: [result],
        sent: { <name>: mark },
-       snap (UTC day of the last profile snapshot) | null, gift (UTC Monday of the last data donation) | null }
+       snap (UTC day of the last profile snapshot) | null, gift (UTC Monday of the last data donation) | null,
+       clamp (the counts the last snapshot's answer held back: { day, list: [{ field, sent, shown, why }] }) | null }
    The record field `onlineAsk` (the invitations' answers a player gave, kept in backups; absent until one is given):
      { at, off: true (Don't ask again) | absent, home: 'later' | 'signin' (the Home card's answer) | absent }
    A result in the queue: { kind: 'daily' | 'climb' | 'challenge', key (the date, the Monday or the challenge id),
@@ -24,6 +25,7 @@
 
      blank() / fix(x)                        the field's default and its repair; fixAsk(x) / mergeAsk(a, b): onlineAsk's
      pendingOk(pending, now)                 a sign-in started here less than 10 minutes ago
+     clampLine(list) → words                 a snapshot's held-back counts in one line (POST /me/snapshot `clamped`)
      capture(plan, rec, step, result, out, now, O)   the answer hook (E.modes.hook 'answer'): keeps the raw response of
                                              a scored Daily item, a scored Climb step and an online challenge item; queues
                                              the result when the attempt or run ends (in O, by default rec.online; a
@@ -68,7 +70,7 @@
 
   function blank() {
     return { v: 1, at: 0, token: null, player: null, ret: null, pending: null, consent: null, bye: null,
-      daily: {}, climb: {}, play: null, chal: {}, queue: [], sent: {}, snap: null, gift: null };
+      daily: {}, climb: {}, play: null, chal: {}, queue: [], sent: {}, snap: null, gift: null, clamp: null };
   }
   function fixPending(x) { return isObj(x) && typeof x.nonce === 'string' && NONCE_RE.test(x.nonce) && isNum(x.t) ? { nonce: x.nonce, t: x.t } : null; }
   function pendingOk(p, now) { p = fixPending(p); return !!p && isNum(now) && p.t <= now + 60000 && now - p.t <= PENDING_MS; }
@@ -120,7 +122,38 @@
     o.sent = fixMap(x.sent, /^[a-z]+:[0-9a-z-]{1,40}(?::[ABC])?$/, function (m) { return isObj(m) ? cp(m) : undefined; });
     o.snap = typeof x.snap === 'string' && DAY_RE.test(x.snap) ? x.snap : null;
     o.gift = typeof x.gift === 'string' && DAY_RE.test(x.gift) ? x.gift : null;
+    o.clamp = fixClamp(x.clamp);
     return o;
+  }
+
+  // The counts a snapshot's answer held back (server/src/validate.js snapshot: `clamped`), as the app shows them.
+  var CLAMP_FIELDS = ['dailyDays', 'weeksAtGoal', 'atlas', 'climbBest'];
+  function fixClampList(list) {
+    return (isArray(list) ? list : []).filter(function (c) {
+      return isObj(c) && CLAMP_FIELDS.indexOf(c.field) >= 0 && isNum(c.sent) && isNum(c.shown) && (c.why === 'growth' || c.why === 'limit');
+    }).slice(0, CLAMP_FIELDS.length).map(function (c) { return { field: c.field, sent: c.sent, shown: c.shown, why: c.why }; });
+  }
+  function fixClamp(x) {
+    if (!isObj(x) || typeof x.day !== 'string' || !DAY_RE.test(x.day)) return null;
+    var list = fixClampList(x.list);
+    return list.length ? { day: x.day, list: list } : null;
+  }
+  function countWords(field, n) {
+    if (field === 'climbBest') return 'a best Climb of height ' + n;
+    var w = { dailyDays: ['Daily day', 'Daily days'], weeksAtGoal: ['week at your goal', 'weeks at your goal'], atlas: ['Atlas tile', 'Atlas tiles'] }[field];
+    return n + ' ' + (n === 1 ? w[0] : w[1]);
+  }
+  function andList(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  // "Your profile shows 26 Daily days for now (your record: 40); after a merge or an imported backup it catches up as
+  // days pass." ('limit': "…; that is the most Parallax can count by now.")
+  function clampLine(list) {
+    list = fixClampList(list);
+    if (!list.length) return '';
+    var many = list.length > 1, growth = list.some(function (c) { return c.why === 'growth'; });
+    var shown = list.map(function (c) { return countWords(c.field, c.shown); });
+    var sent = list.map(function (c) { return c.field === 'climbBest' ? 'height ' + c.sent : String(c.sent); });
+    return 'Your profile shows ' + andList(shown) + ' for now (your record: ' + andList(sent) + '); ' +
+      (growth ? 'after a merge or an imported backup ' + (many ? 'they catch' : 'it catches') + ' up as days pass.' : (many ? 'those are' : 'that is') + ' the most Parallax can count by now.');
   }
 
   // onlineAsk: only the answers given (undefined when none is left, so the field leaves the record)
@@ -410,6 +443,7 @@
     out.consent = cs.length ? cs[0] : acc.consent || newer.consent || older.consent;
     out.bye = newer.bye || older.bye;
     if (out.bye && out.bye === out.token) out.bye = null;
+    out.clamp = a.clamp && b.clamp ? (a.clamp.day >= b.clamp.day ? a.clamp : b.clamp) : newer.clamp || older.clamp;
     ['daily', 'chal'].forEach(function (k) {
       Object.keys(older[k]).forEach(function (id) {
         var x = out[k][id], y = older[k][id];
@@ -428,7 +462,7 @@
   }
 
   E.online = {
-    blank: blank, fix: fix, fixAsk: fixAsk, mergeAsk: mergeAsk, pendingOk: pendingOk, PENDING_MS: PENDING_MS, responseOk: responseOk, capture: capture, prune: prune,
+    blank: blank, fix: fix, fixAsk: fixAsk, mergeAsk: mergeAsk, pendingOk: pendingOk, PENDING_MS: PENDING_MS, clampLine: clampLine, fixClamp: fixClamp, responseOk: responseOk, capture: capture, prune: prune,
     dailyResult: dailyResult, climbResult: climbResult, challengeResult: challengeResult, challengeSeeds: challengeSeeds,
     enqueue: enqueue, nameOf: nameOf, markSent: markSent,
     rankOf: rankOf, ordinal: ordinal, boardLine: boardLine, placeLine: placeLine, scoreWords: scoreWords, scoreParts: scoreParts,

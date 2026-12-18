@@ -32,6 +32,7 @@ The review round of 18 Dec (docs/dev/reviews/RV-online-1.4.md, RV-code-1.4.md):
   on its own; the next visit does
 - a sign-in link made by someone else's sign-in, opened on a device that did not start one: refused without a request;
   opened on a device with its own sign-in pending: the Worker refuses the code (the nonce does not match)
+- a snapshot whose counts the Worker holds back (clamped): one line in Settings under the Public profile switch
 Screenshots: tests/e2e/out/online/. Run: tests/e2e/pwslot.sh python3 tests/e2e/online.py
 """
 import functools, hashlib, http.server, json, os, pathlib, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, urllib.error
@@ -443,6 +444,7 @@ def signed_in_more(page, wk, day):
     page.wait_for_function('!!PX.core.store.state.online.snap', timeout=10000)
     s2, prof = wk.call('GET', '/players/' + me)
     C.ok(prof.get('public') and prof.get('snapshot') and isinstance(prof['snapshot']['data'].get('climbBest'), int), f'phone: public profile on: a snapshot goes up ({str(prof)[:160]})')
+    C.ok(online_state(page)['clamp'] is None and page.locator(sec + ' [data-online="clamped"]').count() == 0, 'phone: the Worker held nothing back (clamped: []): no line')
     page.locator(sec + ' [data-setting="online-donate"] .px-switch').click()
     page.wait_for_function('!!PX.core.store.state.online.gift', timeout=20000)
     s3, ex = wk.call('GET', '/me/export', token)
@@ -824,6 +826,40 @@ def forged_link(p, site, wk):
     b.close()
 
 
+def clamped_snapshot(p, site, wk):
+    """POST /me/snapshot holds back counts past what the app can make by now, never refusing them (RV-online-1.4
+    re-check N2): Settings says so in one line under the Public profile switch."""
+    tok, pid = dev_player(wk, 'clampy', 'Clam_P')
+    b = launch(p)
+    context = b.new_context(viewport={'width': 390, 'height': 844})
+    page = context.new_page()
+    con = Console(page)
+    boot(page, site.url + 'index.html', wk.base)
+    # this device signed in as that player (the session a sign-in leaves), with a record that counts far more Dailies
+    # than the Daily has had days (as an edited record would)
+    page.evaluate('''([tok, pid]) => { const s = PX.core.store.state, d0 = Date.UTC(2024, 0, 1);
+      s.online = PX.engine.online.fix({ at: Date.now(), token: tok, player: { id: pid, nickname: 'Clam_P', publicProfile: false, postResults: true, donate: false, admin: false } });
+      for (let i = 0; i < 400; i++) s.daily[new Date(d0 + i * 86400000).toISOString().slice(0, 10)] = { right: 3, n: 8 };
+      PX.core.store.save(); }''', [tok, pid])
+    go(page, 'settings')
+    sec = '[data-section="online"]'
+    page.wait_for_selector(sec + ' [data-setting="online-publicProfile"]', timeout=10000)
+    page.locator(sec + ' [data-setting="online-publicProfile"] .px-switch').click()
+    page.wait_for_selector(sec + ' [data-online="clamped"]', timeout=15000)
+    line = page.locator(sec + ' [data-online="clamped"]').inner_text()
+    s1, prof = wk.call('GET', '/players/' + pid)
+    shown = ((prof.get('snapshot') or {}).get('data') or {}).get('dailyDays')
+    C.ok(isinstance(shown, int) and 0 < shown < 400 and f'shows {shown} Daily days for now (your record: 400)' in line and 'the most Parallax can count by now' in line,
+         f'a clamped snapshot: the profile shows {shown}, Settings says so in one line ({line!r})')
+    shot(page, 'clamped-settings', sec)
+    page.locator(sec + ' [data-setting="online-publicProfile"] .px-switch').click()
+    page.wait_for_function('PX.ui.online.player().publicProfile === false', timeout=10000)
+    page.wait_for_timeout(300)
+    C.ok(page.locator(sec + ' [data-online="clamped"]').count() == 0 and online_state(page)['clamp'] is None, 'public profile off: the line goes with the stats')
+    C.ok(not errors(con), f'clamped: no console errors ({errors(con)[:3]})')
+    b.close()
+
+
 def elsewhere(p, site, wk):
     """Where online cannot run: the website line; without the switch: nothing at all."""
     b = launch(p)
@@ -906,6 +942,7 @@ def main():
             b.close()
             desktop(p, site, wk, P)
             forged_link(p, site, wk)
+            clamped_snapshot(p, site, wk)
             elsewhere(p, site, wk)
     finally:
         wk.stop()
