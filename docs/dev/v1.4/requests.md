@@ -101,3 +101,35 @@ contract the app builder needs.
     the first deploy). If it stays `miss`, the alternative that works on workers.dev is Workers Cache (`[cache] enabled =
     true` in the template; it skips requests with an Authorization header by itself); the stored copies would then
     need `Cache-Control: public, s-maxage=60` and `Vary: Origin` on those answers. Not switched on: your call.
+
+## 2026-12-18 08:30 UTC, EL (elite levels: requests and notes for the lead)
+
+18. **CI shards (blocking a green suite):** tests/node/elite-items.test.mjs weighs 150 s (10,000 items per elite level,
+    eight levels; Rotate's generation is about 2.5 ms an item, most of it the raster checks every Rotate item needs).
+    With it CI's four shards expect 922 s each and tests/node/shards.test.mjs fails "at most half its 30 minutes"
+    (884 s before). I may not touch .github/workflows/. Options: (a, recommended) five shards: tests.yml `shard: [1, 2,
+    3, 4, 5]` and `--shard ${{ matrix.shard }}/5`, and shards.test.mjs's CI section (its regex and the loop over 1..4);
+    each shard then expects about 737 s; (b) raise the bound to 16 minutes; (c) run elite-items only in full-suite runs.
+19. **History note:** ON-app's commit 105fdcf carried my MANIFEST line for js/engine/elite.js (tests/node/run.mjs)
+    before elite.js itself was committed (0762318); both are pushed, nothing is broken.
+20. **Files touched outside ELITE.md's list:** js/engine/game.js (Reach parts at most 100), js/ui/plateau.js (the
+    ceiling card's elite offer), js/ex/rotate/view.js and js/ex/spin/view.js (the Elite tag, five-option grids),
+    tests/dev/harness.html and harness.js (elite.js loaded; one to three picks), tests/node/engine.test.mjs (the field
+    list), tests/node/rotate.test.mjs and spin.test.mjs (tips triggered by the elite setting).
+21. **The Log and the trial CSV** print no settings text for elite rows (store.js paramsText and log.js paramsOf decode
+    with PX.ex.decodeParams, which refuses elite codes on purpose); the code column and the pooled header 'eliteCodes'
+    carry them. A fallback to E.elite.rowParams in both (appending `elite=<e>`) would name them; core/store.js and
+    log.js are not my files. Your call.
+22. **Ordinary Rotate picks, a rule-5 finding:** "the two options whose pictures moved least are the copies" reads 25.8–
+    27.3 % against chance 16.7 % (bound 26.7 %) on ordinary oblique 160–180° pick cells, reversed at vertical 180°
+    (scratch runs of 1,000 items a cell while fixing the elite cells). tests/node/shortcut-levels does not run this
+    solver. Elite items now balance it; ordinary items were left alone (no ordinary item may change in part B). For a
+    later Rotate version: add the solver to the ordinary tests, then a balance rule or a scoped exception.
+23. **Challenge codes** keep dims and the variant only, so a challenge made past 100 plays the ordinary top combination;
+    a code never decodes to elite settings. Fine for 1.4.
+24. **Not built (not in ELITE.md):** an achievement or field note for a first elite item; Progress's learning curve
+    stays on 1–100 (the row and the Library show "100 + n"); the Log and the CSV as in item 21.
+25. **The offer's threshold in practice:** level ≥ 95 with the range's low end ≥ 90 means a rating above the ordinary
+    top (the simulated players' ratings settle at an sd of 0.3–0.4, which puts the low end of a player at exactly 96 near
+    80); players clearly at the top get it, players on the edge get the plateau's ceiling card first. Kept as R-items
+    §9.6 has it.
