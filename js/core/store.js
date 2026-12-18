@@ -590,8 +590,12 @@
         var f = FIELDS[i], v;
         known[f.key] = 1;
         try { v = hasOwn.call(raw, f.key) ? f.fix(raw[f.key], log, f.key) : undefined; } catch (e) { v = undefined; }
-        // a private field (exportRule) is left out of a backup on purpose: its absence is no repair
-        if (v === undefined) { if (hasOwn.call(raw, f.key) || !(hasOwn.call(RULES, f.key) && RULES[f.key].private)) note(log, f.key); v = f.def(); }
+        // a private field (exportRule) is left out of a backup on purpose, and an optional field (its default is
+        // undefined: Parallax Online's, absent until needed) is often missing: neither absence is a repair
+        if (v === undefined) {
+          v = f.def();
+          if (hasOwn.call(raw, f.key) || !((hasOwn.call(RULES, f.key) && RULES[f.key].private) || v === undefined)) note(log, f.key);
+        }
         out[f.key] = v;
       }
       var keys = Object.keys(raw);

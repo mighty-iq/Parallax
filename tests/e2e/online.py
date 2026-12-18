@@ -22,9 +22,19 @@ Desktop 1366 x 768: a fresh player: the Daily's preview on a board with entries,
 again (no panel and no request after it), screenshots.
 Where online cannot run: a file, a sandboxed srcdoc frame and the single-file build show the website line and no Online
 entry; without the switch nothing of Parallax Online exists (no record field, no setting, no entry, no section).
+The review round of 18 Dec (docs/dev/reviews/RV-online-1.4.md, RV-code-1.4.md):
+- a record that never went online holds no online block (the signed-out Daily's answers wait in memory)
+- Post my results off: a Climb run and an online challenge post nothing; the result screens say the result stayed on
+  this device; switched back on, nothing finished meanwhile goes out
+- the background work during a session: GET /me held while a session starts, then released: no donation, no
+  community export built, until the player is back on a menu
+- a server-side sharing switch alone uploads nothing (no consent on this device); the visit of a sign-in sends nothing
+  on its own; the next visit does
+- a sign-in link made by someone else's sign-in, opened on a device that did not start one: refused without a request;
+  opened on a device with its own sign-in pending: the Worker refuses the code (the nonce does not match)
 Screenshots: tests/e2e/out/online/. Run: tests/e2e/pwslot.sh python3 tests/e2e/online.py
 """
-import functools, http.server, json, pathlib, re, shutil, subprocess, sys, threading, time, urllib.request, urllib.error
+import functools, hashlib, http.server, json, os, pathlib, re, secrets, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, urllib.error
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 from common import launch, Console, Checks, OUT as OUT_ROOT, ROOT, srcdoc_host
@@ -70,9 +80,15 @@ class Site:
         self.httpd.shutdown()
 
 
+# PX_ONLINE_SERVER_ROOT: the Worker, its migrations and the server tools from another copy of the repository (while the
+# server files are being changed in this one); the app always comes from this repository.
+SERVER_ROOT = pathlib.Path(os.environ['PX_ONLINE_SERVER_ROOT']).resolve() if os.environ.get('PX_ONLINE_SERVER_ROOT') else None
+SRV_ARGS = ['--server-root', str(SERVER_ROOT)] if SERVER_ROOT else []
+
+
 class Worker:
     def __init__(self, app):
-        self.p = subprocess.Popen(['node', 'tests/e2e/online_worker.mjs', '--app', app], cwd=ROOT, stdout=subprocess.PIPE, stdin=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen(['node', 'tests/e2e/online_worker.mjs', '--app', app, *SRV_ARGS], cwd=ROOT, stdout=subprocess.PIPE, stdin=subprocess.PIPE, text=True)
         line = self.p.stdout.readline()
         if not line:
             raise RuntimeError('the local Worker did not start')
@@ -92,6 +108,11 @@ class Worker:
             return e.code, json.loads(e.read() or b'null')
 
     def node(self, *args):
+        args = list(args)
+        if SERVER_ROOT and args[0].startswith('tools/'):
+            args[0] = str(SERVER_ROOT / args[0])
+        if args[0] == 'tests/e2e/online_worker.mjs':
+            args += SRV_ARGS
         r = subprocess.run(['node', *args], cwd=ROOT, capture_output=True, text=True, timeout=180)
         return r.returncode, r.stdout + r.stderr
 
@@ -131,6 +152,42 @@ def worker_calls(page, base):
 
 def online_state(page):
     return page.evaluate('PX.core.store.state.online ? JSON.parse(JSON.stringify(PX.core.store.state.online)) : null')
+
+
+# The record as it is saved: no online block and no onlineAsk until they are needed (RV-code-1.4 L2).
+SAVED_KEYS = 'Object.keys(JSON.parse(JSON.stringify(PX.core.store.state)))'
+NOT_HERE = 'This sign-in was not started on this device. Tap Sign in to start one.'
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def mint_login(wk, site):
+    """Someone's own sign-in through the Worker and the Discord mock, stopped at the last redirect (as RV-online-1.4 H1
+    describes it): (login code, the nonce it was started with)."""
+    nonce = secrets.token_hex(32)
+    nh = hashlib.sha256(nonce.encode()).hexdigest()
+    opener = urllib.request.build_opener(NoRedirect)
+
+    def location(url):
+        try:
+            opener.open(url, timeout=20)
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308):
+                return e.headers['Location']
+            raise
+        raise RuntimeError('no redirect from ' + url)
+    q = urllib.parse.urlencode({'ret': urllib.parse.urlparse(site.url).path + 'index.html', 'nh': nh, 'return': site.url + 'index.html'})
+    back = location(location(location(wk.base + '/v1/auth/discord/start?' + q)))
+    m = re.search(r'login=([A-Za-z0-9_-]+)', back)
+    return (m.group(1) if m else None), nonce
+
+
+def posts(page, base, since=0):
+    """The result posts (Daily, Climb, challenge) the page made, after the first `since` requests."""
+    return [x for x in worker_calls(page, base)[since:] if x['method'] == 'POST' and re.search(r'/v1/(results|challenges/[0-9a-z]+/results)$', x['url'])]
 
 
 def shot(page, name, sel=None, full=False):
@@ -208,8 +265,9 @@ def play_climb(page, answers):
 
 
 def errors(con):
-    """Console errors, less the browser's own line for an API answer of 4xx the test asked for (a reserved nickname)."""
-    return [e for e in con.errors() if not re.search(r'Failed to load resource: the server responded with a status of 4\d\d', e)]
+    """Console errors, less the browser's own line for an API answer of 4xx the test asked for (a reserved nickname, a
+    refused sign-in) and for the sign-out call the test aborts."""
+    return [e for e in con.errors() if not re.search(r'Failed to load resource: (the server responded with a status of 4\d\d|net::ERR_FAILED)', e)]
 
 
 def no_busy_requests(page, base, where):
@@ -231,8 +289,9 @@ def phone(p, site, wk):
     page.wait_for_timeout(2500)
     C.ok(page.evaluate('PX.core.net.where().on === true && PX.ui.online.on'), 'phone: online runs on the local test origin with the switch')
     C.ok(worker_calls(page, wk.base) == [], f'phone: signed out, nothing is sent at boot ({worker_calls(page, wk.base)[:2]})')
-    st = online_state(page)
-    C.ok(st and st['token'] is None and st['queue'] == [], 'phone: the record has the online field, signed out')
+    keys = page.evaluate(SAVED_KEYS)
+    C.ok(online_state(page) is None and 'online' not in keys and 'onlineAsk' not in keys and page.evaluate('!("onlineOffers" in PX.core.store.state.settings)'),
+         'phone: signed out, the record holds no online block, no onlineAsk and no setting (exactly 1.3’s)')
 
     # the More sheet's entry and Settings' section, signed out
     page.locator('[data-more="tabbar"]').click()
@@ -272,11 +331,12 @@ def phone(p, site, wk):
     answers = [True, True, False, True, True, False, True, True]
     n = play_daily(page, answers)
     page.wait_for_selector('[data-online="result"] .on-invite', timeout=15000)
-    st = online_state(page)
+    st = page.evaluate('PX.ui.online._.scratch() ? JSON.parse(JSON.stringify(PX.ui.online._.scratch())) : null')
     q = st['queue'][0] if st and st['queue'] else None
     day = page.evaluate('PX.engine.daily.day(Date.now())')
     C.ok(n == 8 and q and q['kind'] == 'daily' and q['key'] == day and len(q['detail']['items']) == 8 and all(x['r'] is not None for x in q['detail']['items']),
-         f'phone: the Daily is queued with every item\'s response ({n} answered)')
+         f'phone: the Daily is queued with every item\'s response, in memory ({n} answered)')
+    C.ok(online_state(page) is None and 'online' not in page.evaluate(SAVED_KEYS), 'phone: and the record still holds no online block')
     line = page.locator('[data-online="result"] .on-result-line').inner_text()
     pts = page.evaluate('PX.core.store.state.daily[PX.engine.daily.day(Date.now())].points')
     C.ok(f'your {pts} points' in line and 'would be the first' in line, f'phone: the preview line ({line!r})')
@@ -294,11 +354,15 @@ def phone(p, site, wk):
     shot(page, 'phone-home-card', '[data-online="home"]')
 
     # sign in through the real redirects, from the Home card
+    starts = []
+    page.on('request', lambda r: starts.append(r.url) if '/v1/auth/discord/start' in r.url else None)
     page.locator('[data-online="home"] [data-online="signin"]').click()
     page.wait_for_url(re.compile(r'#/online\?'), timeout=20000)
     page.wait_for_function(READY, timeout=25000)
     page.wait_for_selector('.on-nick', timeout=15000)
-    C.ok('login=' not in page.url or True, 'phone: back from Discord')
+    sq = urllib.parse.parse_qs(urllib.parse.urlparse(starts[0]).query) if starts else {}
+    C.ok(len(starts) == 1 and re.fullmatch(r'[0-9a-f]{64}', (sq.get('nh') or [''])[0]) and (sq.get('ret') or [''])[0] == '/Parallax/index.html' and 'nonce' not in sq,
+         f'phone: the sign-in starts with the nonce’s SHA-256 and this page’s path, never the nonce ({starts[:1]})')
     nick = page.locator('#on-nick')
     nick.fill('ab')
     page.locator('.on-nick .px-btn--primary').click()
@@ -316,6 +380,11 @@ def phone(p, site, wk):
     st = online_state(page)
     C.ok(st['token'] and st['player']['nickname'] == 'Mira_T' and st['queue'] == [] and st['sent'].get('daily:' + day, {}).get('status') == 'posted',
          'phone: signed in, nickname saved, the queued Daily posted')
+    C.ok(st['pending'] is None and st['consent'] is None and page.evaluate('PX.ui.online._.signInVisit()') and page.evaluate('PX.core.store.state.onlineAsk.home') == 'signin',
+         'phone: the sign-in’s nonce is used up; no sharing consent yet; this visit is the sign-in’s; the Home card’s answer kept')
+    calls = worker_calls(page, wk.base)
+    ex = [x for x in calls if x['url'].endswith('/v1/auth/exchange')]
+    C.ok(len(ex) == 1 and not any(x['url'].endswith(('/me/snapshot', '/me/donate')) for x in calls), 'phone: one exchange; nothing shared on its own')
     C.ok('You are 1st of 1 today.' in page.locator('.on-board').inner_text(), 'phone: the board shows the player\'s place')
     C.ok('login=' not in page.url, f'phone: the login code left the address ({page.url[-40:]})')
     status, board = wk.call('GET', '/boards/daily/' + day, st['token'])  # signed in: never the edge's 60-second copy
@@ -380,6 +449,8 @@ def signed_in_more(page, wk, day):
     don = ex.get('donations') or []
     C.ok(len(don) == 1 and isinstance(don[0].get('data'), dict) and don[0]['data'].get('format') == 'parallax-pooled' and 'device' not in don[0]['data'] and 'nickname' not in don[0]['data'],
          'phone: data sharing on: the community export goes once, without device facts or a nickname')
+    cs = online_state(page)['consent']
+    C.ok(cs and cs['pid'] == me and cs['publicProfile'] is True and cs['donate'] is True, f'phone: both switches turned on here: this device’s consent, for this player ({cs})')
     small = page.evaluate(SMALL_JS, sec + ' button, ' + sec + ' .px-switch')
     C.ok(not small, f'phone: every control signed in is at least 44 px ({small[:3]})')
     shot(page, 'phone-settings-signedin', sec)
@@ -388,7 +459,8 @@ def signed_in_more(page, wk, day):
     page.keyboard.press('Space')
     page.wait_for_function('PX.ui.online.player().publicProfile === false', timeout=10000)
     s4, prof = wk.call('GET', '/players/' + me)
-    C.ok(prof.get('public') is False and 'snapshot' not in prof, 'phone: the keyboard switches the profile back to private; its stats leave the server')
+    C.ok(prof.get('public') is False and 'snapshot' not in prof and online_state(page)['consent']['publicProfile'] is False,
+         'phone: the keyboard switches the profile back to private; its stats leave the server; the consent with it')
     C.ok(page.evaluate('document.activeElement && !!document.activeElement.closest("[data-setting=\\"online-publicProfile\\"]")'), 'phone: focus stays on the switch after the section redraws')
     page.locator(sec + ' [data-online="export"]').click()
     page.wait_for_selector('.px-export textarea', timeout=10000)
@@ -461,6 +533,82 @@ def challenge(page, wk, P):
     s, ex = wk.call('GET', '/me/export', P['token'])
     chr_ = [r for r in ex.get('results', []) if r['kind'] == 'challenge']
     C.ok(chr_ and chr_[0]['status'] == 'ok', f'phone: the verify job re-scores the challenge result ok ({[r["status"] for r in chr_]})')
+    P['spec'] = ch['spec']
+
+
+def posting_off(page, wk, P):
+    """Post my results off (RV-online-1.4 M5): nothing is posted, challenge results included; the result screens say
+    the result stayed on this device; switched back on, nothing finished meanwhile goes out."""
+    go(page, 'settings')
+    sec = '[data-section="online"]'
+    page.wait_for_selector(sec + ' [data-setting="online-postResults"]')
+    hint = page.locator(sec + ' [data-setting="online-postResults"]').inner_text()
+    post_off = page.evaluate('PX.ui.online.POST_OFF')
+    C.ok(post_off in hint and 'challenge' in hint, f'phone: the Settings line on Post my results says what the notice says ({hint[:120]!r})')
+    page.locator(sec + ' [data-setting="online-postResults"] .px-switch').click()
+    page.wait_for_function('PX.ui.online.player().postResults === false', timeout=10000)
+    n0 = len(worker_calls(page, wk.base))
+    play_climb(page, [True, False, False])
+    page.wait_for_selector('[data-online="result"] .on-result-line', timeout=15000)
+    page.wait_for_function('!/Looking at the board|^Posting…/.test(document.querySelector("[data-online=result] .on-result-line").textContent)', timeout=15000)
+    line = page.locator('[data-online="result"] .on-result-line').inner_text()
+    wkk = page.evaluate('PX.engine.climb.week(Date.now())')
+    st = online_state(page)
+    C.ok('stayed on this device' in line and st['sent'].get('climb:' + wkk + ':B', {}).get('status') == 'kept' and not st['queue'],
+         f'phone: posting off: the Climb run stays on this device, never queued ({line!r})')
+    shot(page, 'phone-climb-kept', '[data-online="result"]')
+    # an online challenge made by the other player, played here with posting off
+    s, made = wk.call('POST', '/challenges', P['bram'], {'spec': P['spec']})
+    cid = made.get('id') if isinstance(made, dict) else None
+    go(page, 'c/' + str(cid))
+    page.wait_for_selector('[data-online="play"]', timeout=10000)
+    C.ok(page.locator('[data-online="posting-off"]').count() == 1, 'phone: the challenge page says the result will stay on this device')
+    page.locator('[data-online="play"]').click()
+    play_items(page, [True, True, False, True, True, True, False, True], '!!document.querySelector("[data-online=challenge-result]")')
+    page.wait_for_selector('[data-online="challenge-result"]', timeout=20000)
+    page.wait_for_function('/Everyone so far/.test(document.querySelector("[data-online=challenge-result]").textContent)', timeout=15000)
+    txt = page.locator('[data-online="challenge-result"]').inner_text()
+    C.ok('stayed on this device' in txt and 'Posted' not in txt, f'phone: the challenge’s result screen says why it stayed on this device ({txt[:100]!r})')
+    shot(page, 'phone-challenge-kept', '[data-online="challenge-result"]')
+    C.ok(not posts(page, wk.base, n0), f'phone: posting off: no result posted, challenge results included ({posts(page, wk.base, n0)[:2]})')
+    s, c = wk.call('GET', '/challenges/' + str(cid), P['token'])
+    C.ok(s == 200 and not c.get('me') and not c.get('results'), 'phone: the challenge has no result from this player')
+    # switched back on: nothing finished meanwhile goes out
+    go(page, 'settings')
+    page.wait_for_selector(sec + ' [data-setting="online-postResults"]')
+    page.locator(sec + ' [data-setting="online-postResults"] .px-switch').click()
+    page.wait_for_function('PX.ui.online.player().postResults === true', timeout=10000)
+    page.wait_for_timeout(1500)
+    C.ok(not posts(page, wk.base, n0), 'phone: switched back on, the results finished while it was off stay on this device')
+
+
+def idle_hold(page, wk, P):
+    """Rule 7 (RV-online-1.4 L7, RV-code-1.4 M1): the background work gives up when a session starts while it waits."""
+    page.evaluate('(() => { const o = PX.core.store.state.online; o.gift = null; PX.core.store.save(); PX.core.store.flush({ evenIfHeld: true }); })()')
+    held = []
+    page.route(wk.base + '/v1/me', lambda route: held.append(route))
+    page.reload()
+    page.wait_for_function(READY, timeout=25000)
+    page.evaluate('(() => { const S = PX.core.store; window.__pooled = 0; const f = S.pooled; S.pooled = function () { window.__pooled += 1; return f.apply(this, arguments); }; })()')
+    for _ in range(60):
+        if held:
+            break
+        page.wait_for_timeout(100)
+    C.ok(len(held) == 1, 'phone: a later visit: the background work starts (GET /me, held here)')
+    go(page, 'play', {'mode': 'free', 'exId': 'fold', 'trials': 3})
+    to_respond(page)
+    for r in held:
+        r.continue_()
+    page.wait_for_timeout(2500)
+    calls = worker_calls(page, wk.base)
+    C.ok(not any(x['url'].endswith(('/me/donate', '/me/snapshot')) for x in calls) and page.evaluate('window.__pooled') == 0,
+         f'phone: GET /me answered during a session: no donation sent, no community export built ({[x["url"][-12:] for x in calls]})')
+    page.unroute(wk.base + '/v1/me')
+    go(page, 'home')
+    page.wait_for_function('!!PX.core.store.state.online.gift', timeout=20000)
+    don = [x for x in worker_calls(page, wk.base) if x['url'].endswith('/me/donate')]
+    C.ok(len(don) == 1 and don[0]['route'] == 'home' and page.evaluate('window.__pooled') == 1, 'phone: back on a menu, the donation goes (built once, then)')
+    no_busy_requests(page, wk.base, 'phone: the held background work')
 
 
 def admin_and_account(page, wk, P, site):
@@ -478,18 +626,63 @@ def admin_and_account(page, wk, P, site):
     s, b = wk.call('GET', '/boards/daily/' + page.evaluate('PX.engine.daily.day(Date.now())'), P['token'])
     C.ok(s == 200 and all(e['nickname'] != 'Bram_B' for e in b['top'] + b.get('near', [])) and b['total'] == 7, f'phone: hidden: the nickname leaves the board ({b.get("total")})')
 
-    # sign out, then in again: the same player, no nickname sheet
-    go(page, 'settings')
+    # a sharing switch on for the account but never turned on on this device sends nothing (H1, defence in depth)
     sec = '[data-section="online"]'
+    reset = '(() => { const o = PX.core.store.state.online; %s o.gift = null; PX.core.store.save(); PX.core.store.flush({ evenIfHeld: true }); })()'
+    page.evaluate(reset % 'o.consent = null;')
+    page.reload()
+    page.wait_for_function(READY, timeout=25000)
+    page.wait_for_timeout(3500)
+    C.ok(not any(x['url'].endswith('/me/donate') for x in worker_calls(page, wk.base)) and online_state(page)['gift'] is None,
+         'phone: data sharing on for the account, not on this device: nothing is sent')
+    go(page, 'settings')
+    tg = page.locator(sec + ' [data-setting="online-donate"]')
+    tg.wait_for(timeout=10000)
+    C.ok(tg.get_attribute('data-elsewhere') == '1' and not tg.locator('input').is_checked() and 'another device' in tg.inner_text(),
+         'phone: Settings shows it off on this device, on for the account elsewhere')
+    shot(page, 'phone-settings-elsewhere', sec + ' [data-setting="online-donate"]')
+    tg.locator('.px-switch').click()
+    page.wait_for_function('!!PX.core.store.state.online.gift', timeout=20000)
+    C.ok(online_state(page)['consent']['donate'] is True, 'phone: switched on here: the consent, and the donation goes')
+
+    # sign out, then in again: the same player, no nickname sheet; nothing goes on its own in the sign-in's visit
+    page.evaluate(reset % '')
+    go(page, 'settings')
     page.locator(sec + ' [data-online="signout"]').click()
     page.wait_for_selector(sec + ' [data-online="signin"]', timeout=10000)
     s, x = wk.call('GET', '/me', P['token'])
-    C.ok(s == 401 and online_state(page)['token'] is None, 'phone: Sign out ends the session on the server too')
+    C.ok(s == 401 and online_state(page)['token'] is None and online_state(page)['bye'] is None, 'phone: Sign out ends the session on the server too')
     page.locator(sec + ' [data-online="signin"]').click()
     page.wait_for_url(re.compile(r'#/settings'), timeout=20000)
     page.wait_for_function(READY, timeout=25000)
     page.wait_for_selector(sec + ' [data-online="who"]', timeout=15000)
     C.ok(page.locator('.on-nick').count() == 0 and online_state(page)['player']['id'] == P['me'], 'phone: signed in again: the same player, back on Settings, no nickname sheet')
+    page.wait_for_timeout(3500)
+    C.ok(not any(x['url'].endswith('/me/donate') for x in worker_calls(page, wk.base)) and online_state(page)['gift'] is None,
+         'phone: the visit of the sign-in sends no donation on its own')
+    page.reload()
+    page.wait_for_function(READY, timeout=25000)
+    page.wait_for_function('!!PX.core.store.state.online.gift', timeout=20000)
+    C.ok(True, 'phone: the next visit does (the consent given on this device, for this player)')
+
+    # a sign-out whose call does not get through: the token waits in the sign-out slot, tried once more later
+    tok = online_state(page)['token']
+    page.route(wk.base + '/v1/auth/logout', lambda r: r.abort())
+    go(page, 'settings')
+    page.locator(sec + ' [data-online="signout"]').click()
+    page.wait_for_selector(sec + ' [data-online="signin"]', timeout=10000)
+    s, x = wk.call('GET', '/me', tok)
+    C.ok(s == 200 and online_state(page)['token'] is None and online_state(page)['bye'] == tok, 'phone: the sign-out call failed: signed out here, the token kept only in the sign-out slot')
+    page.unroute(wk.base + '/v1/auth/logout')
+    go(page, 'library')
+    page.wait_for_function('PX.core.store.state.online.bye === null', timeout=15000)
+    s, x = wk.call('GET', '/me', tok)
+    C.ok(s == 401, 'phone: tried once more on the next menu: the session ends on the server')
+    go(page, 'settings')
+    page.locator(sec + ' [data-online="signin"]').click()
+    page.wait_for_url(re.compile(r'#/settings'), timeout=20000)
+    page.wait_for_function(READY, timeout=25000)
+    page.wait_for_selector(sec + ' [data-online="who"]', timeout=15000)
 
     # delete the account: confirm, then nothing is left
     tok = online_state(page)['token']
@@ -540,7 +733,9 @@ def desktop(p, site, wk, P):
     page.wait_for_timeout(200)
     go(page, 'library')
     go(page, 'home')
-    C.ok(page.locator('[data-online="home"]').count() == 0 and online_state(page)['home'] == 'later', 'desktop: Later ends the Home card (once)')
+    C.ok(page.locator('[data-online="home"]').count() == 0 and page.evaluate('PX.core.store.state.onlineAsk.home') == 'later' and online_state(page) is None,
+         'desktop: Later ends the Home card (once); kept in onlineAsk, still no online block')
+    C.ok(page.evaluate('JSON.parse(PX.core.store.exportJSON()).onlineAsk.home') == 'later', 'desktop: a backup keeps the answer')
     # the Climb's preview, then Don't ask again
     play_climb(page, [True, False, False])
     page.wait_for_selector('[data-online="result"] .on-result-line', timeout=15000)
@@ -553,9 +748,9 @@ def desktop(p, site, wk, P):
     if on_inv:
         page.locator('[data-online="result"] [data-online="nomore"]').click()
     else:
-        page.evaluate('PX.core.store.state.settings.onlineOffers = false; PX.core.store.save()')
+        page.evaluate('PX.ui.online.setAsk({ off: true })')
     page.wait_for_timeout(300)
-    C.ok(page.evaluate('PX.core.store.state.settings.onlineOffers') is False and page.locator('[data-online="result"] [data-online-invite]').count() == 0, 'desktop: Don’t ask again turns the invitations off')
+    C.ok(page.evaluate('PX.core.store.state.onlineAsk.off') is True and page.locator('[data-online="result"] [data-online-invite]').count() == 0, 'desktop: Don’t ask again turns the invitations off')
     before = len(worker_calls(page, wk.base))
     play_climb(page, [False, False])
     page.wait_for_timeout(1500)
@@ -566,6 +761,12 @@ def desktop(p, site, wk, P):
     page.wait_for_selector('[data-section="online"]')
     C.ok(page.locator('[data-section="online"] [data-setting="onlineOffers"] input').is_checked() is False, 'desktop: Settings shows the invitations off, to switch back on')
     shot(page, 'desktop-settings', '[data-section="online"]')
+    page.locator('[data-section="online"] [data-setting="onlineOffers"] .px-switch').click()
+    page.wait_for_timeout(300)
+    C.ok(page.evaluate('JSON.stringify(PX.core.store.state.onlineAsk)').find('"off"') < 0 and page.evaluate('PX.ui.online.offers()') is True,
+         'desktop: switched back on: Don’t ask again leaves the record (the Home card’s Later stays)')
+    page.locator('[data-section="online"] [data-setting="onlineOffers"] .px-switch').click()
+    page.wait_for_timeout(300)
     go(page, 'online', {'tab': 'goal'})
     page.wait_for_selector('.on-goal', timeout=15000)
     shot(page, 'desktop-goal', None)
@@ -574,6 +775,46 @@ def desktop(p, site, wk, P):
     shot(page, 'desktop-boards', None, full=True)
     no_busy_requests(page, wk.base, 'desktop')
     C.ok(not errors(con), f'desktop: no console errors ({errors(con)[:3]})')
+    b.close()
+
+
+def forged_link(p, site, wk):
+    """RV-online-1.4 H1: a login code from someone else's sign-in, sent as a link."""
+    b = launch(p)
+    context = b.new_context(viewport={'width': 390, 'height': 844})
+    page = context.new_page()
+    con = Console(page)
+    code, _ = mint_login(wk, site)
+    C.ok(bool(code), 'a sign-in run outside the app, stopped at its last redirect, gives a login code')
+    msg_js = 'document.querySelector(".on-signin-msg") && document.querySelector(".on-signin-msg").textContent.length > 0'
+    boot(page, site.url + 'index.html#/online?login=' + str(code), wk.base)
+    page.wait_for_function(msg_js, timeout=15000)
+    msg = page.locator('.on-signin-msg').inner_text().strip()
+    calls = worker_calls(page, wk.base)
+    C.ok(msg == NOT_HERE and not page.evaluate('PX.ui.online.signedIn()') and not any(x['url'].endswith('/auth/exchange') for x in calls),
+         f'a device that started no sign-in refuses the link, without a request ({msg!r})')
+    C.ok(online_state(page) is None and 'online' not in page.evaluate(SAVED_KEYS), 'and its record still holds no online block')
+    shot(page, 'forged-link-refused', '.on-acct')
+    # a device with a sign-in of its own pending: the Worker refuses a code that another nonce started
+    page.evaluate('(() => { const s = PX.core.store.state; s.online = PX.engine.online.blank(); s.online.pending = { nonce: PX.core.net.nonce(), t: Date.now() }; '
+                  'PX.core.store.save(); PX.core.store.flush({ evenIfHeld: true }); })()')
+    page.close()
+    code2, _ = mint_login(wk, site)
+    page2 = context.new_page()
+    con2 = Console(page2)
+    boot(page2, site.url + 'index.html#/online?login=' + str(code2), wk.base)
+    page2.wait_for_function(msg_js, timeout=15000)
+    msg2 = page2.locator('.on-signin-msg').inner_text().strip()
+    calls = worker_calls(page2, wk.base)
+    C.ok(any(x['url'].endswith('/auth/exchange') for x in calls) and not page2.evaluate('PX.ui.online.signedIn()') and online_state(page2)['pending'] is None,
+         f'a device with its own sign-in pending: the Worker refuses a code that another nonce started; the nonce is used up ({msg2!r})')
+    # the code itself was good: with its own nonce it signs in (as its maker would, outside the app)
+    code3, nonce3 = mint_login(wk, site)
+    s, r = wk.call('POST', '/auth/exchange', body={'code': code3, 'nonce': nonce3})
+    C.ok(s == 200 and isinstance(r, dict) and r.get('token'), f'the same kind of code with its own nonce signs in, so the refusals above are the binding ({s})')
+    if s == 200 and isinstance(r, dict) and r.get('token'):
+        wk.call('POST', '/auth/logout', r['token'], {})
+    C.ok(not errors(con) and not errors(con2), f'forged links: no console errors ({(errors(con) + errors(con2))[:3]})')
     b.close()
 
 
@@ -594,7 +835,12 @@ def elsewhere(p, site, wk):
         txt = page.locator('[data-section="online"]').inner_text()
         C.ok(w['why'] == why and not w['on'] and 'https://mighty-iq.github.io/Parallax/' in txt and page.locator('[data-section="online"] [data-online="signin"]').count() == 0,
              f'{why}: the website line instead of the online parts ({w["why"]})')
-        C.ok(page.evaluate('!("online" in PX.core.store.state) && !("onlineOffers" in PX.core.store.state.settings)'), f'{why}: no record field, no setting')
+        C.ok(page.evaluate('PX.core.store.state.online === undefined && !("onlineOffers" in PX.core.store.state.settings)') and 'online' not in page.evaluate(SAVED_KEYS),
+             f'{why}: no online block in the record, no setting')
+        # a record holding a token (online switched off later) never carries it into a backup (RV-code-1.4 L1)
+        page.evaluate('(() => { const s = PX.core.store.state; s.online = PX.engine.online.fix({ token: "T".repeat(43), player: { id: "p1" } }); })()')
+        C.ok('TTTTTTTTTT' not in page.evaluate('PX.core.store.exportJSON({ device: true })'), f'{why}: a token in the record never goes into a backup')
+        page.evaluate('(() => { PX.core.store.state.online = undefined; })()')
         C.ok(page.locator('.px-nav [data-nav="online"]').count() == 0 and page.locator('[data-online="home"], [data-online="today"]').count() == 0, f'{why}: no Online entry, no card')
         C.ok(not worker_calls(page, wk.base), f'{why}: nothing is sent')
         if why == 'file':
@@ -630,8 +876,9 @@ def elsewhere(p, site, wk):
     go(page, 'settings')
     C.ok(w['why'] == 'no-address' and not page.evaluate('PX.ui.online.on || PX.ui.online.line'), f'no address: online off ({w["why"]})')
     C.ok(page.locator('[data-section="online"]').count() == 0 and page.locator('.px-nav [data-nav="online"]').count() == 0, 'no address: no section, no entry')
-    C.ok(page.evaluate('!("online" in PX.core.store.state) && !("onlineOffers" in PX.core.store.state.settings) && PX.core.router.NAMES.indexOf("online") < 0'),
-         'no address: no record field, no setting, no route (the record is 1.3’s)')
+    C.ok(page.evaluate('PX.core.store.state.online === undefined && !("onlineOffers" in PX.core.store.state.settings) && PX.core.router.NAMES.indexOf("online") < 0')
+         and not ({'online', 'onlineAsk'} & set(page.evaluate(SAVED_KEYS))),
+         'no address: no online block, no setting, no route (the record is 1.3’s)')
     C.ok(page.evaluate('PX.engine.modes.hooks("answer").every((h) => h.id !== "online.capture")'), 'no address: no answer hook')
     page.close()
     b.close()
@@ -645,11 +892,14 @@ def main():
             b, context, page, con, day = phone(p, site, wk)
             P = signed_in_more(page, wk, day)
             challenge(page, wk, P)
+            posting_off(page, wk, P)
+            idle_hold(page, wk, P)
             admin_and_account(page, wk, P, site)
             no_busy_requests(page, wk.base, 'phone: the whole run')
             C.ok(not errors(con), f'phone: no console errors ({errors(con)[:3]})')
             b.close()
             desktop(p, site, wk, P)
+            forged_link(p, site, wk)
             elsewhere(p, site, wk)
     finally:
         wk.stop()

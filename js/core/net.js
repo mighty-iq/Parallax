@@ -4,12 +4,16 @@
      ADDRESS                 the Worker's address ('' until the owner's setup: then no online part shows anywhere)
      SITE                    the website's address, where Parallax Online works
      where() → { on, why, base, app, test }
-                             on: online can run on this page. why: 'ok' | 'no-address' (show nothing) | 'file' |
-                             'framed' | 'single' | 'origin' (show one line with SITE instead). base: the Worker's
-                             address; app: this page's address (no query, no fragment), where a sign-in returns.
+                             on: online can run on this page. why: 'ok' | 'no-address' or 'browser' (show nothing;
+                             'browser': no WebCrypto here, which the sign-in needs) | 'file' | 'framed' | 'single' |
+                             'origin' (show one line with SITE instead). base: the Worker's address; app: this page's
+                             address (no query, no fragment), where a sign-in returns.
                              Online runs only on https://mighty-iq.github.io from the multi-file app (the installed
                              app is the same), or on http://127.0.0.1 or localhost when a test sets
                              window.PX_ONLINE_TEST = { base: 'http://127.0.0.1:<port>' } before the app loads.
+     nonce() → 64 lowercase hex characters (32 random bytes)     sha256Hex(text) → Promise<64 hex characters>
+     signInUrl(nh)           the sign-in start on the Worker: ?ret=<this page's path>&nh=<SHA-256 of the device's
+                             nonce> (RV-online-1.4 H1: the login code is bound to the device that started it)
      request(method, path, { body, token, timeout, quiet }) → Promise<{ ok, status, data, code, message }>
                              JSON in and out, a timeout (12 s), the bearer token, no cookies, no referrer. Never
                              rejects: failures come back as { ok: false, code, message } in plain words ('offline',
@@ -35,6 +39,12 @@
     try { return !!(win.document && win.document.querySelector('link[rel="stylesheet"][href$="css/base.css"]')); } catch (e) { return false; }
   }
 
+  // WebCrypto: random bytes and SHA-256 (a secure context has both: the live site is https, the local test origins
+  // are 127.0.0.1 and localhost)
+  function cryptoOk() {
+    try { var c = win.crypto; return !!(c && typeof c.getRandomValues === 'function' && c.subtle && typeof c.subtle.digest === 'function'); } catch (e) { return false; }
+  }
+
   var cached = null;
   function where() {
     if (cached) return cached;
@@ -54,6 +64,7 @@
     else if (framed() || origin === 'null' || !origin) out.why = 'framed';
     else if (!multiFile()) out.why = 'single';
     else if (!testOk && origin !== APP_ORIGIN) out.why = 'origin';
+    else if (!cryptoOk()) out.why = 'browser';
     else out.on = true;
     cached = out;
     return out;
@@ -130,15 +141,40 @@
     });
   }
 
-  // A navigation to the Worker (the sign-in start): its address with the return address of this page.
-  function signInUrl(ret) {
+  /* ---------- the sign-in's device binding (RV-online-1.4 H1) ---------- */
+
+  var HEX_RE = /^[0-9a-f]{64}$/;
+  function hex(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+    return s;
+  }
+  // 32 random bytes as 64 lowercase hex characters (null without WebCrypto: online is off there anyway)
+  function nonce() {
+    try { var b = new Uint8Array(32); win.crypto.getRandomValues(b); return hex(b); } catch (e) { return null; }
+  }
+  // The SHA-256 of an ASCII text (a nonce) as 64 lowercase hex characters
+  function sha256Hex(text) {
+    try {
+      var s = String(text), b = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); if (c > 127) throw new Error('not ASCII'); b[i] = c; }
+      return Promise.resolve(win.crypto.subtle.digest('SHA-256', b)).then(function (d) { return hex(new Uint8Array(d)); });
+    } catch (e) { return Promise.reject(e); }
+  }
+
+  // A navigation to the Worker (the sign-in start): this page's path to come back to and the SHA-256 of the nonce
+  // this device keeps (`return`, the whole address, goes along for a Worker from before the binding).
+  function signInUrl(nh) {
     var w = where();
-    return w.on ? w.base + '/v1/auth/discord/start?return=' + encodeURIComponent(ret || w.app) : null;
+    if (!w.on || !HEX_RE.test(String(nh))) return null;
+    var path = '/';
+    try { path = String(loc().pathname || '/'); } catch (e) { path = '/'; }
+    return w.base + '/v1/auth/discord/start?ret=' + encodeURIComponent(path) + '&nh=' + nh + '&return=' + encodeURIComponent(w.app);
   }
 
   PX.core.net = {
     ADDRESS: ADDRESS, SITE: SITE, APP_ORIGIN: APP_ORIGIN, MSG: MSG,
-    where: where, request: request, busy: busy, quiet: quiet, signInUrl: signInUrl, sent: sent,
+    where: where, request: request, busy: busy, quiet: quiet, signInUrl: signInUrl, sent: sent, nonce: nonce, sha256Hex: sha256Hex,
     _reset: function () { cached = null; }, // tests: where() again after a test switch changed
   };
 })(window.PX);

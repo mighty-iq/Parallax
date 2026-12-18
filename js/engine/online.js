@@ -2,29 +2,39 @@
    No DOM, no timers, no network: js/ui/online.js and js/ui/boards.js do the talking. Node-tested
    (tests/node/online-ui.test.mjs).
 
-   The record field `online` (registered by js/ui/online.js only where online can run; a secret field, never in a
-   backup or the community export):
+   The record field `online` (registered by js/ui/online.js everywhere, but absent from the record until the player
+   starts a sign-in, so a record that never went online is exactly 1.3's; a secret field, never in a backup, the
+   community export or the playtest report):
      { v: 1, at (the account's last change, for the two-tab merge), token, player: { id, nickname, publicProfile,
-       postResults, donate, admin } | null, ret (a route to open after sign-in) | null, home (the Home card's answer:
-       null | 'later' | 'signin'), daily: { <day>: { ep, r: { <seed>: response }, ok: { <seed>: 0 | 1 } } },
+       postResults, donate, admin } | null, ret (a route to open after sign-in) | null,
+       pending (the sign-in this device started: { nonce: 64 hex, t }, good for 10 minutes; RV-online-1.4 H1) | null,
+       consent (the sharing switches turned on on this device, for one player: { pid, publicProfile, donate }) | null,
+       bye (a session token whose sign-out call failed: tried once more at the next online moment) | null,
+       daily: { <day>: { ep, r: { <seed>: response }, ok: { <seed>: 0 | 1 } } },
        climb: { <Monday>: { <A|B|C>: [[rung, misses before, response, ok], …] } }, play (the online challenge opened
        last: { id, seed, n, at, done (its result is taken) }) | null, chal: { <id>: { r, ok, at } }, queue: [result],
        sent: { <name>: mark },
        snap (UTC day of the last profile snapshot) | null, gift (UTC Monday of the last data donation) | null }
+   The record field `onlineAsk` (the invitations' answers a player gave, kept in backups; absent until one is given):
+     { at, off: true (Don't ask again) | absent, home: 'later' | 'signin' (the Home card's answer) | absent }
    A result in the queue: { kind: 'daily' | 'climb' | 'challenge', key (the date, the Monday or the challenge id),
    attempt ('' or A–C), score, misses, detail (requests.md item 1), app (PX.version), at }. Its name: kind:key[:attempt].
+   A result that ends while its player is signed in with "Post my results" off is never queued: it is marked 'kept'
+   (it stays on this device).
 
-     blank() / fix(x)                        the field's default and its repair
-     capture(plan, rec, step, result, out, now)   the answer hook (E.modes.hook 'answer'): keeps the raw response of a
-                                             scored Daily item, a scored Climb step and an online challenge item; queues
-                                             the result when the attempt or run ends
+     blank() / fix(x)                        the field's default and its repair; fixAsk(x) / mergeAsk(a, b): onlineAsk's
+     pendingOk(pending, now)                 a sign-in started here less than 10 minutes ago
+     capture(plan, rec, step, result, out, now, O)   the answer hook (E.modes.hook 'answer'): keeps the raw response of
+                                             a scored Daily item, a scored Climb step and an online challenge item; queues
+                                             the result when the attempt or run ends (in O, by default rec.online; a
+                                             signed-out player's answers go to a block kept in memory)
      dailyResult(O, D, version, now) / climbResult(O, K, can, version, now) / challengeResult(O, version, now)
                                              the result to post, or { error } when the kept answers do not add up
      prune(O, now)                           drops what can no longer be posted (requests.md: key windows)
      rankOf(hist, score, misses) → { rank, better, same }   as the server (server/src/rank.js)
      ordinal(n), boardLine(kind, board, score, misses, extra) → words   "34 played today; your 28 points would share 12th"
      snapshot(rec, now) → the profile's whitelisted stats       trim(pooled, max) → { data, kept, total } | null
-     homeDue(rec, now, offers), merge(theirs, mine, info)
+     homeDue(rec, now, offers), merge(theirs, mine, info) (undefined when neither side has a block)
    Code under the MIT licence; built by the Chimera community (https://discord.gg/chmr). */
 (function (PX) {
   'use strict';
@@ -33,7 +43,8 @@
   var E = PX.engine;
   var DAY = 86400000;
   var MAX_QUEUE = 12, MAX_SENT = 40, MAX_CHAL = 10;
-  var DAY_RE = /^\d{4}-\d{2}-\d{2}$/, ID_RE = /^[0-9a-z]{1,40}$/, TOKEN_RE = /^[A-Za-z0-9_-]{20,200}$/;
+  var PENDING_MS = 10 * 60000; // a sign-in started on this device: as long as the Worker keeps its state
+  var DAY_RE = /^\d{4}-\d{2}-\d{2}$/, ID_RE = /^[0-9a-z]{1,40}$/, TOKEN_RE = /^[A-Za-z0-9_-]{20,200}$/, NONCE_RE = /^[0-9a-f]{64}$/;
 
   function isNum(x) { return typeof x === 'number' && isFin(x); }
   function isObj(x) { return !!x && typeof x === 'object' && !isArray(x); }
@@ -56,7 +67,13 @@
   /* ---------- the record field ---------- */
 
   function blank() {
-    return { v: 1, at: 0, token: null, player: null, ret: null, home: null, daily: {}, climb: {}, play: null, chal: {}, queue: [], sent: {}, snap: null, gift: null };
+    return { v: 1, at: 0, token: null, player: null, ret: null, pending: null, consent: null, bye: null,
+      daily: {}, climb: {}, play: null, chal: {}, queue: [], sent: {}, snap: null, gift: null };
+  }
+  function fixPending(x) { return isObj(x) && typeof x.nonce === 'string' && NONCE_RE.test(x.nonce) && isNum(x.t) ? { nonce: x.nonce, t: x.t } : null; }
+  function pendingOk(p, now) { p = fixPending(p); return !!p && isNum(now) && p.t <= now + 60000 && now - p.t <= PENDING_MS; }
+  function fixConsent(x) {
+    return isObj(x) && typeof x.pid === 'string' && ID_RE.test(x.pid) ? { pid: x.pid, publicProfile: x.publicProfile === true, donate: x.donate === true } : null;
   }
   function fixPlayer(p) {
     if (!isObj(p) || typeof p.id !== 'string' || !ID_RE.test(p.id)) return null;
@@ -86,7 +103,9 @@
     o.player = o.token ? fixPlayer(x.player) : null;
     if (!o.player) o.token = null;
     o.ret = isObj(x.ret) && typeof x.ret.route === 'string' && x.ret.route.length <= 200 && isNum(x.ret.at) ? { route: x.ret.route, at: x.ret.at } : null;
-    o.home = x.home === 'later' || x.home === 'signin' ? x.home : null;
+    o.pending = fixPending(x.pending);
+    o.consent = fixConsent(x.consent);
+    o.bye = typeof x.bye === 'string' && TOKEN_RE.test(x.bye) ? x.bye : null;
     o.daily = fixMap(x.daily, DAY_RE, function (d) { var a = fixAnswers(d); if (a) a.ep = isNum(d.ep) ? d.ep : 0; return a; });
     o.climb = fixMap(x.climb, DAY_RE, function (w) {
       return fixMap(w, /^[ABC]$/, function (list) {
@@ -102,6 +121,21 @@
     o.snap = typeof x.snap === 'string' && DAY_RE.test(x.snap) ? x.snap : null;
     o.gift = typeof x.gift === 'string' && DAY_RE.test(x.gift) ? x.gift : null;
     return o;
+  }
+
+  // onlineAsk: only the answers given (undefined when none is left, so the field leaves the record)
+  function fixAsk(x) {
+    if (!isObj(x)) return undefined;
+    var out = { at: isNum(x.at) ? x.at : 0 };
+    if (x.off === true) out.off = true;
+    if (x.home === 'later' || x.home === 'signin') out.home = x.home;
+    return out.off || out.home ? out : undefined;
+  }
+  // two tabs: an answer given in either is kept; with an answer on both sides, the later one
+  function mergeAsk(theirs, mine) {
+    var a = fixAsk(theirs), b = fixAsk(mine);
+    if (!a || !b) return a || b;
+    return b.at >= a.at ? b : a;
   }
 
   /* ---------- dates (the server's windows: server/src/validate.js) ---------- */
@@ -175,14 +209,17 @@
     return { kind: 'challenge', key: P.id, attempt: '', score: score, misses: 0, detail: { items: items }, app: app, at: now };
   }
 
-  // An ended attempt goes into the queue, or is marked when its kept answers do not add up (answered partly elsewhere).
+  // An ended attempt goes into the queue, or is marked when its kept answers do not add up (answered partly elsewhere),
+  // or when its player is signed in with "Post my results" off (it stays on this device: 'kept').
+  function postingOff(O) { return !!(O.token && O.player && O.player.postResults === false); }
   function settle(O, q, name, now) {
     if (q && q.error === 'other-device') { if (!hasOwn.call(O.sent, name)) markSent(O, name, { at: now, status: 'other-device' }); return false; }
+    if (q && !q.error && postingOff(O)) { if (!hasOwn.call(O.sent, name) && !queued(O, name)) markSent(O, name, { at: now, status: 'kept' }); return false; }
     return enqueue(O, q);
   }
 
-  function capture(plan, rec, step, result, out, now) {
-    var O = rec && rec.online;
+  function capture(plan, rec, step, result, out, now, target) {
+    var O = target !== undefined ? target : rec && rec.online;
     if (!isObj(O) || !plan || !step || !out) return;
     var oc = out.outcome, counted = oc === 0 || oc === 1;
     var r = result && result.timeout ? null : clean(result ? result.response : null);
@@ -231,6 +268,7 @@
     Object.keys(O.climb).forEach(function (k) { if (dayNum(k) < dayNum(utcDay(now)) - 15) delete O.climb[k]; });
     Object.keys(O.chal).forEach(function (k) { if (now - (O.chal[k].at || 0) > 15 * DAY) delete O.chal[k]; });
     if (O.ret && now - O.ret.at > DAY) O.ret = null;
+    if (O.pending && (now - O.pending.t > DAY || O.pending.t > now + DAY)) O.pending = null; // long stale: gone
   }
 
   /* ---------- ranks and words ---------- */
@@ -348,20 +386,30 @@
 
   /* ---------- invitations ---------- */
 
-  // The Home card: once, to a signed-out player who has trained at least once, while invitations are on.
+  // The Home card: once, to a signed-out player who has trained at least once, while invitations are on (a player
+  // who never answered an invitation has no onlineAsk, and one who never signed in no online block).
   function homeDue(rec, now, offers) {
-    var O = rec && rec.online;
-    if (!isObj(O) || O.token || O.home || offers === false) return false;
+    if (!rec || offers === false) return false;
+    var O = rec.online, A = fixAsk(rec.onlineAsk);
+    if ((isObj(O) && O.token) || (A && (A.home || A.off))) return false;
     return (isArray(rec.sessions) ? rec.sessions : []).some(function (s) { return isObj(s) && s.mode !== 'check' && (s.trials || 0) > 0; });
   }
 
   /* ---------- two tabs (E.merge.register('online', merge)) ---------- */
 
   function merge(theirs, mine, info) {
+    if (!isObj(theirs) && !isObj(mine)) return undefined; // neither tab went online: no block
     var a = fix(theirs), b = fix(mine), newer = info && info.newer === 'mine' ? b : a, older = newer === a ? b : a;
+    if (!isObj(theirs)) { newer = b; older = a; } else if (!isObj(mine)) { newer = a; older = b; }
     var acc = a.at === b.at ? newer : a.at > b.at ? a : b; // the account (token, player) from its latest change
     var out = fix(newer);
     out.at = acc.at; out.token = acc.token; out.player = acc.player;
+    // the sign-in started last, the consent given for the merged player, a sign-out still to finish from either tab
+    out.pending = a.pending && b.pending ? (a.pending.t >= b.pending.t ? a.pending : b.pending) : a.pending || b.pending;
+    var cs = [acc.consent, newer.consent, older.consent].filter(function (c) { return c && out.player && c.pid === out.player.id; });
+    out.consent = cs.length ? cs[0] : acc.consent || newer.consent || older.consent;
+    out.bye = newer.bye || older.bye;
+    if (out.bye && out.bye === out.token) out.bye = null;
     ['daily', 'chal'].forEach(function (k) {
       Object.keys(older[k]).forEach(function (id) {
         var x = out[k][id], y = older[k][id];
@@ -380,7 +428,7 @@
   }
 
   E.online = {
-    blank: blank, fix: fix, responseOk: responseOk, capture: capture, prune: prune,
+    blank: blank, fix: fix, fixAsk: fixAsk, mergeAsk: mergeAsk, pendingOk: pendingOk, PENDING_MS: PENDING_MS, responseOk: responseOk, capture: capture, prune: prune,
     dailyResult: dailyResult, climbResult: climbResult, challengeResult: challengeResult, challengeSeeds: challengeSeeds,
     enqueue: enqueue, nameOf: nameOf, markSent: markSent,
     rankOf: rankOf, ordinal: ordinal, boardLine: boardLine, placeLine: placeLine, scoreWords: scoreWords, scoreParts: scoreParts,

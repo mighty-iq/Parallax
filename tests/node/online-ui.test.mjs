@@ -4,9 +4,16 @@
    (tools/online-verify.mjs) as it will re-score them; the queue's date windows (as the server's); rank words; the
    donation trim; the Home card's rule; the two-tab merge; the profile snapshot (accepted by the server's validation);
    the store's secret rule (the session token is never in a backup, whatever device details say, nor in the community
-   export); and the privacy notice in the app against docs/privacy.md. */
+   export); and the privacy notice in the app against docs/privacy.md.
+   The review round of 18 Dec (docs/dev/reviews/RV-online-1.4.md, RV-code-1.4.md): the sign-in's nonce (kept 10
+   minutes; js/core/net.js makes it and its SHA-256, and puts the hash in the start address), the sharing consent and
+   the sign-out slot in the field, a result that ends with "Post my results" off kept on the device (never queued), the
+   answers of a signed-out player kept outside the record, onlineAsk (the invitations' answers), a field with no
+   default (a record that never went online is exactly as before), and the notice's choices word for word. */
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import { webcrypto, createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { newRecord } from './fixtures/learner.mjs';
 
@@ -17,16 +24,20 @@ export async function run(t) {
   const V = await import(pathToFileURL(path.join(t.root, 'tools/online-verify.mjs')).href);
   const VAL = await import(pathToFileURL(path.join(t.root, 'server/src/validate.js')).href);
   testFix(t);
+  testPending(t);
   testWords(t);
   testDaily(t, V, VAL);
+  testKept(t, V);
   testClimb(t, V, VAL);
   testChallenge(t, V, VAL);
   testPrune(t);
   testTrim(t);
   testHome(t);
+  testAsk(t);
   testMerge(t);
   testSnapshot(t, VAL);
   testSecret(t);
+  await testNet(t);
   testPrivacy(t);
 }
 
@@ -48,14 +59,34 @@ function testFix(t) {
   t.eq(O.fix(null), b, 'garbage repairs to the blank field');
   t.eq(O.fix({ token: 'x'.repeat(43) }).token, null, 'a token without a player is dropped');
   const good = { v: 1, at: 5, token: 'A'.repeat(43), player: { id: 'p1a2b3', nickname: 'Mira', publicProfile: true, postResults: true, donate: false, admin: false },
-    ret: { route: 'c/abc', at: 4 }, home: 'later', daily: { '2026-12-17': { ep: 3, r: { 2200000000: [1, 2], 2300000000: { x: 1, y: 2 } }, ok: { 2200000000: 1, 2300000000: 0 } } },
+    ret: { route: 'c/abc', at: 4 }, pending: { nonce: 'ab'.repeat(32), t: 3 }, consent: { pid: 'p1a2b3', publicProfile: true, donate: false }, bye: 'B'.repeat(43),
+    daily: { '2026-12-17': { ep: 3, r: { 2200000000: [1, 2], 2300000000: { x: 1, y: 2 } }, ok: { 2200000000: 1, 2300000000: 0 } } },
     climb: { '2026-12-14': { A: [[1, 0, 2, 1], [2, 0, true, 0]] } }, play: null, chal: {}, queue: [], sent: { 'daily:2026-12-16': { at: 1, status: 'posted' } }, snap: '2026-12-17', gift: '2026-12-14' };
   t.eq(O.fix(copy(good)), good, 'a valid field is kept as it is');
-  const bad = O.fix({ token: 'A'.repeat(43), player: { id: 'p1' }, daily: { x: {}, '2026-12-17': { r: { 5: () => 1, 6: 'text' }, ok: { 5: 2, 6: 1 } } }, queue: [{ kind: 'nope' }, 7], home: 'yes' });
+  const bad = O.fix({ token: 'A'.repeat(43), player: { id: 'p1' }, daily: { x: {}, '2026-12-17': { r: { 5: () => 1, 6: 'text' }, ok: { 5: 2, 6: 1 } } }, queue: [{ kind: 'nope' }, 7], home: 'later' });
   t.ok(bad.daily['2026-12-17'].r[6] === null && !('5' in bad.daily['2026-12-17'].ok) && !('x' in bad.daily), 'responses of unknown shape are kept as null, unknown keys and marks dropped');
-  t.ok(bad.queue.length === 0 && bad.home === null, 'a broken queue entry and an unknown Home answer are dropped');
+  t.ok(bad.queue.length === 0 && !('home' in bad), 'a broken queue entry is dropped; the Home answer lives in onlineAsk now');
+  const odd = O.fix({ pending: { nonce: 'AB'.repeat(32), t: 1 }, consent: { pid: 'P 1', donate: true }, bye: 'short' });
+  t.ok(odd.pending === null && odd.consent === null && odd.bye === null, 'a nonce that is not 64 lowercase hex, a consent without a player id and a broken token are dropped');
+  t.eq(O.fix({ pending: { nonce: 'f'.repeat(64), t: 9 } }).pending, { nonce: 'f'.repeat(64), t: 9 }, 'a pending sign-in is kept');
   t.ok(O.responseOk(null) && O.responseOk(true) && O.responseOk(3) && O.responseOk([1, 2]) && O.responseOk({ x: 1, z: 2 }) && !O.responseOk('a') && !O.responseOk({ X: 1 }) && !O.responseOk(new Array(33).fill(1)),
     'responses: the shapes the server takes');
+}
+
+/* ---------- the sign-in this device started (RV-online-1.4 H1) ---------- */
+
+function testPending(t) {
+  t.section('the pending sign-in');
+  const O = ctx(t).engine.online, p = { nonce: '0'.repeat(64), t: T0 };
+  t.ok(O.PENDING_MS === 10 * 60000, 'a sign-in started here is good for 10 minutes');
+  t.ok(O.pendingOk(p, T0 + 1000) && O.pendingOk(p, T0 + O.PENDING_MS), 'within 10 minutes: good');
+  t.ok(!O.pendingOk(p, T0 + O.PENDING_MS + 1), 'after 10 minutes: no longer');
+  t.ok(!O.pendingOk(null, T0) && !O.pendingOk({ nonce: 'x', t: T0 }, T0), 'none, or a broken one: no sign-in to finish');
+  t.ok(!O.pendingOk({ nonce: '0'.repeat(64), t: T0 + 5 * 60000 }, T0), 'a time well ahead of the clock is not trusted');
+  const o = O.blank();
+  o.pending = { nonce: '1'.repeat(64), t: T0 - 2 * 86400000 };
+  O.prune(o, T0);
+  t.eq(o.pending, null, 'a stale one leaves the record');
 }
 
 /* ---------- words ---------- */
@@ -130,6 +161,30 @@ function testDaily(t, V, VAL) {
   playDaily(PX, r4, T0, 0.6, { V, can: (d) => d.id !== gone });
   const q4 = r4.online.queue[0];
   t.ok(q4 && q4.detail.items.length < 8 && V.verifyDaily(PX, { key: q4.key, score: q4.score, detail: q4.detail }).status === 'ok', 'fewer items dealt: verify ok');
+}
+
+/* ---------- "Post my results" off (M5) and a signed-out player's answers (RV-code L2) ---------- */
+
+function testKept(t, V) {
+  t.section('posting off; answers kept outside the record');
+  const PX = ctx(t), E = PX.engine, O = E.online, day = E.daily.day(T0);
+  const rec = record(PX);
+  rec.online.token = 'A'.repeat(43);
+  rec.online.player = { id: 'p1a2b3', nickname: 'Mira', publicProfile: false, postResults: false, donate: false, admin: false };
+  playDaily(PX, rec, T0, 0.7, { V });
+  t.ok(rec.online.queue.length === 0 && rec.online.sent['daily:' + day] && rec.online.sent['daily:' + day].status === 'kept',
+    'signed in with Post my results off: the Daily ends kept on this device, never queued');
+  const wk = E.climb.week(T0);
+  playClimb(PX, rec, T0, 0.8, { V });
+  t.ok(rec.online.queue.length === 0 && rec.online.sent['climb:' + wk + ':A'].status === 'kept', 'the Climb too');
+  // signed out: the hook writes into the block it is given (js/ui/online.js keeps it in memory), the record stays as it was
+  const r2 = newRecord(PX, T0), mem = O.blank();
+  const off = E.modes.hook('answer', (plan, r, step, result, out, now) => { if (r === r2) O.capture(plan, r, step, result, out, now, mem); }, { id: 'online.capture.mem', order: 91 });
+  try { playDaily(PX, r2, T0, 0.7, { V }); } finally { off(); }
+  t.ok(!('online' in r2) && mem.queue.length === 1 && mem.queue[0].key === day, 'signed out: the Daily is queued in the given block, and the record has no online block');
+  t.eq(V.verifyDaily(PX, { key: mem.queue[0].key, score: mem.queue[0].score, detail: mem.queue[0].detail }).status, 'ok', 'that result re-scores as ok');
+  const merged = O.merge(mem, O.blank(), { newer: 'mine' });
+  t.ok(merged.queue.length === 1 && Object.keys(merged.daily[day].ok).length === 8, 'a sign-in that starts takes the answers kept in memory into the block');
 }
 
 /* ---------- the Climb ---------- */
@@ -242,10 +297,27 @@ function testHome(t) {
   rec.sessions.push({ id: 's2', start: T0, end: T0 + 60000, mode: 'train', trials: 12 });
   t.ok(O.homeDue(rec, T0, true), 'after a first training session');
   t.ok(!O.homeDue(rec, T0, false), 'never with invitations off');
-  rec.online.home = 'later';
+  delete rec.online;
+  t.ok(O.homeDue(rec, T0, true), 'a record that never went online (no online block) gets it too');
+  rec.onlineAsk = { at: T0, home: 'later' };
   t.ok(!O.homeDue(rec, T0, true), 'Later ends it (once)');
-  rec.online.home = null; rec.online.token = 'A'.repeat(43);
+  rec.onlineAsk = { at: T0, off: true };
+  t.ok(!O.homeDue(rec, T0, true), 'Don’t ask again ends it');
+  delete rec.onlineAsk;
+  rec.online = O.blank(); rec.online.token = 'A'.repeat(43);
   t.ok(!O.homeDue(rec, T0, true), 'never signed in');
+}
+
+function testAsk(t) {
+  t.section('onlineAsk (the invitations’ answers)');
+  const O = ctx(t).engine.online;
+  t.eq(O.fixAsk(undefined), undefined, 'none given: no field');
+  t.eq(O.fixAsk({ at: 5 }), undefined, 'a field with no answer left leaves the record');
+  t.eq(O.fixAsk({ at: 5, off: true, home: 'later', extra: 1 }), { at: 5, off: true, home: 'later' }, 'the answers, nothing else');
+  t.eq(O.fixAsk({ at: 5, off: 'yes', home: 'maybe' }), undefined, 'unknown answers are dropped');
+  t.eq(O.mergeAsk(undefined, { at: 3, off: true }), { at: 3, off: true }, 'two tabs: an answer in either is kept');
+  t.eq(O.mergeAsk({ at: 9, home: 'later' }, { at: 3, off: true }), { at: 9, home: 'later' }, 'two answers: the later one');
+  t.eq(O.mergeAsk(undefined, undefined), undefined, 'none in either: no field');
 }
 
 /* ---------- two tabs ---------- */
@@ -260,10 +332,23 @@ function testMerge(t) {
   a.queue = [{ kind: 'daily', key: '2026-12-16', attempt: '', score: 3, misses: 0, detail: {}, app: '1.4.0', at: 1 }];
   b.sent['climb:2026-12-14:A'] = { at: 5, status: 'posted' };
   b.queue = [{ kind: 'climb', key: '2026-12-14', attempt: 'A', score: 3, misses: 2, detail: {}, app: '1.4.0', at: 2 }];
+  a.pending = { nonce: 'a'.repeat(64), t: 30 }; b.pending = { nonce: 'b'.repeat(64), t: 40 };
+  b.bye = 'C'.repeat(43);
   const m = O.merge(a, b, { newer: 'mine' });
   t.ok(m.token === null && m.player === null && m.at === 20, 'the account from its latest change (a sign-out wins over an older sign-in)');
   t.eq(Object.keys(m.daily['2026-12-17'].ok).sort(), ['2200000001', '2200000002'], 'kept responses from both tabs');
   t.eq(m.queue.map(O.nameOf), ['daily:2026-12-16'], 'queues joined, a result one tab posted is not posted again');
+  t.ok(m.pending.nonce === 'b'.repeat(64) && m.bye === 'C'.repeat(43), 'the sign-in started last; a sign-out still to finish');
+  t.eq(O.merge(undefined, undefined, { newer: 'mine' }), undefined, 'neither tab went online: no block');
+  const only = O.blank();
+  only.at = 3; only.token = 'D'.repeat(43); only.player = { id: 'p2', nickname: null, publicProfile: false, postResults: true, donate: false, admin: false };
+  only.consent = { pid: 'p2', publicProfile: true, donate: false };
+  const m2 = O.merge(copy(only), undefined, { newer: 'mine' });
+  t.ok(m2 && m2.token === 'D'.repeat(43) && m2.consent.pid === 'p2', 'one tab went online: its block, account and consent, whichever tab is newer');
+  const other = O.blank();
+  other.at = 1; other.consent = { pid: 'p9', publicProfile: true, donate: true };
+  const m3 = O.merge(copy(only), other, { newer: 'mine' });
+  t.ok(m3.consent && m3.consent.pid === 'p2', 'the consent kept is the one for the merged account’s player');
 }
 
 /* ---------- the profile snapshot ---------- */
@@ -298,6 +383,56 @@ function testSecret(t) {
   const log = [];
   S.guard(JSON.parse(S.exportJSON()), log);
   t.ok(!log.includes('online'), 'a backup without it is no repair');
+  // registered as js/ui/online.js registers it (RV-code-1.4 L1 and L2): everywhere, with no default
+  const e2 = t.env({ now: T0 }), S2 = e2.PX.core.store;
+  const before = JSON.stringify(S2.state);
+  S2.field('online', () => undefined, (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : undefined));
+  S2.exportRule('online', { secret: true, pooled: false });
+  S2.field('onlineAsk', () => undefined, (x) => (x && x.off === true ? { at: x.at || 0, off: true } : undefined));
+  S2.exportRule('onlineAsk', { pooled: false });
+  t.eq(JSON.stringify(S2.state), before, 'a record that never went online stays exactly as it was (no block, no answers)');
+  const log2 = [];
+  const g = S2.guard(JSON.parse(before), log2);
+  t.ok(!log2.length && JSON.stringify(g) === before, 'loading it again: no repair, nothing added');
+  S2.state.online = { token: 'T'.repeat(43) };
+  S2.state.onlineAsk = { at: 1, off: true };
+  const bk = S2.exportJSON({ device: true });
+  t.ok(!bk.includes('T'.repeat(43)) && JSON.parse(bk).onlineAsk.off === true, 'a backup: never the block (the token), always the invitations’ answers');
+  t.ok(!('onlineAsk' in S2.pooled({ device: true, nickname: true })), 'the community export carries neither');
+}
+
+/* ---------- js/core/net.js: where online runs, the nonce, its SHA-256, the start address ---------- */
+
+function netOf(t, o) {
+  const sb = { console, Uint8Array, Promise };
+  sb.window = sb; sb.self = sb; sb.top = sb;
+  sb.location = { origin: o.origin, protocol: o.origin.slice(0, o.origin.indexOf(':') + 1), pathname: o.path || '/Parallax/' };
+  sb.document = { querySelector: () => (o.single ? null : {}), body: null };
+  if (o.crypto !== false) sb.crypto = webcrypto;
+  if (o.test) sb.PX_ONLINE_TEST = { base: o.test };
+  vm.createContext(sb);
+  for (const f of ['js/core/px.js', 'js/core/net.js']) vm.runInContext(fs.readFileSync(path.join(t.root, f), 'utf8'), sb, { filename: f });
+  return sb.PX.core.net;
+}
+async function testNet(t) {
+  t.section('js/core/net.js');
+  const base = 'http://127.0.0.1:8787', N = netOf(t, { origin: 'http://127.0.0.1:5000', path: '/Parallax/index.html', test: base });
+  t.ok(N.where().on === true && N.where().why === 'ok', 'a local test origin with the switch: online runs');
+  const n1 = N.nonce(), n2 = N.nonce();
+  t.ok(/^[0-9a-f]{64}$/.test(n1) && n1 !== n2, 'a nonce: 32 random bytes as 64 lowercase hex, a new one each time');
+  const nh = await N.sha256Hex(n1);
+  t.eq(nh, createHash('sha256').update(n1, 'utf8').digest('hex'), 'its SHA-256 as 64 lowercase hex, as any SHA-256 gives it');
+  const u = new URL(N.signInUrl(nh));
+  t.ok(u.origin === base && u.pathname === '/v1/auth/discord/start', 'the start address is on the Worker');
+  t.ok(u.searchParams.get('nh') === nh && u.searchParams.get('ret') === '/Parallax/index.html', 'it carries nh and ret (this page’s path)');
+  t.ok(!u.searchParams.get('nonce') && !u.search.includes(n1), 'never the nonce itself');
+  t.eq(N.signInUrl('nothex'), null, 'no start address without a proper hash');
+  const N2 = netOf(t, { origin: 'http://127.0.0.1:5000', test: base, crypto: false });
+  t.ok(N2.where().on === false && N2.where().why === 'browser' && N2.nonce() === null, 'without WebCrypto online stays off (and shows nothing)');
+  const N3 = netOf(t, { origin: 'https://example.org', test: base });
+  t.ok(N3.where().on === false && N3.where().why === 'origin', 'another origin: off (the website line)');
+  const N4 = netOf(t, { origin: 'https://mighty-iq.github.io' });
+  t.ok(N4.where().why === 'no-address' && N4.signInUrl('a'.repeat(64)) === null, 'the live origin with no Worker address yet: nothing');
 }
 
 /* ---------- the privacy notice in the app ---------- */
@@ -310,4 +445,14 @@ function testPrivacy(t) {
   const appHeads = [...block.matchAll(/^\s{4}\['([^']+)', \[/gm)].map((m) => m[1]);
   t.eq(appHeads, docHeads, 'the app’s notice has docs/privacy.md’s sections, in its order');
   t.ok(/IP address/.test(block) && /Spatial Check results never go online/.test(block) && /not legal advice/.test(block) && /minimum age/.test(block), 'the key lines are in the app');
+  // "Your choices", word for word (M5: the Settings line on Post my results says what the notice says)
+  const postOff = (/var POST_OFF = '([^']+)';/.exec(src) || [])[1] || '';
+  const app = block.replace(/'Post my results off: ' \+ POST_OFF/, () => JSON.stringify('Post my results off: ' + postOff)).replace(/’/g, '\'');
+  const sec = doc.slice(doc.indexOf('## Your choices'), doc.indexOf('\n## ', doc.indexOf('## Your choices') + 3));
+  const lines = sec.split('\n').slice(1).join('\n').split(/\n(?=- )|\n\n/).map((x) => x.replace(/^- /, '').replace(/\*\*/g, '').replace(/\s*\n\s*/g, ' ').replace(/’/g, '\'').trim()).filter(Boolean);
+  t.ok(lines.length >= 5, 'the notice lists the choices (' + lines.length + ')');
+  const missing = lines.filter((l) => !app.includes(l.replace(/"/g, '\\"')) && !app.includes(l));
+  t.eq(missing, [], 'every choice of docs/privacy.md is in the app word for word');
+  const hint = (/var POST_HINT = '([^']+)' \+ POST_OFF/.exec(src) || [])[1] || '';
+  t.ok(hint.endsWith('Off: ') && postOff.length > 10, 'the Settings line on Post my results ends with the notice’s own words');
 }

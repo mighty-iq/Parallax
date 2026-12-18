@@ -52,13 +52,17 @@
     var sp = EO().scoreParts(kind, e.score, isObj(e.extra) ? (isNum(n) ? Object.assign({ n: n }, e.extra) : e.extra) : { n: n });
     return h('span.on-score', h('span.px-num', sp[0]), sp[1] ? h('span.px-meta.on-extra', sp[1]) : null);
   }
+  // A result the automatic check has not re-scored yet (the API's `checked: false`; RV-online-1.4 L8): a word, not a colour.
+  function checkingMark(e) { return e && e.checked === false ? h('span.px-meta.on-checking', { 'data-online': 'checking' }, 'checking') : null; }
   function entryRow(e, kind, meId) {
     var mine = !!meId && e.id === meId;
     return h('li', { class: ['on-row', mine ? 'is-me' : null], 'data-rank': String(e.rank) },
       h('span.px-num.on-rank', String(e.rank)),
-      h('span.on-who-cell', nickButton(e, kind), mine ? h('span.on-you', ' (you)') : null),
+      h('span.on-who-cell', nickButton(e, kind), mine ? h('span.on-you', ' (you)') : null, checkingMark(e)),
       scoreCell(kind, e));
   }
+  function anyChecking(list) { return (list || []).some(function (e) { return e && e.checked === false; }); }
+  var CHECKING_LINE = 'A result marked “checking” has not been re-scored yet.';
   function entriesList(board, kind) {
     var me = OL().player(), meId = me ? me.id : null;
     var top = board.top || [], near = board.near || [], seen = {}, rows = [];
@@ -92,8 +96,9 @@
         if (b.total) box.appendChild(entriesList(b, kind));
         var ml = meLine(b, kind);
         if (ml) box.appendChild(ml);
-        box.appendChild(h('p.px-meta.on-rules', kind === 'daily' ? 'Ranked by points (item k is worth k). Equal scores share a rank; speed is never ranked. Every result is re-scored automatically, and one that does not match its answers leaves the board.' :
-          'Ranked by height, then fewer misses; your best run of the week counts. Equal results share a rank; speed is never ranked.'));
+        box.appendChild(h('p.px-meta.on-rules', (kind === 'daily' ? 'Ranked by points (item k is worth k). Equal scores share a rank; speed is never ranked. Every result is re-scored automatically, and one that does not match its answers leaves the board.' :
+          'Ranked by height, then fewer misses; your best run of the week counts. Equal results share a rank; speed is never ranked.') +
+          (anyChecking((b.top || []).concat(b.near || [])) ? ' ' + CHECKING_LINE : '')));
       });
     }
     return load();
@@ -214,10 +219,11 @@
   function resultsList(c) {
     var rows = c.results || [], meId = OL().player() ? OL().player().id : null;
     if (!rows.length) return h('p.px-meta', 'No results yet.');
-    return h('ol.on-list', { 'aria-label': 'Challenge results' }, rows.map(function (e) {
-      return h('li', { class: ['on-row', meId && e.id === meId ? 'is-me' : null] }, h('span.px-num.on-rank', String(e.rank)), h('span.on-who-cell', nickButton(e, 'challenge'), meId && e.id === meId ? h('span.on-you', ' (you)') : null),
+    var list = h('ol.on-list', { 'aria-label': 'Challenge results' }, rows.map(function (e) {
+      return h('li', { class: ['on-row', meId && e.id === meId ? 'is-me' : null] }, h('span.px-num.on-rank', String(e.rank)), h('span.on-who-cell', nickButton(e, 'challenge'), meId && e.id === meId ? h('span.on-you', ' (you)') : null, checkingMark(e)),
         scoreCell('challenge', e, c.spec ? c.spec.n : null));
     }));
+    return anyChecking(rows) ? h('div', list, h('p.px-meta.on-rules', CHECKING_LINE)) : list;
   }
   function startChallenge(c, dec) {
     var o = OL().state();
@@ -254,6 +260,7 @@
           play.setAttribute('data-online', 'play');
           play.addEventListener('click', function () { startChallenge(c, dec); });
           acts.appendChild(play);
+          if (!OL().player().postResults) box.appendChild(h('p.px-meta', { 'data-online': 'posting-off' }, 'Posting is off in Settings, so your result will stay on this device.'));
         } else if (c.open) {
           acts.appendChild(OL().signInButton('Sign in to play and post', 'c/' + c.id, 'primary'));
           var plain = ui.button('Play without posting', { kind: 'secondary' });
@@ -302,9 +309,11 @@
   function summary(o) {
     var st = OL().state(), dec = PX.ui.share && typeof o.code === 'string' ? PX.ui.share.challenge.decode(o.code) : null;
     if (!st || !st.play || !dec || !dec.ok || (dec.seed >>> 0) !== st.play.seed || dec.n !== st.play.n) return null;
-    var id = st.play.id;
+    var id = st.play.id, name = 'challenge:' + id, pl = OL().player();
     if (!st.play.done) {
-      EO().enqueue(st, EO().challengeResult(st, PX.version, now()));
+      // "Post my results" off: nothing is posted, challenge results included; the result stays on this device (M5)
+      if (pl && !pl.postResults) { if (!st.sent[name]) EO().markSent(st, name, { at: now(), status: 'kept' }); }
+      else EO().enqueue(st, EO().challengeResult(st, PX.version, now()));
       st.play.done = true;
       save();
     }
@@ -315,8 +324,8 @@
     var after = o.after && o.after.parentNode === o.host ? o.after : null;
     o.host.insertBefore(p.el, after ? after.nextSibling : null);
     var open = ui.button('Open the challenge', { kind: 'secondary', small: true, go: 'c/' + id });
-    function show(c) {
-      line.textContent = c && c.me ? 'Posted: ' + c.me.score + ' of ' + c.spec.n + '. Everyone so far:' : 'Everyone so far:';
+    function show(c, lead) {
+      line.textContent = lead ? lead + ' Everyone so far:' : c && c.me ? 'Posted: ' + c.me.score + ' of ' + c.spec.n + '. Everyone so far:' : 'Everyone so far:';
       if (c) p.body.appendChild(resultsList(c));
       p.body.appendChild(h('div.pl-summary-actions', open));
     }
@@ -325,7 +334,13 @@
       p.body.appendChild(h('div.pl-summary-actions', OL().signInButton('Sign in to post it', 'c/' + id, 'primary'), open));
       return p.el;
     }
-    var name = 'challenge:' + id;
+    var kept = st.sent[name] && st.sent[name].status === 'kept';
+    if (kept) {
+      line.textContent = OL().keptWords(pl);
+      OL().api('GET', '/challenges/' + encodeURIComponent(id)).then(function (g) { show(g.ok ? g.data : null, OL().keptWords(OL().player())); })
+        .then(null, function (e) { log('challenge results', e); });
+      return p.el;
+    }
     OL().flush().then(function () {
       var s = OL().statusOf(name), res = s && s.res;
       if (res && res.ok && res.data) { show(res.data); return null; }

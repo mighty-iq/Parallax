@@ -12,7 +12,20 @@
      on, line           online can run here; the website line is shown instead (file, single file, preview)
    Invitations (the owner's request, ONLINE.md): the Home card once, the result preview, the Settings section; one per
    screen (a Chimera invite or the one-tap card on the same screen wins), never inside a training block, all off with
-   "Don't ask again" (setting onlineOffers). No request runs during an item or a session (PX.core.net.busy).
+   "Don't ask again" (the record field onlineAsk). No request runs during an item or a session (PX.core.net.busy).
+   The review round of 18 Dec (docs/dev/reviews/RV-online-1.4.md, RV-code-1.4.md):
+   - a sign-in is bound to this device: Sign in keeps a nonce (online.pending, 10 minutes) and sends its SHA-256 in the
+     start address; a return with a login code is refused unless this device started a sign-in, and the exchange
+     carries the nonce (H1);
+   - the public profile and data sharing send only after their switch was turned on on this device (online.consent,
+     for that player), and nothing goes out on its own in the visit where the sign-in happened (H1, defence in depth);
+   - "Post my results" off: nothing is posted, challenge results included; a result that ends while it is off stays
+     on this device (M5);
+   - the background work stops as soon as a session runs or starts (L7, RV-code M1); a sign-out whose call failed is
+     tried once more (L5);
+   - the record has no online block until the player starts a sign-in, and no onlineAsk until an invitation is
+     answered, so a record that never went online is exactly 1.3's (RV-code L2); both fields are registered
+     everywhere, the block as a secret (RV-code L1). A signed-out player's kept answers live in memory meanwhile.
    Code under the MIT licence; built by the Chimera community (https://discord.gg/chmr). */
 (function (PX) {
   'use strict';
@@ -21,14 +34,15 @@
   var ui = PX.ui, h = ui.h;
   var store = PX.core.store, router = PX.core.router, net = PX.core.net, bus = PX.bus;
   var W = net.where();
-  var ON = W.on, LINE = !W.on && W.why !== 'no-address';
+  var ON = W.on, LINE = !W.on && W.why !== 'no-address' && W.why !== 'browser';
   var hasOwn = Object.prototype.hasOwnProperty;
 
   function E() { return PX.engine; }
   function EO() { return PX.engine.online; }
   function K() { return PX.ui.kit; }
   function rec() { return store.state; }
-  function O() { return ON && store.state ? store.state.online : null; }
+  // the online block, or null before the player ever started a sign-in on this device
+  function O() { var s = ON ? store.state : null; return s && isObj(s.online) ? s.online : null; }
   function now() { return Date.now(); }
   function save() { try { store.save(); } catch (e) { /* the next save writes it */ } }
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -36,16 +50,41 @@
   function log(m, e) { if (win.console) console.error('PX.ui.online: ' + m, e || ''); }
   function emit(what) { try { bus.emit('online', { what: what, signedIn: signedIn() }); } catch (e) { /* a listener failed */ } }
 
-  /* ---------- wiring: only where online can run (else the record and the screens are exactly 1.3's) ---------- */
+  /* ---------- wiring ---------- */
+
+  // The two record fields everywhere (a record holding a token never carries it into a backup, wherever it is loaded:
+  // RV-code-1.4 L1), with no default: neither is in the record until it is needed (L2).
+  try {
+    store.field('online', function () { return undefined; }, function (x) { return isObj(x) ? EO().fix(x) : undefined; });
+    store.exportRule('online', { secret: true, pooled: false }); // the session token: never in a backup or an export
+  } catch (e) { log('the record field', e); }
+  try {
+    store.field('onlineAsk', function () { return undefined; }, function (x) { return EO().fixAsk(x); });
+    store.exportRule('onlineAsk', { pooled: false }); // the invitations' answers: in a backup, never in the community export
+  } catch (e) { log('the onlineAsk field', e); }
+  try {
+    if (E().merge && E().merge.register) {
+      E().merge.register('online', function (a, b, info) { return EO().merge(a, b, info); });
+      E().merge.register('onlineAsk', function (a, b) { return EO().mergeAsk(a, b); });
+    }
+  } catch (e) { log('merge', e); }
+
+  // A signed-out player's kept answers and queue, in memory only (copied into the block when a sign-in starts).
+  var scratch = null;
+  function scratchO() { return scratch || (scratch = EO().blank()); }
+  function capTarget() { return O() || scratchO(); }
+  // The block, made when the player starts a sign-in (or signs in), with the answers kept in memory so far.
+  function ensureO() {
+    var s = rec();
+    if (!ON || !s) return null;
+    if (!isObj(s.online)) s.online = EO().blank();
+    if (scratch) { s.online = EO().merge(scratch, s.online, { newer: 'mine' }); scratch = null; }
+    return s.online;
+  }
+  function queueOf() { var o = O() || scratch; return o ? o.queue : []; }
 
   if (ON) {
-    try {
-      store.field('online', function () { return EO().blank(); }, function (x) { return EO().fix(x); });
-      store.exportRule('online', { secret: true, pooled: false }); // the session token: never in a backup or an export
-    } catch (e) { log('the record field', e); }
-    try { store.setting('onlineOffers', { def: true, type: 'bool' }); } catch (e) { log('the onlineOffers setting', e); }
-    try { if (E().merge && E().merge.register) E().merge.register('online', function (a, b, info) { return EO().merge(a, b, info); }); } catch (e) { log('merge', e); }
-    try { E().modes.hook('answer', function (plan, r, step, result, out, t) { EO().capture(plan, r, step, result, out, t); }, { id: 'online.capture', order: 90 }); } catch (e) { log('the answer hook', e); }
+    try { E().modes.hook('answer', function (plan, r, step, result, out, t) { EO().capture(plan, r, step, result, out, t, capTarget()); }, { id: 'online.capture', order: 90 }); } catch (e) { log('the answer hook', e); }
     ['online', 'c'].forEach(function (n) { if (router && Array.isArray(router.NAMES) && router.NAMES.indexOf(n) < 0) router.NAMES.push(n); });
     // no request while a session or the Climb runs an item (rule 7): the player's state is idle between screens
     net.quiet(function () { var P = PX.ui.play; return !!(P && typeof P.state === 'function' && P.state() !== 'idle'); });
@@ -53,27 +92,62 @@
 
   function signedIn() { var o = O(); return !!(o && o.token && o.player); }
   function player() { var o = O(); return o && o.token ? o.player : null; }
-  function offers() { var s = rec() && rec().settings; return !(s && s.onlineOffers === false); }
+  function ask() { var s = rec(); return s ? EO().fixAsk(s.onlineAsk) || null : null; }
+  function offers() { var a = ask(); return !(a && a.off); }
+  // An invitation's answer ({ off } or { home }); an onlineAsk left with no answer leaves the record again.
+  function setAsk(patch) {
+    var s = rec();
+    if (!s) return;
+    var a = Object.assign({}, ask() || {}, patch, { at: now() });
+    if (a.off !== true) delete a.off;
+    s.onlineAsk = EO().fixAsk(a);
+    save();
+  }
   function inSession() { var r = router.current().name; return r === 'play' || r === 'climb' || r === 'section'; }
+  // Rule 7 (RV-online-1.4 L7, RV-code-1.4 M1): background work stops while a session runs or starts.
+  function stopIdle() { return !ON || inSession() || net.busy(); }
+  // A save between items only; one held back is written by the session's own next save (the whole record).
+  function saveIdle() { if (!inSession() && !net.busy()) save(); }
+  // The sharing switches as this device has them: on for the account and turned on here, for this player.
+  function consentOk(key) { var o = O(), p = player(); return !!(o && p && o.consent && o.consent.pid === p.id && o.consent[key] === true); }
+  function shareOn(key) { var p = player(); return !!(p && p[key] === true && consentOk(key)); }
 
   /* ---------- the account ---------- */
 
   // The account in memory too: an import or an undo replaces the record (the backup never holds the token), and the
   // session belongs to this device, not to the progress file.
   var acct = null;
-  function remember() { var o = O(); acct = o && o.token ? { token: o.token, player: JSON.parse(JSON.stringify(o.player)), at: o.at } : null; }
-  function setAccount(token, p) {
+  function remember() {
     var o = O();
+    acct = o && o.token ? { token: o.token, player: JSON.parse(JSON.stringify(o.player)), at: o.at, consent: o.consent ? JSON.parse(JSON.stringify(o.consent)) : null } : null;
+  }
+  function setAccount(token, p) {
+    var o = ensureO();
     if (!o) return;
     o.token = token; o.player = EO().fix({ token: token, player: p }).player; o.at = now();
     if (!o.player) o.token = null;
+    // consent given on this device counts only for the player it was given for
+    if (o.consent && (!o.player || o.consent.pid !== o.player.id)) o.consent = null;
+    if (o.bye === o.token) o.bye = null;
     save(); remember(); emit('account');
+  }
+  // A switch the server has off is off here too: turning it on again needs this device's own tap.
+  function dropConsent(o, fp) {
+    if (!o.consent || o.consent.pid !== fp.id) return;
+    if (!fp.publicProfile) o.consent.publicProfile = false;
+    if (!fp.donate) o.consent.donate = false;
   }
   function setPlayer(p) {
     var o = O();
     if (!o || !o.token) return;
     var fp = EO().fix({ token: o.token, player: p }).player;
-    if (fp) { o.player = fp; o.at = now(); save(); remember(); emit('player'); }
+    if (fp) { o.player = fp; o.at = now(); dropConsent(o, fp); save(); remember(); emit('player'); }
+  }
+  function setConsent(key, on) {
+    var o = O(), p = player();
+    if (!o || !p) return;
+    if (!o.consent || o.consent.pid !== p.id) o.consent = { pid: p.id, publicProfile: false, donate: false };
+    o.consent[key] = !!on;
   }
   function endSession(why) {
     var o = O();
@@ -95,33 +169,53 @@
   }
 
   // Sign in: to the Worker, which sends the player to Discord and back to #/online?login=<code> (requests.md item 4).
+  // The device keeps a nonce for 10 minutes and the start address carries its SHA-256; the exchange then needs the
+  // nonce itself, so a login code from anyone else's sign-in cannot sign this device in (RV-online-1.4 H1).
+  var starting = 0;
   function signIn(route) {
-    var o = O(), url = net.signInUrl();
-    if (!o || !url) { ui.toast('Parallax Online is not available here.', { kind: 'info' }); return false; }
+    var o = ON ? ensureO() : null, nonce = o ? net.nonce() : null;
+    if (!o || !nonce) { ui.toast('Parallax Online is not available here.', { kind: 'info' }); return Promise.resolve(false); }
+    if (now() - starting < 4000) return Promise.resolve(false); // one tap is enough: a second would replace the nonce
+    starting = now();
+    o.pending = { nonce: nonce, t: now() };
     o.ret = route ? { route: String(route).slice(0, 200), at: now() } : null;
     save();
     try { store.flush({ evenIfHeld: true }); } catch (e) { /* saved with the next write */ }
-    try { win.location.assign(url); } catch (e) { log('sign-in navigation', e); return false; }
-    return true;
+    return net.sha256Hex(nonce).then(function (nh) {
+      var url = net.signInUrl(nh);
+      if (!url) throw new Error('no start address');
+      win.location.assign(url);
+      return true;
+    }).then(null, function (e) {
+      starting = 0;
+      log('sign-in start', e);
+      ui.toast('Sign-in could not start here. Reload Parallax and try again.', { kind: 'warn' });
+      return false;
+    });
   }
 
-  var usedLogins = {};
+  var usedLogins = {}, signInVisit = false;
+  var NOT_HERE = 'This sign-in was not started on this device. Tap Sign in to start one.';
   // The return from Discord (route online?login=… or ?error=…). Resolves with { ok, message } once done.
   function finishSignIn(params) {
     params = params || {};
     if (!ON) return Promise.resolve({ ok: false, message: net.MSG.off });
+    var o = O(), pend = o && o.pending ? o.pending : null, live = !!pend && EO().pendingOk(pend, now());
     if (params.error) {
-      var o0 = O();
-      if (o0) { o0.ret = null; save(); }
+      if (o) { o.ret = null; o.pending = null; save(); }
+      if (!pend) return Promise.resolve({ ok: false, message: '' }); // not this device's sign-in: nothing to say
       return Promise.resolve({ ok: false, message: params.error === 'denied' ? 'Sign-in was cancelled at Discord. Nothing changed.' : 'Discord did not finish the sign-in. Try again in a moment.' });
     }
     var code = typeof params.login === 'string' ? params.login : '';
     // a used code (back to the old address, a reload): nothing to do, and no "expired" line for a signed-in player
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(code) || usedLogins[code] || signedIn()) return Promise.resolve({ ok: false, message: '' });
     usedLogins[code] = 1;
-    return api('POST', '/auth/exchange', { code: code }, { auth: false, quiet: true }).then(function (res) {
+    if (o && pend) { o.pending = null; save(); } // one exchange per nonce, whatever it answers
+    if (!live) return Promise.resolve({ ok: false, message: pend ? 'This sign-in took too long. Tap Sign in to start again.' : NOT_HERE });
+    return api('POST', '/auth/exchange', { code: code, nonce: pend.nonce }, { auth: false, quiet: true }).then(function (res) {
       if (!res.ok) return { ok: false, message: res.message };
       setAccount(res.data.token, res.data.player);
+      signInVisit = true; // nothing goes out on its own in this visit (the snapshot, the donation)
       return { ok: true, message: '' };
     });
   }
@@ -193,19 +287,22 @@
   /* ---------- posting (the queue: requests.md items 1, 3, 11) ---------- */
 
   var flushing = null, lastPost = {};
+  // Posts the queue (from result screens and menus: never while an item runs, rule 7). With "Post my results" off
+  // nothing goes: queued results wait (they ended while it was on), new ones are kept on this device (M5).
   function flush() {
-    if (!ON) return Promise.resolve([]);
+    if (!ON || net.busy()) return Promise.resolve([]);
     if (flushing) return flushing;
     var o = O();
+    if (!o) return Promise.resolve([]);
     EO().prune(o, now());
     var p = player();
-    if (!p || !p.nickname || !o.queue.length) return Promise.resolve([]);
+    if (!p || !p.nickname || !p.postResults || !o.queue.length) return Promise.resolve([]);
     var list = o.queue.slice();
     flushing = list.reduce(function (chain, q) {
       return chain.then(function (acc) { return postOne(q).then(function (x) { acc.push(x); return acc; }); });
     }, Promise.resolve([])).then(function (acc) {
       flushing = null;
-      save();
+      saveIdle();
       if (acc.length) emit('posted');
       return acc;
     }, function (e) { flushing = null; log('posting failed', e); return []; });
@@ -214,7 +311,7 @@
   function postOne(q) {
     var o = O(), p = player(), name = EO().nameOf(q);
     if (!p) return Promise.resolve({ q: q, name: name, res: null });
-    if (q.kind !== 'challenge' && !p.postResults) return Promise.resolve({ q: q, name: name, res: null, off: true });
+    if (!p.postResults) return Promise.resolve({ q: q, name: name, res: null, off: true });
     var req = q.kind === 'challenge' ? api('POST', '/challenges/' + q.key + '/results', { score: q.score, detail: q.detail, appVersion: q.app || PX.version })
       : api('POST', '/results', { kind: q.kind, key: q.key, score: q.score, detail: q.detail, appVersion: q.app || PX.version });
     return req.then(function (res) {
@@ -244,53 +341,83 @@
 
   /* ---------- the profile snapshot (one a day while public) and the data donation (one a week) ---------- */
 
+  // Both go only while their switch is on for the account and was turned on on this device (a server-side value alone
+  // never uploads anything), never on their own in the visit where the sign-in happened (`tap`: the player's own tap
+  // on the switch, just now), and never while a session runs or starts (checked again right before the payload is
+  // built and before the save).
   var tried = {};
-  function snapshotSoon(force) {
+  function snapshotSoon(tap) {
     var o = O(), p = player();
-    if (!p || !p.nickname || !p.publicProfile) return Promise.resolve(null);
+    if (!o || !p || !p.nickname || !shareOn('publicProfile') || stopIdle() || (signInVisit && !tap)) return Promise.resolve(null);
     var day = EO().dates.utcDay(now());
-    if (o.snap === day || (tried.snap === day && !force)) return Promise.resolve(null);
+    if (o.snap === day || (tried.snap === day && !tap)) return Promise.resolve(null);
     tried.snap = day;
     var data = EO().snapshot(rec(), now());
     if (!Object.keys(data).length) return Promise.resolve(null);
     return api('POST', '/me/snapshot', { data: data }).then(function (res) {
-      if (res.ok || res.code === 'limit') { o.snap = day; save(); }
+      if (res.ok || res.code === 'limit') { o.snap = day; saveIdle(); }
       else if (res.code === 'profile-private') setPlayer(Object.assign({}, p, { publicProfile: false }));
+      else if (res.code === 'busy') tried.snap = null; // not sent: the next menu tries again
       return res;
     });
   }
   var DONATE_MAX = 512 * 1024; // requests.md item 13: the app sends at most 512 KB (the server's cap is 1 MB)
-  function donateSoon(force) {
+  function donateSoon(tap) {
     var o = O(), p = player();
-    if (!p || !p.donate) return Promise.resolve(null);
+    if (!o || !p || !shareOn('donate') || stopIdle() || (signInVisit && !tap)) return Promise.resolve(null);
     var week = EO().dates.mondayOf(EO().dates.utcDay(now()));
-    if (o.gift === week || (tried.gift === week && !force)) return Promise.resolve(null);
+    if (o.gift === week || (tried.gift === week && !tap)) return Promise.resolve(null);
     tried.gift = week;
     var t = null;
     try { t = EO().trim(store.pooled({ nickname: false, device: false }), DONATE_MAX); } catch (e) { log('the community export', e); }
     if (!t) return Promise.resolve(null);
     return api('POST', '/me/donate', { data: t.data }, { timeout: 30000 }).then(function (res) {
-      if (res.ok || res.code === 'limit') { o.gift = week; save(); }
+      if (res.ok || res.code === 'limit') { o.gift = week; saveIdle(); }
       else if (res.code === 'donate-off') setPlayer(Object.assign({}, p, { donate: false }));
+      else if (res.code === 'busy') tried.gift = null;
       return res;
     });
   }
 
-  // Menus only: after the app is ready and when the player leaves a session for another screen.
-  var idleTimer = null;
+  // A sign-out whose call did not reach the server: tried once more, at the next online moment (L5). byeMem: the
+  // session of a record erased in this visit (kept in memory only).
+  var byeMem = null;
+  function retryBye() {
+    var o = O(), tok = byeMem || (o && o.bye);
+    if (!tok) return Promise.resolve(null);
+    return net.request('POST', '/auth/logout', { body: {}, token: tok }).then(function (res) {
+      if (res.code === 'busy' || res.code === 'offline' || res.code === 'off') return res; // not sent: still to try
+      if (byeMem === tok) byeMem = null;
+      var o2 = O();
+      if (o2 && o2.bye === tok) { o2.bye = null; saveIdle(); } // one more try only, whatever it met
+      return res;
+    });
+  }
+
+  // Menus only: after the app is ready and when the player leaves a session for another screen. Each step starts only
+  // while no session runs; the chain gives up as soon as one runs or starts (the next menu starts it again).
+  var idleTimer = null, STOP = {};
+  function step(fn) { return function () { if (stopIdle()) throw STOP; return fn(); }; }
   function idleWork() {
-    if (!ON || inSession() || net.busy()) return;
+    if (stopIdle()) return;
     var o = O();
-    EO().prune(o, now());
-    if (!signedIn()) return;
-    refresh().then(function () { return flush(); }).then(function () { return snapshotSoon(); }).then(function () { return donateSoon(); })
-      .then(null, function (e) { log('background work', e); });
+    if (!o && !byeMem) return;
+    if (o) EO().prune(o, now());
+    Promise.resolve().then(step(retryBye)).then(function () {
+      if (!signedIn()) throw STOP;
+    }).then(step(function () { return refresh(); })).then(step(flush)).then(step(function () { return snapshotSoon(); }))
+      .then(step(function () { return donateSoon(); })).then(null, function (e) { if (e !== STOP) log('background work', e); });
   }
   function idleSoon(ms) { win.clearTimeout(idleTimer); idleTimer = win.setTimeout(idleWork, ms || 600); }
 
   /* ---------- the privacy notice (docs/privacy.md, in the app: reachable before signing in) ---------- */
 
-  // Kept in step with docs/privacy.md (tests/node/online-ui.test.mjs compares the headings).
+  // "Post my results" off, as docs/privacy.md says it (the Settings line and the notice below use it word for word)
+  var POST_OFF = 'your results leave every board at once, and nothing new is posted.';
+  var POST_HINT = 'Your Daily, Climb and challenge results go to the boards and the challenge pages when you finish them. Off: ' + POST_OFF + ' A result you finish meanwhile stays on this device.';
+  var ELSEWHERE = 'It is on for your account from another device; this device sends nothing until you switch it on here.';
+
+  // Kept in step with docs/privacy.md (tests/node/online-ui.test.mjs compares the headings and the choices).
   var PRIVACY = [
     ['', ['Parallax works offline, and everything you train stays on your device. Parallax Online is an extra you can switch on: sign in with Discord to see how you rank on the Daily and the weekly Climb, show a profile, and challenge friends. If you never sign in, Parallax sends nothing about you: it only reads the public boards, to show where a result would rank and when you open them (Don’t ask again on an invitation stops even that on result screens).']],
     ['What signing in shares', ['You sign in with Discord, asking only for Discord’s identify permission. Discord tells Parallax your Discord account number; Parallax keeps only a keyed code made from it (an HMAC-SHA256 with a secret only the server holds), never the number itself.',
@@ -303,7 +430,13 @@
       'Never stored: your IP address, your browser or device, your language, your time zone, your Discord profile. Spatial Check results never go online.']],
     ['Who sees what', ['Boards show your nickname, score and rank on the Daily and the weekly Climb, with the top three and the players just above and below you. Equal scores share a rank; speed is never ranked.',
       'Your profile shows only your nickname until you switch the public profile on. Challenges show the nicknames and scores of everyone who played them. An admin sees reports and can hide a nickname or a result.']],
-    ['Your choices', ['Post my results off: your results leave every board at once. Public profile off: your snapshots are deleted. Export my data: one file with everything stored about you. Delete my online account: everything is deleted at once and cannot be brought back. Sign out ends the session on this device.']],
+    // word for word as docs/privacy.md's "Your choices" (tests/node/online-ui.test.mjs checks every line)
+    ['Your choices', ['Post my results off: ' + POST_OFF,
+      'Public profile off: your snapshots are deleted and your profile shows your nickname only.',
+      'Export my data: one file with everything the server stores about you.',
+      'Delete my online account: everything above is deleted at once and cannot be brought back. Results other players posted on a challenge you made stay theirs; the challenge itself goes.',
+      'Sign out ends the session on that device.',
+      'Accounts not used signed in for 24 months are deleted automatically, with everything in them.']],
     ['Fair play', ['Every posted result is re-scored automatically; a result whose score does not match its answers is flagged and leaves the boards. Players can report a nickname or a result; an admin decides.']],
     ['Where it runs', ['Parallax Online runs on Cloudflare (Workers and the D1 database), under Cloudflare’s own privacy policy for network traffic. Sign-in goes through Discord under Discord’s policy, and Discord’s own minimum age applies.']],
     ['Contact', ['The issues page of the Parallax repository on GitHub: https://github.com/mighty-iq/Parallax/issues. Please post no personal details there: an issue is public. This is a plain-words notice, not legal advice.']],
@@ -321,10 +454,7 @@
   /* ---------- invitations ---------- */
 
   function offersOff(where) {
-    var s = rec().settings;
-    s.onlineOffers = false;
-    save();
-    try { bus.emit('settings', { key: 'onlineOffers', value: false }); } catch (e) { /* a listener failed */ }
+    setAsk({ off: true });
     ui.toast('Parallax Online won’t ask again. It stays in Settings whenever you want it.', { kind: 'info' });
     emit('offers');
     return where;
@@ -363,15 +493,14 @@
     p.body.appendChild(h('p.on-home-lead', 'See how you rank on today’s Daily and challenge friends: sign in with Discord.'));
     p.body.appendChild(h('p.px-slot-text', 'Training works the same either way, and nothing is posted until you pick a nickname.'));
     function answer(v) {
-      var o = O();
-      o.home = v; save();
+      setAsk({ home: v });
       if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
     }
     var later = ui.button('Later', { kind: 'ghost', small: true });
     later.setAttribute('data-online', 'later');
     later.addEventListener('click', function () { answer('later'); try { PX.ui.app.focusMain(); } catch (e) { /* no focus */ } });
     var sb = signInButton('Sign in with Discord', 'online?tab=daily', 'secondary');
-    sb.addEventListener('click', function () { var o = O(); if (o) { o.home = 'signin'; save(); } }, true);
+    sb.addEventListener('click', function () { setAsk({ home: 'signin' }); }, true);
     p.body.appendChild(h('div.px-slot-foot', sb, later, noMoreButton(function () { if (p.el.parentNode) p.el.parentNode.removeChild(p.el); })));
     return yieldToChimera(p.el);
   }
@@ -452,7 +581,10 @@
       R.body.appendChild(h('div.pl-summary-actions', nb));
       return Promise.resolve(null);
     }
-    if (sc.kind !== 'challenge' && !p.postResults) return preview('Posting is off in Settings.', false).then(function () { R.body.appendChild(h('div.pl-summary-actions', boardsButton(sc.kind))); });
+    var st0 = statusOf(sc.name);
+    if (!p.postResults || (st0 && st0.state === 'kept')) {
+      return preview(keptWords(p), false).then(function () { R.body.appendChild(h('div.pl-summary-actions', boardsButton(sc.kind))); });
+    }
     R.line.textContent = 'Posting…';
     return flush().then(function () {
       var st = statusOf(sc.name);
@@ -485,6 +617,10 @@
       R.line.textContent = 'This result is not posted.';
       return null;
     });
+  }
+  // A result that ended while "Post my results" was off (M5): one line on its result screen.
+  function keptWords(p) {
+    return p && p.postResults ? 'Posting was off when this ended, so this result stayed on this device.' : 'Posting is off in Settings, so this result stayed on this device.';
   }
   function hiddenWords(status) {
     return status === 'flagged' ? 'Posted, but the automatic check flagged it, so it is off the board.' :
@@ -528,10 +664,11 @@
     body[key] = !!on;
     api('PATCH', '/me', body, { quiet: true }).then(function (res) {
       if (res.ok && res.data && res.data.player) {
+        if (key !== 'postResults') setConsent(key, on); // turned on (or off) on this device: the consent behind it
         setPlayer(res.data.player);
         if (key === 'publicProfile' && on) snapshotSoon(true);
         if (key === 'donate' && on) donateSoon(true);
-        if (key === 'postResults' && on) flush();
+        if (key === 'postResults' && on) flush(); // results that ended while it was on and still wait
         // the switch says On or Off and its line says what that means (as every Settings switch): no toast
       } else {
         if (input) { // back as it was, without a change event (that would send the request again)
@@ -557,19 +694,28 @@
       return api('DELETE', '/me', undefined, { quiet: true }).then(function (res) {
         if (!res.ok) { ui.toast(res.message, { kind: 'warn' }); return false; }
         var o = O();
-        o.queue = []; o.daily = {}; o.climb = {}; o.chal = {}; o.play = null; o.snap = null; o.gift = null;
+        o.queue = []; o.daily = {}; o.climb = {}; o.chal = {}; o.play = null; o.snap = null; o.gift = null; o.consent = null; o.sent = {};
         endSession('deleted');
         ui.toast('Your online account and everything stored with it are deleted. Your progress here stays.', { kind: 'ok', ms: 7000 });
         return true;
       });
     });
   }
+  // Ends the session on the server, then here. When the call does not get through, the token stays only in the
+  // sign-out slot (online.bye), for one more try at the next online moment (RV-online-1.4 L5).
+  function logoutCall(token) {
+    return net.request('POST', '/auth/logout', { body: {}, token: token, quiet: true }).then(function (res) {
+      var reached = res.ok || res.status > 0;
+      if (!reached) { var o = O(); if (o) { o.bye = token; save(); } }
+      return reached;
+    });
+  }
   function signOut() {
     var o = O(), token = o && o.token;
     if (!token) return Promise.resolve(false);
-    return api('POST', '/auth/logout', {}, { quiet: true }).then(function () {
+    return logoutCall(token).then(function (reached) {
       endSession('out');
-      ui.toast('Signed out of Parallax Online. Your progress here stays.', { kind: 'ok' });
+      ui.toast(reached ? 'Signed out of Parallax Online. Your progress here stays.' : 'Signed out on this device. The server hears it the next time you are online; your progress here stays.', { kind: 'ok', ms: reached ? undefined : 7000 });
       return true;
     });
   }
@@ -596,25 +742,30 @@
     if (!p) {
       box.appendChild(h('p', 'An extra you can switch on: sign in with Discord to post your Daily and Climb results to the boards, show a profile and challenge friends with a link. Parallax works the same without it, and nothing about you is sent while you are signed out.'));
       box.appendChild(h('div.px-data-row.on-actions', signInButton('Sign in with Discord', 'settings', 'primary'), ui.button('See the boards', { kind: 'secondary', go: 'online' }), privacyBtn));
-      if (o.queue.length) box.appendChild(h('p.px-meta', o.queue.length === 1 ? 'One result waits on this device; signed in, it is posted while its Daily or Climb is still open.' :
-        o.queue.length + ' results wait on this device; signed in, they are posted while their Daily or Climb is still open.'));
+      var nq = queueOf().length;
+      if (nq) box.appendChild(h('p.px-meta', nq === 1 ? 'One result waits on this device; signed in, it is posted while its Daily or Climb is still open.' :
+        nq + ' results wait on this device; signed in, they are posted while their Daily or Climb is still open.'));
       box.appendChild(K().toggle({ key: 'onlineOffers', label: 'Invitations to Parallax Online', checked: offers(),
         hint: 'A card on Today once and a line on Daily and Climb results. Off: they never ask; this section stays.',
-        onChange: function (on) { rec().settings.onlineOffers = !!on; save(); try { bus.emit('settings', { key: 'onlineOffers', value: !!on }); } catch (e) { /* ignore */ } } }));
+        onChange: function (on) { setAsk({ off: !on }); emit('offers'); } }));
     } else {
       var who = h('p.px-status.on-who', { 'data-online': 'who' }, p.nickname ? h('span', 'Signed in as ', h('b', p.nickname)) : h('span', 'Signed in: pick a nickname to post results.'));
       var nick = ui.button(p.nickname ? 'Change nickname' : 'Pick a nickname', { kind: p.nickname ? 'ghost' : 'primary', small: true });
       nick.setAttribute('data-online', 'nickname');
       nick.addEventListener('click', function () { askNickname().then(function (ok) { if (ok) flush(); }); });
       box.appendChild(h('div.on-who-row', who, nick));
-      [['postResults', 'Post my results', 'Your Daily and Climb results go to the boards when you finish them. Off: they leave every board at once and nothing new is posted.'],
-        ['publicProfile', 'Public profile', 'Others who tap your nickname see your levels by ability with their ranges, achievements, Atlas tiles, weeks at your goal, Daily days and best Climb (sent once a day). Never Spatial Check results. Off: only your nickname shows, and the stats are deleted from the server.'],
-        ['donate', 'Share my training data', 'Once a week, your community export (as the Lab makes it, with no device details and no nickname; at most 512 KB, the newest answers first) helps refit how hard each exercise’s steps are. Off: the copy on the server is deleted.'],
+      [['postResults', 'Post my results', POST_HINT],
+        ['publicProfile', 'Public profile', 'Others who tap your nickname see your levels by ability with their ranges, achievements, Atlas tiles, weeks at your goal, Daily days and best Climb (sent once a day from a device where you switched this on). Never Spatial Check results. Off: only your nickname shows, and the stats are deleted from the server.'],
+        ['donate', 'Share my training data', 'Once a week, your community export (as the Lab makes it, with no device details and no nickname; at most 512 KB, the newest answers first) helps refit how hard each exercise’s steps are; it goes from a device where you switched this on. Off: the copy on the server is deleted.'],
       ].forEach(function (x) {
-        var t = K().toggle({ key: 'online-' + x[0], label: x[1], checked: !!p[x[0]], hint: x[2], onChange: function (on) { setSwitch(x[0], on, t.querySelector('input')); } });
+        // the sharing switches show what this device does: on for the account and switched on here
+        var mine = x[0] === 'postResults' ? !!p.postResults : shareOn(x[0]);
+        var elsewhere = x[0] !== 'postResults' && p[x[0]] === true && !mine;
+        var t = K().toggle({ key: 'online-' + x[0], label: x[1], checked: mine, hint: x[2] + (elsewhere ? ' ' + ELSEWHERE : ''), onChange: function (on) { setSwitch(x[0], on, t.querySelector('input')); } });
+        if (elsewhere) t.setAttribute('data-elsewhere', '1');
         box.appendChild(t);
       });
-      if (o.queue.length) {
+      if (o.queue.length && p.postResults) {
         var post = ui.button('Post now', { kind: 'secondary', small: true });
         post.addEventListener('click', function () { flush().then(function () { settingsBody(box); }); });
         box.appendChild(h('div.px-data-row', h('span.px-meta', (o.queue.length === 1 ? 'One result waits' : o.queue.length + ' results wait') + ' to be posted.'), post));
@@ -655,14 +806,23 @@
 
   if (ON) {
     bus.on('app:ready', function () { remember(); idleSoon(1500); });
-    bus.on('route', function () { if (!inSession()) idleSoon(800); });
+    bus.on('route', function () { if (!inSession()) idleSoon(800); else win.clearTimeout(idleTimer); });
     bus.on('store:reload', function (e) {
       var why = e && e.reason, o = O();
-      if (!o) return;
-      if ((why === 'import' || why === 'undo') && acct && !o.token) { o.token = acct.token; o.player = acct.player; o.at = acct.at; save(); }
-      else if (why === 'reset' && acct && !o.token) {
+      scratch = null;
+      // the session belongs to this device, not to the progress file (a backup never holds the token)
+      if ((why === 'import' || why === 'undo') && acct && !(o && o.token)) {
+        o = ensureO();
+        o.token = acct.token; o.player = acct.player; o.at = acct.at;
+        if (!o.consent && acct.consent) o.consent = acct.consent;
+        save();
+      } else if (why === 'reset' && acct && !(o && o.token)) {
+        // erasing everything ends this device's session too; a failed call is tried once more in this visit only (the
+        // erased record keeps nothing of it)
         var old = acct.token;
-        net.request('POST', '/auth/logout', { body: {}, token: old, quiet: true }); // erasing everything ends this device's session too
+        net.request('POST', '/auth/logout', { body: {}, token: old, quiet: true }).then(function (res) {
+          if (!res.ok && !res.status) byeMem = old;
+        });
       }
       remember();
       emit('reload');
@@ -675,7 +835,8 @@
     api: api, signedIn: signedIn, player: player, offers: offers, signIn: signIn, finishSignIn: finishSignIn, refresh: refresh,
     askNickname: askNickname, flush: flush, statusOf: statusOf, privacy: privacy, result: result, signOut: signOut, exportMine: exportMine, deleteMine: deleteMine,
     websiteLine: websiteLine, signInButton: signInButton, yieldToChimera: yieldToChimera, hiddenWords: hiddenWords, endSession: endSession, setPlayer: setPlayer,
-    navShown: function () { return ON; }, state: O, PRIVACY: PRIVACY,
-    _: { homeCard: homeCard, accountSlot: accountSlot, settingsBody: settingsBody, idleWork: idleWork, snapshotSoon: snapshotSoon, donateSoon: donateSoon, nickCheck: nickCheck },
+    navShown: function () { return ON; }, state: O, PRIVACY: PRIVACY, POST_OFF: POST_OFF, keptWords: keptWords, shareOn: shareOn, setAsk: setAsk, ask: ask,
+    _: { homeCard: homeCard, accountSlot: accountSlot, settingsBody: settingsBody, idleWork: idleWork, snapshotSoon: snapshotSoon, donateSoon: donateSoon, nickCheck: nickCheck,
+      scratch: function () { return scratch; }, signInVisit: function () { return signInVisit; }, retryBye: retryBye },
   };
 })(window.PX);
