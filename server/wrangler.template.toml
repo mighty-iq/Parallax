@@ -1,5 +1,6 @@
 # Parallax Online: the Worker's configuration template (docs/dev/v1.4/ONLINE.md).
-# tools/deploy-server.mjs fills in the D1 database id and the Discord client id and writes the git-ignored
+# tools/deploy-server.mjs fills in the D1 database id, the Discord client id and two values from the app's engine (the
+# Daily's epochs, the snapshot bounds) and writes the git-ignored
 # server/wrangler.generated.toml; tests/online/run.mjs writes its own copy into a temporary folder and runs it with
 # DEV and DEV_LOGIN on. Secrets (DISCORD_CLIENT_SECRET, ID_HASH_KEY) are Worker secrets, never in this file.
 # The deploy refuses a configuration that sets DEV or DEV_LOGIN.
@@ -19,6 +20,9 @@ enabled = false
 DISCORD_CLIENT_ID = "__DISCORD_CLIENT_ID__"
 # The Daily's epochs from the app's engine (js/engine/daily.js), filled in by the deploy: [{ "n": 1, "from": "YYYY-MM-DD" }, …]
 DAILY_EPOCHS = '__DAILY_EPOCHS__'
+# What a profile snapshot can hold, from the app's engine (tools/deploy-server.mjs engineBounds): each ability's top
+# level (elite levels included), the Atlas's cells, the achievement ids, Daily #1 and the Monday of its week.
+BOUNDS = '__BOUNDS__'
 
 [[d1_databases]]
 binding = "DB"

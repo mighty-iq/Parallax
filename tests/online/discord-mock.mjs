@@ -2,12 +2,13 @@
    with DEV=1 (DISCORD_AUTHORIZE_URL and DISCORD_API_BASE). Every account here is made up by the test.
      GET  /authorize?client_id&redirect_uri&state&scope=identify → 302 to redirect_uri?code&state (the user "agrees")
      POST /api/oauth2/token (form: client_id, client_secret, grant_type, code, redirect_uri) → { access_token, … }
-     GET  /api/users/@me (Authorization: Bearer <access_token>) → { id, username, global_name, avatar, … } */
+     GET  /api/users/@me (Authorization: Bearer <access_token>) → { id, username, global_name, avatar, … }
+     POST /api/oauth2/token/revoke (form: token, token_type_hint, client_id, client_secret) → 200; the token stops working */
 import http from 'node:http';
 import crypto from 'node:crypto';
 
 export function startDiscordMock({ clientId, clientSecret }) {
-  const codes = new Map(), tokens = new Map(), calls = [];
+  const codes = new Map(), tokens = new Map(), calls = [], revoked = [];
   let user = { id: '400000000000000001', username: 'mock_user_one', global_name: 'Mock User One' };
   const send = (res, status, body, headers = {}) => {
     res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
@@ -45,6 +46,18 @@ export function startDiscordMock({ clientId, clientSecret }) {
       });
       return undefined;
     }
+    if (req.method === 'POST' && url.pathname === '/api/oauth2/token/revoke') {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        const f = new URLSearchParams(body);
+        if (f.get('client_id') !== clientId || f.get('client_secret') !== clientSecret) return send(res, 401, { error: 'invalid_client' });
+        const had = tokens.delete(f.get('token'));
+        if (had) revoked.push(f.get('token'));
+        send(res, 200, null);
+      });
+      return undefined;
+    }
     if (req.method === 'GET' && url.pathname === '/api/users/@me') {
       const u = tokens.get(String(req.headers.authorization || '').replace(/^Bearer /, ''));
       if (!u) return send(res, 401, { message: '401: Unauthorized', code: 0 });
@@ -56,7 +69,7 @@ export function startDiscordMock({ clientId, clientSecret }) {
     server.listen(0, '127.0.0.1', () => {
       const port = server.address().port;
       resolve({
-        port, base: 'http://127.0.0.1:' + port, calls,
+        port, base: 'http://127.0.0.1:' + port, calls, revoked, live: () => tokens.size,
         setUser(u) { user = { ...u }; },
         close: () => new Promise((r) => { server.closeAllConnections(); server.close(() => r()); }),
       });
