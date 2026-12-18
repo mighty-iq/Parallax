@@ -3,13 +3,14 @@
 
    An opt-in switch per exercise continues the ladder past level 100 with harder settings. An exercise declares its
    ladder in its definition (gen.js):
-       elite: { base: { <dim key>: level index, … }, levels: [{ key, label, step, variants? }, …] }
+       elite: { base: { <dim key>: level index, … }, levels: [{ key, label, step, variants? }, …], show?, skip? }
    Level e (1 … n) keeps every setting of the levels below it and adds its own; an elite item starts from the
    ordinary dims at `base` (the hardest settings the ladder grows from); the dims not named there (Rotate's and
    Spin's angle) stay free. `variants` on a level restricts it and every level above it (Rotate's five options: the
    pick form only). The definition's own difficulty(params) and chance(params) read params.elite (an extraParam), so
    b(params) = b(the base combination) + the steps up to e, and every ordinary combination keeps its exact value.
-   Elite candidates are only those above the ordinary maximum: every elite item sits past level 100.
+   Elite candidates are only those above the ordinary maximum: every elite item sits past level 100. `skip(params)`
+   (optional) names elite combinations the exercise never deals (Spin's four-option picks).
 
    Nothing changes for a player with the switch off: the ordinary pool, the ranges, levels 1–100, the Daily, the
    Climb, the Spatial Check, Section practice, Path, Speed and challenge codes never meet elite params. Trial rows of
@@ -98,6 +99,7 @@
       if (!(isNum(L.step) && L.step > 0)) return 'level ' + (i + 1) + ' needs a positive step';
       if (L.variants !== undefined && (!isArray(L.variants) || !def.variants || !L.variants.length || L.variants.some(function (v) { return def.variants.indexOf(v) < 0; }))) return 'level ' + (i + 1) + ': variants must list variants of the exercise';
     }
+    if (el.skip !== undefined && typeof el.skip !== 'function') return 'skip must be a function of the params';
     return null;
   }
   function check(def) {
@@ -134,6 +136,9 @@
           if (vs && vs.indexOf(c.params.variant) < 0) return;
           var p = M.copyParams(c.params);
           p.elite = e;
+          // def.elite.skip(params): an elite combination the exercise does not deal (fix round 2: Spin's four-option
+          // picks, where no posing kept "the two least like the reference" within chance + 10)
+          if (typeof def.elite.skip === 'function' && def.elite.skip(p)) return;
           var b = def.difficulty(p), g = def.chance(p);
           if (!(isNum(b) && b > max + 1e-9) || !isNum(g)) return;
           var x = { params: p, key: PX.ex.paramsKey(p), code: c.code + I.count * e, b: b, g: g, lv: c.lv, tags: c.tags, vtag: c.vtag, v: c.v, e: e, base: c.code, i: n0 + out.list.length };

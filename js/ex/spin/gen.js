@@ -74,7 +74,11 @@
    1/25). Elite shapes never rest their handedness on a single cell: a mirror image differs from the figure in at least
    two cells however it is laid over it (R-items §9.2 keeps such a search for a detail out). Elite items carry elite,
    and with five options nPick [1, 3]; buildElite and checkElite build and check them, so every ordinary item is
-   drawn exactly as before. */
+   drawn exactly as before.
+   Fix round 2 (RV-items-1.4 M2, M3, L3): five-option options turn both ways from the reference (a group at +θ, a
+   group at −θ), and every elite item takes, of six shapes, the one whose copy and mirror pictures at its turns lie most
+   nearly as far from the reference (blindCost); four-option elite picks are not dealt (elite.skip), because with
+   exactly two copies "the two least like the reference" stayed over the bound in every shape tried. */
 (function (PX) {
   'use strict';
 
@@ -659,10 +663,10 @@
   /* ------------------------------------------------------------ elite levels (1.4; R-items §9.2) */
   // The ladder past level 100: each level keeps the ones below it. step: logits over the level below (hand-set,
   // R-items §9.2; logged with every trial for the refits).
-  var ELITE = [
-    { key: 'cells10', label: '10 cells', step: 0.35 },
-    { key: 'cells11', label: '11 cells', step: 0.35 },
-    { key: 'five', label: 'the copies among five', step: 0.50, variants: ['pick'] },
+  var ELITE = [ // the labels in plain words: they are shown in the offer, the exercise page and the level caption
+    { key: 'cells10', label: 'shapes of 10 squares', step: 0.35 },
+    { key: 'cells11', label: 'shapes of 11 squares', step: 0.35 },
+    { key: 'five', label: 'five options with one to three turned copies', step: 0.50, variants: ['pick'] },
   ];
   var ELITE_CUM = [0];
   ELITE.forEach(function (L, i) { ELITE_CUM.push(ELITE_CUM[i] + L.step); });
@@ -670,8 +674,72 @@
     { n: 10, cmin: 4, cmax: 7, ext: 5, eps: 18 },
     { n: 11, cmin: 4, cmax: 7, ext: 5, eps: 18 },
   ];
-  var SPREAD5 = [-16, -8, 0, 8, 16];    // five options: turns around the item angle (± 1° each), at least 6° apart
+  var SPREAD5 = [-16, -8, 0, 8, 16];    // five options, the fallback layout: turns around the item angle (± 1° each)
   var SPREAD5_JITTER = 1;
+  // Elite picks turn their options both ways (fix round 2; RV-items-1.4 M2 and M3): a group turned by +θ and a group
+  // turned by −θ (θ the item angle; five options 3 + 2 or 2 + 3, drawn), each option within TWO_WAY_W of its group's
+  // turn (up to TWO_WAY_WMAX where the 6° spacing needs room) and at least DISTINCT_MIN from every other.
+  // Two pictures turned the same way by nearly the same angle look nearly alike whether or not they are of one class,
+  // while across the groups every pair differs by about 2θ; so "the most alike pictures are one class" (the most alike
+  // pair, the odd one out, how many copies there are) loses its hold. The classes are dealt to the slots at random.
+  // Every elite item then takes, of ELITE_SHAPES shapes grown for it, the one whose copy and mirror pictures at the
+  // item's turns lie most nearly as far from the reference (role blind: each turn is scored as if either could stand
+  // there, before the classes are dealt), by two likeness measures (blindCost). A turned copy and a mirror image do not
+  // look equally like the reference by nature: a small turn keeps a copy close, a large one makes the mirror (a flip
+  // across a line near the long axis) look closer. Five options with one to three copies dilute what is left; four
+  // options with exactly two copies keep "the two least like the reference" at 27–36 % in every shape tried, so elite
+  // four-option picks are not dealt (elite.skip below): levels 1 and 2 are same-or-mirror items, the picks come at 3.
+  // Past 150° the two groups close in on each other across 180°: there each option may lie up to TWO_WAY_WMEET from its
+  // group's turn, so the five pictures still spread (measured: every cue of the top angle cell at most 13 % against 14).
+  var TWO_WAY_W = 10, TWO_WAY_WMAX = 14, TWO_WAY_MEET = 150, TWO_WAY_WMEET = 16, TURN_TOL = 20, ELITE_SHAPES = 6;
+  function twoWayTurns(r, theta, dir, m) {
+    var plus = m === 5 ? (r.chance(0.5) ? 3 : 2) : 2, w0 = theta > TWO_WAY_MEET ? TWO_WAY_WMEET : TWO_WAY_W;
+    for (var tries = 0; tries < 300; tries++) {
+      var W = Math.min(Math.max(TWO_WAY_WMAX, w0), w0 + 2 * Math.floor(tries / 75)), t = [], ok = true, i, j;
+      for (i = 0; i < m; i++) {
+        var x = r2(norm180((i < plus ? dir : -dir) * theta + r.float(-W, W)));
+        t.push(x === -180 ? 180 : x);
+      }
+      for (i = 0; i < m && ok; i++) for (j = i + 1; j < m; j++) if (Math.abs(norm180(t[i] - t[j])) < DISTINCT_MIN) { ok = false; break; }
+      if (ok) return t;
+    }
+    return null;
+  }
+  // Likeness of two drawings (polygons around their centroids): the mean distance from each point to the nearest point
+  // of the other drawing, both ways; over the corners, and over the outline sampled every OUTLINE_STEP cells.
+  var OUTLINE_STEP = 0.2;
+  function outlinePts(poly) {
+    var pts = [];
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length], n = Math.max(1, Math.ceil(Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])) / OUTLINE_STEP));
+      for (var k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+    }
+    return pts;
+  }
+  function meanNear(A, B) {
+    var s = 0;
+    for (var i = 0; i < A.length; i++) {
+      var m = Infinity;
+      for (var j = 0; j < B.length; j++) { var dx = A[i][0] - B[j][0], dy = A[i][1] - B[j][1], d = dx * dx + dy * dy; if (d < m) m = d; }
+      s += Math.sqrt(m);
+    }
+    return s / A.length;
+  }
+  function likeness(P, Q, PO, QO) { return [(meanNear(P, Q) + meanNear(Q, P)) / 2, (meanNear(PO, QO) + meanNear(QO, PO)) / 2]; }
+  // How differently far a copy and a mirror at the item's turns would lie from the reference: the worst turn, the two
+  // measures scaled by their usual spread (corners 0.6 cell, outline 0.3 cell). 0: the reference tells no class.
+  // `stop` (optional): return as soon as the worst reaches it (the shape cannot beat a cost already found).
+  function blindCost(shape, turns, stop) {
+    var R = figure(shape, 0, false).poly, RO = outlinePts(R), worst = 0;
+    for (var i = 0; i < turns.length; i++) {
+      var C = figure(shape, turns[i], false).poly, M = figure(shape, turns[i], true).poly;
+      var lc = likeness(R, C, RO, outlinePts(C)), lm = likeness(R, M, RO, outlinePts(M));
+      var c = Math.abs(lc[0] - lm[0]) / 0.6 + Math.abs(lc[1] - lm[1]) / 0.3;
+      if (c > worst) worst = c;
+      if (stop !== undefined && worst >= stop) return worst;
+    }
+    return worst;
+  }
   var MIRROR_DIFF = 2;                  // an elite mirror image differs from the figure in at least two cells
   var FIXED_ELITE = [                   // known-good shapes (checked by tests/node/elite.test.mjs), mirrors 3 cells apart
     [[0, 0], [0, 1], [0, 2], [0, 3], [1, 2], [2, 1], [2, 2], [2, 3], [2, 4], [3, 3]],
@@ -711,17 +779,36 @@
 
   function buildElite(r, p, shape) {
     var e = eliteOf(p), lv = eliteShape(e), pick = p.variant === 'pick', five = pick && eliteFive(e);
+    var given = !!shape;
     shape = shape || makeShapeElite(r.fork('shape'), lv);
     if (!shape) return null;
     var theta = drawAngle(r, p), dir = r.chance(0.5) ? 1 : -1;
+    // the turns first (they depend on the angle alone), then the shape that best hides the classes at them
+    var spread = five ? SPREAD5 : SPREAD, jit = five ? SPREAD5_JITTER : SPREAD_JITTER, m = spread.length, i, k;
+    var sdTurn = null, turns;
+    if (!pick) { sdTurn = r2(norm180(dir * theta)); if (sdTurn === -180) sdTurn = 180; turns = [sdTurn]; }
+    else {
+      turns = twoWayTurns(r, theta, dir, m) || spread.map(function (d) { // the one-way layout where two ways find no room
+        var t = r2(norm180(dir * (theta + d + r.float(-jit, jit))));
+        return t === -180 ? 180 : t;
+      });
+    }
+    if (!given) {
+      var bestCost = blindCost(shape, turns);
+      for (k = 1; k < ELITE_SHAPES; k++) {
+        var alt = makeShapeElite(r.fork('shape' + k), lv);
+        if (!alt) continue;
+        var c = blindCost(alt, turns, bestCost);
+        if (c < bestCost) { bestCost = c; shape = alt; }
+      }
+    }
     var item = {
       ex: 'spin', params: { angle: p.angle, cells: SHAPES.length - 1, variant: p.variant, elite: e }, variant: p.variant,
       answer: pick ? 'multi' : 'yesno', nOptions: pick ? (five ? 5 : 4) : 2,
       key: null, angle: theta, dir: dir, shape: shapeOut(shape), elite: e,
     };
     if (!pick) {
-      var same = r.chance(0.5), turn = r2(norm180(dir * theta));
-      if (turn === -180) turn = 180;
+      var same = r.chance(0.5), turn = sdTurn;
       var beta = pickBeta(r, shape, [turn]);
       item.ref = figure(shape, beta, false);
       item.probe = figure(shape, beta + turn, !same);
@@ -729,11 +816,6 @@
       item.key = same;
       return item;
     }
-    var spread = five ? SPREAD5 : SPREAD, jit = five ? SPREAD5_JITTER : SPREAD_JITTER, m = spread.length, i;
-    var turns = spread.map(function (d) {
-      var t = r2(norm180(dir * (theta + d + r.float(-jit, jit))));
-      return t === -180 ? 180 : t;
-    });
     var idx = [];
     for (i = 0; i < m; i++) idx.push(i);
     var nc = five ? copiesFive(r) : 2, slots = r.shuffle(idx.slice()), copy = {};
@@ -813,22 +895,22 @@
     if (copies.length < lo || copies.length > hi) return 'pick needs ' + (five ? 'one to three' : 'exactly 2') + ' copies (found ' + copies.length + ')';
     if (!Array.isArray(item.key) || item.key.length !== copies.length || item.key.some(function (x, q) { return x !== copies[q]; })) return 'the key is not the sorted list of the copies';
     if (item.nCorrect !== copies.length) return 'nCorrect does not match the copies';
-    var centre = item.dir * item.angle;
+    // turned either way (two groups, fix round 2): each option's turn, whichever way, within TURN_TOL of the item angle
     for (i = 0; i < nOpt; i++) {
-      if (Math.abs(norm180(derived[i] - centre)) > SPAN_MAX / 2 + 0.01) return 'option ' + i + ' is more than 20° from the item angle';
+      if (Math.abs(Math.abs(norm180(derived[i])) - item.angle) > TURN_TOL + 0.01) return 'option ' + i + ' turns more than ' + TURN_TOL + '° more or less than the item angle';
       for (var j = i + 1; j < nOpt; j++) {
-        var d = Math.abs(norm180(derived[i] - derived[j]));
-        if (d > SPAN_MAX + 0.01) return 'options ' + i + ' and ' + j + ' are more than 40° apart';
-        if (d < DISTINCT_MIN) return 'options ' + i + ' and ' + j + ' are at nearly the same angle';
+        if (Math.abs(norm180(derived[i] - derived[j])) < DISTINCT_MIN) return 'options ' + i + ' and ' + j + ' are at nearly the same angle';
       }
     }
     return true;
   }
+  // Elite combinations not dealt (js/engine/elite.js candidates): four-option picks (see TWO_WAY_W above).
+  function eliteSkip(params) { return !!params && params.variant === 'pick' && !eliteFive(eliteOf(params)); }
   // Display values of an elite combination (js/engine/elite.js settingsAt): its cells, and five options.
   function eliteShow(params) {
     var e = eliteOf(params);
     if (!e) return null;
-    return { cells: eliteShape(e).n, extra: eliteFive(e) ? [{ key: 'five', label: 'Options', value: 5, text: 'the copies among five' }] : [] };
+    return { cells: eliteShape(e).n, extra: eliteFive(e) ? [{ key: 'five', label: 'Options', value: 5, text: 'one to three turned copies among five' }] : [] };
   }
 
   /* ------------------------------------------------------------ scoring */
@@ -880,7 +962,7 @@
     },
     chance: function (params) { return params && params.variant === 'pick' ? (eliteFive(eliteOf(params)) ? 1 / 25 : 1 / 6) : 0.5; },
     extraParams: ['elite'],
-    elite: { base: { cells: SHAPES.length - 1 }, levels: ELITE, show: eliteShow },
+    elite: { base: { cells: SHAPES.length - 1 }, levels: ELITE, show: eliteShow, skip: eliteSkip },
     generate: generate,
     validate: validate,
     score: score,
@@ -895,6 +977,7 @@
       ELITE: ELITE, ELITE_CUM: ELITE_CUM, SHAPES_ELITE: SHAPES_ELITE, FIXED_ELITE: FIXED_ELITE, SPREAD5: SPREAD5, MIRROR_DIFF: MIRROR_DIFF,
       eliteOf: eliteOf, eliteShape: eliteShape, eliteFive: eliteFive, mirrorDiff: mirrorDiff, makeShapeElite: makeShapeElite,
       buildElite: buildElite, fallbackElite: fallbackElite, checkElite: checkElite, copiesFive: copiesFive,
+      twoWayTurns: twoWayTurns, eliteSkip: eliteSkip, blindCost: blindCost, TWO_WAY_W: TWO_WAY_W, TWO_WAY_WMAX: TWO_WAY_WMAX, TURN_TOL: TURN_TOL, ELITE_SHAPES: ELITE_SHAPES,
     },
   });
 })(window.PX);

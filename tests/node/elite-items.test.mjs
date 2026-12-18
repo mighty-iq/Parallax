@@ -63,6 +63,14 @@ function ladder(t, PX, def) {
   const cands = EL.candidates(def), max = M.range(def).max, count = PX.ex.count(def);
   t.ok(cands.length > 0 && cands.every((c) => c.b > max), `${cands.length} elite candidates, all above the ordinary top (${max.toFixed(2)})`);
   for (let e = 1; e <= I.n; e++) t.ok(cands.some((c) => c.e === e), `level ${e} (${I.levels[e - 1].label}) has candidates`);
+  if (def.elite.skip) {
+    const skipped = cands.filter((c) => def.elite.skip(c.params));
+    t.eq(skipped.length, 0, 'no candidate the exercise skips' + (def.id === 'spin' ? ' (Spin: no four-option pick; its picks are the five-option ones)' : ''));
+    if (def.id === 'spin') {
+      t.ok(cands.some((c) => c.params.variant === 'samediff' && c.params.angle === def.dims[0].levels.length - 1), 'Spin\'s same-or-mirror items reach the top angle level');
+      t.ok(cands.filter((c) => c.params.variant === 'pick').every((c) => c.e >= 3), 'Spin\'s elite picks are the five-option ones (level 3)');
+    }
+  }
   let stepOk = true, codeOk = true, rt = true, refused = 0;
   for (const c of cands) {
     const base = {};
@@ -115,7 +123,7 @@ function items(t, PX, def) {
   const firstBad = [];
   for (let e = 1; e <= I.n; e++) {
     const cs = EL.candidates(def).filter((c) => c.e === e), per = Math.ceil(PER_LEVEL / cs.length);
-    const bal = { same: 0, sd: 0, pos: [0, 0, 0, 0, 0], picks: 0, copies: [0, 0, 0, 0], turnC: [], turnM: [], arms5: 0, figs: 0 };
+    const bal = { same: 0, sd: 0, pos: [0, 0, 0, 0, 0], picks: 0, copies: [0, 0, 0, 0], turnC: [], turnM: [], arms5: 0, figs: 0, twoWay: 0, twoWayN: 0 };
     let n = 0;
     for (const c of cs) {
       const cell = cells[c.key] = { e, params: c.params, items: [] };
@@ -188,6 +196,13 @@ function featureCheck(def, L, item, e, bal) {
   if (item.shape.n !== want || item.shape.cells.length !== want || mirrorDiff(item.shape.cells) < 2) return false;
   const opts = pick ? item.options : [item.probe];
   opts.forEach((o) => (o.mirror ? bal.turnM : bal.turnC).push(Math.abs(o.turn) - item.angle));
+  if (pick) {
+    // fix round 2: the options turn both ways, each within 20° of the item angle whichever way, 6° apart at least
+    const tw = opts.map((o) => o.turn), n180 = (a) => { a = ((a % 360) + 360) % 360; return a >= 180 ? a - 360 : a; };
+    if (tw.some((x) => Math.abs(Math.abs(n180(x)) - item.angle) > 20.01)) return false;
+    for (let i = 0; i < tw.length; i++) for (let j = i + 1; j < tw.length; j++) if (Math.abs(n180(tw[i] - tw[j])) < 6) return false;
+    if (item.angle >= 15 && item.angle <= 165) { bal.twoWayN++; if (tw.some((x) => x > 0) && tw.some((x) => x < 0)) bal.twoWay++; }
+  }
   return true;
 }
 
@@ -206,6 +221,7 @@ function balance(t, def, e, b) {
   const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   if (b.turnC.length > 200 && b.turnM.length > 200) t.near(mean(b.turnC), mean(b.turnM), 2, `${tag}: copies and mirrors are turned alike (${mean(b.turnC).toFixed(1)}° vs ${mean(b.turnM).toFixed(1)}° from the level angle)`);
   if (def.id === 'rotate' && e >= 3) t.ok(b.arms5 / b.figs > 0.2 && b.arms5 / b.figs < 0.8, `${tag}: a fifth arm joins some 16-cube figures (${(100 * b.arms5 / b.figs).toFixed(0)} %)`);
+  if (def.id === 'spin' && b.twoWayN > 200) t.ok(b.twoWay / b.twoWayN > 0.99, `${tag}: pick options turn both ways (${(100 * b.twoWay / b.twoWayN).toFixed(1)} % of items turned 15–165°)`);
 }
 
 function timing(t, PX, def, I) {
@@ -308,6 +324,23 @@ function rotateFigs(L, item) {
 }
 const vecDist = (a, b) => { let s = 0; for (let i = 0; i < Math.max(a.length, b.length); i++) s += Math.abs((a[i] || 0) - (b[i] || 0)); return s; };
 
+// Spin's pictures as the item review reads likeness (fix round 2; RV-items-1.4): the mean nearest-neighbour distance
+// between two drawn outlines, both ways, and the same between their corners. Written here, apart from gen.js.
+function outlinePts(poly, step) {
+  const pts = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  }
+  return pts;
+}
+function meanNN(A, B) {
+  let s = 0;
+  for (const p of A) { let m = Infinity; for (const q of B) { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (d < m) m = d; } s += Math.sqrt(m); }
+  return s / A.length;
+}
+const nnBoth = (A, B) => (meanNN(A, B) + meanNN(B, A)) / 2;
+
 // Spin's per figure: area, box width and height, box aspect, the lean of the area (its xy moment's sign).
 function polyFeats(poly) {
   let A = 0, XY = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -343,6 +376,12 @@ function scoresOf(PX, def, item, rng) {
       if (item.nOptions !== 5) continue; // the exercise's own solvers cover same-or-mirror and four options
       cueEntries(item, 'elite ' + name, O.map((o) => d(o, R)), (i, j) => d(O[i], O[j]), rng, out);
     }
+    // the review's likeness, on every form: outlines and corners
+    const polys = [item.ref.poly].concat((item.answer === 'yesno' ? [item.probe] : item.options).map((o) => o.poly));
+    const outl = polys.map((p) => outlinePts(p, 0.1));
+    const memo = (f) => { const m = new Map(); return (i, j) => { const k = Math.min(i, j) * 8 + Math.max(i, j); let v = m.get(k); if (v === undefined) m.set(k, v = f(i, j)); return v; }; };
+    const pic = { 'picture (outlines)': memo((i, j) => nnBoth(outl[i], outl[j])), 'picture (corners)': memo((i, j) => nnBoth(polys[i], polys[j])) };
+    for (const [name, d] of Object.entries(pic)) cueEntries(item, name, polys.slice(1).map((_, i) => d(0, i + 1)), (i, j) => d(i + 1, j + 1), rng, out);
   }
   return out;
 }

@@ -58,3 +58,32 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
   paramsCsv) and the Log's Settings cell (log.js setText) name elite rows' settings: the dims at the values the item
   showed (def.elite.show), the elite settings that are no dim, then elite=<level> in the CSV and "Elite <level>: …" in
   the Log; ordinary rows unchanged. Tests: elite.test 110/0 (the CSV rows), elite.py 129/0 (the CSV and the Log).
+
+## Fix round 2 (the lead's message after RV-items-1.4, RV-code-1.4 and the fresh player F1)
+- 2026-12-18 12:10: started (the workspace was replaced at about 11:12 UTC; nothing of mine was uncommitted). Plan, in order:
+  A Spin items: M3 five options role blind (no picture rule tells copies, mirrors or their number), M2 "most unlike
+  pair" for elite e1/e2 and, if contained, ordinary Spin as Spin version 2 (Daily epoch 4 is RK's: CHANGED in
+  tests/node/daily.test.mjs and the epoch through requests.md), L3 e1 IoU at the bound; the review's picture metric
+  (mean nearest-neighbour distance between drawings) beside ours, per cell, bound chance + 10.
+  B UI: (7) RV-code L3 L4 L6; (2) plain words in the offer; (3) no elite level shown before elite answers, handles
+  words that name what is new; (1) the switch findable where the offer says; (6) a refused extra pick says so;
+  (5) the feedback panel off the options; (4) Enlarge for an option (play.js, css/play.css). Tests for each; fit at
+  360 × 640 and 390 × 844; play.py once at the end.
+- 2026-12-18 13:05: A done (measured per cell with three picture measures: corners, outlines as the review reads
+  likeness, and fill overlap; bound chance + 10). Elite Spin, js/ex/spin/gen.js:
+  - five-option picks pose their options both ways (two or three at +angle, the rest at −angle, each within 10° of
+    it, 16° past 150°), and every elite item takes, of six shapes, the one whose copy and mirror at the item's turns lie
+    most nearly as far from the reference (blindCost; branch and bound, same choice). Worst five-option cue per cell
+    13.0 % (chance 4 %, bound 14 %); "the lone copy is the most unlike" and "guess the number of copies" are gone
+    (counts are dealt 1 : 2 : 3 evenly and no measure tells them).
+  - four-option elite picks are not dealt (def.elite.skip, js/engine/elite.js): no posing and no shape choice brought
+    "the two least like the reference" under 26.7 % (27–36 % in every variant tried: a copy is a pure turn of the
+    reference and a mirror is not, so at small turns copies look nearer and at large turns mirrors do). Elite levels 1
+    and 2 are same-or-mirror at the top angles (worst threshold cue 60.0 % at e2 angle 7 against 60), level 3 the
+    five-option picks. Top level stays 129.
+  - plain words: "shapes of 10 squares", "shapes of 11 squares", "five options with one to three turned copies".
+  - ordinary Spin stays version 1: its four-option picks read 33–45 % on "the two most alike/unlike" per cell and
+    the fix that works for elite (no four-option picks) is no fix for ordinary items; a contained version 2 needs a
+    format change (requests.md).
+  Tests: spin, elite.test, elite-items 538/0 (the review's picture measures added on every Spin form); elite-items now
+  about 320 s under load (CI weight 230).
