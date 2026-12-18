@@ -418,6 +418,7 @@ export const WEIGHTS = {
   'mix.test.mjs': 6, // v1.3 "Your Train mix"
   'online-verify.test.mjs': 6, // v1.4 Parallax Online: the verify job re-scores simulated players' results
   'elite-items.test.mjs': 150, 'elite.test.mjs': 5, 'elite-form.test.mjs': 310, 'elite-form-b.test.mjs': 210, // v1.4 elite levels: 10,000 items per elite level; the engine and simulations
+  'rotate-kinds.test.mjs': 200, 'rotate-kinds-deal.test.mjs': 2, // v1.4 Rotate's figure kinds: 10,080 items per kind and variant (three kinds); the dealing
 };
 export function weightOf(f) { return Object.prototype.hasOwnProperty.call(WEIGHTS, f) ? WEIGHTS[f] : 2; }
 export function shardFiles(files, k, n) {
