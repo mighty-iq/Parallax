@@ -24,6 +24,30 @@ Times are UTC.
   srcdoc, no address); Node online-ui 67/0 and the related files (online-*, chimera, core, hooks, playtest, pooled)
   1,357/0; online off unchanged: play.py 328/0, flows.py 72/0, longrun phone train + daily 15/0 (0 voided). Requests
   and open questions: docs/dev/v1.4/requests.md (2026-12-18 08:28 UTC section).
+- 2026-12-18 12:07 UTC: FIX ROUND from docs/dev/reviews/RV-online-1.4.md (H1 app part, its defence in depth, M5, L5, L7, L8,
+  the token's storage key) and RV-code-1.4.md (M1, L1, L2), with the contract the lead fixed (`start?ret=<path>&nh=<hex>`,
+  `POST /auth/exchange { code, nonce }`). Committed 48b7f48:
+  - js/core/net.js: `nonce()` (32 random bytes as 64 hex), `sha256Hex()` (crypto.subtle), `signInUrl(nh)` with `ret`
+    (this page's path) and `nh`; `return` (the whole address) still goes along until the Worker's change lands (drop it
+    then); no WebCrypto: online off with why 'browser' (nothing shown).
+  - js/engine/online.js: the block gains `pending` ({ nonce, t }, 10 minutes, `pendingOk`), `consent` ({ pid,
+    publicProfile, donate }) and `bye` (a token whose sign-out failed); `home` moved to the new field `onlineAsk`
+    ({ at, off, home }: in backups, never in the community export; absent until an answer); a result that ends while
+    its player is signed in with posting off is marked 'kept', never queued; capture takes a target block (a signed-out
+    player's answers stay in memory); merge returns undefined when neither tab has a block.
+  - js/ui/online.js: fields registered everywhere with no default (a record that never went online is exactly 1.3's;
+    js/core/store.js now treats an optional field's absence as no repair); Sign in makes the block, keeps the nonce and
+    copies the answers kept in memory; `finishSignIn` refuses a code with no pending nonce ("This sign-in was not started
+    on this device. Tap Sign in to start one.") without a request, else posts { code, nonce }; sharing only with this
+    device's consent for that player and never on its own in the sign-in's visit (the player's own tap on the switch
+    does send at once: decision below); posting off covers challenges; the idle chain re-checks before each step, before
+    building either payload and before saving; sign-out slot tried once at the next menu (a reset's failed call: in
+    memory for that visit); Settings lines from docs/privacy.md (POST_OFF).
+  - js/ui/boards.js: the challenge page and summary with posting off ("…stayed on this device"); the "checking" word for
+    an entry with `checked: false` (asked of the Worker in requests.md).
+  - Decisions to confirm: (1) a switch tapped on in the sign-in's visit sends at once (it is this device's own act;
+    automatic sends wait for the next visit); (2) results finished while posting was off are never posted later;
+    (3) "Don't ask again" and the Home card's Later live in `onlineAsk`, a non-secret field, so backups keep them.
 
 ## How to run
 - Node: `node tests/node/run.mjs online-ui` (pure part; re-scores the app's results with tools/online-verify.mjs).
