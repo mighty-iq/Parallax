@@ -561,7 +561,7 @@
       for (c = 0; c < 4; c++) { q[c] = (1 - t) * qa[c] + t * sg * qb[c]; l += q[c] * q[c]; }
       l = Math.sqrt(l);
       for (c = 0; c < 4; c++) q[c] /= l;
-      out.push(outline(item.shapes[0], q, item.radius));
+      out.push(item.kind ? outlineOf(item, 0, q) : outline(item.shapes[0], q, item.radius)); // 1.4: a figure kind's own outline
     }
     return out;
   }
@@ -777,17 +777,18 @@
     function lv(k, count) { var v = params[k]; return Number.isInteger(v) && v >= 0 && v < count ? v : 0; }
     var out = {
       angle: lv('angle', ANGLES.length), axis: lv('axis', AXES.length), cubes: lv('cubes', CUBES.length),
-      variant: VARIANTS.indexOf(params.variant) >= 0 ? params.variant : VARIANTS[0],
+      variant: ALL_VARIANTS.indexOf(params.variant) >= 0 ? params.variant : VARIANTS[0], // 1.4: a figure kind's variants too
     };
     var e = eliteOf(params);
     if (e) {
+      if (KIND_OF[out.variant]) out.variant = KIND_OF[out.variant].base; // kinds never go elite (docs/dev/v1.4/VARIETY.md)
       out.axis = 3;
       out.cubes = 3;
       out.elite = eliteFive(e) && out.variant !== 'pick' ? e - 1 : e;
     }
     return out;
   }
-  function make(rng, p) { return p.elite ? buildElite(rng, p) : build(rng, p); }
+  function make(rng, p) { return p.elite ? buildElite(rng, p) : KIND_OF[p.variant] ? buildK(rng, p) : build(rng, p); }
 
   // Never throws. 50 forked attempts; then a fixed-seed search that the node tests run for
   // every params combination (a construction known to be valid).
@@ -904,15 +905,20 @@
   }
 
   function validate(item) {
-    try { return item && item.params && eliteOf(item.params) ? checkElite(item) : check(item); } catch (e) { return 'validate threw: ' + (e && e.message); }
+    try {
+      if (item && item.params && eliteOf(item.params)) return checkElite(item);
+      return item && item.params && KIND_OF[item.params.variant] ? checkK(item) : check(item); // 1.4: figure kinds
+    } catch (e) { return 'validate threw: ' + (e && e.message); }
   }
 
   /* ---------- elite levels (1.4; docs/research/v1.4/R-items.md §9.1) ---------- */
 
   // The ladder: each level keeps the ones below it. step: logits over the level below, hand-set (R-items §9.1) and
   // logged with every trial for the refits from pooled exports.
+  // (1.4 part C: level 1 names the cube variants, so no figure kind becomes an elite candidate; kinds join elite only
+  // after their own validation, docs/dev/v1.4/VARIETY.md. The candidates are the ones of part B.)
   var ELITE = [
-    { key: 'oblique2', label: 'double-oblique turns', step: 0.40 },
+    { key: 'oblique2', label: 'double-oblique turns', step: 0.40, variants: VARIANTS.slice() },
     { key: 'cubes14', label: '14 cubes', step: 0.25 },
     { key: 'cubes16', label: '16 cubes', step: 0.25 },
     { key: 'ends', label: 'equal end arms', step: 0.30 },
@@ -1180,6 +1186,421 @@
     return { axis: 'double-oblique', cubes: eliteCubes(e), extra: extra };
   }
 
+  /* ---------- 1.4 figure kinds (docs/dev/v1.4/VARIETY.md; research docs/research/v1.4/R-items.md §2, §9.4) ----------
+     A kind is a pair of variants appended to VARIANTS: the plain name answers same or mirror (yes/no), '-pick' picks
+     the two turned copies among four. Ordinary codes keep their meaning (the variant is the code's last digit) and
+     trainVariants stay samediff and pick, so automatic choices, the Daily and the Climb never meet a kind unless
+     js/engine/trainmix.js deals one (a share of Train's items; the row's code names the kind). A kind item has its
+     cube twin's difficulty and guessing rate (one rating; the steps are refitted from pooled exports, R-items §9.7).
+     Every kind keeps the cube items' rules where they apply: a chiral figure without rotational symmetry, mirror options
+     the camera-frame flip of a turned copy (so 2D features cannot tell copies from mirrors), the same reference poses,
+     turn axes and option angles, every part readable and visible, pictures pairwise different (SIMILAR). The kinds
+     (R-items §9.4 K1–K3), each its own make, check, radius, spheres, readable and visible:
+       tubes  the cube figures' skeleton (makeShape: four arms, 6–12 cells) drawn as one shaded tube through the cell
+              centres, rounded at the bends: no cubes to count, the global shape kept (Hegarty 2018 via R-items §2.4;
+              thick and shaded because thin wires are strongly view-dependent, Bülthoff & Edelman 1992)
+     A kind item has the cube item's fields and `kind`; its shapes are the cells of the figure and of its mirror image
+     (a tube's in path order: the mirror's cells keep the index of the cells they mirror). */
+  var KINDS = [
+    { id: 'tubes', label: 'bent tubes' },
+  ];
+  var KIND_VARIANTS = [], KIND_OF = {};
+  KINDS.forEach(function (K) {
+    K.of = { samediff: K.id, pick: K.id + '-pick' };
+    KIND_VARIANTS.push(K.of.samediff, K.of.pick);
+    KIND_OF[K.of.samediff] = { kind: K.id, base: 'samediff' };
+    KIND_OF[K.of.pick] = { kind: K.id, base: 'pick' };
+  });
+  var ALL_VARIANTS = VARIANTS.concat(KIND_VARIANTS);
+  function isPickV(v) { return v === 'pick' || (!!KIND_OF[v] && KIND_OF[v].base === 'pick'); }
+  function baseOf(v) { return KIND_OF[v] ? KIND_OF[v].base : v; }
+  function kindOf(v) { return KIND_OF[v] ? KIND_OF[v].kind : null; }
+
+  // The largest distance of a cell centre from the centroid (radiusOf without the cube's corner).
+  function span(cells) {
+    var c = centroid(cells), r = 0;
+    for (var i = 0; i < cells.length; i++) {
+      var dx = cells[i][0] - c[0], dy = cells[i][1] - c[1], dz = cells[i][2] - c[2];
+      r = Math.max(r, Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    return r;
+  }
+
+  // Spheres (figure coordinates p, radius r, group g = the part they belong to) seen at rotation m by the model camera,
+  // in a size × size buffer of the nearest sphere per pixel (pixel centres inside the projected disc; depth of the
+  // sphere's front along the ray). counts: each group's visible pixels; solo: the pixels its own spheres would cover
+  // with nothing in front; area and bbox: the silhouette. A tube is a row of spheres along its centreline, balls and
+  // sticks are spheres, so one raster serves both.
+  // opt.solo: also the solo areas; opt.adj(g, h): part h may lie over part g without hiding it (neighbours on the
+  // figure), and vis[g] counts g's spheres whose centre pixel shows g or such a neighbour, out of tot[g]: how much of a
+  // part's centreline (a tube piece's, a ball's centre, a stick's) is in view.
+  var SZB = null, SZI = null, SST = null, SSTN = 0;
+  function rasterSpheres(sph, ng, cen, m, radius, size, opt) {
+    var adj = opt && opt.adj ? opt.adj : null;
+    size = size || RASTER;
+    var N = size * size, ns = sph.length, i, py, px;
+    if (!SZB || SZB.length !== N) { SZB = new Float64Array(N); SZI = new Int16Array(N); SST = new Int32Array(N); SSTN = 0; }
+    SZB.fill(0); SZI.fill(-1);
+    var D = distance(radius), F = size / 2 / TAN_HALF, h = size / 2;
+    var SX = new Float64Array(ns), SY = new Float64Array(ns), SR = new Float64Array(ns), byG = [];
+    for (i = 0; i < ng; i++) byG.push([]);
+    for (i = 0; i < ns; i++) {
+      var s = sph[i], x0 = s.p[0] - cen[0], y0 = s.p[1] - cen[1], z0 = s.p[2] - cen[2];
+      var x = m[0] * x0 + m[1] * y0 + m[2] * z0, y = m[3] * x0 + m[4] * y0 + m[5] * z0, z = m[6] * x0 + m[7] * y0 + m[8] * z0;
+      var dc = D - z, sx = h + F * x / dc, sy = h - F * y / dc, rs = F * s.r / dc, rs2 = rs * rs, wr = s.r;
+      SX[i] = sx; SY[i] = sy; SR[i] = rs;
+      if (s.g >= 0 && s.g < ng) byG[s.g].push(i);
+      var ya = Math.max(0, Math.floor(sy - rs)), yb = Math.min(size - 1, Math.ceil(sy + rs));
+      for (py = ya; py <= yb; py++) {
+        var dy = py + 0.5 - sy, rem = rs2 - dy * dy;
+        if (rem < 0) continue;
+        var hw = Math.sqrt(rem), xa = Math.max(0, Math.ceil(sx - hw - 0.5)), xb = Math.min(size - 1, Math.floor(sx + hw - 0.5)), ix = py * size + xa;
+        for (px = xa; px <= xb; px++, ix++) {
+          var dx = px + 0.5 - sx, q = 1 - (dx * dx + dy * dy) / rs2, w = 1 / (dc - wr * Math.sqrt(q > 0 ? q : 0));
+          if (w > SZB[ix]) { SZB[ix] = w; SZI[ix] = s.g; }
+        }
+      }
+    }
+    var counts = new Int32Array(ng), solo = new Int32Array(ng), area = 0, bx0 = size, by0 = size, bx1 = -1, by1 = -1;
+    for (py = 0; py < size; py++) {
+      for (px = 0; px < size; px++) {
+        var id = SZI[py * size + px];
+        if (id < 0) continue;
+        counts[id]++; area++;
+        if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py;
+      }
+    }
+    // solo areas: each group's spheres stamped alone (a stamp number per group, so nothing is cleared)
+    for (var g = 0; g < (opt && opt.solo ? ng : 0); g++) {
+      var st = ++SSTN, cnt = 0, list = byG[g];
+      for (var k = 0; k < list.length; k++) {
+        var j = list[k], cx = SX[j], cy = SY[j], r = SR[j], r2 = r * r;
+        var ya2 = Math.max(0, Math.floor(cy - r)), yb2 = Math.min(size - 1, Math.ceil(cy + r));
+        for (py = ya2; py <= yb2; py++) {
+          var ey = py + 0.5 - cy, rm = r2 - ey * ey;
+          if (rm < 0) continue;
+          var hw2 = Math.sqrt(rm), xa2 = Math.max(0, Math.ceil(cx - hw2 - 0.5)), xb2 = Math.min(size - 1, Math.floor(cx + hw2 - 0.5)), jx = py * size + xa2;
+          for (px = xa2; px <= xb2; px++, jx++) if (SST[jx] !== st) { SST[jx] = st; cnt++; }
+        }
+      }
+      solo[g] = cnt;
+    }
+    var vis = null, tot = null;
+    if (adj) {
+      vis = new Int32Array(ng); tot = new Int32Array(ng);
+      for (i = 0; i < ns; i++) {
+        var gi = sph[i].g;
+        if (gi < 0 || gi >= ng) continue;
+        tot[gi]++;
+        var qx = Math.floor(SX[i]), qy = Math.floor(SY[i]);
+        if (qx < 0 || qy < 0 || qx >= size || qy >= size) continue;
+        var wn = SZI[qy * size + qx];
+        if (wn === gi || (wn >= 0 && adj(gi, wn))) vis[gi]++;
+      }
+    }
+    return { counts: counts, solo: solo, area: area, bbox: bx1 < 0 ? null : [bx0, by0, bx1, by1], unit: F / D, vis: vis, tot: tot };
+  }
+
+  /* tubes */
+  var TUBE_R = 0.32;    // tube radius in cube units: about two-thirds of a cube across, thick enough to read in depth
+  var TUBE_BEND = 0.45; // bend radius: each bend a quarter circle inside its bend cell (an arm of one step keeps 0.1 straight)
+  var TUBE_EXT = 0.2;   // the tube runs on past each end cell's centre to a rounded cap, about as far as the end cube reached
+  var TUBE_STEP = 0.1;  // spacing of the centreline samples (spheres of TUBE_R at them make up the checked tube)
+  var TUBE_FRAC = 0.5, TUBE_JOINT = 0.7, TUBE_ENDF = 0.7, TUBE_PX = 8; // centreline in view: each piece, bend pieces, end pieces; pixels
+
+  // The tube's centreline through the cells (path order) as samples { p, c } (figure coordinates; c: the cell whose
+  // piece the sample belongs to): the end runs, the straight parts (a step's first half to its first cell), and a
+  // quarter circle in each bend cell in 10° steps (TRIG10). The view draws the tube along these samples and the
+  // validator rasterises spheres of TUBE_R at them, so what is checked is what is drawn.
+  var TS_CACHE = [];
+  function tubeSamples(cells) {
+    for (var q = 0; q < TS_CACHE.length; q++) if (TS_CACHE[q][0] === cells) return TS_CACHE[q][1];
+    var n = cells.length, out = [], i, k;
+    function dir(a, b) { return [cells[b][0] - cells[a][0], cells[b][1] - cells[a][1], cells[b][2] - cells[a][2]]; }
+    function isBend(j) {
+      if (j <= 0 || j >= n - 1) return false;
+      var a = dir(j - 1, j), b = dir(j, j + 1);
+      return a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2];
+    }
+    function at(c, d, u) { return [c[0] + u * d[0], c[1] + u * d[1], c[2] + u * d[2]]; }
+    var d0 = dir(0, 1), dl = dir(n - 2, n - 1);
+    out.push({ p: at(cells[0], d0, -TUBE_EXT), c: 0 }, { p: at(cells[0], d0, -TUBE_EXT / 2), c: 0 });
+    for (i = 0; i < n - 1; i++) {
+      var d = dir(i, i + 1), u0 = isBend(i) ? TUBE_BEND : 0, u1 = isBend(i + 1) ? 1 - TUBE_BEND : 1;
+      var steps = Math.max(1, Math.ceil((u1 - u0) / TUBE_STEP - 1e-9));
+      for (k = i === 0 ? 0 : 1; k <= steps; k++) { // a later piece starts where the one before ended
+        var u = u0 + (u1 - u0) * k / steps;
+        out.push({ p: at(cells[i], d, u), c: u < 0.5 ? i : i + 1 });
+      }
+      if (isBend(i + 1)) {
+        var c = cells[i + 1], dn = dir(i + 1, i + 2), B = TUBE_BEND;
+        var o = [c[0] - B * d[0] + B * dn[0], c[1] - B * d[1] + B * dn[1], c[2] - B * d[2] + B * dn[2]];
+        for (k = 1; k <= 9; k++) { // P(φ) = o + B(−dn cos φ + d sin φ), φ = 10° … 90° (φ = 0 is the straight part's end)
+          var sc = TRIG10[k];
+          out.push({ p: [o[0] + B * (d[0] * sc[0] - dn[0] * sc[1]), o[1] + B * (d[1] * sc[0] - dn[1] * sc[1]), o[2] + B * (d[2] * sc[0] - dn[2] * sc[1])], c: i + 1 });
+        }
+      }
+    }
+    out.push({ p: at(cells[n - 1], dl, TUBE_EXT / 2), c: n - 1 }, { p: at(cells[n - 1], dl, TUBE_EXT), c: n - 1 });
+    TS_CACHE.unshift([cells, out]);
+    if (TS_CACHE.length > 4) TS_CACHE.length = 4;
+    return out;
+  }
+  function tubeSpheres(cells) { return tubeSamples(cells).map(function (s) { return { p: s.p, r: TUBE_R, g: s.c }; }); }
+  function pathAdj(g, h) { return g - h <= 1 && h - g <= 1; }
+  // true, or why the tube at rotation m is not fully readable: arms and bends as the cube figures' (armsReadable), and
+  // every piece of the tube in view: at least half of its centreline not hidden by another part of the tube (its
+  // neighbours may lie over it), a bend's piece and an end's at least 70 % (which way the tube turns; where it ends),
+  // and at least TUBE_PX pixels each. (A piece's share of its own picture would count the neighbours it runs into.)
+  function visTube(cells, m, radius) {
+    var ok = armsReadable(cells, m, radius);
+    if (ok !== true) return ok;
+    var n = cells.length, r = rasterSpheres(tubeSpheres(cells), n, centroid(cells), m, radius, RASTER, { adj: pathAdj }), A = arms(cells), joint = {}, i;
+    for (i = 1; i < A.length; i++) joint[A[i].from] = true;
+    for (i = 0; i < n; i++) {
+      var need = i === 0 || i === n - 1 ? TUBE_ENDF : joint[i] ? TUBE_JOINT : TUBE_FRAC;
+      if (r.counts[i] < TUBE_PX || r.vis[i] < need * r.tot[i]) return 'tube piece ' + i + ' is hidden (' + r.vis[i] + ' of ' + r.tot[i] + ' centreline points in view)';
+    }
+    return true;
+  }
+
+  var KIND_IMPL = {
+    tubes: {
+      make: function (rng, p) { var c = makeShape(rng, CUBES[p.cubes]); return c ? { cells: c } : null; },
+      check: function (cells, item) { return checkShape(cells, CUBES[item.params.cubes]); },
+      radius: function (cells) { return span(cells) + TUBE_EXT + TUBE_R; },
+      similar: function () { return SIMILAR; },
+      spheres: function (cells) { return tubeSpheres(cells); },
+      groups: function (cells) { return cells.length; },
+      readable: armsReadable,
+      visible: visTube,
+    },
+  };
+
+  // Cheap picture features of a kind figure (the shortcut solvers' inputs): silhouette area, clearly visible parts (≥
+  // half of their own picture), bounding-box aspect ratio; the kind's raster.
+  function featuresK(item, s, m) {
+    var K = KIND_IMPL[item.kind], cells = item.shapes[s];
+    var r = rasterSpheres(K.spheres(cells, item), K.groups(cells, item), centroid(cells), m, item.radius, RASTER, { solo: true }), vis = 0;
+    for (var i = 0; i < r.counts.length; i++) if (r.counts[i] >= 0.5 * r.solo[i]) vis++;
+    var b = r.bbox;
+    return { area: r.area, visible: vis, aspect: b ? (b[2] - b[0] + 1) / (b[3] - b[1] + 1) : 1 };
+  }
+
+  // A kind figure's outline at rotation q, as lib.outline's (units of the model camera's half field of view): the box
+  // around its spheres.
+  function outlineOf(item, s, q) {
+    var K = KIND_IMPL[item.kind], cells = item.shapes[s], sph = K.spheres(cells, item), m = fromQuat(q), D = distance(item.radius);
+    var cen = centroid(cells), b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (var i = 0; i < sph.length; i++) {
+      var x0 = sph[i].p[0] - cen[0], y0 = sph[i].p[1] - cen[1], z0 = sph[i].p[2] - cen[2];
+      var x = m[0] * x0 + m[1] * y0 + m[2] * z0, y = m[3] * x0 + m[4] * y0 + m[5] * z0, z = m[6] * x0 + m[7] * y0 + m[8] * z0;
+      var t = (D - z) * TAN_HALF, u = x / t, v = y / t, e = sph[i].r / t;
+      if (u - e < b[0]) b[0] = u - e; if (v - e < b[1]) b[1] = v - e; if (u + e > b[2]) b[2] = u + e; if (v + e > b[3]) b[3] = v + e;
+    }
+    return b;
+  }
+
+  // Reference poses of a kind figure: refPoses' candidates, the kind's own rules.
+  function refPosesK(rng, cells, radius, tries, K) {
+    var order = rng.shuffle(range(0, 24 * 12 - 1)), i = 0;
+    return function next() {
+      while (i < tries) {
+        var k = order[i++], L = ROT24[k % 24], v = (k / 24) | 0;
+        var m = mul(rx(ELS[v % 3]), mul(ry(AZS[(v / 3) | 0]), L));
+        if (K.readable(cells, m, radius) !== true) continue;
+        if (K.visible(cells, m, radius) === true) return { M: m, r: project(cells, m, radius), el: ELS[v % 3] };
+      }
+      return null;
+    };
+  }
+
+  // How far a turn's picture moved, for kind items: the turned copy's picture and its left–right flip (the mirror
+  // option the same turn would give) both at least `sim` from the reference's and within PIC_BAL of each other, so
+  // neither "looks like the reference" nor "moved less than the others" tells copies from mirrors, whatever role the
+  // turn is given (EL's role-blind rule for elite picks, here on every kind item, the same-or-mirror form too: on cube
+  // items "most like the reference in 2D" finds copies in about half of the 20–40° pick items and 63–81 % of the
+  // same-or-mirror ones). true or false.
+  var KIND_BAL = 0.3, KIND_BAL_SD = 0.15;
+  function blindTurn(refPic, pr, sim, bal) {
+    var dc = picDistance(refPic, pr), df = picDistance(refPic, flipped(pr));
+    return dc >= sim && df >= sim && Math.abs(dc - df) <= (bal || KIND_BAL);
+  }
+
+  // Candidate turns for a kind's pick item: turnPool's magnitudes and axes, with more of them (28 oblique axes; two
+  // tilted copies of each vertical or horizontal turn), since the role-blind rule (blindTurn) refuses many turns.
+  function turnPoolK(rng, A, axisName, el) {
+    var mags = [A - 20, A - 10, A, A + 10, A + 20].filter(inRange), first = [], rest = [], i;
+    if (A === 20) mags.push(50, 60);
+    if (A === 180) mags.unshift(140, 150);
+    var others = mags.filter(function (m) { return m !== A; });
+    if (axisName === 'oblique') {
+      for (i = 0; i < 28; i++) (i < 2 ? first : rest).push({ deg: i < 2 ? A : rng.pick(others), u: axisVec(rng, 'oblique') });
+    } else {
+      var u = axisVec(rng, axisName, el), tilt = axisName !== 'picture';
+      mags.forEach(function (m) {
+        (m === 180 ? [1] : [1, -1]).forEach(function (sg) {
+          var us = [sg * u[0], sg * u[1], sg * u[2]];
+          (m === A ? first : rest).push({ deg: m, u: us });
+          if (tilt) rest.push({ deg: m, u: wobble(rng, us) }, { deg: m, u: wobble(rng, us) });
+        });
+      });
+    }
+    return rng.shuffle(first).concat(rng.shuffle(rest));
+  }
+
+  // One attempt at a kind item (build's steps with the kind's figure and rules); null when a rule fails. The kind's
+  // own random stream, so a kind item is never its cube twin redrawn.
+  function buildK(rng0, p) {
+    var V = KIND_OF[p.variant], K = KIND_IMPL[V.kind], pick = V.base === 'pick', rng = rng0.fork('kind:' + V.kind);
+    var A = ANGLES[p.angle], axisName = AXES[p.axis];
+    var fig = K.make(rng, p);
+    if (!fig) { STATS.noShape++; return null; }
+    var cells = fig.cells, radius = K.radius(cells, fig), sim = K.similar(fig);
+    var nextPose = refPosesK(rng, cells, radius, 20, K), refl = null, pose = null, figs = null, key, i, t, Q0;
+    for (var pi = 0; pi < 3 && !figs; pi++) {
+      pose = nextPose();
+      if (!pose) { if (!pi) { STATS.noPose++; return null; } break; }
+      if (!refl) refl = bestReflection(cells);
+      Q0 = pose.M;
+      if (pick) {
+        var roles = rng.shuffle([0, 0, 1, 1]), pool = turnPoolK(rng, A, axisName, pose.el), chosen = [];
+        for (i = 0; i < pool.length && chosen.length < 4; i++) {
+          var M = mul(rotAxis(pool[i].u, pool[i].deg), Q0);
+          if (K.readable(cells, M, radius) !== true) continue;
+          var role = roles[chosen.length], pr = project(cells, M, radius), pic = role === 0 ? pr : flipped(pr);
+          if (!blindTurn(pose.r, pr, sim)) { STATS.similar++; continue; }
+          if (chosen.some(function (c) { return picDistance(c.r, pic) < sim; })) { STATS.similar++; continue; }
+          if (K.visible(cells, M, radius) !== true) continue;
+          chosen.push({ s: role, M: role === 0 ? M : mirrorOf(M, refl), deg: pool[i].deg, ax: pool[i].u, r: pic });
+        }
+        if (chosen.length < 4) continue;
+        figs = rng.shuffle(chosen);
+        key = [];
+        for (i = 0; i < 4; i++) if (figs[i].s === 0) key.push(i);
+      } else {
+        var same = rng.chance(0.5), one = null;
+        for (t = 0; t < 16 && !one; t++) {
+          var u = axisVec(rng, axisName, pose.el), sg = rng.chance(0.5) ? 1 : -1;
+          u = [sg * u[0], sg * u[1], sg * u[2]];
+          if (t >= 2 && axisName !== 'picture' && axisName !== 'oblique') u = wobble(rng, u);
+          var M2 = mul(rotAxis(u, A), Q0);
+          if (K.readable(cells, M2, radius) !== true) continue;
+          var pr2 = project(cells, M2, radius);
+          if (!blindTurn(pose.r, pr2, sim, KIND_BAL_SD)) { STATS.similar++; continue; }
+          if (K.visible(cells, M2, radius) !== true) continue;
+          one = { s: same ? 0 : 1, M: same ? M2 : mirrorOf(M2, refl), deg: A, ax: u, r: same ? pr2 : flipped(pr2) };
+        }
+        if (!one) continue;
+        figs = [one];
+        key = same;
+      }
+    }
+    if (!figs) { STATS.noTurns++; return null; }
+    Q0 = pose.M;
+    var shown = [{ s: 0, M: Q0, r: pose.r }].concat(figs);
+    for (i = 0; i < shown.length; i++) {
+      for (t = i + 1; t < shown.length; t++) {
+        if (i === 0 && shown[t].s === 0) continue;
+        if (picDistance(shown[i].r, shown[t].r) < sim) { STATS.similarLate++; return null; }
+      }
+    }
+    var item = {
+      ex: 'rotate', v: 1, seed: 0, params: { angle: p.angle, axis: p.axis, cubes: p.cubes, variant: p.variant },
+      variant: p.variant, kind: V.kind, answer: pick ? 'multi' : 'yesno', nOptions: pick ? 4 : 2,
+      angle: A, axis: axisName, n: cells.length, radius: radius, shapes: [cells, refl.cells], diff: refl.diff,
+      ref: { s: 0, q: toQuat(Q0) },
+      figs: figs.map(function (f) { return { s: f.s, q: toQuat(f.M), deg: f.deg, ax: f.ax }; }),
+      key: key,
+    };
+    if (fig.extra) for (var ek in fig.extra) if (Object.prototype.hasOwnProperty.call(fig.extra, ek)) item[ek] = fig.extra[ek];
+    if (pick) item.nCorrect = 2;
+    STATS.built++;
+    return item;
+  }
+
+  // The kind validator: everything re-derived from the cells and quaternions, as check() does for cube items, with the
+  // kind's structure, radius, readability, visibility and picture-difference rules.
+  function checkK(item) {
+    if (!item || item.ex !== 'rotate') return 'not a rotate item';
+    var p = item.params || {}, V = KIND_OF[p.variant], A = ANGLES[p.angle], axisName = AXES[p.axis];
+    if (!V || !CUBES[p.cubes] || !A || !axisName) return 'params are not valid rotate params';
+    var K = KIND_IMPL[V.kind], pick = V.base === 'pick';
+    if (item.kind !== V.kind || item.angle !== A || item.axis !== axisName || item.variant !== p.variant) return 'item fields do not match its params';
+    if (item.answer !== (pick ? 'multi' : 'yesno') || item.nOptions !== (pick ? 4 : 2) || (pick ? item.nCorrect !== 2 : item.nCorrect !== undefined)) return 'answer format does not match the variant';
+    var shapes = item.shapes;
+    if (!Array.isArray(shapes) || shapes.length !== 2) return 'item needs the figure and its mirror image';
+    var ok = K.check(shapes[0], item);
+    if (ok !== true) return ok;
+    var n = shapes[0].length;
+    if (item.n !== n) return 'n does not match the figure';
+    var lat0 = lattice(shapes[0]);
+    if (lat0.canon === lat0.mirror) return 'the figure is not chiral: its mirror image is one of its 24 rotations';
+    if (lat0.sym !== 1) return 'the figure has a rotational symmetry (the angle would be ambiguous)';
+    ok = K.check(shapes[1], item);
+    if (ok !== true) return 'mirror figure: ' + ok;
+    var cRef = lat0.canon, cMir = lat0.mirror, cs = [cRef, canon(shapes[1])];
+    if (cs[1] !== cMir) return 'the second figure is not the mirror image of the first';
+    var radius = K.radius(shapes[0], item);
+    if (!near(item.radius, radius, 1e-9)) return 'radius does not match the figure';
+    if (!item.ref || item.ref.s !== 0 || !unitQuat(item.ref.q)) return 'the reference must show the figure at a unit quaternion';
+    var figs = item.figs;
+    if (!Array.isArray(figs) || figs.length !== (pick ? 4 : 1)) return 'wrong number of shown figures';
+    var Mref = fromQuat(item.ref.q), copies = [], i, j;
+    for (i = 0; i < figs.length; i++) {
+      var f = figs[i];
+      if (!f || !shapes[f.s] || !unitQuat(f.q)) return 'figure ' + i + ' is malformed';
+      if (cs[f.s] === cRef) copies.push(i);
+      else if (cs[f.s] !== cMir) return 'figure ' + i + ' is neither a turned copy nor a mirror image (no structural distractors)';
+    }
+    if (pick) {
+      if (copies.length !== 2) return 'pick needs exactly two turned copies and two mirror images, found ' + copies.length + ' copies';
+      if (!Array.isArray(item.key) || item.key.length !== 2 || item.key[0] !== copies[0] || item.key[1] !== copies[1]) return 'key does not match the two turned copies';
+    } else if (item.key !== (copies.length === 1)) return 'key does not match the shown figures';
+    var degs = [];
+    for (i = 0; i < figs.length; i++) {
+      var g = figs[i], u = g.ax;
+      if (!(g.deg >= 20 && g.deg <= 180 && g.deg % 10 === 0)) return 'figure ' + i + ' has an invalid turn angle';
+      if (!Array.isArray(u) || u.length !== 3 || !near(u[0] * u[0] + u[1] * u[1] + u[2] * u[2], 1, 1e-6)) return 'figure ' + i + ' has an invalid turn axis';
+      var ax = [Math.abs(u[0]), Math.abs(u[1]), Math.abs(u[2])];
+      var axisOk = axisName === 'vertical' ? ax[0] <= 0.18 && ax[1] >= 0.72 && ax[2] >= 0.24
+        : axisName === 'horizontal' ? ax[0] >= 0.98 : axisName === 'picture' ? near(ax[2], 1, 1e-9)
+          : ax[0] >= 0.3 && ax[1] >= 0.3 && ax[2] >= 0.3;
+      if (!axisOk) return 'figure ' + i + ' is not turned about a ' + axisName + ' axis';
+      var RM = mul(rotAxis(u, g.deg), Mref), Mf = fromQuat(g.q);
+      if (g.s === 0) {
+        for (j = 0; j < 9; j++) if (!near(Mf[j], RM[j], 1e-6)) return 'figure ' + i + ' is not the reference turned by its stated turn';
+      } else {
+        var wa = world(shapes[1], Mf), wb = world(shapes[0], RM);
+        for (j = 0; j < n; j++) {
+          if (!near(wa[j][0], -wb[j][0], 1e-6) || !near(wa[j][1], wb[j][1], 1e-6) || !near(wa[j][2], wb[j][2], 1e-6)) return 'mirror ' + i + ' is not the left–right flip of a turned copy';
+        }
+      }
+      degs.push(g.deg);
+    }
+    if (!pick && degs[0] !== A) return 'the turn is not the angle of the params';
+    if (pick && (Math.max.apply(null, degs) - Math.min.apply(null, degs) > 40 || degs.some(function (d) { return Math.abs(d - A) > 40; }))) return 'option angles differ by more than 40°';
+    var sim = K.similar(item), refPic = project(shapes[0], Mref, radius);
+    for (i = 0; i < figs.length; i++) {
+      if (!blindTurn(refPic, project(shapes[0], mul(rotAxis(figs[i].ax, figs[i].deg), Mref), radius), sim - 1e-9, (pick ? KIND_BAL : KIND_BAL_SD) + 1e-9)) return 'figure ' + i + ': its turned copy or mirror would look like the reference, or one would move further than the other';
+    }
+    var shown = [{ s: 0, M: Mref }].concat(figs.map(function (h) { return { s: h.s, M: fromQuat(h.q) }; })), pics = [];
+    for (i = 0; i < shown.length; i++) {
+      var cl = shapes[shown[i].s];
+      ok = K.readable(cl, shown[i].M, radius);
+      if (ok === true) ok = K.visible(cl, shown[i].M, radius, item);
+      if (ok !== true) return (i ? 'figure ' + (i - 1) : 'reference') + ': ' + ok;
+      pics.push(project(cl, shown[i].M, radius));
+    }
+    for (i = 0; i < shown.length; i++) {
+      for (j = i + 1; j < shown.length; j++) {
+        if (i === 0 && shown[j].s === 0) continue;
+        if (picDistance(pics[i], pics[j]) < sim) return 'pictures ' + i + ' and ' + j + ' look the same';
+      }
+    }
+    return true;
+  }
+
   /* ---------- scoring ---------- */
 
   // samediff: response true (same) / false (mirror). pick: sorted array of two option indices;
@@ -1202,17 +1623,28 @@
 
   /* ---------- definition ---------- */
 
+  // Formats and answer types per variant (1.4: the figure kinds' variants too).
+  var FORMATS = { samediff: 'rotate:same-or-mirror-3d', pick: 'rotate:pick-two-turned-3d' }, ANSWERS_BY = { samediff: 'yesno', pick: 'multi' };
+  KINDS.forEach(function (K) {
+    FORMATS[K.of.samediff] = 'rotate:same-or-mirror-' + K.id;
+    FORMATS[K.of.pick] = 'rotate:pick-two-turned-' + K.id;
+    ANSWERS_BY[K.of.samediff] = 'yesno';
+    ANSWERS_BY[K.of.pick] = 'multi';
+  });
+
   // The dims' steps in one place: the definition's dims and its difficulty() read the same numbers.
   var DIMS_FOR_B = [{ key: 'angle', step: 0.30 }, { key: 'axis', step: 0.40 }, { key: 'cubes', step: 0.20 }];
 
   PX.ex.define({
     id: 'rotate', version: 1, code: 'EX-02', name: 'Mental Rotation', short: 'Rotate',
     abilities: ['Vz', 'SR'], cell: 'intrinsic-dynamic', role: 'train',
-    bet: 'strategy', format: { samediff: 'rotate:same-or-mirror-3d', pick: 'rotate:pick-two-turned-3d' }, // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
+    // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2. 1.4: each figure kind's variants name
+    // their figures (rotate:same-or-mirror-tubes, rotate:pick-two-turned-tubes, …).
+    bet: 'strategy', format: FORMATS,
     // Variants answer differently (ARCHITECTURE §6): the main answer is 'pick'; every item
     // carries item.answer, and players use item.answer || def.answer.
     answer: 'multi', nOptions: 4, nCorrect: 2,
-    answers: { samediff: 'yesno', pick: 'multi' },
+    answers: ANSWERS_BY,
     // Starting design, to be recalibrated from logged trials (research/B-tasks.md §14c, LLTM):
     // - angle 20–180° in 20° steps, +0.30 logit per step (2.4 over the range): G&K 2015 errors
     //   rose 5 % → 19 % from 0° to 150°, about 0.016 logit per degree.
@@ -1227,7 +1659,11 @@
       { key: 'cubes', label: 'Cubes', levels: CUBES.slice(), step: DIMS_FOR_B[2].step },
     ],
     base: -1.75,
-    variants: VARIANTS.slice(),
+    // 1.4: the figure kinds' variants are appended (codes of 1.3 keep their meaning) and stay out of trainVariants;
+    // js/engine/trainmix.js deals a share of Train's items as kinds (def.kinds below).
+    variants: ALL_VARIANTS.slice(),
+    trainVariants: VARIANTS.slice(),
+    kinds: KINDS.map(function (K) { return { id: K.id, label: K.label, of: { samediff: K.of.samediff, pick: K.of.pick } }; }),
     // 1.4: an elite item (params.elite, js/engine/elite.js) adds the steps of its ladder to the difficulty of its base
     // combination; an ordinary combination's difficulty is computed exactly as the registry's default (base + step ×
     // level, dim by dim), so its value, the range and every level stay the same to the last bit.
@@ -1240,7 +1676,7 @@
       var e = eliteOf(params);
       return e ? b + ELITE_CUM[e] : b;
     },
-    chance: function (params) { return params && params.variant === 'pick' ? (eliteFive(eliteOf(params)) ? 1 / 25 : 1 / 6) : 0.5; },
+    chance: function (params) { return params && isPickV(params.variant) ? (eliteFive(eliteOf(params)) ? 1 / 25 : 1 / 6) : 0.5; },
     extraParams: ['elite'],
     elite: { base: { axis: 3, cubes: 3 }, levels: ELITE, show: eliteShow },
     generate: generate,
@@ -1261,6 +1697,11 @@
       ELITE: ELITE, ELITE_CUM: ELITE_CUM, eliteOf: eliteOf, eliteCubes: eliteCubes, eliteArms: eliteArms, eliteEnds: eliteEnds, eliteFive: eliteFive,
       compositionsK: compositionsK, makeShapeElite: makeShapeElite, endsEqual: endsEqual, axisOk2: axisOk2, axisDouble: axisDouble, COS30: COS30,
       buildElite: buildElite, checkElite: checkElite, copiesFive: copiesFive, make: make, PIC_BAL: PIC_BAL, picBalance: picBalance,
+      // 1.4 figure kinds (docs/dev/v1.4/VARIETY.md): the table, the models the view draws and the tests check
+      KINDS: KINDS, KIND_OF: KIND_OF, KIND_IMPL: KIND_IMPL, ALL_VARIANTS: ALL_VARIANTS, isPickV: isPickV, baseOf: baseOf, kindOf: kindOf,
+      buildK: buildK, checkK: checkK, refPosesK: refPosesK, rasterSpheres: rasterSpheres, featuresK: featuresK, outlineOf: outlineOf, span: span,
+      tubeSamples: tubeSamples, tubeSpheres: tubeSpheres, visTube: visTube,
+      TUBE_R: TUBE_R, TUBE_BEND: TUBE_BEND, TUBE_EXT: TUBE_EXT, TUBE_FRAC: TUBE_FRAC, TUBE_JOINT: TUBE_JOINT, TUBE_ENDF: TUBE_ENDF,
     },
   });
 })(window.PX);

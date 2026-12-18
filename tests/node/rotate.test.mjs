@@ -56,7 +56,10 @@ function testDefinition(t, PX, def) {
   t.eq([def.id, def.version, def.code, def.short], ['rotate', 1, 'EX-02', 'Rotate'], 'identity');
   t.eq(def.abilities.slice(), ['Vz', 'SR'], 'Vz is primary for 3D polycubes');
   t.eq([def.cell, def.role, def.answer, def.nOptions, def.nCorrect], ['intrinsic-dynamic', 'train', 'multi', 4, 2], 'format');
-  t.eq(def.variants.slice(), ['samediff', 'pick'], 'variants');
+  // 1.4: the figure kinds' variants follow the cube forms (tests/node/rotate-kinds.test.mjs); automatic choices keep
+  // to the cube forms
+  t.eq(def.variants.slice(0, 2), ['samediff', 'pick'], 'variants: the cube forms first');
+  t.eq(def.trainVariants.slice(), ['samediff', 'pick'], 'train variants: the cube forms');
   t.eq(def.dims.map((d) => d.key), ['angle', 'axis', 'cubes'], 'dims');
   t.eq(def.dims[0].levels.slice(), [20, 40, 60, 80, 100, 120, 140, 160, 180], 'angle levels');
   t.eq(def.dims[1].levels.slice(), ['vertical', 'horizontal', 'picture', 'oblique'], 'axis levels (§14c order)');
@@ -68,7 +71,8 @@ function testDefinition(t, PX, def) {
   t.ok(span >= 4, `difficulty range spans ≥ 4 logits (got ${span.toFixed(2)})`);
   const pEasy = 0.5 + (1 - 0.5 - 0.03) * PX.util.sigmoid(0 - PX.ex.minDifficulty(def));
   t.near(pEasy, 0.90, 0.02, 'a beginner at θ = 0 gets the easiest same/mirror item right about 90 % of the time');
-  t.eq(PX.ex.count(def), 288, '9 angles × 4 axes × 4 cube counts × 2 variants');
+  t.eq(PX.ex.enumerate(def).filter(cubeForm).length, 288, '9 angles × 4 axes × 4 cube counts × 2 cube variants');
+  t.eq(PX.ex.count(def), 144 * def.variants.length, 'every variant has the 144 level combinations');
 }
 
 /* ---------- 2. 10 080 items ---------- */
@@ -83,11 +87,13 @@ function otherResponses(item) {
 }
 
 const MALFORMED = [null, undefined, 1, '1', 'same', [], [0], [0, 0], [0, 1, 2], [-1, 2], [0, 9], { 0: 1 }];
+// the cube forms (1.4: the figure kinds have their own test file, tests/node/rotate-kinds.test.mjs)
+const cubeForm = (p) => p.variant === 'samediff' || p.variant === 'pick';
 
 function testItems(t, PX, def, L) {
   t.section('10 080 items');
-  const combos = PX.ex.enumerate(def);
-  t.eq(combos.length, 288, 'every level combination is enumerated');
+  const combos = PX.ex.enumerate(def).filter(cubeForm);
+  t.eq(combos.length, 288, 'every level combination of the cube forms is enumerated');
   let n = 0, thrown = 0, invalid = 0, keyWrong = 0, otherRight = 0, nondet = 0, json = 0, fallbacks = 0, malformedRight = 0;
   let shortArm = 0, longArm = 0, badZoom = 0, edgeOn = 0, minShare = Infinity, maxBend = 0, maxOut = 0;
   const fill = { ref: [], opt: [], pair: [] };
@@ -302,7 +308,7 @@ function testSolvers(t, pools, L) {
 function testFallback(t, PX, def, L) {
   t.section('fallback');
   let bad = 0;
-  for (const params of PX.ex.enumerate(def)) {
+  for (const params of PX.ex.enumerate(def).filter(cubeForm)) {
     const it = L.fallback(L.norm(params));
     if (!it || it.fallback !== true || def.validate(it) !== true) bad++;
   }
@@ -348,7 +354,10 @@ function testLearn(t, PX, def) {
     const item = def.generate(PX.rng(d.seed), d.params);
     if (d.kind) t.eq(item.key === true ? 'same' : item.key === false ? 'mirror' : 'pick', d.kind, `demo seed ${d.seed} gives a ${d.kind} item`);
   }
-  t.ok(Array.isArray(L.practice) && L.practice.length >= 3 && L.practice.length <= 5 && L.practice.every(valid), '3–5 practice params');
+  // 1.4: entries { params, forVariant } make a figure kind's own Try (js/ui/play.js practiceFor); the others the cube Try
+  const own = (L.practice || []).filter((x) => x && typeof x.forVariant === 'string'), plain = (L.practice || []).filter((x) => !(x && typeof x.forVariant === 'string'));
+  t.ok(plain.length >= 3 && plain.length <= 5 && plain.every(valid), '3–5 practice params');
+  t.ok(own.every((x) => valid(x.params) && def.variants.includes(x.forVariant)), 'the figure kinds\' practice entries name valid params and a variant');
   t.ok(Array.isArray(L.tips) && L.tips.length >= 3, 'just-in-time tips');
   for (const tip of L.tips || []) {
     const tr = tip.when || {};
@@ -356,7 +365,7 @@ function testLearn(t, PX, def) {
     const eliteOk = tr.dim === 'elite' && def.elite && Array.isArray(def.elite.levels) && (tr.levels || []).length > 0 &&
       tr.levels.every((l) => Number.isInteger(l) && l >= 1 && l <= def.elite.levels.length);
     const dimOk = !tr.dim || eliteOk || def.dims.some((d) => d.key === tr.dim && (tr.levels || []).every((l) => l >= 0 && l < d.levels.length));
-    const varOk = !tr.variant || def.variants.indexOf(tr.variant) >= 0;
+    const varOk = !tr.variant || (Array.isArray(tr.variant) ? tr.variant : [tr.variant]).every((v) => def.variants.indexOf(v) >= 0);
     t.ok(tip.id && tip.text && dimOk && varOk && (tr.dim || tr.variant), `tip ${tip.id} has a valid trigger`);
   }
   for (const id of ['depth', 'oblique']) t.ok((L.tips || []).some((x) => x.id === id), `a tip when ${id} turns first appear`);

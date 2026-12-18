@@ -19,6 +19,15 @@
      (bets' pick hook), and a pick hook (order 89, Train and Path) holds the line whatever an earlier hook set (it
      runs just before dims.scoped, order 90, which stays the last: no switchable form has scoped cells); Free play
      still offers it.
+   1.4 (docs/dev/v1.4/VARIETY.md): a definition may declare figure kinds, def.kinds = [{ id, label, of: { samediff,
+   pick } }] (Rotate's bent tubes …): each kind is two variants out of trainVariants, one form here (token
+   'rotate:tubes' switches both variants), and the pick hook 'trainmix.kinds' (order 87) deals them as a share of Train's
+   items (config kinds: share 0.25 of the deck's target, easier and stretch items; only once the exercise has 60 rated
+   answers with σ ≤ 0.45, the bar Speed opens at, so the cube form is learnt first; at the top with elite levels on,
+   easier items only, since target and stretch items there are the elite band's) and of Free play's adaptive items
+   (Free play keeps to the cube forms otherwise, whatever the switches). A kind item keeps every filter the hooks before
+   it set: the filter is asked about the candidate's cube twin (same levels, the run's answer format). The row's
+   params code names the kind's variant, so pooled exports see the kind of every trial.
    Guard: at least MIN (3) exercises stay on, counting what the DAT-style focus adds. A change that would leave
    fewer is refused (guard() names the switches it locks). Rest days and test pauses do not count against it:
    Train runs with what is left.
@@ -49,7 +58,10 @@
   var EMPTY = [];
   var ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
   // The forms Train deals by default that a player may switch off (MIX.md item 3). bet: the add-on layer that deals it.
-  var FORMS = [{ ex: 'orient', variant: 'scene', bet: 'look' }, { ex: 'knots', variant: 'ring', bet: null }];
+  // kind: a figure kind (1.4): the token's variant is the kind's id and its same-or-mirror variant; the form is both
+  // of the kind's variants (def.kinds).
+  var FORMS = [{ ex: 'orient', variant: 'scene', bet: 'look' }, { ex: 'knots', variant: 'ring', bet: null },
+    { ex: 'rotate', variant: 'tubes', bet: null, kind: true }];
   var FORM_TOKENS = FORMS.map(function (f) { return f.ex + ':' + f.variant; });
 
   function isObj(x) { return !!x && typeof x === 'object' && !isArray(x); }
@@ -109,7 +121,18 @@
 
   function forms() {
     return FORMS.filter(function (f) { var d = defOf(f.ex); return !!d && isArray(d.variants) && d.variants.indexOf(f.variant) >= 0; })
-      .map(function (f) { return { ex: f.ex, variant: f.variant, bet: f.bet }; });
+      .map(function (f) { return f.kind ? { ex: f.ex, variant: f.variant, bet: f.bet, kind: true } : { ex: f.ex, variant: f.variant, bet: f.bet }; });
+  }
+  // A figure kind of a definition by id (def.kinds), or null.
+  function kindOfDef(def, id) {
+    var ks = def && isArray(def.kinds) ? def.kinds : EMPTY;
+    for (var i = 0; i < ks.length; i++) if (ks[i] && ks[i].id === id) return ks[i];
+    return null;
+  }
+  // The variants a form token's variant stands for: a figure kind's two, else itself.
+  function formVariants(exId, variant) {
+    var f = formOf(exId, variant), k = f && f.kind ? kindOfDef(defOf(exId), variant) : null;
+    return k && k.of ? [k.of.samediff, k.of.pick] : [variant];
   }
   function formOf(exId, variant) { for (var i = 0; i < FORMS.length; i++) if (FORMS[i].ex === exId && FORMS[i].variant === variant) return FORMS[i]; return null; }
   function formsOff(rec, def) {
@@ -119,7 +142,7 @@
     f.forEach(function (t) {
       if (FORM_TOKENS.indexOf(t) < 0) return;
       var i = t.indexOf(':');
-      if (t.slice(0, i) === id) out.push(t.slice(i + 1));
+      if (t.slice(0, i) === id) formVariants(id, t.slice(i + 1)).forEach(function (v) { out.push(v); });
     });
     return out;
   }
@@ -246,13 +269,62 @@
     return null;
   }
   if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('pick', pickHook, { id: 'trainmix.forms', order: 89 });
+
+  /* ---------- 1.4: figure kinds dealt as a share (docs/dev/v1.4/VARIETY.md) ---------- */
+
+  E.defaults('kinds', {
+    share: 0.25,                          // of the items below: one in four (R-items §9.4; logged, refitted from pooled data)
+    kinds: ['target', 'easy', 'stretch'], // the deck's items (never the warm-ups, the closing item, fluency or rechecks)
+    after: 60, sd: 0.45,                  // rated answers and σ of the exercise first: the cube form is learnt (R-items §2.2)
+  });
+  function kindsCfg() { return E.config.kinds; }
+  // The cube twin of a candidate: the same levels in the base variant `base`, from the pool list in code order.
+  function twinOf(def, list, c, base) {
+    var vs = def.variants, per = list.length / vs.length, vi = vs.indexOf(base);
+    if (vi < 0 || per !== Math.floor(per)) return null;
+    var t = list[(c.code % per) + vi * per];
+    return t && t.code === (c.code % per) + vi * per ? t : null;
+  }
+  function kindsHook(plan, rec, def, o, ctx) {
+    if (!plan || !def || !o || !isArray(def.kinds) || !def.kinds.length || (plan.mode !== 'train' && plan.mode !== 'free')) return null;
+    var free = plan.mode === 'free', K = kindsCfg(), kind = ctx && typeof ctx.kind === 'string' ? ctx.kind : 'target';
+    var kv = {};
+    def.kinds.forEach(function (k) { if (k && k.of) { kv[k.of.samediff] = { k: k, base: 'samediff' }; kv[k.of.pick] = { k: k, base: 'pick' }; } });
+    // the rating as answers left it (no drift for idle days: a break does not take the kinds away again)
+    var st = E.est.get(rec, def, { display: plan.display });
+    var ready = !!st && st.n >= K.after && st.sd <= K.sd;
+    var on = ready ? def.kinds.filter(function (k) { return free || formOn(rec, def.id, k.id); }) : EMPTY;
+    // at the top with elite levels on (js/engine/elite.js deals there from order 88), target and stretch items stay the
+    // elite band's: a kind has no elite items yet, so only easier items may be kinds
+    var top = ready && E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, st) >= E.config.elite.gate;
+    var deal = on.length > 0 && (top ? kind === 'easy' : K.kinds.indexOf(kind) >= 0) && E.select.rng(rec, 'kinds:' + plan.id + ':' + plan.pos).chance(K.share);
+    var prev = o.filter || null;
+    if (!deal) {
+      // adaptive Free play deals every variant otherwise: it keeps to the cube forms, as Train does
+      if (free) o.filter = function (c) { return !kv[c.params.variant] && (!prev || prev(c)); };
+      return null;
+    }
+    var k = on.length > 1 ? on[E.select.rng(rec, 'kinds:which:' + plan.id + ':' + plan.pos).int(0, on.length - 1)] : on[0];
+    var list = poolOf(o, def);
+    o.filter = function (c) {
+      var x = kv[c.params.variant];
+      if (!x || x.k !== k) return false;
+      if (!prev) return true;
+      var tw = twinOf(def, list, c, x.base);
+      return !!tw && prev(tw);
+    };
+    void ctx;
+    return null;
+  }
+  if (E.modes && typeof E.modes.hook === 'function') E.modes.hook('pick', kindsHook, { id: 'trainmix.kinds', order: 87 });
   if (E.events && typeof E.events.define === 'function') E.events.define('mix', { owner: 'MIX', fields: { off: 'list', on: 'list', n: 'int', src: 'token' } });
 
   E.trainmix = {
-    MIN: MIN, FORMS: FORMS.map(function (f) { return { ex: f.ex, variant: f.variant, bet: f.bet }; }),
+    MIN: MIN, FORMS: FORMS.map(function (f) { return f.kind ? { ex: f.ex, variant: f.variant, bet: f.bet, kind: true } : { ex: f.ex, variant: f.variant, bet: f.bet }; }),
     fix: fix, get: get, stored: stored, on: on, inMix: inMix, onIds: onIds, count: count,
     forms: forms, formOn: formOn, formsOff: formsOff, keep: keep, guard: guard, can: can,
     set: set, setForm: setForm, focusEvent: focusEvent,
-    _: { next: next, pack: pack, pickHook: pickHook, patIds: patIds },
+    formVariants: formVariants,
+    _: { next: next, pack: pack, pickHook: pickHook, patIds: patIds, kindsHook: kindsHook, twinOf: twinOf },
   };
 })(window.PX);

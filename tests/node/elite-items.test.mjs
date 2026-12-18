@@ -120,7 +120,9 @@ function items(t, PX, def) {
     for (const c of cs) {
       const cell = cells[c.key] = { e, params: c.params, items: [] };
       for (let s = 0; s < per; s++) {
-        const seed = PX.rng.hash('elite-items', def.id, c.code, s) >>> 0;
+        // (1.4 part C: seeded by the code the candidate had before Rotate's figure kinds appended variants, base + the
+        // cube forms' count × e, so these stay the items measured for the elite band; RK, requests.md)
+        const seed = PX.rng.hash('elite-items', def.id, c.base + (PX.ex.count(def) / def.variants.length) * def.trainVariants.length * c.e, s) >>> 0;
         let item;
         try { item = def.generate(PX.rng(seed), c.params); } catch (x) { tally.thrown++; continue; }
         n++; tally.n++;

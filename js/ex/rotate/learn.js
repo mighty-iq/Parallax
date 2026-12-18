@@ -21,23 +21,36 @@
       samediff: 'Is the right figure the left one turned around, or its mirror image?',
       pick: 'Two options are the reference turned around and two are mirror images: pick the two turned copies.',
       pick5: 'One, two or three of the five options are the reference turned around, the rest mirror images: pick every turned copy.', // 1.4 elite
+      // 1.4 figure kinds (docs/dev/v1.4/VARIETY.md): the same question about other figures
+      tubes: 'Bent tubes: is the right tube the left one turned around, or its mirror image?',
+      'tubes-pick': 'Bent tubes: two are the reference turned around and two are mirror images. Pick the two turned copies.',
     },
     parts: [
       { id: 'reference', label: 'Reference', text: 'The figure to compare with. It stays as it is.' },
       { id: 'compare', label: 'Compare', variant: 'samediff', text: 'The same figure turned in space, or its mirror image turned. Same number of cubes either way.' },
       { id: 'options', label: 'Options', variant: 'pick', text: 'Four figures: two are the reference turned, two are its mirror image turned.' },
       { id: 'answer', label: 'Answer', text: 'Tap Same or Mirror, or press 1 or 2. For “pick two”, choose two options (tap, or keys 1–4), then Confirm or press Enter.' },
+      // 1.4 figure kinds: one part each, shown with that form (play.js filters parts by the item's variant)
+      { id: 'tubes', label: 'Bent tubes', variant: 'tubes', text: 'Each figure is one bent tube: arms and bends like the block figures, but no cubes to count. The right one is the same tube turned, or its mirror image turned.' },
     ],
     // Easy and clearly visible: a 40° turn about the vertical axis, 8 cubes.
     demo: [
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'samediff' }, seed: 4, kind: 'same' },
       { params: { angle: 1, axis: 0, cubes: 1, variant: 'samediff' }, seed: 7, kind: 'mirror' }, // the last arm (3 cubes) differs
+      // 1.4 figure kinds: each kind's Watch (play.js plays the demo of the variant it was opened for)
+      { params: { angle: 1, axis: 0, cubes: 1, variant: 'tubes' }, seed: 19, kind: 'mirror' }, // the last arm (two steps) points the other way
     ],
     practice: [
       { angle: 0, axis: 0, cubes: 1, variant: 'samediff' },
       { angle: 1, axis: 0, cubes: 1, variant: 'samediff' },
       { angle: 2, axis: 1, cubes: 1, variant: 'samediff' },
       { angle: 1, axis: 0, cubes: 1, variant: 'pick' },
+      // 1.4 figure kinds: each kind's own Try after its Watch (forVariant: js/ui/play.js practiceFor), from the easiest
+      // same-or-mirror item to its pick form
+      { params: { angle: 0, axis: 0, cubes: 1, variant: 'tubes' }, forVariant: 'tubes' },
+      { params: { angle: 1, axis: 0, cubes: 1, variant: 'tubes' }, forVariant: 'tubes' },
+      { params: { angle: 2, axis: 1, cubes: 1, variant: 'tubes' }, forVariant: 'tubes' },
+      { params: { angle: 1, axis: 0, cubes: 1, variant: 'tubes-pick' }, forVariant: 'tubes' },
     ],
     tips: [
       // 1.4 elite levels (params.elite; first, so an elite item shows its own tip before an older one): each elite item
@@ -46,6 +59,9 @@
       { id: 'elite-axis', when: { dim: 'elite', levels: [1, 2, 3, 4, 5] }, text: 'Elite: the turn is about an axis tilted against the screen, the floor and the figure itself, so it lines up with nothing. Fix one arm, follow it round, then check the next.' },
       { id: 'elite-cubes', when: { dim: 'elite', levels: [2, 3, 4, 5] }, text: 'Longer figures now: 14 cubes, then 16, sometimes with a fifth arm. Compare where the arms point, not how many cubes they have.' },
       { id: 'elite-ends', when: { dim: 'elite', levels: [4, 5] }, text: 'Both end arms are equally long now, so their length cannot tell the ends apart: find each end by the bend next to it.' },
+      // 1.4 figure kinds, the first time each appears (before the older tips, which name cubes)
+      { id: 'tubes', when: { variant: ['tubes', 'tubes-pick'] }, text: 'Bent tubes: the same question with no cubes to count. Start at one end and follow the tube: which way does each bend turn?' },
+      { id: 'kind-pick', when: { variant: ['tubes-pick'] }, text: 'Two of the four are turned copies and two are mirror images, as with the blocks. Pick the two copies.' },
       { id: 'depth', when: { dim: 'axis', levels: [0, 1] }, text: 'This turn goes in depth: parts of the figure swing towards you or away. Watch where the end arms go.' },
       { id: 'picture', when: { dim: 'axis', levels: [2] }, text: 'This turn stays flat on the screen, like a clock hand. Turn it back in your mind and compare.' },
       { id: 'oblique', when: { dim: 'axis', levels: [3] }, text: 'This turn is about a slanted axis. Line up one arm first, then check where the others point.' },
@@ -98,6 +114,13 @@
       sameOption: 'Option {n} matches: it is a turned copy.',
       mirror: 'Turned like this, the highlighted arm points the other way. No turn can fix that: it is the mirror image.',
       mirrorOption: 'Option {n} is a mirror image: turned like this, the highlighted arm points the other way.',
+      // 1.4 figure kinds: a caption key with '.<kind>' replaces the plain one for that kind (view.js cap)
+      'reference.tubes': 'This is the reference tube.',
+      'compare.tubes': 'The right tube is either the same tube turned, or its mirror image turned.',
+      'options.tubes': 'Two tubes are the reference turned around; two are its mirror image.',
+      'same.tubes': 'Now they match exactly: it is the same tube.',
+      'mirror.tubes': 'Turned like this, the highlighted part of the tube points the other way. No turn can fix that: it is the mirror image.',
+      'mirrorOption.tubes': 'Option {n} is a mirror image: turned like this, the highlighted part of the tube points the other way.',
     },
     bridge: 'Chemists ask the same question about molecules (is this drawing the same molecule or its mirror image?). Engineers turn objects in their heads too. Practice here improves this kind of task and often similar ones; it has not been shown to improve grades or job performance.',
   });
