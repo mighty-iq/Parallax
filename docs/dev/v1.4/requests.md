@@ -403,3 +403,31 @@ For the lead:
    centre; the admin input comes from the event file and is masked.
 5. tests/node/run.mjs WEIGHTS: online-verify.test.mjs now takes 9-12 s here (a few more Climb replays), still near 9.
 
+
+## 2026-12-18 14:14 UTC, EL fix round 2 (Spin items, elite UI, the player): requests and notes for the lead
+1. **Texts to update** (guide, What's new 1.4, CHANGELOG 1.4.0, repo CLAUDE.md's 1.4 line, DISCORD-v1.4.md if it names
+   them): Spin's elite levels are now 1 shapes of 10 squares and 2 shapes of 11 squares (same or mirror only), 3 five
+   options turned both ways with one to three turned copies (docs/guide/guide.html near lines 103 and 1575 still say
+   "10 and 11 cells, the copies among five"); the plain ladder words ("turns about axes tilted two ways", "end arms of
+   the same length", "five options with one to three turned copies"; Form "shaded marks 3 folds apart", "prisms with
+   more faces, some with notches or steps", "solids made of two parts"); the switch now sits in the Your level panel;
+   a level shows past 100 only after 10 rated elite answers, with "elite settings 1 to 2 of 5, the newest: 14 cubes";
+   **Enlarge** (new for every picture-option item in Train, Path, Free play, the Daily, the Climb and Watch, Try: a
+   button at the grid's corner or Z, a sheet with the reference and one option large; not in Speed, Threshold, the
+   Check, Section practice or measurement blocks); after a Watch, Your turn is a new item of the same kind; a pick
+   past the most an item takes is refused with a line.
+2. **RK**: Rotate's ELITE labels and eliteShow texts in plain words (js/ex/rotate/gen.js; then the PLAIN entries in
+   js/engine/elite.js go). tests/e2e/rotate_kinds.py desk_fit fails 3 of 148 at 1366 × 768 (Confirm 5 px under the
+   fold, page scroll 21 px): it fails the same at f31223e, before this round. Worth a check with a picture measure:
+   Rotate's pick forms likely carry Spin's reference cue too ("the two least like the reference": a copy is a pure
+   turn of the reference, a mirror is not), the cue that made elite Spin drop four-option picks.
+3. **FE**: Form's labels 'more faces and non-convex prisms' and 'compound solids' have plainer words in PLAIN;
+   tests/e2e/form_elite.py run_page now expects them and the 10-answer gate (switch on: the level stays at 100 and
+   the line says when it moves; with rec.elite.form.n = 10 it goes past 100).
+4. **Ordinary Spin** stays version 1 (DECISIONS): its four-option picks read 33–45 % per cell on the alike and unlike
+   pair cues as released. A Spin 2 after 1.4 could take the elite format at every level (five options, one to three
+   copies, turned both ways, shape choice), with its own Daily epoch and refused Spin 1 codes as RK did for Rotate 2.
+5. tests/node/run.mjs WEIGHTS: elite-items 150 → 230 (the review's picture measures on every Spin form; about 320 s
+   under load here).
+6. FYI: tests/node/online-verify.test.mjs fails one check ("the log line counts statuses and reasons") with the
+   uncommitted tools/online-verify.mjs in the tree (another agent's work), not with HEAD's.
