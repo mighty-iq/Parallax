@@ -290,3 +290,37 @@ it. Items 1 to 3 are for the lead's texts and decisions, 4 to 6 are notes.
    ball count is 5, 6, 7, 8 (not 6–12 cubes), and from 7 balls the sticks meet at the tetrahedral angle.
 7. **Elite and kinds**: no kind is an elite candidate (elite level 1 names the cube variants); at the top with elite on,
    kinds take only easier items (DECISIONS 18 Dec RK, dealing).
+
+## 2026-12-18 12:17 UTC, ON-app (the review fix round: RV-online-1.4, RV-code-1.4; app side)
+
+What changed in the app (details: docs/dev/progress/ON-app.md; DECISIONS 18 Dec, ON-app):
+1. **Sign-in bound to the device** (H1): `GET /v1/auth/discord/start?ret=<this page's path>&nh=<SHA-256 hex of the
+   nonce>` (the nonce: 32 random bytes as 64 lowercase hex, kept 10 minutes in `online.pending`, never sent), then
+   `POST /auth/exchange { code, nonce }`; a return with a login code is refused with no request when this device started
+   no sign-in ("This sign-in was not started on this device. Tap Sign in to start one."); `error=server` has its own
+   line. Matches ON-server's server/src/auth.js as it stands in the tree; `return` is no longer sent.
+2. **Sharing consent on the device** (H1, defence in depth): `online.consent { pid, publicProfile, donate }`, set only by
+   the player's tap on the switch; a switch on for the account but not here shows Off with a line saying so.
+3. **Post my results off** (M5): no result is posted, challenge results included; results that end meanwhile are
+   marked `kept` and their screens say "…so this result stayed on this device."; the challenge page says so before
+   play. The server's refusal (403 posting-off) is still handled.
+4. **Rule 7** (L7, RV-code M1): the idle chain stops as soon as a session runs or starts; **sign-out slot** (L5):
+   `online.bye`, one more try at the next menu; **checked** (L8): the app shows "checking" for `checked: false` on
+   boards, challenge results and a profile's Dailies and best Climb (the Worker's fields as in the tree).
+5. **Record** (RV-code L1, L2): `online` and the new `onlineAsk` are registered everywhere with no default; the 1.4
+   setting `onlineOffers` is gone (Don't ask again is `onlineAsk.off`). js/core/store.js: an optional field's absence
+   is no repair (one hunk in guard()).
+6. **Most improved** follows the Worker's new rule (`unit: 'points'`, `minPlays`; rows `rise`, `before`, `after`,
+   `plays`); a profile's `climbBest` may be an object `{ height, misses, checked }`.
+
+For the lead:
+7. CLAUDE.md (repository) map: "The online record field is `online`" → add `onlineAsk` (the invitations' answers, in
+   backups); rule 6's "a record that never went online is exactly 1.3's" now holds on the live site too.
+8. ONLINE.md "App" names the setting `onlineOffers` (gone: `onlineAsk.off`); ON-server's "Changes" entry may say it.
+9. docs/privacy.md (ON-server is rewriting it): the app copies "Your choices" word for word (tests/node/online-ui checks
+   every line, so a change there fails that test until the app follows). Suggested lines: under Your choices,
+   "**Public profile** and **Share my training data** send only from a device where you switched them on." and, if the
+   Post my results line changes, keep "challenge results included" in it.
+10. tests/e2e/online.py ran 114/0 against the Worker as it stands in the working tree (ON-server's uncommitted round);
+    `PX_ONLINE_SERVER_ROOT=<a copy of the repository>` runs it against another copy of the server (for example HEAD)
+    while the server files change.
