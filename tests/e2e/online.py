@@ -179,7 +179,7 @@ def mint_login(wk, site):
                 return e.headers['Location']
             raise
         raise RuntimeError('no redirect from ' + url)
-    q = urllib.parse.urlencode({'ret': urllib.parse.urlparse(site.url).path + 'index.html', 'nh': nh, 'return': site.url + 'index.html'})
+    q = urllib.parse.urlencode({'ret': urllib.parse.urlparse(site.url).path + 'index.html', 'nh': nh})
     back = location(location(location(wk.base + '/v1/auth/discord/start?' + q)))
     m = re.search(r'login=([A-Za-z0-9_-]+)', back)
     return (m.group(1) if m else None), nonce
@@ -803,7 +803,7 @@ def forged_link(p, site, wk):
     page2 = context.new_page()
     con2 = Console(page2)
     boot(page2, site.url + 'index.html#/online?login=' + str(code2), wk.base)
-    page2.wait_for_function(msg_js, timeout=15000)
+    page2.wait_for_function('(' + msg_js + ') || PX.ui.online.signedIn()', timeout=15000)  # a Worker without the binding signs in
     msg2 = page2.locator('.on-signin-msg').inner_text().strip()
     calls = worker_calls(page2, wk.base)
     C.ok(any(x['url'].endswith('/auth/exchange') for x in calls) and not page2.evaluate('PX.ui.online.signedIn()') and online_state(page2)['pending'] is None,

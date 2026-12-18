@@ -204,7 +204,8 @@
     if (params.error) {
       if (o) { o.ret = null; o.pending = null; save(); }
       if (!pend) return Promise.resolve({ ok: false, message: '' }); // not this device's sign-in: nothing to say
-      return Promise.resolve({ ok: false, message: params.error === 'denied' ? 'Sign-in was cancelled at Discord. Nothing changed.' : 'Discord did not finish the sign-in. Try again in a moment.' });
+      return Promise.resolve({ ok: false, message: params.error === 'denied' ? 'Sign-in was cancelled at Discord. Nothing changed.' :
+        params.error === 'server' ? 'Parallax Online could not finish the sign-in just now. Try again later.' : 'Discord did not finish the sign-in. Try again in a moment.' });
     }
     var code = typeof params.login === 'string' ? params.login : '';
     // a used code (back to the old address, a reload): nothing to do, and no "expired" line for a signed-in player

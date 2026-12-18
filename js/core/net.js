@@ -162,14 +162,14 @@
     } catch (e) { return Promise.reject(e); }
   }
 
-  // A navigation to the Worker (the sign-in start): this page's path to come back to and the SHA-256 of the nonce
-  // this device keeps (`return`, the whole address, goes along for a Worker from before the binding).
+  // A navigation to the Worker (the sign-in start): this page's path to come back to (the Worker adds the app's own
+  // origin) and the SHA-256 of the nonce this device keeps.
   function signInUrl(nh) {
     var w = where();
     if (!w.on || !HEX_RE.test(String(nh))) return null;
     var path = '/';
     try { path = String(loc().pathname || '/'); } catch (e) { path = '/'; }
-    return w.base + '/v1/auth/discord/start?ret=' + encodeURIComponent(path) + '&nh=' + nh + '&return=' + encodeURIComponent(w.app);
+    return w.base + '/v1/auth/discord/start?ret=' + encodeURIComponent(path) + '&nh=' + nh;
   }
 
   PX.core.net = {

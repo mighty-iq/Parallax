@@ -103,20 +103,26 @@
     }
     return load();
   }
+  // Most improved (RV-online-1.4 M4: from checked Daily results only, the Worker's rule 'daily-points-2w'): the rise in
+  // mean Daily points, the last two weeks against the two before.
   function improvedBoard(view) {
     view.appendChild(h('h2.on-board-title', 'Most improved'));
-    view.appendChild(h('p.px-meta', 'The largest rise in mean level by ability over the last 28 days, between two profile snapshots at least 7 days apart. Public profiles only: it measures change against your own start, not who is strongest.'));
+    var about = h('p.px-meta', 'The largest rise in mean Daily points: the last two weeks against the two weeks before.');
+    view.appendChild(about);
     var box = h('div.on-board-box', h('p.px-meta', 'Loading…'));
     view.appendChild(box);
     return OL().api('GET', '/boards/improved').then(function (res) {
       ui.clear(box);
       if (!res.ok) { box.appendChild(errorLine(res)); return; }
-      var rows = res.data.top || [];
-      if (!rows.length) { box.appendChild(h('p', 'Nobody qualifies yet: it takes two snapshots a week apart, and public profiles send one a day.')); return; }
+      var d = res.data, rows = d.top || [], min = isNum(d.minPlays) ? d.minPlays : 3;
+      about.textContent = 'The largest rise in mean Daily points: the last two weeks against the two weeks before, counting only Dailies the automatic check has re-scored (at least ' +
+        min + ' in each half). Everyone plays the same Daily items, so it measures change against your own start, not who is strongest.';
+      if (!rows.length) { box.appendChild(h('p', 'Nobody qualifies yet: it takes at least ' + plural(min, 'checked Daily', 'checked Dailies') + ' in each two-week half.')); return; }
       var me = OL().player();
       box.appendChild(h('ol.on-list', { 'aria-label': 'Most improved' }, rows.map(function (e) {
+        var main = '+' + (Math.round(e.rise * 10) / 10) + ' points', extra = (isNum(e.before) && isNum(e.after) ? e.before + ' → ' + e.after : '') + (isNum(e.plays) ? (isNum(e.after) ? ' · ' : '') + plural(e.plays, 'Daily', 'Dailies') : '');
         return h('li', { class: ['on-row', me && me.id === e.id ? 'is-me' : null] }, h('span.px-num.on-rank', String(e.rank)), h('span.on-who-cell', nickButton(e, 'improved')),
-          h('span.on-score', h('span.px-num', '+' + (Math.round(e.rise * 10) / 10) + ' levels'), h('span.px-meta.on-extra', plural(e.days, 'day', 'days') + ' · ' + plural(e.abilities, 'ability', 'abilities'))));
+          h('span.on-score', h('span.px-num', main), extra ? h('span.px-meta.on-extra', extra) : null));
       })));
     });
   }
@@ -183,12 +189,16 @@
       if (isNum(s.dailyDays)) bits.push(plural(s.dailyDays, 'Daily', 'Dailies') + ' played');
       if (bits.length) out.push(h('p.on-stats', bits.join(' · ')));
     }
-    if (isNum(d.climbBest)) out.push(h('p', 'Best Climb this account posted: height ' + d.climbBest + '.'));
+    // the best Climb from posted results ({ height, misses, checked }; a number from a Worker before 18 Dec)
+    var cb = d.climbBest, cbh = isNum(cb) ? cb : isObj(cb) && isNum(cb.height) ? cb.height : null;
+    if (cbh !== null) out.push(h('p', 'Best Climb this account posted: height ' + cbh + (isObj(cb) && cb.checked === false ? ' (checking)' : '') + '.'));
     if (Array.isArray(d.daily) && d.daily.length) {
       out.push(h('h3.on-privacy-h', 'Recent Dailies'));
-      out.push(h('ul.on-recent', d.daily.slice(0, 7).map(function (x) { return h('li', h('span.px-num', x.key), ' ', EO().scoreWords('daily', x.score, x.extra)); })));
+      out.push(h('ul.on-recent', d.daily.slice(0, 7).map(function (x) {
+        return h('li', h('span.px-num', x.key), ' ', EO().scoreWords('daily', x.score, x.extra), x.checked === false ? h('span.px-meta', ' · checking') : null);
+      })));
     }
-    if (d.snapshot && d.snapshot.day) out.push(h('p.px-meta', 'Stats as of ' + fmtDay(d.snapshot.day) + '. Levels carry ranges; they are not norms or scores of anyone’s ability.'));
+    if (d.snapshot && d.snapshot.day) out.push(h('p.px-meta', 'Stats as of ' + fmtDay(d.snapshot.day) + ', as the player’s own app reports them (posted results are re-scored; these stats are not). Levels carry ranges; they are not norms or scores of anyone’s ability.'));
     return out;
   }
   function profile(id, opts) {
