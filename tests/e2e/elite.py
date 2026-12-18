@@ -242,6 +242,18 @@ def run_offer(b, C):
     page.wait_for_timeout(200)
     s = page.evaluate(STATE_JS, 'rotate')
     C.ok(s['st']['on'] and s['ev'][-1] == {'on': 1, 'via': 'offer'}, f'{tag}: Switch on: stored and logged (via offer)')
+    # the same player's next session deals elite items, and the answer is logged as one
+    go(page, {'mode': 'train', 'exId': 'rotate'})
+    found = find_item(page, '__play.exId === "rotate" && __play.item.elite >= 1')
+    C.ok(found, f'{tag}: after switching on, the next Train session deals elite items')
+    if found:
+        C.ok((page.evaluate(FIT_JS)['tag'] or '').lower() == 'elite', f'{tag}: tagged Elite')
+        page.evaluate('__play.answer(true)')
+        wait_state(page, 'reveal')
+        row = page.evaluate('''(() => { const r = PX.core.store.state, t = r.trials[r.trials.length - 1], d = PX.ex.get('rotate');
+          return { code: t[3], count: PX.ex.count(d), params: PX.engine.elite.decode(d, t[3]), item: __play.item.params }; })()''')
+        C.ok(row['code'] >= row['count'] and row['params'] == row['item'], f'{tag}: the answer is logged with an elite code that reads back ({row["params"]})')
+    end_session(page, answers=4)
     # Spin: Speed first; Don't ask again
     seed(page, 'spin', 108, False, 0.25)
     go(page, {'mode': 'train', 'exId': 'spin'})

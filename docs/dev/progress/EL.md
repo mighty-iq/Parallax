@@ -28,6 +28,12 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
   "pick the two turned copies" (new kind 'pick:5' with its own goal 'pick5'). Adaptive Free play needs `run: '1'`.
   Screenshots looked at: 16-cube samediff clear at 360 × 640; five-option tiles 105–115 px on phones, figures small but
   readable (owner's phone check). DECISIONS appended; requests.md items 18–25.
+- 2026-12-18 08:51: regression `node tests/node/run.mjs rotate spin daily game mix plateau dims engine core layers-spin
+  pooled record4 events bets formats wave3 firstband measure trend practise section rebase merge shortcut-levels elite
+  shards`: 4,211 checks, 1 failure (shards: the CI budget, item 18). tests/e2e/elite.py 127/0 (adds the continuous
+  flow: offer → Switch on → the next Train session deals an elite item, logged with an elite code). harness_spin 82/0;
+  harness_rotate 90/1 (index.html's online scripts missing in the harness: item 26); fit.py rotate+spin at 360 × 640 and
+  390 × 844: one ordinary Spin item 4 px over, the same before elite (item 27). DONE apart from the lead's items.
 
 ## Design (decided before coding; reasons in DECISIONS)
 - **Ladder.** Each elite level adds one setting on top of the hardest ordinary settings and keeps the ones below it

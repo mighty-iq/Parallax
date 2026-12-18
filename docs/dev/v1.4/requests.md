@@ -192,3 +192,9 @@ it. Items 1 to 3 are for the lead's texts and decisions, 4 to 6 are notes.
     top (the simulated players' ratings settle at an sd of 0.3–0.4, which puts the low end of a player at exactly 96 near
     80); players clearly at the top get it, players on the edge get the plateau's ceiling card first. Kept as R-items
     §9.6 has it.
+26. **tests/dev/harness.html** lacks js/core/net.js and js/engine/online.js, which index.html loads since the online
+    app's commits, so harness_rotate.py fails its order check ("harness.html loads index.html's core/engine scripts in
+    order"; 90 passed, 1 failed). Two lines in the harness (ON-app's files; I left them alone). harness_spin.py: 82/0.
+27. **fit.py, a failure from before elite levels:** at 360 × 640 Spin's pick item at angle 8 with 9 cells ends its
+    Confirm button 4 px below the screen (y 600–644 of 640); the same at 105fdcf, before any elite commit. Ordinary
+    Rotate 20/20 and the rest of Spin pass; elite items are checked by tests/e2e/elite.py (all on screen).
