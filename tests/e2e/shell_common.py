@@ -15,7 +15,8 @@ DISCORD = 'https://discord.gg/chmr'
 READY = 'document.documentElement.getAttribute("data-px-ready") === "1"'
 
 # Console lines that are not app problems (software WebGL in headless Chromium).
-BENIGN = ('GL Driver Message', 'Automatic fallback to software WebGL', 'GPU stall due to ReadPixels')
+BENIGN = ('GL Driver Message', 'Automatic fallback to software WebGL', 'GPU stall due to ReadPixels',
+          'focus-without-user-activation')  # Chromium since 18 Dec: programmatic focus in a sandboxed srcdoc frame before a gesture
 
 
 def attach_console(page):
