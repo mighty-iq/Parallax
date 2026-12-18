@@ -1276,10 +1276,14 @@
       sk.s.forEach(function (x) { tot += x[1]; });
       var u = rint(rng, 0, tot - 1);
       sk.s.forEach(function (x) { if (role === null) { if (u < x[1]) role = x[0]; else u -= x[1]; } });
-      // beside the odd-sized solid's twin: the right solid the least like the others in half the items where the twin is a wrong solid,
-      // the most like them only where it is the twin
-      var tl4 = twin === 0 ? 0 : role === 'o' ? 1 : role === 'c' ? 0 : role === 'm' ? (rng.chance(0.5) ? 1 : 0) : 0.5, tm4 = twin === 0 ? 1 : 0;
-      sk.T[role].forEach(function (q) {
+      // Beside the odd-sized solid's twin (the sums over all four): where the twin is a wrong solid, the right solid the least like the
+      // others in half the items, by role and scheme (between: either; tied: with the wrong solid that is not the twin, a half; in the
+      // schemes c x and o n a tie with either, so that the half holds), and the most like them only where it is the twin; a set that
+      // meets the half's target is taken when the role offers one.
+      var tl4 = twin === 0 ? 0 : role === 'c' ? 0 : role === 'o' ? 1 : role === 'm' ? (rng.chance(0.5) ? 1 : 0) : role === 'e' || sk.s.length === 4 ? 0.5
+        : role === 'x' ? (rng.chance(0.5) ? 1 : 0.5) : (rng.chance(0.5) ? 0 : 0.5), tm4 = twin === 0 ? 1 : 0;
+      var cs2 = sk.T[role].filter(function (q) { return Mth.abs(q.l4 - tl4) < 1e-9; });
+      (cs2.length ? cs2 : sk.T[role]).forEach(function (q) {
         var sc = q.score + 2 * Mth.abs(q.l4 - tl4) + Mth.abs(q.m4 - tm4);
         if (sc < bestScore - 1e-9) { bestScore = sc; best = q.set; }
       });

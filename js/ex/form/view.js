@@ -132,7 +132,8 @@
     if (!st) mount(ctx);
     newItem(item);
     var o = item.options[i], P = st.proj[i], cx = (P.box[0] + P.box[2]) / 2, cy = (P.box[1] + P.box[3]) / 2, E = st.E;
-    var svg = SV.el('svg', { viewBox: [cx - E / 2, cy - E / 2, E, E], class: 'fm-opt-svg', 'aria-hidden': 'true', focusable: 'false', preserveAspectRatio: 'xMidYMid meet' });
+    // 1.4: the plain look named on the picture itself too, so a copy of it (the player's Enlarge sheet) keeps it
+    var svg = SV.el('svg', { viewBox: [cx - E / 2, cy - E / 2, E, E], class: 'fm-opt-svg' + (lib.plainFolds(item) ? ' is-plain' : ''), 'aria-hidden': 'true', focusable: 'false', preserveAspectRatio: 'xMidYMid meet' });
     var hatch = hatchDefs(svg, 5 / st.k), fill = hatch.url, g = SV.el('g', { class: 'fm-solid' }), faces = {};
     // painted far first (lib.drawOrder: on L-, T- and U-prisms a face may hide part of another)
     lib.drawOrder(o.solid, o.view).map(function (f) { return P.faces[f]; }).forEach(function (f) {
@@ -194,6 +195,7 @@
     // the format's plain line drawing from the plain kind on (CONTRACT-v1.2 W2): white faces, ink lines,
     // marked faces in one flat tone with the hatch, on the white plate; the starter band keeps its tones
     st.root.classList.toggle('is-plain', lib.plainFolds(item));
+    st.svg.classList.toggle('is-plain', lib.plainFolds(item)); // 1.4: on the picture too, for the Enlarge sheet's copy
     st.verdict.hidden = true;
     st.caption.textContent = '';
     st.eliteTag.hidden = !item.elite;

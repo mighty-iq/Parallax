@@ -40,6 +40,47 @@ EDGE_JS = '''() => {
 }'''
 PARTS = [('chain', 'item.elite >= 1 && item.elite <= 2', 112), ('faces', 'item.elite >= 4 && item.elite <= 5', 136), ('below', 'item.elite === 6', 150)]
 
+# The player's Enlarge sheet (js/ui/play.js, 1.4 fix round 2) on a Form item: the pattern and one option, drawn as the item
+# draws them (Form's plain look rides on the pictures themselves since 18 Dec: css/ex/form.css), larger, on the screen.
+ENLARGE_JS = '''() => {
+  const look = (svg) => { if (!svg) return null; const f = new Set(), s = new Set();
+    svg.querySelectorAll('.fm-face, .px-fig-face, .fm-edge, .fm-cut, .fm-fold').forEach((n) => { const c = getComputedStyle(n); f.add(c.fill); s.add(c.stroke + ' ' + c.strokeWidth); });
+    return { fill: [...f].sort().join('|'), stroke: [...s].sort().join('|') }; };
+  const minEdge = (svg) => { if (!svg) return 0; const m = svg.getScreenCTM(); let me = Infinity;
+    svg.querySelectorAll('.fm-edge').forEach((p) => { const v = (p.getAttribute('d') || '').match(/-?[0-9.]+(e-?[0-9]+)?/g) || [], q = [];
+      for (let i = 0; i + 1 < v.length; i += 2) q.push(new DOMPoint(+v[i], +v[i + 1]).matrixTransform(m));
+      for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], L = Math.hypot(a.x - b.x, a.y - b.y); if (L > 0.5) me = Math.min(me, L); } });
+    return Math.round(me * 10) / 10; };
+  const ix = Number((document.querySelector('.pl-enlarge .pl-enl-fig.is-option figcaption') || {}).textContent.match(/Option ([A-D])/)[1].charCodeAt(0) - 65);
+  const gOpt = document.querySelector('.pl-trial .px-choice[data-index="' + ix + '"] svg.fm-opt-svg'), sOpt = document.querySelector('.pl-enlarge .pl-enl-fig.is-option svg');
+  const stem = document.querySelector('.pl-trial .fm-svg'), sRef = document.querySelector('.pl-enlarge .pl-enl-fig:not(.is-option) svg'), m = document.querySelector('.pl-enlarge').getBoundingClientRect();
+  return { lookOpt: [look(gOpt), look(sOpt)], lookRef: [look(stem), look(sRef)], edge: [minEdge(gOpt), minEdge(sOpt)],
+    fits: m.top >= 0 && m.bottom <= innerHeight + 1 && m.left >= 0 && m.right <= innerWidth + 1, scrolls: document.scrollingElement.scrollHeight > innerHeight + 1 };
+}'''
+COVER_JS = '''() => { const b = document.querySelector('[data-enlarge]').getBoundingClientRect(), out = [];
+  document.querySelectorAll('.pl-trial .px-choice svg.fm-opt-svg').forEach((s, i) => { const r = s.getBoundingClientRect(), w = Math.min(b.right, r.right) - Math.max(b.left, r.left), h = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top);
+    if (w > 0 && h > 0) out.push('ABCD'[i] + ' ' + Math.round(w) + ' x ' + Math.round(h) + ' px of ' + Math.round(r.width) + ' x ' + Math.round(r.height)); });
+  return out; }'''
+
+
+def check_enlarge(page, C, tag, name):
+    btn = page.locator('[data-enlarge]')
+    C.ok(btn.count() == 1, f'{tag}: {name}: Enlarge is offered')
+    if not btn.count():
+        return
+    cover = page.evaluate(COVER_JS)
+    if cover:  # the button's place is the player's (requests.md, 18 Dec FE item 9): reported, not failed here
+        print(f'  note {tag}: {name}: the Enlarge button covers part of option ' + '; '.join(cover))
+    btn.click()
+    page.wait_for_selector('.pl-enlarge', timeout=5000)
+    page.wait_for_timeout(250)
+    x = page.evaluate(ENLARGE_JS)
+    C.ok(x['lookOpt'][0] == x['lookOpt'][1] and x['lookRef'][0] == x['lookRef'][1], f'{tag}: {name}: the Enlarge sheet draws the pattern and the option as the item does ({x["lookOpt"]}; {x["lookRef"]})')
+    C.ok(x['edge'][1] >= 2 * x['edge'][0], f'{tag}: {name}: the option at least twice as large in the sheet (shortest edge {x["edge"][0]} px, then {x["edge"][1]} px)')
+    C.ok(x['fits'] and not x['scrolls'], f'{tag}: {name}: the sheet fits the screen')
+    page.locator('[data-enlarge-close]').click()
+    page.wait_for_function('!document.querySelector(".pl-enlarge")', timeout=5000)
+
 
 def check_form_item(page, C, tag, phone, name, w):
     f = page.evaluate(FIT_JS)
@@ -83,6 +124,8 @@ def run_items(b, C, w, hgt, touch):
         C.ok(found, f'{tag}: Form at level {level} deals {name} elite items')
         if found:
             e = check_form_item(page, C, tag, touch, 'form ' + name, w)
+            if touch:
+                check_enlarge(page, C, tag, 'form ' + name)
             seen.add(e['elite'])
             if name == 'below':
                 C.ok(e['el'] >= 3, f'{tag}: level 6: the pictures are seen from below (camera {e["el"]})')
