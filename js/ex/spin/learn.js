@@ -31,7 +31,7 @@
     ],
     tips: [
       // 1.4 elite levels (params.elite; first, so an elite item shows its own tip): each covers its level and the ones above
-      { id: 'elite-five', when: { dim: 'elite', levels: [3] }, text: 'Elite: five options, turned both ways, and one, two or three of them are turned copies. Check each against the first shape on its own, pick every copy, then confirm: only exactly the copies count.' },
+      { id: 'elite-five', when: { dim: 'elite', levels: [3] }, text: 'Elite: five options, and one, two or three of them are turned copies. Pick every copy, then confirm: only exactly the copies count.' },
       { id: 'elite-cells', when: { dim: 'elite', levels: [1, 2, 3] }, text: 'Elite: shapes of 10, then 11 squares. Find two parts you can name, turn the shape back in your mind, and check which side of each other they sit.' },
       { id: 'flat', when: { dim: 'angle', levels: [0, 1, 2] }, text: 'The shape only turns flat on the screen, like a clock hand. Turn it back in your mind and compare.' },
       { id: 'pick', when: { variant: 'pick' }, text: 'Two options are turned copies and two are mirror images. Pick the two copies; the angles do not tell them apart.' },
