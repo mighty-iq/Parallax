@@ -598,6 +598,22 @@
     return Math.sqrt(Math.max(half(ra.c2, rb.c2), half(rb.c2, ra.c2))) / ra.unit;
   }
 
+  // Rotate version 2: the mean nearest-neighbour distance between two pictures (cube units at the figure's centre): each
+  // cell centre's distance to the nearest centre of the other picture, averaged, both ways and halved. It reads overall
+  // likeness, as a player judges it (RV-items-1.4); picDistance reads the worst-placed cell.
+  function picMean(ra, rb) {
+    function half(a, b) {
+      var sum = 0;
+      for (var i = 0; i < a.length; i++) {
+        var best = Infinity;
+        for (var j = 0; j < b.length; j++) { var dx = a[i][0] - b[j][0], dy = a[i][1] - b[j][1], d2 = dx * dx + dy * dy; if (d2 < best) best = d2; }
+        sum += Math.sqrt(best);
+      }
+      return sum / a.length;
+    }
+    return (half(ra.c2, rb.c2) + half(rb.c2, ra.c2)) / 2 / ra.unit;
+  }
+
   // Cheap picture features (what shortcut strategies would use): silhouette area, clearly
   // visible cubes (≥ half of the cube's own picture), bounding-box aspect ratio.
   function features(cells, m, radius) {
@@ -788,14 +804,19 @@
     }
     return out;
   }
-  function make(rng, p) { return p.elite ? buildElite(rng, p) : KIND_OF[p.variant] ? buildK(rng, p) : build(rng, p); }
+  // Rotate version 2: the cube forms go through the kinds' builder with the cube figure (KIND_IMPL.cube), so every form
+  // shares one role-blind option rule (blindOptions); build() and check() are version 1's and stay for reference.
+  function make(rng, p) { return p.elite ? buildElite(rng, p) : buildK(rng, p); }
 
   // Never throws. 50 forked attempts; then a fixed-seed search that the node tests run for
   // every params combination (a construction known to be valid).
   function generate(rng, params) {
     var p = norm(params), item, i, V = KIND_OF[p.variant];
-    // a kind's drawn side (K.signed, buildK): from the seed itself, so that retries cannot favour the easier side
-    if (V && !p.elite && KIND_IMPL[V.kind].signed) p.sign = rng.fork('kind-side').chance(0.5) ? 1 : -1;
+    // the drawn sides (blindOptions): one per option slot, from the seed itself, so that retries cannot favour the
+    // easier side
+    var sr = rng.fork('rotate-sides');
+    p.sides = [sr.chance(0.5), sr.chance(0.5), sr.chance(0.5), sr.chance(0.5), sr.chance(0.5)];
+    if (V) { /* a kind: its variant names it */ }
     for (i = 0; i < 50; i++) {
       item = make(i === 0 ? rng : rng.fork('retry' + i), p);
       if (item && validate(item) === true) { item.seed = rng.seed; return item; }
@@ -909,7 +930,7 @@
   function validate(item) {
     try {
       if (item && item.params && eliteOf(item.params)) return checkElite(item);
-      return item && item.params && KIND_OF[item.params.variant] ? checkK(item) : check(item); // 1.4: figure kinds
+      return checkK(item); // version 2: cube forms and figure kinds alike
     } catch (e) { return 'validate threw: ' + (e && e.message); }
   }
 
@@ -1021,6 +1042,15 @@
   // three options is the answer equally often and guessing one set is right 1 time in 25.
   function copiesFive(rng) { var x = rng.int(0, 24); return x < 5 ? 1 : x < 15 ? 2 : 3; }
 
+  function eliteOptions(cells, radius, Q0, ref, turns, refl, nOpt, nc, p) {
+    return {
+      cells: cells, radius: radius, Q0: Q0, ref: ref, turns: turns, sim: SIMILAR, unit: 1, nOpt: nOpt, nc: nc, sides: p.sides,
+      pairs: nOpt > 1 && ANGLES[p.angle] >= 60,
+      readable: function (M) { return armsReadable(cells, M, radius); },
+      visible: function (M) { return visibility(cells, M, radius, raster(cells, M, radius, RASTER)); },
+      mirror: function (M) { return mirrorOf(M, refl); },
+    };
+  }
   // One attempt at an elite item; null when a rule fails (generate retries with a forked stream).
   function buildElite(rng, p) {
     var e = eliteOf(p), A = ANGLES[p.angle], n = eliteCubes(e), pick = p.variant === 'pick', five = pick && eliteFive(e);
@@ -1035,40 +1065,20 @@
       if (!refl) refl = bestReflection(cells);
       Q0 = pose.M;
       if (pick) {
-        var nc = five ? copiesFive(rng) : 2, rl = [];
-        for (i = 0; i < nOpt; i++) rl.push(i < nc ? 0 : 1);
-        var roles = rng.shuffle(rl), pool = turnPoolElite(rng, A, Q0, nOpt), chosen = [];
+        // version 2: the role-blind options of every form (blindOptions), with the pair rule
+        var nc = five ? copiesFive(rng) : 2, pool = turnPoolElite(rng, A, Q0, nOpt);
         if (!pool) continue;
-        for (i = 0; i < pool.length && chosen.length < nOpt; i++) {
-          var M = mul(rotAxis(pool[i].u, pool[i].deg), Q0);
-          if (armsReadable(cells, M, radius) !== true) continue;
-          var role = roles[chosen.length], pr = project(cells, M, radius), pic = role === 0 ? pr : flipped(pr);
-          if (!five && picBalance(pose.r, pr) > PIC_BAL) continue; // role blind: either role would sit about as far from the reference
-          if (role === 1 && picDistance(pose.r, pic) < SIMILAR) { STATS.similar++; continue; }
-          if (chosen.some(function (c) { return picDistance(c.r, pic) < SIMILAR; })) { STATS.similar++; continue; }
-          r = raster(cells, M, radius, RASTER);
-          if (visibility(cells, M, radius, r) !== true) continue;
-          chosen.push({ s: role, M: role === 0 ? M : mirrorOf(M, refl), deg: pool[i].deg, ax: pool[i].u, r: pic });
-        }
-        if (chosen.length < nOpt) continue;
+        var chosen = blindOptions(eliteOptions(cells, radius, Q0, pose.r, pool, refl, nOpt, nc, p));
+        if (!chosen) continue;
         figs = rng.shuffle(chosen);
         key = [];
         for (i = 0; i < nOpt; i++) if (figs[i].s === 0) key.push(i);
       } else {
-        var same = rng.chance(0.5), fig = null;
-        for (t = 0; t < 6 && !fig; t++) {
-          var u = axisDouble(rng, Q0);
-          if (!u) break;
-          var M2 = mul(rotAxis(u, A), Q0);
-          if (armsReadable(cells, M2, radius) !== true) continue;
-          var pr2 = project(cells, M2, radius);
-          if (!same && picDistance(pose.r, flipped(pr2)) < SIMILAR) { STATS.similar++; continue; }
-          r = raster(cells, M2, radius, RASTER);
-          if (visibility(cells, M2, radius, r) !== true) continue;
-          fig = { s: same ? 0 : 1, M: same ? M2 : mirrorOf(M2, refl), deg: A, ax: u, r: same ? pr2 : flipped(pr2) };
-        }
+        var same = rng.chance(0.5), turns = [];
+        for (t = 0; t < 12; t++) { var u = axisDouble(rng, Q0); if (!u) break; turns.push({ u: u, deg: A }); }
+        var fig = blindOptions(eliteOptions(cells, radius, Q0, pose.r, turns, refl, 1, same ? 1 : 0, p));
         if (!fig) continue;
-        figs = [fig];
+        figs = fig;
         key = same;
       }
     }
@@ -1082,7 +1092,7 @@
       }
     }
     var item = {
-      ex: 'rotate', v: 1, seed: 0, params: { angle: p.angle, axis: 3, cubes: 3, variant: p.variant, elite: e },
+      ex: 'rotate', v: 2, seed: 0, params: { angle: p.angle, axis: 3, cubes: 3, variant: p.variant, elite: e },
       variant: p.variant, answer: pick ? 'multi' : 'yesno', nOptions: pick ? nOpt : 2,
       angle: A, axis: 'double-oblique', n: n, radius: radius, shapes: [cells, refl.cells], diff: refl.diff,
       ref: { s: 0, q: toQuat(Q0) },
@@ -1155,12 +1165,9 @@
     }
     if (!pick && degs[0] !== A) return 'the turn is not the angle of the params';
     if (pick && (Math.max.apply(null, degs) - Math.min.apply(null, degs) > 40 || degs.some(function (d) { return Math.abs(d - A) > 40; }))) return 'option angles differ by more than 40°';
-    if (pick && !five) {
-      var refPic = project(shapes[0], Mref, radius);
-      for (i = 0; i < figs.length; i++) {
-        if (picBalance(refPic, project(shapes[0], mul(rotAxis(figs[i].ax, figs[i].deg), Mref), radius)) > PIC_BAL + 1e-9) return 'option ' + i + ': its copy and its mirror would not sit about equally far from the reference';
-      }
-    }
+    // version 2: the role-blind rules of every form (blindOptions)
+    var blind = blindCheck(project(shapes[0], Mref, radius), figs, shapes[0], Mref, radius, SIMILAR, false);
+    if (blind !== true) return blind;
     var shown = [{ s: 0, M: Mref }].concat(figs.map(function (h) { return { s: h.s, M: fromQuat(h.q) }; }));
     var ras = [];
     for (i = 0; i < shown.length; i++) {
@@ -1712,6 +1719,21 @@
   }
 
   var KIND_IMPL = {
+    // Rotate version 2: the cube figure itself, through the kinds' builder (its items carry no `kind`)
+    cube: {
+      make: function (rng, p) { var c = makeShape(rng, CUBES[p.cubes]); return c ? { cells: c } : null; },
+      check: function (cells, item) { return checkShape(cells, CUBES[item.params.cubes]); },
+      radius: function (cells) { return radiusOf(cells); },
+      similar: function () { return SIMILAR; },
+      spheres: function (cells) { return cells.map(function (c, i) { return { p: c, r: 0.8660254037844386, g: i }; }); },
+      groups: function (cells) { return cells.length; },
+      readable: armsReadable,
+      visible: function (cells, m, radius) { return visibility(cells, m, radius, raster(cells, m, radius, RASTER)); },
+      features: function (item, s, m) { return features(item.shapes[s], m, item.radius); },
+      outline: function (item, s, q) { return outline(item.shapes[s], q, item.radius); },
+      pool: 6, // version 2: about a fifth of the turns pass the role-blind rules, so a pick item draws from a larger pool
+      budget: [[96, 8], [96, 8]], // [candidates, poses] same or mirror, pick: picture-plane turns cannot be tilted, so more poses
+    },
     tubes: {
       make: function (rng, p) { var c = makeShape(rng, CUBES[p.cubes]); return c ? { cells: c } : null; },
       check: function (cells, item) { return checkShape(cells, CUBES[item.params.cubes]); },
@@ -1721,6 +1743,7 @@
       groups: function (cells) { return cells.length; },
       readable: armsReadable,
       visible: visTube,
+      pool: 6, budget: [[96, 8], [96, 8]], // version 2: the role-blind rules pass about a fifth of the turns
     },
     branched: {
       make: function (rng, p) { var c = makeBranched(rng, CUBES[p.cubes]); return c ? { cells: c } : null; },
@@ -1735,6 +1758,7 @@
       visible: visBranched,
       features: function (item, s, m) { return features(item.shapes[s], m, item.radius); },
       outline: function (item, s, q) { return outline(item.shapes[s], q, item.radius); },
+      pool: 6, budget: [[96, 8], [96, 8]],
     },
     balls: {
       make: function (rng, p) {
@@ -1753,7 +1777,7 @@
       readable: function (cells, m, radius, item) { return treeReadable(cells, m, radius, ballTree(cells, item && item.bond2 ? item.bond2 : edgesAt(cells, 1).length ? 1 : 3), BALL_LIM); },
       visible: visBalls,
       base: function (cells) { return edgesAt(cells, 1).length ? null : DIA_UP; },
-      pool: 3, // three times the candidate turns: a pose where every stick reads is rarer than for cube arms
+      pool: 9, // nine times the candidate turns: a pose where every stick reads is rarer than for cube arms
       // [candidates, poses] for the same-or-mirror form and the pick form: at small turns a compact figure of 7 or 8
       // balls rarely has a pose whose turned copy and mirror differ equally from the reference (role-blind rule)
       budget: [[288, 24], [96, 8]],
@@ -1794,15 +1818,17 @@
   // Reference poses of a kind figure: refPoses' candidates, the kind's own rules; a kind may stand its figure on a
   // base rotation first (K.base(cells): balls and sticks at the tetrahedral angle stand on a stick, so that no stick
   // points along a body diagonal at the camera, as the cube poses would aim it).
-  function refPosesK(rng, cells, radius, tries, K) {
-    var order = rng.shuffle(range(0, 24 * 12 - 1)), i = 0, B = K.base ? K.base(cells) : null;
+  // els (version 2): other camera heights for the reference (horizontal-axis pick items: EL_LOW)
+  var EL_LOW = [[0, 1], trig(10), trig(-10)];
+  function refPosesK(rng, cells, radius, tries, K, els) {
+    var order = rng.shuffle(range(0, 24 * 12 - 1)), i = 0, B = K.base ? K.base(cells) : null, E3 = els || ELS;
     return function next() {
       while (i < tries) {
         var k = order[i++], L = B ? mul(B, ROT24[k % 24]) : ROT24[k % 24], v = (k / 24) | 0;
-        var m = mul(rx(ELS[v % 3]), mul(ry(AZS[(v / 3) | 0]), L));
+        var m = mul(rx(E3[v % 3]), mul(ry(AZS[(v / 3) | 0]), L));
         if (K.readable(cells, m, radius) !== true) continue;
-        if (K.lazy) return { M: m, r: project(cells, m, radius), el: ELS[v % 3], lazy: true }; // visibility checked once a turn fits
-        if (K.visible(cells, m, radius) === true) return { M: m, r: project(cells, m, radius), el: ELS[v % 3] };
+        if (K.lazy) return { M: m, r: project(cells, m, radius), el: E3[v % 3], lazy: true }; // visibility checked once a turn fits
+        if (K.visible(cells, m, radius) === true) return { M: m, r: project(cells, m, radius), el: E3[v % 3] };
       }
       return null;
     };
@@ -1822,6 +1848,109 @@
     return dc >= sim && df >= sim && Math.abs(dc - df) <= (bal || KIND_BAL);
   }
 
+  /* Rotate version 2: role-blind options for every form (cube figures, kinds, elite levels).
+     A candidate turn passes the form's readability and, for either role, the picture rules against the reference R:
+     the turned copy's picture P and its left-right flip F both at least `sim` from R (picDistance), and P and F about
+     equally far from R by both metrics (picDistance within BAL_H, picMean within BAL_M; same-or-mirror items tighter).
+     Then nc copies and nOpt - nc mirrors are chosen so that (1) each option's shown picture lies nearer R than its
+     alternative (picMean) exactly when the seed's side for its slot says so (p.sides: coins drawn apart from the roles,
+     so "nearer the reference" and "nearer than its own mirror" tell nothing), (2) every two shown pictures are at least
+     `sim` apart, and (3) with o.pairs, the most and the least alike pairs give no role away: under both metrics the
+     closest cross-role pair is within BAL_PAIR of the closest same-role pair, and the farthest cross-role pair within
+     BAL_PAIR of the farthest same-role pair (a rule that does not change when copies and mirrors trade places).
+     o: { cells, radius, Q0, ref, turns: [{ u, deg }], readable(M), visible(M), mirror(M), sim, unit, nOpt, nc, sides,
+          pairs }. Returns [{ s, M, deg, ax, r }] (copies first) or null. */
+  var BAL_H = 0.3, BAL_H_SD = 0.15, BAL_M = 0.15, BAL_M_SD = 0.08, BAL_PAIR_H = 0.1, BAL_PAIR_M = 0.05, CAND_MAX = 28, STEP_MAX = 1500;
+  var TUNE = {}; // diagnostics only (never set by the app): tests and probes may switch a rule off to measure it
+  function sameRolePairs(roles, D) { // [min same, max same, min cross, max cross] of a pair-distance matrix
+    var ms = Infinity, xs = -Infinity, mc = Infinity, xc = -Infinity;
+    for (var a = 0; a < roles.length; a++) for (var b = a + 1; b < roles.length; b++) {
+      var d = D[a][b];
+      if (roles[a] === roles[b]) { if (d < ms) ms = d; if (d > xs) xs = d; } else { if (d < mc) mc = d; if (d > xc) xc = d; }
+    }
+    return [ms, xs, mc, xc];
+  }
+  function pairsBlind(roles, pics, unit) {
+    var mets = [[picDistance, BAL_PAIR_H], [picMean, BAL_PAIR_M]];
+    for (var k = 0; k < mets.length; k++) {
+      var D = pics.map(function (x) { return pics.map(function (y) { return x === y ? 0 : mets[k][0](x, y); }); });
+      var r = sameRolePairs(roles, D), tol = mets[k][1] * unit;
+      if (r[0] === Infinity || r[2] === Infinity) continue; // no same-role or no cross pair
+      if (r[2] > r[0] + tol || r[3] < r[1] - tol) return false;
+    }
+    return true;
+  }
+  function blindOptions(o) {
+    var cands = [], i, u = o.unit || 1, one = o.nOpt === 1;
+    var bh = (one ? BAL_H_SD : BAL_H) * u, bm = (one ? BAL_M_SD : BAL_M) * u;
+    for (i = 0; i < o.turns.length && cands.length < CAND_MAX; i++) {
+      var M = mul(rotAxis(o.turns[i].u, o.turns[i].deg), o.Q0);
+      if (o.readable(M) !== true) continue;
+      var P = project(o.cells, M, o.radius), F = flipped(P);
+      var hp = picDistance(o.ref, P), hf = picDistance(o.ref, F);
+      if (hp < o.sim || hf < o.sim || Math.abs(hp - hf) > bh) { STATS.similar++; continue; }
+      var mp = picMean(o.ref, P), mf = picMean(o.ref, F);
+      if (Math.abs(mp - mf) > bm || (hp < hf) !== (mp < mf)) { STATS.similar++; continue; } // both metrics agree which is nearer
+      cands.push({ M: M, deg: o.turns[i].deg, ax: o.turns[i].u, dir: o.turns[i].dir || 0, P: P, F: F, near: mp < mf, vis: 0 });
+    }
+    var chosen = [], used = [], steps = 0, roles = [];
+    for (i = 0; i < o.nOpt; i++) roles.push(i < o.nc ? 0 : 1);
+    function fits(c, j) { return !o.sides || (roles[j] === 0 ? c.near : !c.near) === !!o.sides[j]; }
+    function visible(c) { if (!c.vis) c.vis = o.visible(c.M) === true ? 1 : -1; return c.vis > 0; }
+    function dfs(j) {
+      if (j === o.nOpt) {
+        if (o.pairs && !pairsBlind(roles, chosen.map(function (x) { return x.r; }), u)) return false;
+        return chosen.every(function (x) { return visible(x.c); });
+      }
+      for (var a = 0; a < cands.length; a++) {
+        if (used[a] || !fits(cands[a], j)) continue;
+        if (++steps > STEP_MAX) return false;
+        var pic = roles[j] === 0 ? cands[a].P : cands[a].F, ok = true;
+        for (var b = 0; b < j && ok; b++) {
+          if (picDistance(chosen[b].r, pic) < o.sim) ok = false;
+          // o.opposite (a fixed axis, 60–140°): two options of one role turn opposite ways, so neither pair is one turn apart
+          else if (o.opposite && roles[b] === roles[j] && chosen[b].c.dir === cands[a].dir) ok = false;
+          // o.spread (where both ways do not read): two options of one role turn at least o.spread degrees apart
+          else if (o.spread && roles[b] === roles[j] && Math.abs(chosen[b].c.deg - cands[a].deg) < o.spread) ok = false;
+        }
+        if (!ok) continue;
+        used[a] = true;
+        chosen[j] = { c: cands[a], r: pic };
+        if (dfs(j + 1)) return true;
+        used[a] = false;
+      }
+      return false;
+    }
+    // the pair rules are preferences: without a set that keeps them all, the turn spread rules go first, then the pair
+    // rule (STATS counts how often)
+    var stages = [['spread', 'opposite'], ['pairs']], k = 0;
+    while (!dfs(0)) {
+      while (k < stages.length && !stages[k].some(function (f) { return o[f]; })) k++;
+      if (k >= stages.length) return null;
+      stages[k].forEach(function (f) { o[f] = false; });
+      STATS[k ? 'pairsDropped' : 'spreadDropped'] = (STATS[k ? 'pairsDropped' : 'spreadDropped'] || 0) + 1;
+      k++; used = []; chosen = []; steps = 0;
+    }
+    return chosen.map(function (x, j) {
+      return { s: roles[j], M: roles[j] === 0 ? x.c.M : o.mirror(x.c.M), deg: x.c.deg, ax: x.c.ax, r: x.r };
+    });
+  }
+
+  // The validator's side of blindOptions, from the item alone: each shown turn's copy and flip pictures apart from the
+  // reference and about equally far from it by both metrics; with pairs, the pair rule on the shown pictures.
+  function blindCheck(refPic, figs, cells, Mref, radius, sim, pairs) {
+    var u = sim / SIMILAR, one = figs.length === 1, bh = (one ? BAL_H_SD : BAL_H) * u + 1e-9, bm = (one ? BAL_M_SD : BAL_M) * u + 1e-9, pics = [];
+    for (var i = 0; i < figs.length; i++) {
+      var P = project(cells, mul(rotAxis(figs[i].ax, figs[i].deg), Mref), radius), F = flipped(P);
+      var hp = picDistance(refPic, P), hf = picDistance(refPic, F);
+      if (hp < sim - 1e-9 || hf < sim - 1e-9) return 'figure ' + i + ': its turned copy or mirror would look like the reference';
+      if (Math.abs(hp - hf) > bh || Math.abs(picMean(refPic, P) - picMean(refPic, F)) > bm) return 'figure ' + i + ': its copy and its mirror would not sit about equally far from the reference';
+      pics.push(figs[i].s === 0 ? P : F);
+    }
+    if (pairs && !pairsBlind(figs.map(function (f) { return f.s; }), pics, u * (1 + 1e-9))) return 'the most or least alike pair of options gives the roles away';
+    return true;
+  }
+
   // Candidate turns for a kind's pick item: turnPool's magnitudes and axes, with more of them (28 oblique axes; two
   // tilted copies of each vertical or horizontal turn), since the role-blind rule (blindTurn) refuses many turns.
   function turnPoolK(rng, A, axisName, el, mult) {
@@ -1837,8 +1966,8 @@
       mags.forEach(function (m) {
         (m === 180 ? [1] : [1, -1]).forEach(function (sg) {
           var us = [sg * u[0], sg * u[1], sg * u[2]];
-          (m === A ? first : rest).push({ deg: m, u: us });
-          if (tilt) for (var w = 0; w < 2 * x; w++) rest.push({ deg: m, u: wobble(rng, us) });
+          (m === A ? first : rest).push({ deg: m, u: us, dir: sg });
+          if (tilt) for (var w = 0; w < 2 * x; w++) rest.push({ deg: m, u: wobble(rng, us), dir: sg });
         });
       });
     }
@@ -1860,8 +1989,24 @@
 
   // One attempt at a kind item (build's steps with the kind's figure and rules); null when a rule fails. The kind's
   // own random stream, so a kind item is never its cube twin redrawn.
+  // blindOptions' arguments for a non-elite item; the pair rule from 60° on (at 20° and 40° every copy nearly overlaps the
+  // reference and its sibling: DECISIONS, scoped cells)
+  function optionsFor(K, cells, radius, Q0, ref, turns, refl, sim, nOpt, nc, p, A) {
+    return {
+      cells: cells, radius: radius, Q0: Q0, ref: ref, turns: turns, sim: sim, unit: sim / SIMILAR, nOpt: nOpt, nc: nc,
+      sides: TUNE.sides === false ? null : p.sides, pairs: TUNE.pairs === false ? false : nOpt > 1 && A >= 60,
+      // both turn directions read on the vertical and the picture axis; about the horizontal axis one of them tips the
+      // camera's view end-on at 60–140° (measured: 28 of 3,747 readable turns at 60° turned the other way)
+      opposite: TUNE.opposite === false ? false : nOpt > 1 && A >= 60 && A <= 140 && (AXES[p.axis] === 'vertical' || AXES[p.axis] === 'picture'),
+      spread: TUNE.spread !== undefined ? TUNE.spread : nOpt > 1 && A >= 160 && AXES[p.axis] !== 'oblique' ? 30 : 0,
+      readable: function (M) { return K.readable(cells, M, radius); },
+      visible: function (M) { return K.visible(cells, M, radius); },
+      mirror: function (M) { return mirrorK(M, refl); },
+    };
+  }
+  function kindVariant(v) { return KIND_OF[v] || (VARIANTS.indexOf(v) >= 0 ? { kind: 'cube', base: v } : null); }
   function buildK(rng0, p) {
-    var V = KIND_OF[p.variant], K = KIND_IMPL[V.kind], pick = V.base === 'pick', rng = rng0.fork('kind:' + V.kind);
+    var V = kindVariant(p.variant), K = KIND_IMPL[V.kind], pick = V.base === 'pick', rng = rng0.fork('kind:' + V.kind);
     var A = ANGLES[p.angle], axisName = AXES[p.axis];
     var fig = K.make(rng, p);
     if (!fig) { STATS.noShape++; return null; }
@@ -1874,49 +2019,23 @@
       if (!refl) refl = bestReflection(cells);
       Q0 = pose.M;
       if (pick) {
-        var roles = rng.shuffle([0, 0, 1, 1]), pool = turnPoolK(rng, A, axisName, pose.el, K.pool || 1), chosen = [];
-        for (i = 0; i < pool.length && chosen.length < 4; i++) {
-          if (!axisFits(pool[i].u, axisName)) continue;
-          var M = mul(rotAxis(pool[i].u, pool[i].deg), Q0);
-          if (K.readable(cells, M, radius) !== true) continue;
-          var role = roles[chosen.length], pr = project(cells, M, radius), pic = role === 0 ? pr : flipped(pr);
-          if (!blindTurn(pose.r, pr, sim, KIND_BAL * sim / SIMILAR)) { STATS.similar++; continue; }
-          if (chosen.some(function (c) { return picDistance(c.r, pic) < sim; })) { STATS.similar++; continue; }
-          if (K.visible(cells, M, radius) !== true) continue;
-          chosen.push({ s: role, M: role === 0 ? M : mirrorK(M, refl), deg: pool[i].deg, ax: pool[i].u, r: pic });
-        }
-        if (chosen.length < 4 || (pose.lazy && K.visible(cells, Q0, radius) !== true)) continue;
+        var pool = turnPoolK(rng, A, axisName, pose.el, K.pool || 1).filter(function (x) { return axisFits(x.u, axisName); });
+        var chosen = blindOptions(optionsFor(K, cells, radius, Q0, pose.r, pool, refl, sim, 4, 2, p, A));
+        if (!chosen || (pose.lazy && K.visible(cells, Q0, radius) !== true)) continue;
         figs = rng.shuffle(chosen);
         key = [];
         for (i = 0; i < 4; i++) if (figs[i].s === 0) key.push(i);
       } else {
-        var same = rng.chance(0.5), one = null, seen = 0, gap = Infinity, balSD = KIND_BAL_SD * sim / SIMILAR;
-        // K.signed: which of the turned copy and its flip sits nearer the reference is drawn from the seed (p.sign, set by
-        // generate) apart from the role: at small turns the copy is nearer in four items of five, so "nearer the reference
-        // than its own mirror image" would say "same" (and the 2D distance itself would lean that way)
-        var sgn = K.signed && (p.sign === 1 || p.sign === -1) ? p.sign : 0;
-        for (t = 0; t < (K.turns || 40) && !one; t++) {
+        var same = rng.chance(0.5), turns = [];
+        for (t = 0; t < (K.turns || 40); t++) {
           var u = axisVec(rng, axisName, pose.el), sg = rng.chance(0.5) ? 1 : -1;
           u = [sg * u[0], sg * u[1], sg * u[2]];
           if (t >= 2 && axisName !== 'picture' && axisName !== 'oblique') u = wobble(rng, u);
-          if (!axisFits(u, axisName)) continue;
-          var M2 = mul(rotAxis(u, A), Q0);
-          if (K.readable(cells, M2, radius) !== true) continue;
-          var pr2 = project(cells, M2, radius);
-          if (!blindTurn(pose.r, pr2, sim, balSD)) {
-            STATS.similar++;
-            // K.early: a pose whose readable turns all leave the copy's and the mirror's pictures far apart in their
-            // distance from the reference (a small turn of a lopsided picture) is given up after three of them (measured
-            // on 454 poses of 8 balls at 20°: none of the 45 that had a balanced turn was lost, 87 % of the rest were cut)
-            if (K.early) { gap = Math.min(gap, Math.abs(picDistance(pose.r, pr2) - picDistance(pose.r, flipped(pr2)))); if (++seen >= 3 && gap > 2 * balSD) break; }
-            continue;
-          }
-          if (sgn && sgn * (picDistance(pose.r, pr2) - picDistance(pose.r, flipped(pr2))) < 0) { STATS.similar++; continue; }
-          if (K.visible(cells, M2, radius) !== true) continue;
-          one = { s: same ? 0 : 1, M: same ? M2 : mirrorK(M2, refl), deg: A, ax: u, r: same ? pr2 : flipped(pr2) };
+          if (axisFits(u, axisName)) turns.push({ u: u, deg: A });
         }
+        var one = blindOptions(optionsFor(K, cells, radius, Q0, pose.r, turns, refl, sim, 1, same ? 1 : 0, p, A));
         if (!one || (pose.lazy && K.visible(cells, Q0, radius) !== true)) continue;
-        figs = [one];
+        figs = one;
         key = same;
       }
     }
@@ -1930,13 +2049,14 @@
       }
     }
     var item = {
-      ex: 'rotate', v: 1, seed: 0, params: { angle: p.angle, axis: p.axis, cubes: p.cubes, variant: p.variant },
-      variant: p.variant, kind: V.kind, answer: pick ? 'multi' : 'yesno', nOptions: pick ? 4 : 2,
+      ex: 'rotate', v: 2, seed: 0, params: { angle: p.angle, axis: p.axis, cubes: p.cubes, variant: p.variant },
+      variant: p.variant, kind: V.kind === 'cube' ? undefined : V.kind, answer: pick ? 'multi' : 'yesno', nOptions: pick ? 4 : 2,
       angle: A, axis: axisName, n: cells.length, radius: radius, shapes: [cells, refl.cells], diff: refl.diff,
       ref: { s: 0, q: toQuat(Q0) },
       figs: figs.map(function (f) { return { s: f.s, q: toQuat(f.M), deg: f.deg, ax: f.ax }; }),
       key: key,
     };
+    if (item.kind === undefined) delete item.kind; // cube items carry no kind field, as in version 1
     if (fig.extra) for (var ek in fig.extra) if (Object.prototype.hasOwnProperty.call(fig.extra, ek)) item[ek] = fig.extra[ek];
     if (pick) item.nCorrect = 2;
     STATS.built++;
@@ -1947,10 +2067,10 @@
   // kind's structure, radius, readability, visibility and picture-difference rules.
   function checkK(item) {
     if (!item || item.ex !== 'rotate') return 'not a rotate item';
-    var p = item.params || {}, V = KIND_OF[p.variant], A = ANGLES[p.angle], axisName = AXES[p.axis];
+    var p = item.params || {}, V = kindVariant(p.variant), A = ANGLES[p.angle], axisName = AXES[p.axis];
     if (!V || !CUBES[p.cubes] || !A || !axisName) return 'params are not valid rotate params';
     var K = KIND_IMPL[V.kind], pick = V.base === 'pick';
-    if (item.kind !== V.kind || item.angle !== A || item.axis !== axisName || item.variant !== p.variant) return 'item fields do not match its params';
+    if (item.kind !== (V.kind === 'cube' ? undefined : V.kind) || item.angle !== A || item.axis !== axisName || item.variant !== p.variant) return 'item fields do not match its params';
     if (item.answer !== (pick ? 'multi' : 'yesno') || item.nOptions !== (pick ? 4 : 2) || (pick ? item.nCorrect !== 2 : item.nCorrect !== undefined)) return 'answer format does not match the variant';
     var shapes = item.shapes;
     if (!Array.isArray(shapes) || shapes.length !== 2) return 'item needs the figure and its mirror image';
@@ -2004,10 +2124,8 @@
     }
     if (!pick && degs[0] !== A) return 'the turn is not the angle of the params';
     if (pick && (Math.max.apply(null, degs) - Math.min.apply(null, degs) > 40 || degs.some(function (d) { return Math.abs(d - A) > 40; }))) return 'option angles differ by more than 40°';
-    var sim = K.similar(item), refPic = project(shapes[0], Mref, radius);
-    for (i = 0; i < figs.length; i++) {
-      if (!blindTurn(refPic, project(shapes[0], mul(rotAxis(figs[i].ax, figs[i].deg), Mref), radius), sim - 1e-9, (pick ? KIND_BAL : KIND_BAL_SD) * sim / SIMILAR + 1e-9)) return 'figure ' + i + ': its turned copy or mirror would look like the reference, or one would move further than the other';
-    }
+    var sim = K.similar(item), refPic = project(shapes[0], Mref, radius), why = blindCheck(refPic, figs, shapes[0], Mref, radius, sim, false);
+    if (why !== true) return why;
     var shown = [{ s: 0, M: Mref }].concat(figs.map(function (h) { return { s: h.s, M: fromQuat(h.q) }; })), pics = [];
     for (i = 0; i < shown.length; i++) {
       var cl = shapes[shown[i].s];
@@ -2060,7 +2178,7 @@
   var DIMS_FOR_B = [{ key: 'angle', step: 0.30 }, { key: 'axis', step: 0.40 }, { key: 'cubes', step: 0.20 }];
 
   PX.ex.define({
-    id: 'rotate', version: 1, code: 'EX-02', name: 'Mental Rotation', short: 'Rotate',
+    id: 'rotate', version: 2, code: 'EX-02', name: 'Mental Rotation', short: 'Rotate', // version 2 (1.4): role-blind options
     abilities: ['Vz', 'SR'], cell: 'intrinsic-dynamic', role: 'train',
     // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2. 1.4: each figure kind's variants name
     // their figures (rotate:same-or-mirror-tubes, rotate:pick-two-turned-tubes, …).
@@ -2123,7 +2241,7 @@
       buildElite: buildElite, checkElite: checkElite, copiesFive: copiesFive, make: make, PIC_BAL: PIC_BAL, picBalance: picBalance,
       // 1.4 figure kinds (docs/dev/v1.4/VARIETY.md): the table, the models the view draws and the tests check
       KINDS: KINDS, KIND_OF: KIND_OF, KIND_IMPL: KIND_IMPL, ALL_VARIANTS: ALL_VARIANTS, isPickV: isPickV, baseOf: baseOf, kindOf: kindOf,
-      buildK: buildK, checkK: checkK, refPosesK: refPosesK, turnPoolK: turnPoolK, blindTurn: blindTurn, axisFits: axisFits, mirrorK: mirrorK, rasterSpheres: rasterSpheres, featuresK: featuresK, outlineOf: outlineOf, span: span,
+      buildK: buildK, checkK: checkK, TUNE: TUNE, picMean: picMean, blindOptions: blindOptions, refPosesK: refPosesK, turnPoolK: turnPoolK, blindTurn: blindTurn, axisFits: axisFits, mirrorK: mirrorK, rasterSpheres: rasterSpheres, featuresK: featuresK, outlineOf: outlineOf, span: span,
       tubeSamples: tubeSamples, tubeSpheres: tubeSpheres, visTube: visTube,
       treeArms: treeArms, edgesAt: edgesAt, treeReadable: treeReadable, branchTree: branchTree, checkBranch: checkBranch, makeBranched: makeBranched, visBranched: visBranched,
       BALL_R: BALL_R, STICK_R: STICK_R, BALL_LIM: BALL_LIM, BALLS: BALLS, ballLat: ballLat, ballTree: ballTree, checkBalls: checkBalls, makeBalls: makeBalls, ballSpheres: ballSpheres, visBalls: visBalls,
