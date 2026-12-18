@@ -38,6 +38,11 @@ Times are UTC.
   picture") reads 94 % on cube same-or-mirror items at 20°; at 20° the balls' 2D distance cue read 68 % before the
   drawn side (57 % after).
 
+- 2026-12-18 11:18 UTC: the lead's follow-ups (after the workspace was replaced at about 11:12 UTC; the edits were redone on a fresh
+  clone of build at 3ffd6ec): js/ui/library.js names the six kind variants and words each kind's cubes level;
+  tests/e2e/rotate_kinds.py checks them (words 7/0; app and desktop parts 40/0); practise.py 57/0; tests/node/run.mjs
+  WEIGHTS for rotate-kinds (200 s) and rotate-kinds-deal (2 s): shards 47/0, five shards of 881–883 s.
+
 ## Design (decided 09:09 UTC; reasons below)
 
 1. **A kind is a pair of appended variants** of Rotate, as Knots' ring is: `tubes` / `tubes-pick`,
@@ -64,6 +69,5 @@ Times are UTC.
 3. **Train mix**: FORMS gains rotate:tubes, rotate:branched, rotate:balls; a form token names both its variants.
 
 ## Open
-- library.js names for the six variants and the `cubes` dim's words for kinds (requests.md, items 1 and 2).
 - The flip-comparison shortcut on tubes and branched blocks and on every pick form (requests.md part 2, item 2).
 - Generation cost of balls at 20° vertical or horizontal turns with 7–8 balls (requests.md part 2, item 3).

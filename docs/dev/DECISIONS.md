@@ -966,3 +966,10 @@
 - 2026-12-18 (lead): ball-and-stick generation (p95 about 60 ms here on small turns with 7–8 balls) is accepted; if
   phones show a delay between items, generate the next item during the feedback (backlog). Elite codes moved with the
   new kinds; nothing was stored under them (1.4 is unreleased).
+- 2026-12-18 (RK, the lead's follow-up): the Library's words for Rotate's kinds (js/ui/library.js). Names: "bent tubes",
+  "branched blocks", "balls and sticks" for the same-or-mirror forms (as each kind's Watch, Try, Go teaches it) and
+  "…, pick two" for the pick forms. The cubes level in each kind's words wherever the Library prints settings (Free
+  play's setup, the Log, the exercise page, the "handles" line when its settings carry a kind): tubes "a short tube" to
+  "a very long tube" (no cubes to count, and no unit to make up), balls and sticks "5 balls" to "8 balls, sticks at wide
+  angles" (the lattice changes at 7); branched blocks and the cube forms keep "8 cubes". A part labelled with its own
+  form's name drops the repeated name after it. Checked in tests/e2e/rotate_kinds.py (words, the Practise item's title).
