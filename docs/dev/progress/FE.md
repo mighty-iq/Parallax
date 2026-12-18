@@ -99,3 +99,18 @@ docs/research/v1.4/R-items.md §9.0 and §9.3; mechanism: js/engine/elite.js (bu
   firstband engine core section overlap mix plateau dims bets record events pooled rebase measure trend practise shards
   chimera` 4,009 checks in 28 files; browser (a copy of build with these files): form_elite 98/0, harness_form 263/0,
   fit.py --ex form 16/0, phones.py dat 33/0.
+
+## A fresh player's Form findings (390 × 844), 18 Dec
+- 14:35–15:39 UTC. From the lead's notes of a fresh-player run (build 8012d32): code and tests in ada94e3.
+- **From below.** The Elite tag reads "Elite · from below" on level 6 (view.js; checked in form_elite.py on every size).
+- **Elite kinds.** item.task names the elite kind (gen.js eliteTask, checked by the validator and elite-form.test), learn.goals
+  a line per kind (form.test: four lines, "from below" named). The one-time new-kind line on phones needs a line in
+  play.js's kindKey (requests.md item 1; tried in a copy: it shows on the first item of each kind, in view).
+- **How to play.** The sheet as shown 353 → 244 words (key line aside), the rules card 63 → 36; budgets in form.test and
+  form_elite.py. The Watch's captions unchanged.
+- **Wrong sizes.** Staircases at elite level 4: the odd-sized foil changed the top step's width in 28 of 82 items, its tread in
+  22, the depth in 21, the riser in 11, often by half a unit (whole extents 14–33 %). Now an extent changes by 1.4–2.0 times
+  (median 1.5) at every elite level; elite-form.test checks every wrong size against 1.4 from the solids' own vertices.
+- **Runs:** form.test 215/0; elite-form 56/0 and elite-form-b 44/0 at 10,000 items a level (timing p95 4.6 ms); regression
+  with elite.test, shortcut-levels (form), overlap and tour: 4,137 checks in 30 files; browser on a copy of build with these
+  files: form_elite 114/0, harness_form 263/0, fit.py --ex form 16/0, phones.py dat 33/0.

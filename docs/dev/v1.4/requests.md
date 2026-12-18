@@ -529,3 +529,16 @@ For the lead:
    the first right answer further under two minutes.
 3. **Texts.** A CHANGELOG 1.4.0 line could add: Form's pictures from below say so, elite wrong sizes differ more, shorter How
    to play. The guide quotes none of the changed Form texts.
+
+## 2026-12-18 15:39 UTC, FE (a fresh player's Form findings: from below, elite kinds, How to play, wrong sizes)
+1. **The new-kind line for Form's elite kinds (js/ui/play.js, EL's).** Every elite Form item now names its kind in `item.task`
+   (elite-chain, elite-faces, elite-compound, elite-below) and learn.goals has a line for each; the goal line shows it on
+   desktop and in Help, but on phones the goal waits behind Help during items. For the one-time line, kindKey needs the task:
+   `+ (item && item.elite && typeof item.task === 'string' ? ':' + item.task : '')` at the end of kindKey's return. Checked in a
+   copy at 390 × 844: the first item of each elite kind showed "New kind of item: elite: …" in view, later ones did not.
+   tests/e2e/elite.py's SEEN_KINDS_JS would then also mark `kind:form::elite-chain` and the other three for its steady screen.
+2. **How to play's other lines.** Form's sheet is now 244 words without the key line (353 before); of these, the format note
+   (42, js/ui/overlap.js) and the bet line (17, js/ui/bets.js) are not Form's. A shorter format note would take the path to
+   the first right answer further under two minutes.
+3. **Texts.** A CHANGELOG 1.4.0 line could add: Form's pictures from below say so, elite wrong sizes differ more, shorter How
+   to play. The guide quotes none of the changed Form texts.

@@ -1166,3 +1166,19 @@
   10,000 items a level 1.40–2.00 times, median 1.5): half a unit on a part, such as a step's width, had changed the whole
   solid's extents by 14–20 %, and a fresh player read such a staircase as the same solid drawn smaller. Ordinary items keep
   their sizes (one size of a simpler solid 25–50 % off) and stay byte-identical.
+- 2026-12-18 (FE, a fresh player's round): pictures from below say so in words on the item: the Elite tag reads "Elite ·
+  from below" on level 6, the same for all four options (rule 5 untouched; a word, not colour). A ground line or a shadow was
+  not chosen: a floor seen from below would cross the solid, and it would add a picture detail to every option.
+- 2026-12-18 (FE): every elite item names its kind of elite item (item.task: elite-chain, elite-faces, elite-compound,
+  elite-below; from below first), and learn.goals gives each kind its goal line (play.js goalOf reads item.task, as for Reckon,
+  Routes and Level). On phones the goal waits behind Help during items, so the one-time "New kind of item" line needs the
+  player's kind key to see item.task (js/ui/play.js kindKey, EL's file; requests.md, FE fresh-player round, item 1); in a copy
+  with that one line, the first item of each elite kind showed the line in view at 390 × 844.
+- 2026-12-18 (FE): How to play and the rules card hold what the first item needs: the goal 16 → 11 words, the parts 121 → 64,
+  the ways to solve it 62 → 38, the bridge 88 → 65 (its limit and ADA line kept), the rules 56 → 29 (three rules); the sheet as
+  shown 353 → 244 words (the key line aside), the rules card 63 → 36. The Watch's captions stay (its numbered faces and labels
+  worked for a fresh player). Budgets: tests/node/form.test.mjs (learn's own words) and tests/e2e/form_elite.py (the sheet).
+- 2026-12-18 (FE): an elite wrong size changes the solid's extent along one axis by at least 40 % (stretched, minExt 1.4; at
+  10,000 items a level 1.40–2.00 times, median 1.5): half a unit on a part, such as a step's width, had changed the whole
+  solid's extents by 14–20 %, and a fresh player read such a staircase as the same solid drawn smaller. Ordinary items keep
+  their sizes (one size of a simpler solid 25–50 % off) and stay byte-identical.
