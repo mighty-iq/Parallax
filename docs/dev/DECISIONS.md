@@ -989,3 +989,17 @@
   did not start. "Post my results" off covers challenge results too (the app sends none; the server refuses them), so
   the notice's promise holds without an exception. Sharing training data and the public profile need a switch turned
   on on the device itself.
+- 2026-12-18 (lead, on RV-items-1.4; supersedes this day's line that left the cube form for later): Rotate version 2
+  ships in 1.4 for the cube form, the kinds and the elite levels together. The item review's picture metric (the mean
+  nearest-neighbour distance between drawings, which is how a player judges overall likeness) finds the copies as "the
+  two options nearest the reference" in 47–69 % of kind pick items and 77–78 % of cube pick items at horizontal turns of
+  20–80° (bound 26.7 %), and the builders' metrics missed it. One set of picture solvers (that metric beside the
+  builders') becomes rule 5's test for every Rotate form, per cell; copies and mirrors are posed role blind so neither
+  lies nearer the reference. A scoped exception is allowed only at the two smallest turns (20° and 40°), where a turned
+  copy nearly overlaps the reference, with per-cell caps, unless a format change teaches better. Dims and levels stay
+  compatible, so ratings carry over; the Daily gets epoch 4 from 1.4's release day.
+- 2026-12-18 (lead, on RV-items-1.4): Form's elite foil level 0 (the odd-sized option shares the key's marking: 960 of
+  960) and Spin's five-option elite picks (the lone copy is the most unlike option in 93 % of one-copy items) are fixed
+  before release; ordinary Form's foil 0 and ordinary Spin's pick ("the two most unlike pictures are the copies",
+  37 %) are measured with the same solvers and fixed in the same round if the change is contained (a version bump each,
+  Spin's in Daily epoch 4).
