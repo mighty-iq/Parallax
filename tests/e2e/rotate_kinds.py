@@ -4,7 +4,8 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/rotate_kinds.py [--kinds tubes,branc
 1. The dev harness, each kind's two variants, at 1366 x 768 and 360 x 640 (DPR 2, touch), light (dark at 360 for the
    same-or-mirror form): the stage and every thumbnail show a figure; a right answer by keyboard and a wrong one by
    pointer (a tap on the phone) score as expected; show me runs to the end; no horizontal scroll; no console errors.
-2. The app at 360 x 640: the exercise page's Practise list and How to play offer the kind's own Watch, Try, Go; its
+2. The app at 360 x 640: the Library's words for the kinds (variant names; the cubes level as a tube's length or a
+   count of balls); the exercise page's Practise list offers the kind's own Watch, Try, Go under the kind's name; its
    Watch plays the kind's demo and its Try items are the kind's (keyboard answers right), up to Go.
 3. Free play, fixed settings, the kind's pick form: a scored item by keyboard; its trial row's code decodes to the kind's
    variant (the per-trial log of the kind); the item fits the screen (no scroll; stage and options in view), at
@@ -140,10 +141,39 @@ def train_variants(page, n):
     return seen
 
 
+NAMES = {'tubes': 'bent tubes', 'branched': 'branched blocks', 'balls': 'balls and sticks'}
+
+
+def words(page, kinds):
+    """2a. The Library's words (PX.ui.exinfo, which the exercise page, Free play's setup, the Log and the "handles" line
+    use): each kind's two variant names, and the cubes level in the kind's own words (tubes have no cubes to count,
+    balls and sticks count balls); the cube forms' words unchanged."""
+    w = page.evaluate("""(() => { const X = PX.ui.exinfo, d = PX.ex.get('rotate'), dim = d.dims.filter((x) => x.key === 'cubes')[0];
+      const at = (variant, cubes) => X.dimText(d, dim, dim.levels[cubes], { angle: 1, axis: 0, cubes, variant });
+      const out = { names: {}, cube: [at('samediff', 1), at('pick', 3), X.paramsText(d, { angle: 1, axis: 0, cubes: 1, variant: 'samediff' })], kinds: {} };
+      for (const k of ['tubes', 'branched', 'balls']) {
+        out.names[k] = [X.variantName(d, k), X.variantName(d, k + '-pick')];
+        out.kinds[k] = [0, 1, 2, 3].map((c) => at(k, c)).concat([at(k + '-pick', 3), X.paramsText(d, { angle: 1, axis: 0, cubes: 2, variant: k + '-pick' })]);
+      }
+      return out; })()""")
+    C.ok(w['cube'][:2] == ['8 cubes', '12 cubes'] and w['cube'][2].endswith('8 cubes, same or mirror'), f'Library words: the cube forms keep "8 cubes" ({w["cube"]})')
+    for k in kinds:
+        C.ok(w['names'][k] == [NAMES[k], NAMES[k] + ', pick two'], f'Library words: {k} variants are named "{NAMES[k]}" and "{NAMES[k]}, pick two" ({w["names"][k]})')
+        lv = w['kinds'][k]
+        if k == 'tubes':
+            ok = lv[:4] == ['a short tube', 'a medium tube', 'a long tube', 'a very long tube'] and 'cube' not in lv[5]
+        elif k == 'balls':
+            ok = lv[:4] == ['5 balls', '6 balls', '7 balls, sticks at wide angles', '8 balls, sticks at wide angles'] and lv[4] == lv[3] and 'cube' not in lv[5]
+        else:
+            ok = lv[:4] == ['6 cubes', '8 cubes', '10 cubes', '12 cubes']
+        C.ok(ok and lv[5].endswith(NAMES[k] + ', pick two'), f'Library words: {k} levels in its own words ({lv})')
+
+
 def app(b, kinds):
     page = b.new_page(viewport={'width': 360, 'height': 640}, device_scale_factor=2, has_touch=True, is_mobile=True)
     con = Console(page)
     boot(page)
+    words(page, kinds)
     for kind in kinds:
         tag = f'{kind} 360'
         # 2. the kind's own Watch, Try, Go from the exercise page
@@ -154,6 +184,9 @@ def app(b, kinds):
             page.locator('[data-ex-action="practise"]').first.click() if page.locator('[data-ex-action="practise"]').count() else None
             page.wait_for_timeout(300)
         C.ok(page.locator(f'[data-practise="watch-{kind}"]').count() > 0, f'{tag}: Rotate\'s Practise list offers the kind\'s own Watch, Try, Go')
+        if page.locator(f'[data-practise="watch-{kind}"]').count():
+            tt = page.locator(f'[data-practise="watch-{kind}"]').first.inner_text()
+            C.ok(f'Watch, Try, Go: {NAMES[kind]}' in tt, f'{tag}: the Practise item names the kind ({tt.splitlines()[0] if tt else tt!r})')
         page.keyboard.press('Escape')
         page.wait_for_timeout(150)
         page.evaluate('PX.debug.fast(false)')

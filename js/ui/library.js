@@ -52,6 +52,9 @@
     shape: 'which drawing the pen made', cross: 'how often the line crosses itself', where: 'where the pen stops', // Pen in mind, v1.3 (P3-I)
     quick: 'quick estimate, against a clock', exact: 'exact answer, no clock', // Central Point
     choose: 'choose from the options', mark: 'mark it yourself', draw: 'draw it yourself', // draw-the-answer (W2-bets)
+    // Rotate's figure kinds, v1.4 (RK): the plain name is the same-or-mirror form, as the kind's own Watch, Try, Go teaches it
+    tubes: 'bent tubes', 'tubes-pick': 'bent tubes, pick two', branched: 'branched blocks', 'branched-pick': 'branched blocks, pick two',
+    balls: 'balls and sticks', 'balls-pick': 'balls and sticks, pick two',
   };
   // A few words after the name on cards and pages (R1 §8.1 d: Homing is the stage with landmarks).
   var NAME_TAIL = { homing: 'with landmarks', reckon: 'no landmarks', steer: 'to a flag' };
@@ -241,6 +244,16 @@
     'level.gap': function (v) { return 'the closest wrong line ' + v; },
     // Orient's 3D board (v1.3, P3-O): the camera's height; map items leave it out (def.ignores)
     'orient.view': function (v) { var m = /^(\d+)° up(, with a figure)?$/.exec(String(v)); return m ? 'board seen from ' + m[1] + '° above' + (m[2] ? ', with a figure' : '') : 'board seen from straight above, with a figure'; },
+    // Rotate's figure kinds (v1.4, RK) keep the cube figures' levels (one rating) in their own words: a tube has no cubes
+    // to count, a ball-and-stick figure counts balls (from 7 the sticks meet at the tetrahedral angle); branched blocks
+    // and the cube forms keep "8 cubes" (null: the plain words)
+    'rotate.cubes': function (v, params) {
+      var d = PX.ex.get('rotate'), L = d && d.lib, k = L && L.kindOf && params ? L.kindOf(params.variant) : null;
+      var i = params && isNum(params.cubes) ? params.cubes : L && L.CUBES ? L.CUBES.indexOf(v) : -1;
+      if ((k !== 'tubes' && k !== 'balls') || !(i >= 0 && i < 4)) return null;
+      if (k === 'tubes') return ['a short tube', 'a medium tube', 'a long tube', 'a very long tube'][i];
+      return L.BALLS[i] + ' balls' + (L.ballLat(i) === 'diamond' ? ', sticks at wide angles' : '');
+    },
   };
   var FOLD_TYPE = { half: 'straight folds only', corner: 'a corner folded in among straight folds', diagonal: 'diagonal folds only', mixed: 'diagonal and straight folds' };
   var FORM_MARKS = {
@@ -252,8 +265,8 @@
   };
   // params (v1.3, optional): the item's settings, for phrases whose words depend on another setting (Knots' rope level)
   function dimText(def, dim, v, params) {
-    var f = def && PHRASE[def.id + '.' + dim.key];
-    if (f) return f(v, params);
+    var f = def && PHRASE[def.id + '.' + dim.key], t = f ? f(v, params) : null;
+    if (t !== null && t !== undefined) return t;
     var label = dim.label || dim.key, low = label.charAt(0).toLowerCase() + label.slice(1);
     return isNum(v) && !dim.unit && COUNT_DIMS.test(label) ? numText(v) + ' ' + low : low + ' ' + valueText(dim, v);
   }
@@ -270,6 +283,8 @@
     }).join(', '));
   }
   function variantName(def, v) { return v === undefined || v === null ? '' : hasOwn.call(VARIANTS, v) ? VARIANTS[v] : String(v); }
+  // a part labelled with its own form's name ("Bent tubes") needs no "(bent tubes)" after it
+  function sameName(def, p) { return String(p.label || '').toLowerCase() === variantName(def, p.variant).toLowerCase(); }
 
   // v1.2 milestone 8 (CONTRACT-v1.2 W3; note D1 §6.0, §6.9 #2): the DAT-style levels against the documented format.
   // The words describe format features only: never the real test's difficulty, never a score forecast.
@@ -402,7 +417,7 @@
     var L = PX.ex.learn(def.id);
     if (!L) { explain(def, 'coming soon'); return null; }
     var parts = (L.parts || []).map(function (p) {
-      return h('li', h('b', p.label), p.variant ? h('span.px-meta', ' (' + variantName(def, p.variant) + ')') : null, h('span', p.text));
+      return h('li', h('b', p.label), p.variant && !sameName(def, p) ? h('span.px-meta', ' (' + variantName(def, p.variant) + ')') : null, h('span', p.text));
     });
     return ui.modal({
       title: 'How to play ' + def.short, className: 'px-howto',
@@ -1008,7 +1023,7 @@
     howKids.push(h('div.px-data-row', watchBtn, howBtn));
     if (L && L.parts && L.parts.length) {
       howKids.push(h('dl.px-parts', L.parts.map(function (p) {
-        return h('div', h('dt', p.label, p.variant ? h('span.px-meta', ' · ' + variantName(def, p.variant)) : null), h('dd', p.text));
+        return h('div', h('dt', p.label, p.variant && !sameName(def, p) ? h('span.px-meta', ' · ' + variantName(def, p.variant)) : null), h('dd', p.text));
       })));
     } else if (!L) howKids.push(h('p.px-meta', 'How to play arrives with the exercise.'));
     host.appendChild(section('How to play', howKids, { 'data-section': 'howto' }));
