@@ -283,12 +283,28 @@ export async function exportAll(db, pid) {
     counters: await q('SELECT day, what, n FROM counters WHERE pid = ?1 ORDER BY day, what'),
   };
 }
-// Every row about the player, in one transaction: first out of the boards' histograms and the weeks' sums, then gone.
-// Other players' results on this player's challenges stay theirs.
+// The Daily and Climb boards a player is on from `since` on, newest first, at most ten (their edge copies are dropped
+// when the account is deleted: me.remove).
+export async function recentBoards(db, pid, since) {
+  const r = await db.prepare('SELECT DISTINCT kind, key FROM entries WHERE pid = ?1 AND key >= ?2 ORDER BY key DESC, kind LIMIT 10').bind(pid, since).all();
+  return (r && r.results) || [];
+}
+// The stored most-improved copy without one player (RV-online-1.4 N1): their row leaves `top` and the total drops by one;
+// reads rank the rest again (results.js stillShown). Nothing changes when the player is not listed.
+export function dropFromImproved(db, pid) {
+  return db.prepare("UPDATE cache SET data = json_set(json_remove(data, (SELECT '$.top[' || j.key || ']' FROM json_each(cache.data, '$.top') AS j " +
+    "WHERE json_extract(j.value, '$.id') = ?1 LIMIT 1)), '$.total', MAX(0, json_extract(data, '$.total') - 1)) " +
+    "WHERE key = 'improved' AND json_valid(data) AND EXISTS (SELECT 1 FROM json_each(cache.data, '$.top') AS j WHERE json_extract(j.value, '$.id') = ?1)").bind(pid);
+}
+
+// Every row about the player, in one transaction: first out of the boards' histograms, the weeks' sums and the stored
+// most-improved copy, then gone; the boards' stored public parts are dropped. Other players' results on this player's
+// challenges stay theirs.
 export function deleteAllStatements(db, pid) {
   return [
     db.prepare('UPDATE hist SET n = n - 1 WHERE (kind, key, score, misses) IN (SELECT kind, key, score, misses FROM entries WHERE pid = ?1)').bind(pid),
     ...tallyStatements(db, pid, null).slice(0, 2),
+    dropFromImproved(db, pid),
   ].concat([
     'DELETE FROM entries WHERE pid = ?1',
     'DELETE FROM results WHERE pid = ?1',

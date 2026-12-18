@@ -121,7 +121,9 @@ export async function run(t) {
   t.eq(V.meanLevel(s.value), 71, 'the mean level of the shown abilities');
   t.ok(V.snapshot({ abilities: { Vz: { level: 140, lo: 120, hi: 160 } } }).ok, 'elite levels past 100 are fine');
   t.eq(V.snapshot({ abilities: { Vz: { level: 50, lo: 60, hi: 70 } } }).code, 'snapshot-abilities', 'lo ≤ level ≤ hi');
-  t.eq(V.snapshot({ climbBest: 21 }).code, 'snapshot-climbBest', 'the Climb best is a height');
+  t.eq([V.snapshot({ climbBest: 21 }).value.climbBest, V.snapshot({ climbBest: 21 }).clamped], [20, [{ field: 'climbBest', sent: 21, shown: 20, why: 'limit' }]], 'the Climb best is a height: past the top rung it is clamped (N2)');
+  t.eq([V.snapshot({ climbBest: -1 }).code, V.snapshot({ climbBest: 2.5 }).code, V.snapshot({ climbBest: '3' }).code, V.snapshot({ atlas: 2e9 }).code], ['snapshot-climbBest', 'snapshot-climbBest', 'snapshot-climbBest', 'snapshot-atlas'], 'a malformed count is still refused');
+  t.eq(s.clamped, [], 'nothing clamped: an empty list');
   t.eq(V.snapshot({ check: 1 }).code, 'snapshot', 'a snapshot with nothing to show is refused');
 
   t.section('the folded nickname (RV-online-1.4 L2)');
@@ -148,12 +150,41 @@ export async function run(t) {
   t.eq(sv({ abilities: { MV: { level: 90, lo: 80, hi: 101 } } }).code, 'snapshot-abilities', 'the range\'s top end too');
   t.eq(Object.keys(sv({ abilities: { Vz: { level: 50, lo: 40, hi: 60 }, CS: { level: 50, lo: 40, hi: 60 } } }).value.abilities), ['Vz'], 'an ability no exercise of this version trains is dropped');
   t.eq(sv({ achievements: ['summit', 'first-session', 'made-up'] }).value.achievements, ['summit'], 'achievement ids the app does not award are dropped');
-  t.eq([sv({ atlas: 496 }).ok, sv({ atlas: 497 }).code], [true, 'snapshot-atlas'], 'Atlas tiles up to the Atlas\'s cells');
-  t.eq([sv({ dailyDays: 48 }).ok, sv({ dailyDays: 49 }).code], [true, 'snapshot-dailyDays'], 'Daily days up to the days since Daily #1 (and one for a local date ahead)');
-  t.eq([sv({ weeksAtGoal: 8 }).ok, sv({ weeksAtGoal: 9 }).code], [true, 'snapshot-weeksAtGoal'], 'weeks at the goal up to the weeks since the first goal week');
+  const cl = (r) => r.ok ? [r.value, r.clamped] : r.code;
+  t.eq([cl(sv({ atlas: 496 })), cl(sv({ atlas: 497 }))], [[{ atlas: 496 }, []], [{ atlas: 496 }, [{ field: 'atlas', sent: 497, shown: 496, why: 'limit' }]]], 'Atlas tiles up to the Atlas\'s cells; past them clamped, not refused (N2)');
+  t.eq([cl(sv({ dailyDays: 48 })), cl(sv({ dailyDays: 49 }))], [[{ dailyDays: 48 }, []], [{ dailyDays: 48 }, [{ field: 'dailyDays', sent: 49, shown: 48, why: 'limit' }]]], 'Daily days up to the days since Daily #1 (and one for a local date ahead), then clamped');
+  t.eq([cl(sv({ weeksAtGoal: 8 })), cl(sv({ weeksAtGoal: 9 }))], [[{ weeksAtGoal: 8 }, []], [{ weeksAtGoal: 8 }, [{ field: 'weeksAtGoal', sent: 9, shown: 8, why: 'limit' }]]], 'weeks at the goal up to the weeks since the first goal week, then clamped');
   const first = { day: '2026-12-10', data: { dailyDays: 20, weeksAtGoal: 3 } };
-  t.eq([sv({ dailyDays: 28 }, { earliest: first }).ok, sv({ dailyDays: 29 }, { earliest: first }).code], [true, 'snapshot-dailyDays'], 'from the first kept snapshot on, a Daily day a day at most (7 days: +8)');
-  t.eq([sv({ weeksAtGoal: 6 }, { earliest: first }).ok, sv({ weeksAtGoal: 7 }, { earliest: first }).code], [true, 'snapshot-weeksAtGoal'], 'and a goal week a week (+2 of room)');
+  t.eq([cl(sv({ dailyDays: 35 }, { earliest: first })), cl(sv({ dailyDays: 36 }, { earliest: first }))],
+    [[{ dailyDays: 35 }, []], [{ dailyDays: 35 }, [{ field: 'dailyDays', sent: 36, shown: 35, why: 'growth' }]]], 'from the first kept snapshot on, two Daily days a day at most (7 days: +15), the rest clamped');
+  t.eq([cl(sv({ weeksAtGoal: 7 }, { earliest: first })), cl(sv({ weeksAtGoal: 9 }, { earliest: first }))],
+    [[{ weeksAtGoal: 7 }, []], [{ weeksAtGoal: 7 }, [{ field: 'weeksAtGoal', sent: 9, shown: 7, why: 'growth' }]]], 'and two goal weeks a week (+2 of room): the lower bound names itself');
+  const both = sv({ abilities: { Vz: { level: 60, lo: 50, hi: 70 } }, dailyDays: 99, weeksAtGoal: 99, atlas: 12 }, { earliest: first });
+  t.eq([both.ok, both.value.abilities.Vz.level, both.value.atlas, both.clamped.map((c) => c.field)], [true, 60, 12, ['weeksAtGoal', 'dailyDays']], 'a clamped count keeps the rest of the snapshot');
+  t.eq(sv({ abilities: { SR: { level: 141, lo: 130, hi: 141 } }, dailyDays: 99 }).code, 'snapshot-abilities', 'a level past the engine\'s top still refuses the snapshot');
+
+  t.section('a jump from a merge or an imported backup catches up (N2)');
+  {
+    // The first kept snapshot on 1 Dec shows 10 Daily days and 2 weeks at the goal. On 2 Dec the player merges another
+    // device's record: 15 more Daily days from November and a run of 5 goal weeks. They then play every Daily and
+    // reach the goal every week, posting a snapshot a day.
+    const d0 = Date.UTC(2026, 11, 1, 12), base = { day: '2026-12-01', data: { dailyDays: 10, weeksAtGoal: 2 } };
+    let prev = { dailyDays: 0, weeksAtGoal: 0 }, caught = {}, honest = true, rising = true, room = true;
+    for (let k = 1; k <= 30; k++) {
+      const real = { dailyDays: 25 + k, weeksAtGoal: 5 + Math.floor(k / 7) };
+      const r = V.snapshot(real, B, { now: d0 + k * 86400000, earliest: base });
+      for (const f of ['dailyDays', 'weeksAtGoal']) {
+        if (r.value[f] > real[f]) honest = false;
+        if (r.value[f] < prev[f]) rising = false;
+        if (r.value[f] === real[f] && caught[f] === undefined) caught[f] = k;
+        if (caught[f] !== undefined && r.clamped.some((c) => c.field === f)) room = false;
+      }
+      prev = r.value;
+    }
+    t.eq(caught, { weeksAtGoal: 4, dailyDays: 14 }, 'the profile shows the merged counts after 4 days (weeks) and 14 days (Daily days)');
+    t.ok(honest && rising, 'meanwhile it shows at most the record\'s counts, never less than the day before');
+    t.ok(room, 'once caught up, nothing is clamped again while the record grows at a day a day');
+  }
   t.ok(V.snapshot({ abilities: { Vz: { level: 190, lo: 180, hi: 199 } } }).ok, 'without BOUNDS the fallback (200) holds');
 
   t.section('Daily epochs and app versions (server/src/epochs.js)');

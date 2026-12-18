@@ -84,6 +84,17 @@ export async function run(t) {
     const com = await call(handle, env, 'GET', '/v1/community/2026-12-14', { origin: null });
     t.eq([com.status, com.headers.get('X-Parallax-Cache')], [200, 'hit'], 'the community goal: one copy for everyone');
 
+    t.section('a deleted account leaves this data centre\'s copies (N1)');
+    const mon = (k) => { const d = new Date(k + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+    const comPath = '/v1/community/' + mon(today()), impPath = '/v1/boards/improved', origin = 'http://127.0.0.1:8787';
+    await call(handle, env, 'GET', path, { origin: null }); await call(handle, env, 'GET', comPath, { origin: null }); await call(handle, env, 'GET', impPath, { origin: null });
+    t.ok([path, comPath, impPath].every((x) => store.has(origin + x)), 'the board, this week\'s goal and most improved are at the edge');
+    const gone = await call(handle, env, 'DELETE', '/v1/me', { token: A.token });
+    t.eq(gone.body, { ok: true, deleted: true }, 'Ann deletes her account');
+    t.ok([path, comPath, impPath].every((x) => log.includes('delete ' + origin + x) && !store.has(origin + x)), 'their copies are dropped with it');
+    const after = await call(handle, env, 'GET', path, { origin: null });
+    t.eq([after.headers.get('X-Parallax-Cache'), after.body.total, after.body.top.map((e) => e.nickname)], ['miss', 1, ['Ben']], 'the next signed-out read is fresh, without her');
+
     t.section('a failing cache never fails a read');
     fake.match = async () => { throw new Error('cache down'); };
     fake.put = async () => { throw new Error('cache down'); };

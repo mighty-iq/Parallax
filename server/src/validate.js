@@ -252,6 +252,7 @@ export function mePatch(body) {
 // engine) → { tops: { <ability>: top level, elite levels included } | null, atlas (the Atlas's cells), achievements
 // (the ids the app awards) | null, dailyFrom, goalFrom }. Missing or malformed: the generous fallback (config.js).
 const ACH_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,47}$/;
+const COUNT_MAX = 1e9; // a count past this is malformed, not clamped
 export function parseBounds(text) {
   let b = null;
   try { b = isPlain(text) ? text : typeof text === 'string' && text.trim().startsWith('{') ? JSON.parse(text) : null; } catch (e) { b = null; }
@@ -268,10 +269,15 @@ export function parseBounds(text) {
 // POST /me/snapshot { data }: whitelisted fields only; anything else is dropped, never stored. Never Spatial Check
 // results (rule 10). The stats are the player's own report (GET /players/:id says so), bounded to what the app can
 // produce (RV-online-1.4 M4): each ability's level and range up to the top level of the exercises that train it (elite
-// levels included: Rotate 140, Spin 129, Form 148 in 1.4, so Vz 148 and SR 140), an ability no exercise trains dropped,
-// Atlas tiles up to the Atlas's cells, achievement ids the app awards; Daily days and weeks at the goal up to the days
-// and weeks since the Daily began, and, from the profile's first kept snapshot on (ctx.earliest), growing at most a
-// day a day and a week a week (with a little room for local dates and a week made up later).
+// levels included: Rotate 140, Spin 129, Form 148 in 1.4, so Vz 148 and SR 140; past it the snapshot is refused), an
+// ability no exercise trains dropped, achievement ids the app does not award dropped. The counts are clamped, never
+// refused (RV-online-1.4 N2: an imported backup or a merge of two devices' records legitimately jumps them): Atlas tiles
+// up to the Atlas's cells, the Climb best up to its rungs, Daily days and weeks at the goal up to the days and weeks
+// since the Daily began (`limit`) and, from the profile's first kept snapshot on (ctx.earliest), up to two days a day
+// and two weeks a week more than that snapshot showed (`growth`, with a day and two weeks of room for local dates and a
+// week made up later). The growth bound rises twice as fast as a count can, so a clamped count catches up with the
+// record, a day a day while the player keeps playing, and it is measured from the first snapshot, so a clamp never
+// compounds. A count over its bound is stored at the bound and named in `clamped`: [{ field, sent, shown, why }].
 // bounds: parseBounds(…) (default: the fallback); ctx: { now, earliest: { day, data } | null }.
 export function snapshot(data, bounds, ctx) {
   const B = bounds && Number.isFinite(bounds.level) ? bounds : parseBounds(null);
@@ -306,18 +312,23 @@ export function snapshot(data, bounds, ctx) {
     dailyDays: Math.max(0, today + 2 - dayNum(B.dailyFrom)),
     climbBest: GAME.climbRungs,
   };
+  const why = { atlas: 'limit', weeksAtGoal: 'limit', dailyDays: 'limit', climbBest: 'limit' };
   if (first) {
     const gap = Math.max(0, today - dayNum(first.day)), e = first.data;
-    if (isInt(e.dailyDays, 0, 1000000)) caps.dailyDays = Math.min(caps.dailyDays, e.dailyDays + gap + 1);
-    if (isInt(e.weeksAtGoal, 0, 1000000)) caps.weeksAtGoal = Math.min(caps.weeksAtGoal, e.weeksAtGoal + Math.floor(gap / 7) + 2);
+    const grow = { dailyDays: 2 * gap + 1, weeksAtGoal: Math.floor((2 * gap) / 7) + 2 };
+    for (const k of Object.keys(grow)) {
+      if (isInt(e[k], 0, COUNT_MAX) && e[k] + grow[k] < caps[k]) { caps[k] = e[k] + grow[k]; why[k] = 'growth'; }
+    }
   }
+  const clamped = [];
   for (const k of ['atlas', 'weeksAtGoal', 'dailyDays', 'climbBest']) {
     if (data[k] === undefined) continue;
-    if (!isInt(data[k], 0, caps[k])) return bad('snapshot-' + k, k + ' must be a whole number from 0 to ' + caps[k] + '.');
-    out[k] = data[k];
+    if (!isInt(data[k], 0, COUNT_MAX)) return bad('snapshot-' + k, k + ' must be a whole number from 0 up.');
+    out[k] = Math.min(data[k], caps[k]);
+    if (data[k] > caps[k]) clamped.push({ field: k, sent: data[k], shown: caps[k], why: why[k] });
   }
   if (!Object.keys(out).length) return bad('snapshot', 'The snapshot holds none of the fields a profile shows.');
-  return ok(out);
+  return { ...ok(out), clamped };
 }
 // The mean of a snapshot's ability levels (null without any): the most-improved board compares abilities two
 // snapshots share (rank.js), this is kept for a quick look only.

@@ -12,6 +12,7 @@ const SEED = 2147483648;
 const DAYMS = 86400000;
 const today = () => new Date().toISOString().slice(0, 10);
 const keyAdd = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * DAYMS).toISOString().slice(0, 10);
+const mondayKey = (k) => { const d = new Date(k + 'T00:00:00Z').getUTCDay(); return keyAdd(k, -((d + 6) % 7)); };
 const b32 = (n) => { let s = ''; do { s = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[n % 32] + s; n = Math.floor(n / 32); } while (n > 0); return s; };
 
 export async function run(t) {
@@ -158,16 +159,24 @@ export async function run(t) {
   t.eq((await snap({ abilities: { MV: { level: 120, lo: 100, hi: 130 } } })).body.error, 'snapshot-abilities', 'a level past its ability\'s top (MV 100) is refused');
   t.eq((await snap({ abilities: { Vz: { level: 140, lo: 130, hi: 150 } } })).body.error, 'snapshot-abilities', 'a range past the top (Vz 148) too');
   const days = Math.round((Date.parse(today() + 'T00:00:00Z') - Date.parse('2026-11-01T00:00:00Z')) / DAYMS);
-  t.eq((await snap({ dailyDays: days + 3 })).body.error, 'snapshot-dailyDays', 'more Daily days than days since the Daily began: refused');
+  const overDays = await snap({ dailyDays: days + 3, climbBest: 15 });
+  t.eq([overDays.status, overDays.body.data, overDays.body.clamped], [201, { dailyDays: days + 2, climbBest: 15 }, [{ field: 'dailyDays', sent: days + 3, shown: days + 2, why: 'limit' }]],
+    'more Daily days than days since the Daily began: stored at the most, named in `clamped`, the rest kept (N2)');
+  db.raw.prepare("DELETE FROM counters WHERE pid = ?1 AND what = 'snapshot'").run(S.id);
   const good = await snap({ abilities: { Vz: { level: 148, lo: 140, hi: 148 }, SR: { level: 98, lo: 72, hi: 100 }, CS: { level: 50, lo: 40, hi: 60 } }, achievements: ['summit', 'first-session'], atlas: 31, dailyDays: 10, weeksAtGoal: 2 });
-  t.eq([good.status, Object.keys(good.body.data.abilities).sort(), good.body.data.achievements], [201, ['SR', 'Vz'], ['summit']],
-    'elite tops pass; an ability no exercise trains and an id the app never awards are dropped');
+  t.eq([good.status, Object.keys(good.body.data.abilities).sort(), good.body.data.achievements, good.body.clamped], [201, ['SR', 'Vz'], ['summit'], []],
+    'elite tops pass; an ability no exercise trains and an id the app never awards are dropped; nothing clamped');
+  t.eq(db.raw.prepare('SELECT COUNT(*) AS n FROM snapshots WHERE pid = ?1').get(S.id).n, 1, 'one snapshot a day: the later one replaced the clamped one');
   db.raw.prepare('UPDATE snapshots SET day = ?2 WHERE pid = ?1').run(S.id, keyAdd(today(), -5));
   db.raw.prepare("DELETE FROM counters WHERE pid = ?1 AND what = 'snapshot'").run(S.id);
-  t.eq((await snap({ dailyDays: 17 })).body.error, 'snapshot-dailyDays', 'five days after the first snapshot, Daily days grow by at most six');
+  const fast = await snap({ dailyDays: 30, weeksAtGoal: 9 });
+  t.eq([fast.status, fast.body.data, fast.body.clamped.map((c) => [c.field, c.sent, c.shown, c.why])], [201, { dailyDays: 21, weeksAtGoal: 5 }, [['weeksAtGoal', 9, 5, 'growth'], ['dailyDays', 30, 21, 'growth']]],
+    'five days after the first snapshot (10 days, 2 weeks), Daily days grow by at most eleven and goal weeks by three: the rest clamped, the snapshot kept');
+  let sp = await call(handle, benv, 'GET', '/v1/players/' + S.id);
+  t.eq([sp.body.snapshot.data.dailyDays, sp.body.snapshot.data.weeksAtGoal], [21, 5], 'the profile shows the clamped counts');
   db.raw.prepare("DELETE FROM counters WHERE pid = ?1 AND what = 'snapshot'").run(S.id);
-  t.eq((await snap({ dailyDays: 16, weeksAtGoal: 3 })).status, 201, 'within the growth: taken');
-  const sp = await call(handle, benv, 'GET', '/v1/players/' + S.id);
+  t.eq((await snap({ dailyDays: 16, weeksAtGoal: 3 })).body.clamped, [], 'within the growth: taken as sent');
+  sp = await call(handle, benv, 'GET', '/v1/players/' + S.id);
   t.eq([sp.body.snapshot.selfReported, sp.body.snapshot.data.dailyDays], [true, 16], 'the profile marks the stats as the player\'s own report');
 
   t.section('data donations (phase 2)');
@@ -213,9 +222,30 @@ export async function run(t) {
   t.ok(xb.results.every((r) => r.detail && typeof r.detail === 'object') && /^[0-9a-f]{64}$/.test(xb.player.uid), 'details and the uid hash are in it');
   t.ok(xb.sessions.length >= 1 && xb.sessions.every((s) => Object.keys(s).join() === 'expires'), 'sessions appear only as expiry dates (no token hash)');
   t.ok(!JSON.stringify(xb).includes(C.token), 'never the token');
+  // Cat and Bob on the stored most-improved copy: checked Dailies three and one weeks back (Cat) and two and one (Bob)
+  const wk = mondayKey(today());
+  const insDaily = db.raw.prepare("INSERT INTO results (id, pid, kind, key, attempt, score, misses, extra, detail, app, status, at) VALUES (?1, ?2, 'daily', ?3, '', ?4, 0, '{}', '{}', '1.4.0', 'ok', ?5)");
+  let uid = 0;
+  const dailies = (pid, weeksBack, scores) => scores.forEach((sc, i) => insDaily.run('u' + String(++uid).padStart(11, '0'), pid, keyAdd(keyAdd(wk, -7 * weeksBack), i), sc, Date.now() - weeksBack * 7 * DAYMS));
+  dailies(C.id, 3, [5, 5, 5]); dailies(C.id, 1, [25, 25, 25]); dailies(B.id, 2, [10, 10, 10]); dailies(B.id, 1, [15, 15, 15]);
+  await db.batch(D.rebuildStatements(db));
+  db.raw.exec("DELETE FROM cache WHERE key = 'improved'");
+  const impBefore = await go('GET', '/v1/boards/improved');
+  t.eq([impBefore.body.top.map((e) => [e.nickname, e.rank]), impBefore.body.total], [[['Cat', 1], ['Bob', 2]], 2], 'Cat and Bob on the stored most-improved copy');
   sums('before the delete');
   const del = await go('DELETE', '/v1/me', { token: C.token });
   t.eq(del.body, { ok: true, deleted: true }, 'deleted');
+  const storedImp = db.raw.prepare("SELECT data FROM cache WHERE key = 'improved'").get();
+  const keptImp = JSON.parse(storedImp.data);
+  t.eq([keptImp.top.map((e) => e.id), keptImp.total, storedImp.data.includes('Cat'), storedImp.data.includes(C.id)], [[B.id], 1, false, false],
+    'the stored most-improved copy loses them at once: no id, nickname or Daily means, the total one less (N1)');
+  t.eq((await go('GET', '/v1/boards/improved')).body.top.map((e) => [e.nickname, e.rank]), [['Bob', 1]], 'the board ranks the rest again');
+  const lone = await freshDb();
+  await lone.batch(D.deleteAllStatements(lone, C.id));
+  t.ok(true, 'the deletion runs without a stored copy');
+  lone.raw.prepare("INSERT INTO cache (key, data, at) VALUES ('improved', 'not json', 1)").run();
+  await lone.batch(D.deleteAllStatements(lone, C.id));
+  t.eq(lone.raw.prepare("SELECT data FROM cache WHERE key = 'improved'").get().data, 'not json', 'or with a broken one (left for the next rewrite)');
   const left = PLAYER_COLUMNS.map(([tb, col]) => [tb, col, db.raw.prepare('SELECT COUNT(*) AS n FROM ' + tb + ' WHERE ' + col + ' = ?1').get(C.id).n]).filter((x) => x[2]);
   t.eq(left, [], 'no row in any table names the player');
   sums('after the delete: its scores left the histograms and the week sums');

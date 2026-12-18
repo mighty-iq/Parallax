@@ -3,9 +3,10 @@ import { BODY, VERSION, LIMITS } from './config.js';
 import { fail, json, readJson, readBody } from './http.js';
 import { requirePlayer, publicPlayer } from './auth.js';
 import { spend } from './limits.js';
-import { mePatch, snapshot as checkSnapshot, meanLevel, utcDay, mondayOf, isPlain, parseBounds } from './validate.js';
+import { mePatch, snapshot as checkSnapshot, meanLevel, utcDay, mondayOf, isPlain, parseBounds, dayNum, keyOf } from './validate.js';
 import { parseJson } from './results.js';
 import * as D from './db.js';
+import { dropEdge } from './cache.js';
 
 // The Worker's BOUNDS variable (what a snapshot can hold, from the app's engine: tools/deploy-server.mjs), parsed once.
 let boundsMemo = { text: undefined, value: null };
@@ -48,10 +49,18 @@ export async function patch(request, env) {
   return json({ player: publicPlayer(await D.playerById(db, p.id), true) });
 }
 
-// DELETE /v1/me → everything stored about the player is deleted, in one transaction.
+// DELETE /v1/me → { ok, deleted }: every row about the player in one transaction (db.deleteAllStatements: out of the histograms, the week
+// sums and the stored most-improved copy first, the boards' stored public parts dropped), then this data centre's edge
+// copies of what showed them (RV-online-1.4 N1): most improved, this week's and last week's community goal and the
+// boards they are on from the last eight days (at most ten; older boards are rarely read). The answer waits for those
+// drops, so "deleted" holds here at once; copies in other data centres live out their 60 s (cache.js).
 export async function remove(request, env) {
   const p = await requirePlayer(request, env);
+  const today = utcDay(Date.now()), week = mondayOf(today);
+  const boards = await D.recentBoards(env.DB, p.id, keyOf(dayNum(today) - 8));
   await env.DB.batch(D.deleteAllStatements(env.DB, p.id));
+  await dropEdge(new URL(request.url).origin, ['/v1/boards/improved', '/v1/community/' + week, '/v1/community/' + keyOf(dayNum(week) - 7),
+    ...boards.map((b) => '/v1/boards/' + b.kind + '/' + b.key)]);
   return json({ ok: true, deleted: true });
 }
 
@@ -71,8 +80,11 @@ export async function exportMine(request, env) {
   });
 }
 
-// POST /v1/me/snapshot { data } → { day, data } (one a day, only while the profile is public). The stats are the
-// player's own report, bounded to what the app can produce (validate.snapshot; RV-online-1.4 M4).
+// POST /v1/me/snapshot { data } → 201 { day, data, clamped } (one a day, only while the profile is public). The stats
+// are the player's own report, bounded to what the app can produce (validate.snapshot; RV-online-1.4 M4). A count past
+// its bound is stored at the bound, never refused (N2): `clamped` lists each one as { field, sent, shown, why }, why
+// 'growth' (faster than the first kept snapshot allows: it catches up as days pass) or 'limit' (more than the app can
+// produce since the Daily or the goal began); [] when nothing was clamped. `data` is what the profile shows.
 export async function postSnapshot(request, env) {
   const p = await requirePlayer(request, env);
   const body = await readJson(request);
@@ -84,7 +96,7 @@ export async function postSnapshot(request, env) {
   if (JSON.stringify(v.value).length > 16 * 1024) fail(413, 'too-large', 'The snapshot is too large.');
   await spend(env, p, 'snapshot', now);
   await D.upsertSnapshot(env.DB, p.id, day, v.value, meanLevel(v.value)).run();
-  return json({ day, data: v.value }, 201);
+  return json({ day, data: v.value, clamped: v.clamped }, 201);
 }
 
 // POST /v1/me/donate { data } → { week, size } (phase 2: the community export, opt-in; one a week, the latest one kept).
