@@ -966,6 +966,7 @@
         P.nextWaiter = null; P.nextRequested = false;
         stopLimit();
         resetTrialUi();
+        el.grid.style.minHeight = ''; el.host.style.minHeight = ''; // a Watch's Your turn kept the demo's room (playDemo); a new item has its own
         toggleGuide(false); // Help opens the guide for the item at hand; it never covers the next one
         setTip(cfg.tip || null);
         if (cfg.goal !== undefined) setGoal(cfg.goal);
@@ -1561,9 +1562,14 @@
         var nx = null;
         if (typeof cfg.fresh === 'function') { try { nx = cfg.fresh(); } catch (e) { log('the new item after the demo failed (' + P.exId + ')', e); nx = null; } }
         if (nx) {
-          var c2 = {};
+          var c2 = {}, gh = P.grid && el.grid.offsetParent ? Math.round(el.grid.getBoundingClientRect().height) : 0;
+          var hh = el.host.offsetParent ? Math.round(el.host.getBoundingClientRect().height) : 0;
           for (var k in P.cfg) if (hasOwn.call(P.cfg, k) && k !== 'demo' && k !== 'fresh' && k !== 'turn' && k !== 'onLastWait' && k !== 'onDemoEnd') c2[k] = P.cfg[k];
           swapItem(nx, c2);
+          // Your turn moves nothing on the screen (round 9): the new item keeps the room the demo's took (Fold's unfolded
+          // sheet made its stem taller, tags made tiles taller); the next item lets it go (begin)
+          if (hh > 0) el.host.style.minHeight = hh + 'px';
+          if (gh > 0 && P.grid) el.grid.style.minHeight = gh + 'px';
           var t2 = P.token;
           when('respond').then(function () {
             if (t2 !== P.token || P.last) return;
