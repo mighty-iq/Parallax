@@ -17,7 +17,7 @@ Elite items in Train at 360 x 640 and 390 x 844 (touch) and 1366 x 768: the Elit
   control on the screen (phones: no page scroll; option tiles at least 44 px); the five-option pick by keyboard (the
   digits, Enter; Confirm held until a pick, "Pick 1 to 3"); the summary prints levels past 100 as "100 + n".
 No console errors. Screenshots: tests/e2e/out/elite/ (looked at). Run: tests/e2e/pwslot.sh python3 tests/e2e/elite.py
-[page] [offer] [items] (default: all)
+[page] [offer] [items] [fixes] [watch] (default: all)
 """
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -411,6 +411,177 @@ def run_items(b, C, w, hgt, touch):
     ctx.close()
 
 
+# ---------- the player's fix round 2 (js/ui/play.js, css/play.css): picks, Enlarge, the strip's room, Watch ----------
+
+SIG_JS = "(() => { const s = JSON.stringify(__play.item || null); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; })()"
+SHEET_JS = r"""() => { const d = document.querySelector('.px-modal.pl-enlarge'); if (!d) return null;
+  const pics = [...d.querySelectorAll('.pl-enl-box > *')].map((x) => { const r = x.getBoundingClientRect(); let ink = null;
+    if (x.tagName.toLowerCase() === 'canvas') { const g = x.getContext('2d'), w = x.width, h = x.height, a = g.getImageData(0, 0, w, h).data, c = [a[0], a[1], a[2]]; ink = 0;
+      for (let i = 0; i < a.length; i += 16) if (Math.abs(a[i] - c[0]) + Math.abs(a[i + 1] - c[1]) + Math.abs(a[i + 2] - c[2]) > 40) ink++; }
+    else ink = x.querySelectorAll('path, polygon, polyline').length;
+    return { tag: x.tagName.toLowerCase(), w: Math.round(r.width), h: Math.round(r.height), ink }; });
+  const r = d.getBoundingClientRect();
+  return { pics, cap: (d.querySelector('.pl-enl-fig.is-option figcaption') || {}).textContent || '', inView: r.top >= -0.5 && r.bottom <= innerHeight + 0.5,
+    btns: [...d.querySelectorAll('.pl-enl-nav .px-btn')].map((b) => Math.round(b.getBoundingClientRect().height)) }; }"""
+TALL_JS = r"""() => { const n = document.querySelector('.pl-feedback .pl-notes') || document.querySelector('.pl-feedback');
+  const x = document.createElement('div'); x.className = 'px-test-tall'; x.style.height = '180px'; n.appendChild(x); __play.keepMarks(); }"""
+COVER_JS = r"""() => { const f = document.querySelector('.pl-feedback').getBoundingClientRect().top;
+  return [...document.querySelectorAll('.pl-grid .px-choice')].map((b) => Math.round(b.getBoundingClientRect().bottom - f)); }"""
+PRESSED_JS = '[...document.querySelectorAll(".pl-grid .px-choice")].map((b) => b.getAttribute("aria-pressed") === "true")'
+TURN_JS = r"""() => ({ st: __play.state, cards: document.querySelectorAll('[data-card-box]').length,
+  next: document.querySelector('[data-showme-next]') && !document.querySelector('[data-showme-next]').hidden ? document.querySelector('[data-showme-next]').firstChild.textContent.trim() : null })"""
+TURNTXT_JS = r"""() => ({ line: (document.querySelector('.pl-wtg-text') || {}).textContent || '', strip: (document.querySelector('.pl-verdict') || {}).textContent || '',
+  again: !!document.querySelector('[data-turn-again]'), skip: !!document.querySelector('[data-turn-skip]') })"""
+
+
+def run_fixes(b, C, w, hgt):
+    tag = f'fixes {w}x{hgt}'
+    ctx = b.new_context(viewport={'width': w, 'height': hgt}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    con = Console(page)
+    boot(page)
+    long_sessions(page)
+    # (6) a pick past the most an item takes is refused, and says so; Enter too early says so
+    seed(page, 'rotate', 60, False)
+    go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': 20, 'params': {'angle': 3, 'axis': 1, 'cubes': 1, 'variant': 'pick'}})
+    if find_item(page, '__play.exId === "rotate" && __play.item.answer === "multi" && __play.item.nOptions === 4', 40):
+        pressed = lambda: page.evaluate(PRESSED_JS)
+        line = lambda: page.locator('.pl-confirm-text').inner_text()
+        page.keyboard.press('1')
+        page.keyboard.press('Enter')
+        page.wait_for_timeout(80)
+        C.ok(state(page) == 'respond' and 'Pick 2 first' in line(), f'{tag}: Enter with one pick of two says so ({line()!r})')
+        page.keyboard.press('2')
+        page.keyboard.press('3')
+        page.wait_for_timeout(80)
+        C.ok(pressed() == [True, True, False, False] and '2 picked already' in line(), f'{tag}: a third pick by key is refused and the line says why ({pressed()}, {line()!r})')
+        page.locator('.pl-grid .px-choice').nth(3).tap()
+        page.wait_for_timeout(80)
+        C.ok(pressed() == [True, True, False, False], f'{tag}: a third pick by touch too ({pressed()})')
+        page.keyboard.press('2')
+        page.wait_for_timeout(80)
+        C.ok(pressed() == [True, False, False, False] and line() == 'Pick 2, then confirm.', f'{tag}: taking one back restores the line ({line()!r})')
+        page.keyboard.press('4')
+        C.ok(not page.locator('.pl-confirm .px-btn').first.is_disabled(), f'{tag}: two picks: Confirm ready')
+    else:
+        C.ok(False, f'{tag}: a four-option pick item in Free play')
+    page.evaluate('__play.end()')
+    page.wait_for_function('!!document.querySelector(".pl-summary")', timeout=15000)
+    # (4) Enlarge on elite five-option items: Spin, then Rotate (its reference comes from the live 3D view)
+    for ex, lv, pred in (('spin', 128, '__play.item.elite === 3'), ('rotate', 139, '__play.item.elite === 5')):
+        seed(page, ex, lv, True, 0.25)
+        go(page, {'mode': 'free', 'exId': ex, 'run': '1', 'trials': 40})
+        if not find_item(page, f'__play.exId === "{ex}" && {pred}'):
+            C.ok(False, f'{tag}: {ex}: an elite five-option item')
+            page.evaluate('__play.end()')
+            continue
+        btn = page.locator('[data-enlarge]')
+        bb = btn.bounding_box() if btn.count() else None
+        f = page.evaluate(FIT_JS)
+        C.ok(bb is not None and bb['height'] >= 43.5 and bb['y'] >= 0 and bb['y'] + bb['height'] <= hgt and not f['scrolls'],
+             f'{tag}: {ex}: Enlarge in the grid\'s corner, on the screen, {round(bb["height"]) if bb else None} px tall; the page does not scroll')
+        page.screenshot(path=str(OUT / f'enlarge_item_{ex}_{w}.png'))
+        page.keyboard.press('1')
+        btn.tap()
+        page.wait_for_timeout(300)
+        sh = page.evaluate(SHEET_JS)
+        ok_pics = bool(sh) and len(sh['pics']) == 2 and all(x['ink'] and x['w'] >= 180 for x in sh['pics'])
+        C.ok(ok_pics and sh['inView'] and min(sh['btns']) >= 43.5 and state(page) == 'paused' and sh['cap'].startswith('Option 1 of 5 · picked'),
+             f'{tag}: {ex}: the sheet shows the reference and option 1 large, on the screen, and the item waits, paused ({sh and sh["pics"]}, {sh and sh["cap"]!r})')
+        page.screenshot(path=str(OUT / f'enlarge_sheet_{ex}_{w}.png'))
+        page.keyboard.press('ArrowRight')
+        c2 = page.evaluate(SHEET_JS)['cap']
+        page.keyboard.press('5')
+        c5 = page.evaluate(SHEET_JS)['cap']
+        page.keyboard.press('ArrowRight')
+        c1 = page.evaluate(SHEET_JS)['cap']
+        C.ok(c2.startswith('Option 2 of 5') and c5.startswith('Option 5 of 5') and c1.startswith('Option 1 of 5'), f'{tag}: {ex}: the arrows and the digits show another option ({c2!r}, {c5!r}, {c1!r})')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(250)
+        sel = page.evaluate(PRESSED_JS)
+        C.ok(state(page) == 'respond' and page.locator('.px-modal').count() == 0 and sel == [True, False, False, False, False], f'{tag}: {ex}: closed, the item goes on with its pick ({sel})')
+        page.keyboard.press('z')
+        page.wait_for_timeout(250)
+        C.ok(page.locator('.px-modal.pl-enlarge').count() == 1, f'{tag}: {ex}: Z opens it too')
+        page.locator('[data-enlarge-close]').tap()
+        page.wait_for_timeout(250)
+        # (5) after an answer the strip, however tall, leaves every option above it (the page scrolls them up)
+        page.evaluate('__play.answer(false)')
+        wait_state(page, 'reveal')
+        page.evaluate(TALL_JS)
+        page.wait_for_timeout(300)
+        cov = page.evaluate(COVER_JS)
+        C.ok(max(cov) <= 1, f'{tag}: {ex}: after an answer a strip grown by a note leaves every option above it (bottoms against its top: {cov})')
+        page.screenshot(path=str(OUT / f'reveal_tall_{ex}_{w}.png'))
+        C.ok(page.locator('[data-enlarge]').count() == 0 or not page.locator('[data-enlarge]').is_visible(), f'{tag}: {ex}: no Enlarge after the answer')
+        page.evaluate('__play.end()')
+        page.wait_for_function('!!document.querySelector(".pl-summary")', timeout=15000)
+    # no Enlarge where the options are words (same or mirror), nor in Speed
+    seed(page, 'spin', 60, False)
+    go(page, {'mode': 'free', 'exId': 'spin', 'run': '1', 'trials': 20, 'params': {'angle': 3, 'cells': 1, 'variant': 'samediff'}})
+    if find_item(page, '__play.exId === "spin" && __play.item.variant === "samediff"', 40):
+        page.keyboard.press('z')
+        C.ok(page.locator('[data-enlarge]').count() == 0 and page.locator('.px-modal').count() == 0, f'{tag}: no Enlarge on Same or Mirror, and Z does nothing')
+    page.evaluate('__play.end()')
+    page.wait_for_function('!!document.querySelector(".pl-summary")', timeout=15000)
+    go(page, {'mode': 'speed', 'exId': 'spin'})
+    if find_item(page, '__play.exId === "spin" && !!__play.item && __play.item.variant === "pick"', 60):
+        C.ok(page.locator('[data-enlarge]').count() == 0, f'{tag}: no Enlarge in Speed (its deadline)')
+    page.evaluate('__play.end()')
+    C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
+    ctx.close()
+
+
+def run_watch(b, C):
+    """Watch, Try, Go: after the demo, Your turn is a new item of the demo's settings (never the solved one); Watch again
+    brings the demo's item back and plays it, then the same new item; its answer leads on to Try."""
+    tag = 'watch 390'
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    con = Console(page)
+    boot(page)
+    page.evaluate('PX.debug.fast(false)')
+
+    def to_turn():
+        for _ in range(300):
+            m = page.evaluate(TURN_JS)
+            if m['next'] == 'Your turn':
+                return page.evaluate(SIG_JS)
+            if m['cards'] and page.locator('[data-card-box] .px-btn--primary').count():
+                page.locator('[data-card-box] .px-btn--primary').first.tap()
+            elif m['st'] == 'showme' and m['next']:
+                page.locator('[data-showme-next]').tap()
+            page.wait_for_timeout(200)
+        return None
+
+    for ex in ('spin', 'rotate'):
+        go(page, {'mode': 'watch', 'exId': ex})
+        demo = to_turn()
+        page.locator('[data-showme-next]').tap()
+        page.wait_for_function('__play.state === "respond" && !!document.querySelector(".pl-verdict[data-kind=turn]")', timeout=15000)
+        page.wait_for_timeout(300)
+        t = page.evaluate(TURNTXT_JS)
+        fresh = page.evaluate(SIG_JS)
+        C.ok(demo is not None and fresh != demo and t['line'].startswith('Your turn: a new item') and 'A new item of the same kind' in t['strip'] and t['again'] and t['skip'],
+             f'{tag}: {ex}: after the demo, Your turn is a new item of the same kind ({t["line"][:60]!r})')
+        page.screenshot(path=str(OUT / f'watch_turn_{ex}.png'))
+        page.locator('[data-turn-again]').tap()
+        page.wait_for_timeout(400)
+        C.ok(page.evaluate(SIG_JS) == demo, f'{tag}: {ex}: Watch again brings the demo\'s item back')
+        again = to_turn()
+        page.locator('[data-showme-next]').tap()
+        page.wait_for_function('__play.state === "respond" && !!document.querySelector(".pl-verdict[data-kind=turn]")', timeout=15000)
+        C.ok(again == demo and page.evaluate(SIG_JS) == fresh, f'{tag}: {ex}: then the same new item')
+        page.evaluate('__play.answer(true)')
+        wait_state(page, 'reveal')
+        nxt = page.locator('[data-next]').inner_text()
+        C.ok('Try it' in nxt, f'{tag}: {ex}: its answer leads on to Try ({nxt!r})')
+        page.evaluate('__play.next()')
+        page.wait_for_timeout(400)
+    C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
+    ctx.close()
+
+
 def main(parts):
     C = Checks('elite')
     want = lambda k: not parts or k in parts
@@ -424,9 +595,14 @@ def main(parts):
         if want('items'):
             for (w, hgt, touch) in [(360, 640, True), (390, 844, True), (1366, 768, False)]:
                 run_items(b, C, w, hgt, touch)
+        if want('fixes'):
+            for (w, hgt) in [(360, 640), (390, 844)]:
+                run_fixes(b, C, w, hgt)
+        if want('watch'):
+            run_watch(b, C)
         b.close()
     return C.summary()
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))  # parts: page, offer, items (default: all)
+    sys.exit(main(sys.argv[1:]))  # parts: page, offer, items, fixes, watch (default: all)

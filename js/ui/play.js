@@ -172,6 +172,11 @@
   function pickRange(item) { var r = item && item.nPick; return Array.isArray(r) && r.length === 2 && isNum(r[0]) && isNum(r[1]) && r[0] >= 1 && r[1] >= r[0] ? r : null; }
   function pickOk(def, item, k) { var r = pickRange(item); return r ? k >= r[0] && k <= r[1] : k === nCorrect(def, item); }
   function pickWords(def, item) { var r = pickRange(item); return r ? 'Pick ' + r[0] + ' to ' + r[1] + ', then confirm.' : 'Pick ' + nCorrect(def, item) + ', then confirm.'; }
+  // fix round 2 (a fresh player: a third key in a pick-two item looked like it dropped an earlier pick, and Enter before
+  // two picks did nothing): a pick past the most an item takes is refused, and both say so on the confirm line
+  function pickMax(def, item) { var r = pickRange(item); return r ? r[1] : nCorrect(def, item); }
+  function tooManyWords(def, item) { var m = pickMax(def, item); return m + ' picked already' + (pickRange(item) ? ', the most' : '') + ': tap or press one of them again to take it back first.'; }
+  function tooFewWords(def, item) { var r = pickRange(item); return r ? 'Pick at least ' + r[0] + ' first, then confirm.' : 'Pick ' + nCorrect(def, item) + ' first, then confirm.'; }
   function safeScore(def, item, response) {
     try { var r = def.score(item, response); return r && typeof r === 'object' ? r : { correct: false }; } catch (e) { log('score threw', e); return { correct: false }; }
   }
@@ -649,7 +654,7 @@
     }, true);
     el.confirm = ui.button('Confirm', { kind: 'primary', key: 'Enter', onClick: function () { confirmMulti('pointer'); } });
     el.confirm.setAttribute('data-confirm', '');
-    el.confirmText = h('span.pl-confirm-text');
+    el.confirmText = h('span.pl-confirm-text', { role: 'status', 'aria-live': 'polite' });
     el.confirmRow = h('div.pl-confirm', { hidden: true }, el.confirmText, el.confirm);
     el.limitFill = h('div.pl-limit-fill');
     el.limit = h('div.pl-limit.px-keep-motion', { hidden: true, 'aria-hidden': 'true' }, el.limitFill); // labelled by data-label (css/play.css)
@@ -937,6 +942,11 @@
     // Ready → present → respond. Resolves with the trial once the response is in.
     function run(item, cfg) {
       abort();
+      return new Promise(function (resolve) { begin(item, cfg, resolve); });
+    }
+    // A run's body: draws the item and presents it; `resolve` settles the run. swapItem calls it with the open run's
+    // resolve, so a Watch's player gets a new item in the same run (fix round 2).
+    function begin(item, cfg, resolve) {
       cfg = cfg || {};
       if (cfg.feedback === undefined) cfg.feedback = true;
       var def = P.def, view = P.view;
@@ -947,7 +957,7 @@
       if (P.ctx) P.ctx.layer = typeof cfg.layer === 'string' ? cfg.layer : '';
       // v1.2 milestone 8 (CONTRACT-v1.2 W4): { i, n } when the item is question i + 1 of a figure set, else null
       if (P.ctx) P.ctx.set = isObj(cfg.set) ? cfg.set : null;
-      return new Promise(function (resolve) {
+      (function () {
         var token = ++P.token;
         P.resolve = resolve; P.item = item; P.cfg = cfg; P.last = null;
         P.voided = false; P.voidReason = null;
@@ -979,6 +989,7 @@
             for (var i = 0; i < n; i++) view.drawOption(P.grid.cells[i], item, i, P.ctx);
             P.offGrid = P.grid.onPick(onPick);
             P.armed = -1; // O22: nothing marked by a first tap yet
+            addEnlarge(); // fix round 2: the options large, one at a time
           }
         } catch (e) { log('drawing the options failed (' + P.exId + ')', e); el.trial.style.visibility = ''; failTrial(token); return; }
         // round 9 (fresh-player batch: Fold's draw-the-answer item came as scored item 4 with no word): practice items
@@ -989,6 +1000,7 @@
         el.confirmRow.hidden = type !== 'multi' || P.layout !== 'stem+options'; // an item with its own input confirms there
         el.confirm.disabled = true;
         el.confirmText.textContent = type === 'multi' ? pickWords(def, item) : '';
+        el.confirmText.classList.remove('is-note');
         // Never under a modal (the Chimera pop-up after a reload, the keys sheet): the item
         // waits, hidden, until the last one closes (the 'modal:close' handler below).
         el.trial.setAttribute('data-item-layout', P.layout || ''); // css: a draw-the-answer item has no grid
@@ -1025,9 +1037,18 @@
             failTrial(token);
           });
         }
-      });
+      })();
     }
     P.run = run;
+    // The open run's item replaced by another, in the same run: its promise settles with the answer on the new one
+    // (fix round 2, a fresh player: after a Watch, the first "right answer" was on the item the demo had just solved).
+    function swapItem(item, cfg) {
+      var res = P.resolve;
+      if (!res || !item) return false;
+      stopActive(); // the demo's runner, the limit, the frame monitor; the run itself stays open
+      begin(item, cfg, res);
+      return true;
+    }
 
     function collect() {
       P.collectLater = false;
@@ -1079,15 +1100,197 @@
       }
       if (type === 'yesno') respond(ix === 0, source);
       else if (type === 'choice') respond(ix, source);
-      else if (type === 'multi') el.confirm.disabled = !pickOk(P.def, P.item, P.grid.selected().length);
+      else if (type === 'multi') {
+        var sel = P.grid.selected(), note = null;
+        if (sel.length > pickMax(P.def, P.item) && sel.indexOf(ix) >= 0) { // the pick just made is one too many: refused
+          P.grid.select(ix, false);
+          sel = P.grid.selected();
+          note = tooManyWords(P.def, P.item);
+        }
+        pickNote(note);
+        el.confirm.disabled = !pickOk(P.def, P.item, sel.length);
+      }
+    }
+    // The confirm line: the item's "Pick 2, then confirm." or, for a moment, why a pick or a confirm did nothing
+    function pickNote(text) {
+      el.confirmText.textContent = text || pickWords(P.def, P.item);
+      el.confirmText.classList.toggle('is-note', !!text);
     }
     function confirmMulti(source) {
       if (P.state !== 'respond' || !P.grid || answerType(P.def, P.item) !== 'multi') return false;
       var sel = P.grid.selected();
-      if (!pickOk(P.def, P.item, sel.length)) return false;
+      if (!pickOk(P.def, P.item, sel.length)) {
+        if (source === 'key') pickNote(sel.length > pickMax(P.def, P.item) ? tooManyWords(P.def, P.item) : tooFewWords(P.def, P.item));
+        return false;
+      }
       respond(sel, source);
       return true;
     }
+
+    /* ---------- Enlarge: one option at a time, large (fix round 2) ---------- */
+    // A fresh player at 390 x 844 could hardly tell copy from mirror in elite options 70–110 px wide (cubes of 4–6 px).
+    // Enlarge (the button at the grid's corner, or Z) opens a sheet with the reference and one option as large as the
+    // screen allows; ← → or the digits show another option. Like any sheet it pauses the item (modal:open). Never with a
+    // time limit or a timed stimulus (cfg.limitMs, cfg.timed), in Speed or Threshold, or without feedback (the Spatial
+    // Check, Section practice, measurement blocks), which keep their conditions; only where every option is a picture.
+    var ENLARGE_OFF = { speed: 1, threshold: 1 };
+    function enlargeCfgOk() {
+      var c = P.cfg || {};
+      return !!P.grid && P.layout === 'stem+options' && c.feedback !== false && !(c.limitMs > 0) && !c.timed && !(P.mode && ENLARGE_OFF[P.mode] === 1);
+    }
+    // the largest picture in a node (an svg inside another svg is part of it)
+    function mainPic(node) {
+      var best = null, area = 0;
+      [].slice.call(node.querySelectorAll('canvas, img, svg')).forEach(function (x) {
+        if (/^svg$/i.test(x.tagName) && x.parentNode && x.parentNode.closest && x.parentNode.closest('svg')) return;
+        var r = x.getBoundingClientRect(), a = r.width * r.height;
+        if (a > area) { area = a; best = x; }
+      });
+      return best;
+    }
+    function pictureOptions() {
+      if (!P.grid) return false;
+      for (var i = 0; i < P.grid.cells.length; i++) {
+        var c = P.grid.cells[i], x = mainPic(c), cw = c.getBoundingClientRect().width || 0, r = x ? x.getBoundingClientRect() : null;
+        if (!r || r.width < 0.4 * cw || r.height < 24) return false; // a word, or an icon beside a word (Same, Mirror)
+      }
+      return P.grid.cells.length > 1;
+    }
+    function addEnlarge() {
+      el.enlarge = null;
+      if (!enlargeCfgOk() || !pictureOptions()) return;
+      var b = ui.button('Enlarge', { kind: 'secondary', small: true, key: 'z', className: 'pl-enlarge-btn', ariaLabel: 'Enlarge: the options large, one at a time', onClick: function () { enlarge(startIx()); } });
+      var ns = 'http://www.w3.org/2000/svg', ic = doc.createElementNS(ns, 'svg'), pth = doc.createElementNS(ns, 'path');
+      ic.setAttribute('viewBox', '0 0 24 24'); ic.setAttribute('class', 'px-icon'); ic.setAttribute('aria-hidden', 'true'); ic.setAttribute('focusable', 'false');
+      pth.setAttribute('d', 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3 20 20M10.5 7.5v6M7.5 10.5h6');
+      ic.appendChild(pth);
+      b.insertBefore(ic, b.firstChild);
+      b.setAttribute('data-enlarge', '');
+      el.grid.appendChild(b);
+      el.enlarge = b;
+    }
+    function enlargeable() { return P.state === 'respond' && !P.demoing && !!el.enlarge && el.grid.contains(el.enlarge) && enlargeCfgOk(); }
+    // the option with the focus, else the first picked, else the first
+    function startIx() {
+      var a = doc.activeElement, t = a && a.closest ? a.closest('.px-choice') : null;
+      if (t && el.grid.contains(t)) return +t.getAttribute('data-index') || 0;
+      var sel = P.grid ? P.grid.selected() : null;
+      return Array.isArray(sel) && sel.length ? sel[0] : typeof sel === 'number' && sel >= 0 ? sel : 0;
+    }
+    // What a picture shows, as a part of its box (0–1): a canvas's pixels unlike its background (transparent, or its
+    // corner's colour), an svg's drawn content against its viewBox; null: all of it.
+    function canvasPart(cv) {
+      var w = cv.width, hh = cv.height, g = null, d;
+      if (!(w > 0 && hh > 0)) return null;
+      try { g = cv.getContext('2d'); d = g ? g.getImageData(0, 0, w, hh).data : null; } catch (e) { d = null; }
+      if (!d) return null;
+      var x0 = w, y0 = hh, x1 = -1, y1 = -1, step = Math.max(1, Math.floor(Math.min(w, hh) / 200));
+      var opaque = d[3] > 250, r0 = d[0], g0 = d[1], b0 = d[2];
+      for (var y = 0; y < hh; y += step) for (var x = 0; x < w; x += step) {
+        var k = (y * w + x) * 4, on = opaque ? Math.abs(d[k] - r0) + Math.abs(d[k + 1] - g0) + Math.abs(d[k + 2] - b0) > 24 : d[k + 3] > 8;
+        if (on) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      return x1 < 0 ? null : [x0 / w, y0 / hh, (x1 + step) / w, (y1 + step) / hh];
+    }
+    function svgPart(sv) {
+      try {
+        var vb = sv.viewBox && sv.viewBox.baseVal, bb = sv.getBBox();
+        if (!vb || !(vb.width > 0 && vb.height > 0) || !(bb.width > 0 && bb.height > 0)) return null;
+        return [(bb.x - vb.x) / vb.width, (bb.y - vb.y) / vb.height, (bb.x + bb.width - vb.x) / vb.width, (bb.y + bb.height - vb.y) / vb.height];
+      } catch (e) { return null; }
+    }
+    function partOf(x) { return !x ? null : /^canvas$/i.test(x.tagName) ? canvasPart(x) : /^svg$/i.test(x.tagName) ? svgPart(x) : null; }
+    // one part for every option (the union, with a margin), so they keep one scale, as on the item
+    function unionPart(parts) {
+      if (!parts.length || parts.some(function (q) { return !q; })) return [0, 0, 1, 1];
+      var u = [1, 1, 0, 0];
+      parts.forEach(function (q) { u[0] = Math.min(u[0], q[0]); u[1] = Math.min(u[1], q[1]); u[2] = Math.max(u[2], q[2]); u[3] = Math.max(u[3], q[3]); });
+      var m = 0.04 * Math.max(u[2] - u[0], u[3] - u[1]);
+      return [Math.max(0, u[0] - m), Math.max(0, u[1] - m), Math.min(1, u[2] + m), Math.min(1, u[3] + m)];
+    }
+    // A picture drawn again in a square box of `size` CSS px, cut to `part`
+    function bigPic(x, part, size) {
+      var pr = Math.min(3, win.devicePixelRatio || 1), q = part || [0, 0, 1, 1];
+      if (/^canvas$/i.test(x.tagName) || /^img$/i.test(x.tagName)) {
+        var W = x.width || x.naturalWidth || 1, H = x.height || x.naturalHeight || 1;
+        var sw = (q[2] - q[0]) * W, sh = (q[3] - q[1]) * H, k = Math.min(size / sw, size / sh);
+        var out = h('canvas.pl-enl-canvas', { width: Math.round(size * pr), height: Math.round(size * pr), 'aria-hidden': 'true' });
+        out.style.width = size + 'px'; out.style.height = size + 'px';
+        var g = out.getContext('2d'), dw = sw * k * pr, dh = sh * k * pr, bg = null;
+        try { var c0 = /^canvas$/i.test(x.tagName) && x.getContext('2d') ? x.getContext('2d').getImageData(0, 0, 1, 1).data : null; if (c0 && c0[3] > 250) bg = 'rgb(' + c0[0] + ',' + c0[1] + ',' + c0[2] + ')'; } catch (e) { bg = null; }
+        if (g) {
+          if (bg) { g.fillStyle = bg; g.fillRect(0, 0, out.width, out.height); } // an opaque picture's own ground fills the square
+          g.imageSmoothingEnabled = true;
+          try { g.drawImage(x, q[0] * W, q[1] * H, sw, sh, (size * pr - dw) / 2, (size * pr - dh) / 2, dw, dh); } catch (e) { log('enlarge: drawing failed', e); }
+        }
+        return out;
+      }
+      var c = x.cloneNode(true), vb = x.viewBox && x.viewBox.baseVal;
+      [].slice.call(c.querySelectorAll('[id]')).forEach(function (n) { n.removeAttribute('id'); }); // the item's own ids stay unique (their fills still find them)
+      if (vb && vb.width > 0) c.setAttribute('viewBox', [vb.x + q[0] * vb.width, vb.y + q[1] * vb.height, (q[2] - q[0]) * vb.width, (q[3] - q[1]) * vb.height].join(' '));
+      c.setAttribute('width', String(size)); c.setAttribute('height', String(size));
+      c.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      c.style.maxWidth = 'none'; c.style.maxHeight = 'none'; c.style.minHeight = '0'; c.style.aspectRatio = 'auto';
+      c.style.width = size + 'px'; c.style.height = size + 'px'; c.style.padding = '0'; c.style.margin = '0'; c.style.position = 'static'; c.style.display = 'block';
+      c.setAttribute('aria-hidden', 'true');
+      return c;
+    }
+    // The reference as it stands on the screen: the live 3D view redrawn and copied in the same task (its buffer is
+    // kept only until the frame is shown), else the stem's largest picture; null when there is none
+    function refSource() {
+      var v = S3 && typeof S3.current === 'function' ? S3.current() : null;
+      if (v && v.canvas && el.host.contains(v.canvas)) {
+        try {
+          if (typeof v.redraw === 'function') v.redraw();
+          var cp = h('canvas', { width: v.canvas.width, height: v.canvas.height });
+          cp.getContext('2d').drawImage(v.canvas, 0, 0);
+          return cp;
+        } catch (e) { return null; }
+      }
+      return mainPic(el.host);
+    }
+    function enlarge(start) {
+      if (!enlargeable()) return false;
+      var cells = P.grid.cells, n = cells.length, srcs = cells.map(mainPic);
+      if (srcs.some(function (x) { return !x; })) return false;
+      var part = unionPart(srcs.map(partOf)), ref = refSource(), refPart = ref ? partOf(ref) : null;
+      if (refPart) { var m = 0.04 * Math.max(refPart[2] - refPart[0], refPart[3] - refPart[1]); refPart = [Math.max(0, refPart[0] - m), Math.max(0, refPart[1] - m), Math.min(1, refPart[2] + m), Math.min(1, refPart[3] + m)]; }
+      var vw = win.innerWidth || 800, vh = win.innerHeight || 600, side = vw >= 720 && vw > vh;
+      var avail = Math.min(vw - 48, side ? 960 : 560), free = vh - (side ? 200 : 236); // title, captions, the button row, margins
+      var size = Math.max(120, Math.floor(ref ? (side ? Math.min((avail - 24) / 2, free) : Math.min(avail, free / 2)) : Math.min(avail, free)));
+      var wrapCls = 'pl-enl-pics' + (side ? ' is-side' : '') + ' ' + (el.trial.className.match(/\bex-[a-z0-9-]+/g) || []).join(' ');
+      var refFig = ref ? h('figure.pl-enl-fig', h('div.pl-enl-box', bigPic(ref, refPart, size)), h('figcaption', 'Reference')) : null;
+      var optBox = h('div.pl-enl-box'), optCap = h('figcaption', { 'aria-hidden': 'true' }), optFig = h('figure.pl-enl-fig.is-option', optBox, optCap);
+      var status = h('p.px-sr', { role: 'status', 'aria-live': 'polite' });
+      var at = 0;
+      function name(i) { return P.grid.name ? P.grid.name(i) : String(i + 1); }
+      function show(i) {
+        at = ((i % n) + n) % n;
+        ui.clear(optBox);
+        optBox.appendChild(bigPic(srcs[at], part, size));
+        var sel = P.grid.selected(), picked = Array.isArray(sel) ? sel.indexOf(at) >= 0 : sel === at;
+        optCap.textContent = 'Option ' + name(at) + ' of ' + n + (picked ? ' · picked' : '');
+        status.textContent = 'Option ' + name(at) + ' of ' + n + (picked ? ', picked' : '') + '. Pick on the item itself.';
+      }
+      var close = null, popK = null;
+      var prev = ui.button('Previous', { kind: 'secondary', onClick: function () { show(at - 1); } });
+      var next = ui.button('Next', { kind: 'secondary', onClick: function () { show(at + 1); } });
+      var done = ui.button('Close', { kind: 'primary', onClick: function () { if (close) close(); } });
+      prev.setAttribute('data-enlarge-prev', ''); next.setAttribute('data-enlarge-next', ''); done.setAttribute('data-enlarge-close', '');
+      prev.setAttribute('aria-label', 'Previous option'); next.setAttribute('aria-label', 'Next option');
+      close = ui.modal({
+        title: 'Enlarge', className: 'pl-enlarge', label: 'Enlarge: the reference and one option',
+        body: [h('div', { class: wrapCls }, refFig, optFig), h('div.pl-enl-nav', prev, done, next), status],
+        onClose: function () { if (popK) { popK(); popK = null; } },
+      });
+      var km = { ArrowLeft: function () { show(at - 1); }, ArrowRight: function () { show(at + 1); }, z: function () { close(); } };
+      for (var d = 0; d < Math.min(n, 9); d++) km[String(d + 1)] = (function (ix) { return function () { show(ix); }; })(d);
+      if (P.grid.letters) for (var d2 = 0; d2 < Math.min(n, 9); d2++) km[name(d2).toLowerCase()] = (function (ix) { return function () { show(ix); }; })(d2);
+      popK = keys.push(km, { through: true });
+      show(start || 0);
+      return close;
+    }
+    P.enlarge = enlarge;
 
     function inputOf(source, meta) {
       if (typeof meta === 'string') return meta;
@@ -1234,11 +1437,15 @@
     function marksIntoView() {
       try {
         var t = (P.grid ? el.grid : el.host).getBoundingClientRect(), f = el.feedback.getBoundingClientRect();
+        // fix round 2 (a fresh player at 390 x 844: a strip grown by a note covered options 3 to 5, and the page could not
+        // scroll them out): the room under the item is the strip's own height (css/play.css --pl-fb-room)
+        if (f.height) el.root.style.setProperty('--pl-fb-room', Math.ceil(f.height + 12) + 'px');
         if (!t.height || t.bottom <= f.top) return;
-        var cap = Math.max(0, t.top - 64), by = Math.min(t.bottom - f.top + 12, cap);
-        // v1.3 (fresh-player run g7, Orient's board): the item's "New kind of item" line stays below the sticky header
+        var need = t.bottom - f.top + 12, cap = Math.max(0, t.top - 64), by = Math.min(need, cap);
+        // v1.3 (fresh-player run g7, Orient's board): the item's "New kind of item" line stays below the sticky header;
+        // fix round 2: unless every option clears the strip only past it (a strip grown by a note): the marks come first
         var nk = el.newKind && !el.newKind.hidden ? el.newKind.getBoundingClientRect() : null;
-        if (nk && nk.height && nk.top >= 0) by = Math.min(by, Math.max(0, nk.top - 64));
+        if (nk && nk.height && nk.top >= 0 && need > cap) by = Math.min(by, Math.max(0, nk.top - 64));
         var prev = el.root.previousElementSibling, hd = prev && prev.classList && prev.classList.contains('pl-wtg') ? prev.getBoundingClientRect() : null;
         if (hd && hd.height && hd.top >= -1 && by > hd.top + 1 && by < hd.bottom) by = Math.min(Math.ceil(hd.bottom), Math.max(by, cap));
         if (by > 0) win.scrollBy(0, by);
@@ -1349,8 +1556,31 @@
         P.paintTs = timing.now(); P.pausedMs = 0; P.pauseStart = 0;
         if (P.grid) P.grid.lock(false);
         if (typeof cfg.onDemoEnd === 'function') cfg.onDemoEnd();
+        // fix round 2: a Watch (cfg.fresh) hands over a new item of the same settings, never the solved one; Watch again
+        // brings the demo's item back and plays the demo once more, then the same new item
+        var nx = null;
+        if (typeof cfg.fresh === 'function') { try { nx = cfg.fresh(); } catch (e) { log('the new item after the demo failed (' + P.exId + ')', e); nx = null; } }
+        if (nx) {
+          var c2 = {};
+          for (var k in P.cfg) if (hasOwn.call(P.cfg, k) && k !== 'demo' && k !== 'fresh' && k !== 'turn' && k !== 'onLastWait' && k !== 'onDemoEnd') c2[k] = P.cfg[k];
+          swapItem(nx, c2);
+          var t2 = P.token;
+          when('respond').then(function () {
+            if (t2 !== P.token || P.last) return;
+            if (cfg.turn) yourTurn(cfg.turn, function () { watchAgain(item, cfg); }, y0);
+          });
+          return;
+        }
         if (cfg.turn) yourTurn(cfg.turn, function () { playDemo(item, cfg, tok); }, y0);
       });
+    }
+    function watchAgain(item, cfg) {
+      var c3 = {};
+      for (var k in cfg) if (hasOwn.call(cfg, k)) c3[k] = cfg[k];
+      c3.practice = true; c3.demo = true;
+      if (!swapItem(item, c3)) return;
+      var t3 = P.token;
+      when('respond').then(function () { playDemo(item, cfg, t3); });
     }
     P.demo = demo;
     // Round 9 (Watch at 360 x 640: the page moved back up to 34 px when Your turn came): the demo's pinned bar kept room
@@ -1376,7 +1606,7 @@
       el.verdict.setAttribute('data-kind', 'turn');
       el.verdict.appendChild(h('span.pl-verdict-icon', { 'aria-hidden': 'true' }, '→'));
       el.verdict.appendChild(h('strong.pl-verdict-word', 'Your turn'));
-      el.verdict.appendChild(h('span.pl-verdict-text', P.grid ? o.text || 'Answer it the way the demo did: pick the answer it found.' : 'Answer it yourself, the way the demo did.'));
+      el.verdict.appendChild(h('span.pl-verdict-text', P.grid ? o.text || 'Answer it the way the demo did: pick the answer it found.' : o.textCustom || 'Answer it yourself, the way the demo did.'));
       var row = h('span.pl-turn-actions');
       if (typeof again === 'function' && P.view && P.view.demo) {
         var w = ui.button('Watch again', { kind: 'secondary', small: true, onClick: function () { if (P.state === 'respond' && !P.last) again(); } });
@@ -1624,6 +1854,7 @@
             row('Space', 'Next item'),
             row('Esc', 'Pause; during a moving display the exercise pauses itself'),
             row('S', 'Show me the solution'),
+            el.enlarge ? row('Z', 'Enlarge: the options large, one at a time (← → for another)') : null,
             row('?', 'This list')),
           h('p.px-meta', 'While a solution plays: → shows its next step, R replays it and Esc closes it. After an answer, Space goes on to the next item while it plays; after a scored answer, Enter does too.'),
         ],
@@ -1644,6 +1875,7 @@
         if (P.state === 'showme') { if (runner.tapMode()) runner.cmd('next'); return undefined; } // a demo's Next, or a practice walkthrough's next step
         return false;
       },
+      z: function () { if (enlargeable()) { enlarge(startIx()); return undefined; } return false; }, // fix round 2
       Space: function () {
         if (P.state === 'showme' && P.last && !P.demoing) { goNext(); return undefined; }
         if (P.state === 'showme') { runner.cmd('pause'); return undefined; }
@@ -2228,11 +2460,30 @@
       answers.push(keyOf(item));
       makeRoom(goalOf(learn, item), null, true);
       stageSoon(item, true);
+      // fix round 2 (a fresh player in Rotate's tutorials: the first "right answer" came on the item the demo had just
+      // solved): Your turn is a new item of the demo's settings, another answer than the demo's where one comes in six
+      // tries; made once, so Watch again comes back to it
+      var fresh = null;
+      function freshItem() {
+        if (fresh) return fresh;
+        var params = fillParams(def, demoSpec.params), k0 = JSON.stringify(keyOf(item)), first = null;
+        for (var c = 0; c < 6 && !fresh; c++) {
+          var cand = null;
+          try { cand = def.generate(PX.rng(seedOf(['px-turn', exId, demoSpec.seed >>> 0, counter('tries', exId), c])), params); } catch (e) { log('the Your turn item failed', e); }
+          if (!cand) continue;
+          if (!first) first = cand;
+          if (JSON.stringify(keyOf(cand)) !== k0) fresh = cand;
+        }
+        fresh = fresh || first;
+        if (fresh) answers.push(keyOf(fresh));
+        return fresh;
+      }
       return P.demo(item, {
         goal: goalOf(learn, item),
-        turn: { skip: practice.length ? 'Skip to Try' : 'Skip to Go' },
-        onLastWait: function () { text.textContent = 'Watch: the last step. Then tap “Your turn” and answer the item yourself.'; },
-        onDemoEnd: function () { text.textContent = 'Your turn: answer the demo item yourself. Practice never counts.'; partsOn(false); }, // the item and its options fit again
+        turn: { skip: practice.length ? 'Skip to Try' : 'Skip to Go', text: 'A new item of the same kind: solve it the way the demo did.', textCustom: 'A new item of the same kind: solve it the way the demo did.' },
+        fresh: freshItem,
+        onLastWait: function () { text.textContent = 'Watch: the last step. Then tap “Your turn” for a new item of the same kind.'; },
+        onDemoEnd: function () { text.textContent = 'Your turn: a new item of the same kind. Practice never counts.'; partsOn(false); }, // the item and its options fit again
       }).then(function (tr) {
         if (tr.outcome === 'aborted' || skipped) return null;
         if (tr.end) { skipped = true; ended = true; return null; } // End session (or the tour) from the pause sheet
@@ -4069,6 +4320,8 @@
     resume: function () { return current ? current.resume() : false; },
     skip: function (end) { return current ? current.skip(!!end) : false; },
     showMe: function () { return current ? current.showMe(false) : Promise.resolve(false); },
+    keepMarks: function () { if (current && current.keepMarks) current.keepMarks(); }, // fix round 2 (tests): the marks above the strip
+    enlarge: function (i) { return current && current.enlarge ? !!current.enlarge(i || 0) : false; }, // fix round 2 (tests): the Enlarge sheet
     end: function () { if (session.S && session.S.end) { session.S.ended = true; session.S.end(); return true; } return false; },
     fast: setFast,
   };

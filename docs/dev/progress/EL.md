@@ -108,3 +108,21 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
   Tests: elite.test 123/0; engine, game, online-social, online-validate, rotate-kinds-deal, chimera, plateau, mix,
   pooled, record4, events, hooks, online-ui, measure, trend, daily, shards pass (online-verify's one failure is in
   tools/online-verify.mjs, another agent's uncommitted work); e2e elite page + offer 59/0, form_elite page 5/0.
+- 2026-12-18 13:37: B4, B5, B6 and the Watch item done (js/ui/play.js, css/play.css).
+  - B6: a pick past the most an item takes (2 of 4, or 3 of 5) is refused, by key or touch, and the confirm line says
+    "2 picked already: tap or press one of them again to take it back first."; Enter too early says "Pick 2 first, then
+    confirm."; the line is a polite status.
+  - B5: after an answer the room under the item is the strip's own height (--pl-fb-room, set in marksIntoView), so
+    every option can scroll above a strip grown by a note; the "New kind of item" line's clamp gives way when the
+    marks would otherwise stay covered.
+  - B4: Enlarge: a button in the grid's lower right corner (in five-option grids the free sixth cell), only while an
+    item waits for an answer and only where every option is a picture; Z too. The sheet (ui.modal, so it pauses the
+    item) shows the reference (the live 3D view redrawn and copied in the same task, or the stem's largest picture)
+    and one option, each as large as the screen allows, cut to what the options show with one scale for all of them;
+    Previous, Close, Next, the arrows and the digits. Never with a time limit or a timed stimulus, in Speed or
+    Threshold, or without feedback (the Check, Section practice, measurement blocks).
+  - Watch: after the demo, Your turn is a new item of the demo's settings (another answer where one comes in six
+    tries) in the same run (run() split into begin(), swapItem()); Watch again brings the demo's item back and plays
+    it, then the same new item; the example before a Try item is unchanged (it asks for the example's answer).
+  Tests: e2e elite fixes (360 × 640, 390 × 844) 42/0 and watch 7/0; fit rotate, spin, form at 360 × 640 and 390 × 844
+  16/0 (with Watch, Try, Go at 360 × 640); harness_spin 82/0.
