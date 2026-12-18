@@ -74,6 +74,14 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
   the app itself skipped does not; profile numbers after a merge or an import catch up over days.
 - **Form version 5:** at the lowest foil level the odd-sized solid no longer always carries the right solid's
   marking, so marking alone no longer finds the key.
+- **Elite after the first fresh players:** the switch sits under your level on the exercise page and the offer says
+  where; a level shows past 100 only after ten rated elite answers; the settings name the elite step the level works
+  in. Elite Spin deals five-option picks only (levels 1 and 2 are same or mirror; the top is still level 129).
+- **Spin:** its pick form (two of four) leaves Train, Path, Today's plan, the Daily of epoch 4 and the Climb, because
+  its two cues read above the shortcut bound; it stays in Free play and in challenge codes, and Spin's version and
+  items are unchanged.
+- **Enlarge:** a sheet with the reference and one option as large as the screen allows, where every option is a
+  picture; never with a time limit or in Speed, Threshold or measurement. Watch's "Your turn" is now a new item.
 - **Rotate's figure kinds:** besides cube figures, Rotate deals three new kinds: bent tubes, blocks with one side
   branch (6 to 12 cubes, three ends) and balls joined by sticks (5 to 8 balls; the larger ones meet at the
   tetrahedral angle). Each has its own Watch and Try, a switch in Your Train mix and a place in Free play's form
