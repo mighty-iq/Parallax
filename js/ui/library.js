@@ -336,6 +336,9 @@
       return { n: st.n, total: total, level: lv.level, lo: lv.lo, hi: lv.hi, sd: st.sd, last: st.last, settings: settingsText(def, lv.settings), params: lv.settings ? lv.settings.params : null, exact: lv.exact, starter: sb };
     } catch (e) { return { n: 0, total: total }; }
   }
+  // fix round 3: a level's range only when it has width ('about 100' otherwise; PX.ui.play.rangeText and likelyWords)
+  function rangeOf(lo, hi) { var P = PX.ui.play; return P && P.rangeText ? P.rangeText(lo, hi) : lo + '–' + hi; }
+  function likelyOf(lo, hi) { var P = PX.ui.play; return P && P.likelyWords ? P.likelyWords(lo, hi) : 'likely between ' + lo + ' and ' + hi; }
   // '12', or past 100 (1.4, the elite levels) '100 + 12': the player's number on every screen
   function levelNum(n) {
     var P = PX.ui.play;
@@ -551,14 +554,14 @@
     }
     var bo = { band: [lv.lo, lv.hi], label: def.short + ' level', kind: 'signal' };
     var bar = PX.ui.elite ? PX.ui.elite.bar(def, lv.level, bo) : ui.bar(lv.level, 100, bo); // 1.4: the elite scale, marked at 100
-    bar.setAttribute('aria-valuetext', levelText(lv.level) + ', likely between ' + lv.lo + ' and ' + lv.hi);
+    bar.setAttribute('aria-valuetext', levelText(lv.level) + ', ' + likelyOf(lv.lo, lv.hi));
     var sb = lv.starter;
     // v1.3 (the owner, 28 Nov: which number is the real level was unclear): the number says it is your level, and the
     // band under the bar's bracket is named the likely range (the estimator's 95 % range)
     return h('div', { class: ['px-lvl', big ? 'px-lvl--big' : null] },
       h('div.px-lvl-row',
         h('div.px-lvl-bar', bar),
-        h('div.px-lvl-num', { 'aria-hidden': 'true' }, h('span.px-lvl-k', 'Your level'), h('b', levelNum(lv.level)), h('span.px-lvl-range', 'likely range ' + lv.lo + '–' + lv.hi))),
+        h('div.px-lvl-num', { 'aria-hidden': 'true' }, h('span.px-lvl-k', 'Your level'), h('b', levelNum(lv.level)), h('span.px-lvl-range', /^about/.test(rangeOf(lv.lo, lv.hi)) ? rangeOf(lv.lo, lv.hi) : 'likely range ' + rangeOf(lv.lo, lv.hi)))),
       lv.level <= 1 && def.starter ? h('p.px-lvl-starter', { 'data-starter': '' }, 'Starter items' +
         (sb && isNum(sb.needOf5) ? ': level 2 comes at about ' + sb.needOf5 + ' of 5 right over a block.' : '.')) : null,
       lv.settings ? h('p.px-lvl-set', 'Handles ', lv.settings.charAt(0).toLowerCase() + lv.settings.slice(1), '.') : null,

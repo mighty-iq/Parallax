@@ -415,13 +415,16 @@
     return out.sort(function (a, b) { return b.last - a.last; });
   }
 
+  // fix round 3: a level's range only when it has width ('about 100' otherwise; PX.ui.play.rangeText and likelyWords)
+  function rangeOf(lo, hi) { var P = PX.ui.play; return P && P.rangeText ? P.rangeText(lo, hi) : lo + '–' + hi; }
+  function likelyOf(lo, hi) { var P = PX.ui.play; return P && P.likelyWords ? P.likelyWords(lo, hi) : 'likely between ' + lo + ' and ' + hi; }
   function levelRow(r) {
     var e = entry(r.ex), has = typeof r.level === 'number';
     var bo = { band: [r.lo, r.hi], label: e.name + ' level' };
     var bar = has ? (PX.ui.elite && e.def ? PX.ui.elite.bar(e.def, r.level, bo) : ui.bar(r.level, 100, bo)) : ui.bar(0, 100, { label: e.name + ' level' });
-    if (has) bar.setAttribute('aria-valuetext', levelText(r.level) + ', likely between ' + r.lo + ' and ' + r.hi);
+    if (has) bar.setAttribute('aria-valuetext', levelText(r.level) + ', ' + likelyOf(r.lo, r.hi));
     var num = has
-      ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', levelNum(r.level)), h('span', r.lo + '–' + r.hi))
+      ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', levelNum(r.level)), h('span', rangeOf(r.lo, r.hi)))
       : h('div.px-level-num', h('b', r.n ? r.n + ' trials' : 'Not started'));
     var set = [];
     if (has && r.level <= 1 && e.def && e.def.starter) set.push('Starter items. ');

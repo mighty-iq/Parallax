@@ -140,3 +140,14 @@ Scope: docs/dev/v1.4/ELITE.md; design: docs/research/v1.4/R-items.md §9.0–9.2
   places 99/0; fit rotate, spin, form at the three sizes 24/0; form_elite 104/0 with FE's cover note made a check;
   play.py 328/0 (round 9 needed Watch and Try to use the title row: a strip pushed the header off at 390 × 844).
   Privacy check of HEAD clean.
+- 2026-12-18 15:22: the lead's two items after the fresh player at the top of Spin and Form. (1) The summary gets an "Elite levels"
+  panel when a session dealt elite items and the level has not gone past 100 yet (or went past it in that session):
+  "Rotate: 1 elite item this session; elite answers so far: 1 of the 10 that let your level go past 100." (Free play:
+  "…, which is never rated, so elite answers stay at …"); E.elite.sessionCounts(plan, def) counts them from the log.
+  The exercise page shows "Elite answers: 0 of the 10 that let your level go past 100." under the switch until the
+  level moves. (2) A level's range shows only when it has width, else "about 100": PX.ui.play.rangeText, likelyText,
+  likelyWords, used by the player's notes and summary, the Library, Today, Progress (rows, averages, the trend line),
+  the elite offer, the plateau texts and online profiles. Tests: elite.test 124/0; elite.py page and offer 66/0 (the
+  count line, "about 100" and no "100–100" on the Library, Today and Progress, the summary line); practise 57/0,
+  form_elite page 5/0; screens.py 387/1, the one Chromium's srcdoc focus message, which tests/e2e/common.py treats as
+  noise since 18 Dec and tests/e2e/shell_common.py does not yet.

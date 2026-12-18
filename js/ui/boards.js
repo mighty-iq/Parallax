@@ -178,7 +178,7 @@
       out.push(h('h3.on-privacy-h', 'Levels by ability'));
       out.push(h('ul.on-abilities', Object.keys(s.abilities).map(function (code) {
         var a = s.abilities[code];
-        return h('li', h('span.on-ab-code.px-num', code), h('span.on-ab-name', ABILITY[code] || code), h('span.px-num.on-ab-level', String(a.level)), h('span.px-num.px-meta', a.lo + '–' + a.hi));
+        return h('li', h('span.on-ab-code.px-num', code), h('span.on-ab-name', ABILITY[code] || code), h('span.px-num.on-ab-level', String(a.level)), h('span.px-num.px-meta', PX.ui.play && PX.ui.play.rangeText ? PX.ui.play.rangeText(a.lo, a.hi) : a.lo + '–' + a.hi)); // a range only when it has width
       })));
     } else out.push(h('p.px-meta', 'No levels shared yet.'));
     if (s) {

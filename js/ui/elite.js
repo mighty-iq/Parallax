@@ -10,7 +10,9 @@
      shown(def, x, rec) → a level row ({ level, lo, hi, settings, … }, as stats.overview or the Library give it) with the
                        elite level, range and settings when E.elite.shows; x itself otherwise
      num(level) → '100 + 12' past 100, else the number
-   Hooks: summary:panels (id elite.offer, order 30): the one-time offer at the top of the ladder (the first exercise of
+   Hooks: summary:panels (id elite.count, order 31, fix round 3): a session with elite items whose level has not gone past
+   100 yet says how many came and how many of the 10 answers that move it are in (the exercise page says the same under
+   the switch). summary:panels (id elite.offer, order 30): the one-time offer at the top of the ladder (the first exercise of
    the session whose shown level is ≥ 95 with the low end of its range ≥ 90; E.elite.offerDue), with Switch on, Not now
    (four weeks), Don't ask again; Spin's offer names Speed mode first. The first offer is a natural high point: the
    panel asks for the summary's Chimera invite ('milestone'; play.js gives the one invite of a summary to the highest
@@ -82,12 +84,18 @@
   function pageText(def) {
     var t = (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
       '. They come only once your level reaches about ' + gate() + ', mixed with items from the top of 1–100; until then nothing changes. Off: back to levels 1–100 at once, nothing lost.';
-    var E = EL(), m = minAnswers();
+    var m = minAnswers();
     if (on(def) && !shows(def) && m > 0) { // switched on, no level past 100 yet: say when it comes (fix round 2)
-      var n = E.state(rec(), def.id).n;
-      t += ' Your level stays on 1–100 until your first ' + m + ' elite answers are in' + (n > 0 ? ' (' + n + ' so far)' : '') + '.';
+      t += ' Your level stays on 1–100 until your first ' + m + ' elite answers are in; answers in Train count, Free play is never rated.';
     }
     return t;
+  }
+  // "Elite answers: 6 of the 10 that let your level go past 100." while the switch is on and the level has not moved
+  // past 100 yet (fix round 3); null otherwise
+  function countWords(def) {
+    var E = EL(), m = minAnswers();
+    if (!E || !on(def) || shows(def) || !(m > 0)) return null;
+    return 'Elite answers: ' + Math.min(E.state(rec(), def.id).n, m) + ' of the ' + m + ' that let your level go past 100.';
   }
   function pageSwitch(def) {
     var E = EL();
@@ -119,8 +127,10 @@
       flash = null;
       setTimeout(function () { status.textContent = text; }, 60);
     }
+    var cw = countWords(def);
     return h('div.px-elite-page', { 'data-elite': 'page', 'data-elite-ex': def.id },
-      h('div.px-setting', label, h('p.px-field-hint', { id: hintId }, pageText(def))), status);
+      h('div.px-setting', label, h('p.px-field-hint', { id: hintId }, pageText(def))),
+      cw ? h('p.px-meta.px-elite-count', { 'data-elite-count': '' }, cw) : null, status);
   }
   // The page again (its level and caption follow the switch), the focus back on the switch.
   function redraw() {
@@ -158,7 +168,8 @@
     var p = K.panel({ title: nameOf(def) + ': the top of the ladder', className: 'pl-panel px-elite-offer' });
     p.el.setAttribute('data-elite-offer', def.id);
     var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite', tabindex: '-1' });
-    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (likely ' + o.lv.lo + '–' + o.lv.hi + '), at the top of ' + nameOf(def) + '’s levels 1–100.'));
+    var P0 = PX.ui.play, lk = P0 && P0.likelyText ? P0.likelyText(o.lv.lo, o.lv.hi) : 'likely ' + o.lv.lo + '–' + o.lv.hi;
+    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + '), at the top of ' + nameOf(def) + '’s levels 1–100.'));
     if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
     p.body.appendChild(h('p', 'Elite levels go on past 100, one new setting at a time: ' + ladderWords(def) +
       '. They come only when your level reaches them, mixed with items from the top of 1–100. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
@@ -210,5 +221,34 @@
     try { return offerPanel(ctx); } catch (e) { log('offer', e); return null; }
   }, { id: 'elite.offer', order: 30 });
 
-  PX.ui.elite = { pageSwitch: pageSwitch, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, ladderWords: ladderWords, pageText: pageText } };
+  /* ---------- the summary's count (fix round 3) ---------- */
+
+  // A session with elite items whose exercise's level has not gone past 100 yet (or went past it in this session): one
+  // line each, how many elite items came and how many of the 10 answers that move the level past 100 are in.
+  function countPanel(ctx) {
+    var E = EL(), r = ctx && ctx.rec, plan = ctx && ctx.plan, m = minAnswers();
+    if (!E || !r || !plan || ctx.restored || !(m > 0) || typeof E.sessionCounts !== 'function') return null;
+    var lines = [];
+    E.ids().forEach(function (id) {
+      var def = PX.ex.get(id);
+      if (!def || !on(def, r)) return;
+      var c = E.sessionCounts(plan, def);
+      if (!c.items) return;
+      var n = E.state(r, id).n, before = n - c.rated, items = c.items + (c.items === 1 ? ' elite item' : ' elite items');
+      if (before >= m) return; // past 100 already: the level says it
+      var t = n >= m ? nameOf(def) + ': ' + items + ', and your level now goes past 100: the ' + m + ' elite answers it needs are in.'
+        : c.rated ? nameOf(def) + ': ' + items + ' this session; elite answers so far: ' + Math.min(n, m) + ' of the ' + m + ' that let your level go past 100.'
+        : nameOf(def) + ': ' + items + (ctx.mode === 'free' ? ' in Free play, which is never rated, so' : ', none rated, so') + ' elite answers stay at ' + Math.min(n, m) + ' of the ' + m + ' that let your level go past 100.';
+      lines.push(h('p.px-elite-count-line', { 'data-elite-count': id }, t));
+    });
+    if (!lines.length) return null;
+    var p = PX.ui.kit.panel({ title: 'Elite levels', className: 'pl-panel px-elite-summary' });
+    lines.forEach(function (x) { p.body.appendChild(x); });
+    return { el: p.el, order: 31 };
+  }
+  PX.ui.hooks.on('summary:panels', function (ctx) {
+    try { return countPanel(ctx); } catch (e) { log('count', e); return null; }
+  }, { id: 'elite.count', order: 31 });
+
+  PX.ui.elite = { pageSwitch: pageSwitch, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, countPanel: countPanel, countWords: countWords, ladderWords: ladderWords, pageText: pageText } };
 })(window.PX);

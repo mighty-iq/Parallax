@@ -200,7 +200,7 @@
       h('p.px-meta', 'Practice gains on the exercises you train (new items each time): expected to rise most; this is not transfer, and not what the probes test.'),
       h('ul.px-near-list', ids.map(function (id) {
         var n = near[id], def = PX.ex.get(id);
-        return h('li', h('b', def ? def.short : id), h('span.px-num', n.from + ' → ' + n.to), h('span.px-meta', 'now likely ' + n.lo + '–' + n.hi));
+        return h('li', h('b', def ? def.short : id), h('span.px-num', n.from + ' → ' + n.to), h('span.px-meta', 'now ' + (/^about/.test(rangeOf(n.lo, n.hi)) ? rangeOf(n.lo, n.hi) : 'likely ' + rangeOf(n.lo, n.hi))));
       })));
   }
 
@@ -377,12 +377,15 @@
   function lvNum(n) { return PX.ui.play && PX.ui.play.levelNum ? PX.ui.play.levelNum(n) : String(n); }
   function eliteRow(def, x) { return PX.ui.elite && def ? PX.ui.elite.shown(def, x) : x; }
 
+  // fix round 3: a level's range only when it has width ('about 100' otherwise; PX.ui.play.rangeText and likelyWords)
+  function rangeOf(lo, hi) { var P = PX.ui.play; return P && P.rangeText ? P.rangeText(lo, hi) : lo + '–' + hi; }
+  function likelyOf(lo, hi) { var P = PX.ui.play; return P && P.likelyWords ? P.likelyWords(lo, hi) : 'likely between ' + lo + ' and ' + hi; }
   function levelRow(def, x, now) {
     var e = X().entry(def.id), has = x.has;
     if (has) x = eliteRow(def, x);
     var bo = { band: [x.lo, x.hi], label: e.name + ' level', kind: 'signal' };
     var bar = has ? (PX.ui.elite ? PX.ui.elite.bar(def, x.level, bo) : ui.bar(x.level, 100, bo)) : ui.bar(0, 100, { label: e.name + ' level' });
-    if (has) bar.setAttribute('aria-valuetext', lvText(x) + ', likely between ' + x.lo + ' and ' + x.hi);
+    if (has) bar.setAttribute('aria-valuetext', lvText(x) + ', ' + likelyOf(x.lo, x.hi));
     var set = [];
     if (has && x.level <= 1) set.push('Level 1 · starter items. '); // v1.2: level 1 does not read as stuck
     if (has && x.settings) set.push('Handles ' + X().settingsText(def, x.settings).replace(/^./, function (c) { return c.toLowerCase(); }) + '.');
@@ -392,7 +395,7 @@
     return h('li', { class: ['px-level', has ? null : 'is-new'], 'data-ex': def.id },
       h('div.px-level-name', h('b', e.name, ' ', X().tagEls(def)), PX.ui.kit.spec([e.code, e.abilities.join(' ')])),
       h('div.px-level-bar', bar),
-      has ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', lvNum(x.level)), h('span', x.lo + '–' + x.hi))
+      has ? h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', lvNum(x.level)), h('span', rangeOf(x.lo, x.hi)))
         : h('div.px-level-num', h('b', x.n > 0 ? 'Not on this screen' : 'Not started')),
       set.length ? h('div.px-level-set', set.join('')) : null);
   }
@@ -447,11 +450,11 @@
       var al = h('ul.px-levels.px-abilities');
       items.forEach(function (a) {
         var bar = ui.bar(a.level, 100, { band: [a.lo, a.hi], label: (ABILITY[a.code] || a.code) + ' average level', kind: 'signal' });
-        bar.setAttribute('aria-valuetext', 'average level ' + a.level + ', likely between ' + a.lo + ' and ' + a.hi);
+        bar.setAttribute('aria-valuetext', 'average level ' + a.level + ', ' + likelyOf(a.lo, a.hi));
         al.appendChild(h('li.px-level', { 'data-ability': a.code },
           h('div.px-level-name', h('b', ABILITY[a.code] || a.code), PX.ui.kit.spec([a.code])),
           h('div.px-level-bar', bar),
-          h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', String(a.level)), h('span', a.lo + '–' + a.hi)),
+          h('div.px-level-num', { 'aria-hidden': 'true' }, h('b', String(a.level)), h('span', rangeOf(a.lo, a.hi))),
           h('div.px-level-set', 'From ' + a.exs.join(', ') + '.' + (ABILITY_NOTE[a.code] ? ' ' + ABILITY_NOTE[a.code] : ''))));
       });
       return al;
@@ -493,7 +496,7 @@
     root.removeAttribute('aria-hidden');
     root.setAttribute('role', 'img');
     root.setAttribute('aria-label', def.short + ': level ' + pts[0].level + ' on ' + U.fmtDate(pts[0].day, 'long') + ', level ' + last.level +
-      ' on ' + U.fmtDate(last.day, 'long') + ', likely between ' + last.lo + ' and ' + last.hi + ', over ' + pts.length + ' practice days.');
+      ' on ' + U.fmtDate(last.day, 'long') + ', ' + likelyOf(last.lo, last.hi) + ', over ' + pts.length + ' practice days.');
     return root;
   }
 

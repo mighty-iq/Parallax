@@ -12,6 +12,8 @@
    comes after; never a promise. Every number comes from the event or E.config.plateau. */
 (function (PX) {
   'use strict';
+  // fix round 3: a level's range only when it has width ('likely 85–100', else 'about 100': PX.ui.play.likelyText)
+  function likelyOf(lo, hi) { var P = PX.ui.play; return P && P.likelyText ? P.likelyText(lo, hi) : 'likely ' + lo + '–' + hi; }
 
   var ui = PX.ui, h = ui.h, hasOwn = Object.prototype.hasOwnProperty;
   var DAY = 864e5, HIDE_MS = 14 * DAY;
@@ -62,7 +64,7 @@
 
   function flatLine(ev, def) {
     var n = ev.n[1] - ev.n[0];
-    return nameOf(def) + ' has held around level ' + ev.level.lv + ' (likely ' + ev.level.lo + '–' + ev.level.hi + ') over your last ' +
+    return nameOf(def) + ' has held around level ' + ev.level.lv + ' (' + likelyOf(ev.level.lo, ev.level.hi) + ') over your last ' +
       plural(ev.sessions, 'session', 'sessions') + ' with it, ' + n + ' answers.';
   }
   function trialLine(ev, def) {
@@ -131,13 +133,13 @@
     if (ev.kind === 'faster') {
       var pct = ev.rt ? Math.round(100 * (1 - Math.exp(ev.rt.slope))) : null;
       out.push(h('p.pt-head', nameOf(def) + ': a steady level, faster answers.'));
-      out.push(h('p', 'Your level has held around ' + ev.level.lv + ' (likely ' + ev.level.lo + '–' + ev.level.hi + ')' + (pct ? ' while your right answers got about ' + pct + ' % faster per 100 answers' : '') + '. That is progress in speed, and Speed trains it on purpose: deadlines on items you already solve.'));
+      out.push(h('p', 'Your level has held around ' + ev.level.lv + ' (' + likelyOf(ev.level.lo, ev.level.hi) + ')' + (pct ? ' while your right answers got about ' + pct + ' % faster per 100 answers' : '') + '. That is progress in speed, and Speed trains it on purpose: deadlines on items you already solve.'));
       return out;
     }
     if (ev.kind === 'ceiling' && eliteOffer(ev)) { // 1.4 (ELITE.md): at the top of the ladder the change is the elite levels
       var EL = PX.engine.elite, n = EL && EL.fmt ? EL.fmt(ev.level.lv) : String(ev.level.lv);
       out.push(h('p.pt-head', nameOf(def) + ': the top of the ladder.'));
-      out.push(h('p', 'Your level is around ' + n + ' (likely ' + ev.level.lo + '–' + ev.level.hi + '), at the top of ' + nameOf(def) + '’s levels 1–100, so a change of settings has little room left. ' +
+      out.push(h('p', 'Your level is around ' + n + ' (' + likelyOf(ev.level.lo, ev.level.hi) + '), at the top of ' + nameOf(def) + '’s levels 1–100, so a change of settings has little room left. ' +
         (def.id === 'spin' ? 'Speed (deadlines on items you already solve) takes speeded rotation further; ' : '') +
         'Elite levels go on past 100 with harder settings, one at a time: switch them on on ' + nameOf(def) + '’s page, and they come when your level reaches them.'));
       return out;

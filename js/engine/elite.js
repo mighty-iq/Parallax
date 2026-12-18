@@ -23,6 +23,8 @@
      on(rec, def | id) → bool        state(rec, id) → { on, t, offered, later, never, n }
      shows(rec, def | id) → bool     the switch is on and config.elite.minAnswers rated elite answers exist (n): only then
                                      do the screens show the level past 100 (fix round 2: no unearned "100 + 7")
+     sessionCounts(plan, def | id) → { items, rated }   elite items answered in a session (its log; voided ones never
+                                     count) and those rated (Train's: Free play is never rated), for the summary's line
      set(rec, id, on, now, via) → { ok, changed, event }     (writes; the caller saves) via: page | offer | plateau | …
      offerDue(rec, def, lv, now) → bool   the shown level lv ({ level, lo }) is at the top (≥ offer.level, its low end
                                           ≥ offer.lo), the switch is off, no Don't ask again, no Not now still running
@@ -294,6 +296,20 @@
     var m = cfg().minAnswers;
     return state(rec, d.id).n >= (isNum(m) ? m : 0);
   }
+  // A session's elite items, from its log (plan.log rows carry the item's code: elite codes start at the ordinary
+  // count): answered ones (outcome 0 or 1; voided never count), and those rated, which only Train's are (Free play is
+  // never rated, and no other mode deals elite items). Fix round 3: the summary says how many there were.
+  function sessionCounts(plan, def) {
+    var d = defOf(def), I = d ? info(d) : null, out = { items: 0, rated: 0 };
+    if (!I || !plan || !isArray(plan.log)) return out;
+    var rated = plan.mode === 'train';
+    plan.log.forEach(function (x) {
+      if (!x || x.exId !== d.id || !isNum(x.code) || x.code < I.count || (x.oc !== 0 && x.oc !== 1)) return;
+      out.items += 1;
+      if (rated && x.kind !== 'fluency' && x.kind !== 'set') out.rated += 1;
+    });
+    return out;
+  }
   // A rated answer on an elite item (step.params.elite) adds to n; voided, unrated and fluency answers never do.
   function countHook(plan, rec, step, result, out) {
     if (!out || out.rated !== true || !step || !step.params || !(step.params.elite >= 1) || !rec) return null;
@@ -424,7 +440,7 @@
 
   E.elite = {
     info: info, problem: problem, available: available, ids: ids, levelIn: levelIn,
-    on: on, shows: shows, state: state, set: set, offerDue: offerDue, offerSeen: offerSeen, offerAnswer: offerAnswer,
+    on: on, shows: shows, sessionCounts: sessionCounts, state: state, set: set, offerDue: offerDue, offerSeen: offerSeen, offerAnswer: offerAnswer,
     candidates: candidates, extend: extend, byKey: byKey, codes: function (def) { return cands(def).byCode; },
     decode: decode, encode: encode, rowParams: rowParams,
     levelOf: levelOf, topLevel: topLevel, topB: topB, fmt: fmt, names: names, label: label, settingsAt: settingsAt, settingsWords: settingsWords, exactLevel: exactLevel,

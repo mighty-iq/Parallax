@@ -212,6 +212,13 @@
   // words say so instead of a bare "likely 1–79" (first-session fresh test)
   var SETTLING_WIDTH = 30;
   function settling(lo, hi) { return isNum(lo) && isNum(hi) && hi - lo > SETTLING_WIDTH; }
+  // A likely range only when it has width (fix round 3: at the top of an exercise the Library read "likely range
+  // 100–100"): '85–100', else 'about 100'; likelyText 'likely 85–100' or 'about 100'; likelyWords 'likely between 85 and
+  // 100' or 'about 100'. Every screen that prints a level's range uses them.
+  function flat(lo, hi) { return Math.round(lo) === Math.round(hi); }
+  function rangeText(lo, hi) { return !isNum(lo) || !isNum(hi) ? '' : flat(lo, hi) ? 'about ' + Math.round(lo) : Math.round(lo) + '–' + Math.round(hi); }
+  function likelyText(lo, hi) { return !isNum(lo) || !isNum(hi) ? '' : flat(lo, hi) ? 'about ' + Math.round(lo) : 'likely ' + Math.round(lo) + '–' + Math.round(hi); }
+  function likelyWords(lo, hi) { return !isNum(lo) || !isNum(hi) ? '' : flat(lo, hi) ? 'about ' + Math.round(lo) : 'likely between ' + Math.round(lo) + ' and ' + Math.round(hi); }
   // Dims the exercise does not use at these settings (def.ignores: Angles' size class at its 9° level) are left out.
   // The level deals neighbouring settings too, so its texts give this one as an example ("At this level, for example:
   // …"; W3-bandA's request after the lead's fresh-player run: a "typical" arm pose the item did not show).
@@ -3408,14 +3415,14 @@
     var a = be.after, b = be.before, name = (def.short || def.name) + (o.timed ? ' Speed' : '');
     var moved = !o.first && b && b.level !== a.level;
     var bar = o.timed ? ui.bar(a.level, 100, { band: [a.lo, a.hi], label: name + ' level', kind: 'signal' }) : levelBar(def, a.level, { band: [a.lo, a.hi], label: name + ' level', kind: 'signal' });
-    bar.setAttribute('aria-valuetext', levelText(a) + ', likely between ' + a.lo + ' and ' + a.hi);
+    bar.setAttribute('aria-valuetext', levelText(a) + ', ' + likelyWords(a.lo, a.hi));
     var set = a.settings ? settingsText(def, a.settings) : '';
     // Level 1 shows its way to level 2 (v1.2, note D2 §3.0 B3): the last five answers and what level 2 asks for.
     var st = a.level <= 1 && o.starter ? o.starter : null, l5 = Array.isArray(o.last5) ? o.last5 : [];
     var right5 = l5.filter(function (x) { return x === 1; }).length;
     return h('div.pl-note.pl-note--level', { 'data-note': 'level' },
       h('p', h('strong', o.first ? name + ': first ' + levelText(a) : moved ? name + ' level ' + levelNum(b.level) + ' → ' + levelText(a) : name + ' ' + levelText(a) + ', unchanged'),
-        settling(a.lo, a.hi) ? h('span.pl-note-range', ', still settling (likely ' + a.lo + '–' + a.hi + '),') : h('span.px-num.pl-note-range', ' likely ' + a.lo + '–' + a.hi), ' after the last 10 items'),
+        settling(a.lo, a.hi) ? h('span.pl-note-range', ', still settling (likely ' + a.lo + '–' + a.hi + '),') : h('span.px-num.pl-note-range', ' ' + likelyText(a.lo, a.hi)), ' after the last 10 items'),
       h('div.pl-note-bar', bar),
       st ? h('p.px-meta.pl-note-starter', { 'data-starter': String(Math.round(st.toNext * 100)) }, (l5.length ? right5 + ' of your last ' + l5.length + ' right; ' : '') + 'level 2 comes at about ' + st.needOf5 + ' of 5 right over a block.') : null,
       set ? h('p.px-meta', 'At this level, for example: ' + lowFirst(set) + '.') : null);
@@ -3592,16 +3599,16 @@
           (blk.since === 1 ? 'the answer after it' : 'the ' + blk.since + ' answers after it') + ' moved your level to ' + levelNum(lv.after) + '.') : null;
       var bar = timed === true ? ui.bar(lv.after, 100, { band: [lv.lo, lv.hi], label: (def.short || def.name) + ' level', kind: 'signal' })
         : levelBar(def, lv.after, { band: [lv.lo, lv.hi], label: (def.short || def.name) + ' level', kind: 'signal' });
-      bar.setAttribute('aria-valuetext', levelText(lv.after) + ', likely between ' + lv.lo + ' and ' + lv.hi);
+      bar.setAttribute('aria-valuetext', levelText(lv.after) + ', ' + likelyWords(lv.lo, lv.hi));
       if (moved && Array.isArray(sweeps)) sweeps.push([bar, lv.before, lv.after]);
       // v1.2 (first-session fresh test: "Level 17 likely 1–79" was hard to read): a wide range reads "still settling",
       // and the line under the bar gives the range in words (the estimator's 95 % range, which narrows with answers)
       var wide = settling(lv.lo, lv.hi), isFirst = lv.before === null || lv.before === undefined;
-      var rangeWords = 'likely between ' + lv.lo + ' and ' + lv.hi + ' for now; the range narrows as you answer more.';
+      var rangeWords = likelyWords(lv.lo, lv.hi) + ' for now; the range narrows as you answer more.';
       kids.push(h('div.pl-res-level',
         h('p.pl-res-lv', h('span.pl-res-lvk', timed === true ? 'Speed level' : 'Level'), h('b.px-num', moved ? levelNum(lv.before) + ' → ' + levelNum(lv.after) : levelNum(lv.after)),
           lv.after <= 1 ? h('span.pl-res-starter', ' · starter items') : null,
-          wide ? h('span.pl-res-range.pl-res-settling', { 'data-range': lv.lo + '-' + lv.hi }, 'still settling') : h('span.px-num.pl-res-range', 'likely ' + lv.lo + '–' + lv.hi)),
+          wide ? h('span.pl-res-range.pl-res-settling', { 'data-range': lv.lo + '-' + lv.hi }, 'still settling') : h('span.px-num.pl-res-range', likelyText(lv.lo, lv.hi))),
         h('div.pl-res-bar', bar),
         since,
         h('p.px-meta', isFirst ? (wide ? 'A first level, ' + rangeWords : 'A first level: it narrows as you practise.') :
@@ -3796,7 +3803,7 @@
       if (!lv || !isNum(lv.after)) { lines.push(name + ': ' + plural(r.n, 'item')); return; }
       // As on the summary: the likely range and the noise word; a first level has nothing to compare with.
       var host = S.mode === 'speed' ? rec().timed : rec().ex, st = host && host[r.exId], first = !isObj(st) || !isNum(st.n) || st.n + (isObj(st.small) && isNum(st.small.n) ? st.small.n : 0) <= r.n;
-      var range = ' (likely ' + lv.lo + '–' + lv.hi + ')';
+      var range = ' (' + likelyText(lv.lo, lv.hi) + ')';
       if (first || lv.before === null || lv.before === undefined) lines.push(name + ': first level ' + levelNum(lv.after) + range);
       else lines.push(name + ': level ' + (lv.before !== lv.after ? levelNum(lv.before) + ' → ' : '') + levelNum(lv.after) + range + ', ' + (r.clear ? 'a clear change' : 'within usual noise'));
     });
@@ -4351,6 +4358,7 @@
     homePlan: homePlan, homeLevels: homeLevels, fast: setFast, showCard: showCard, closeCards: closeCards, setChrome: setChrome,
     fillParams: fillParams, responseFor: responseFor, openShare: openShare, screenHead: screenHead,
     goalOf: goalOf, specOf: specOf, tagOf: tagOf, fmtRt: fmtRt, MODE_NAMES: MODE_NAMES, levelText: levelText, levelNum: levelNum,
+    rangeText: rangeText, likelyText: likelyText, likelyWords: likelyWords, // fix round 3: a range only when it has width
     firstStrategy: firstStrategy, gentleMotion: gentleMotion, MOTION: MOTION, tutorialSeconds: wtgSeconds, minutesWords: minutesWords,
     bootRoute: bootRoute, recover: recover, sound: sound, thresholdText: thresholdText,
     isFast: function () { return FAST; },

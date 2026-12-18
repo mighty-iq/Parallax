@@ -154,14 +154,29 @@ def run_page(b, C, w, hgt, touch):
     hint = page.locator('[data-elite="page"] .px-field-hint').inner_text()
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     C.ok('97' in lvl and '100 +' not in lvl and 'until your first 10 elite answers are in' in hint, f'{tag}: switched on with no elite answers, the level does not move and the line says when it will ({lvl!r})')
+    cnt = page.locator('[data-elite="page"] [data-elite-count]')
+    C.ok(cnt.count() == 1 and cnt.inner_text() == 'Elite answers: 0 of the 10 that let your level go past 100.', f'{tag}: under the switch, the count of elite answers ({cnt.inner_text() if cnt.count() else None!r})')
     # a rating past the top, switched on, no elite answers yet: still 100, the settings of the top of 1–100
     seed(page, 'rotate', 115, True, 0.3, 0)
     to_route(page, 'exercise/rotate')
     page.wait_for_selector('[data-section="level"] .px-lvl-num', timeout=8000)
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     lt = page.locator('[data-section="level"]').inner_text()
-    C.ok('100 +' not in lvl and '100' in lvl and 'elite settings' not in lt and '0 so far' not in lt, f'{tag}: a rating past the top with no elite answers reads 100 ({lvl!r})')
+    C.ok('100 +' not in lvl and '100' in lvl and 'elite settings' not in lt and 'Elite answers: 0 of the 10' in lt, f'{tag}: a rating past the top with no elite answers reads 100, the count under the switch ({lvl!r})')
     page.locator('[data-section="level"]').screenshot(path=str(OUT / f'page_level_noanswers_{w}.png'))
+    # fix round 3: a range without width reads "about 100", wherever levels are shown
+    seed(page, 'rotate', 160, False, 0.02)
+    to_route(page, 'exercise/rotate')
+    page.wait_for_selector('[data-section="level"] .px-lvl-num', timeout=8000)
+    lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
+    C.ok('about 100' in lvl and '100–100' not in lvl, f'{tag}: at the very top the page reads "about 100", no range without width ({lvl!r})')
+    flat = []
+    for route in ('library', 'home', 'progress'):
+        to_route(page, route)
+        page.wait_for_timeout(300)
+        if '100–100' in body_text(page):
+            flat.append(route)
+    C.ok(not flat, f'{tag}: no "100–100" on the Library, Today or Progress ({flat})')
     # past 100, with elite answers in
     seed(page, 'rotate', 115, True)
     to_route(page, 'exercise/rotate')
@@ -170,7 +185,7 @@ def run_page(b, C, w, hgt, touch):
     lt = page.locator('[data-section="level"]').inner_text()
     top = page.evaluate('PX.engine.elite.topLevel(PX.ex.get("rotate"))')
     bar_top = page.evaluate('(() => { const b = document.querySelector("[data-section=level] .px-bar--elite"); return b ? +b.getAttribute("data-elite-top") : null; })()')
-    C.ok('100 + 15' in lvl and bar_top == top, f'{tag}: level 115 reads "100 + 15" on the page ({lvl!r}), the bar runs to {bar_top} ({top})')
+    C.ok('100 + 15' in lvl and bar_top == top and page.locator('[data-elite="page"] [data-elite-count]').count() == 0, f'{tag}: level 115 reads "100 + 15" on the page ({lvl!r}), the bar runs to {bar_top} ({top}); the count is gone once the level moved')
     C.ok('elite settings 1 to 2 of 5, the newest: 14 cubes' in lt and 'angle' not in lt.split('Handles')[1].split('.')[0], f'{tag}: the settings name the elite step, no angle ({lt.split("Handles")[1][:80]!r})')
     page.locator('[data-section="level"]').screenshot(path=str(OUT / f'page_level_{w}.png'))
     to_route(page, 'library')
@@ -233,7 +248,7 @@ def run_offer(b, C):
     con = Console(page)
     boot(page)
     long_sessions(page)
-    page.evaluate("PX.ui.hooks.mute((id) => id === 'elite.offer')")
+    page.evaluate("PX.ui.hooks.mute((id) => id === 'elite.offer' || id === 'elite.count')")
     seed(page, 'rotate', 85, False)
     go(page, {'mode': 'train', 'exId': 'rotate'})
     end_session(page)
@@ -291,6 +306,12 @@ def run_offer(b, C):
           return { code: t[3], count: PX.ex.count(d), params: PX.engine.elite.decode(d, t[3]), item: __play.item.params }; })()''')
         C.ok(row['code'] >= row['count'] and row['params'] == row['item'], f'{tag}: the answer is logged with an elite code that reads back ({row["params"]})')
     end_session(page, answers=4)
+    # fix round 3: the summary says how many elite items came and how many of the 10 answers are in
+    line = page.locator('.pl-summary [data-elite-count="rotate"]')
+    n_now = page.evaluate('PX.engine.elite.state(PX.core.store.state, "rotate").n')
+    C.ok(line.count() == 1 and 'elite item' in line.inner_text() and f'elite answers so far: {n_now} of the 10 that let your level go past 100' in line.inner_text(),
+         f'{tag}: the summary counts the elite items and the answers in ({line.inner_text() if line.count() else None!r}; n = {n_now})')
+    page.locator('.pl-summary .px-elite-summary').screenshot(path=str(OUT / 'summary_count_390.png')) if line.count() else None
     # the trial CSV and the Log name the elite settings
     csv_text = page.evaluate('PX.core.store.exportCSV()')
     C.ok(';elite=' in csv_text and 'axis=double-oblique' in csv_text, f'{tag}: the trial CSV names elite rows\' settings')

@@ -154,6 +154,11 @@ function record(t, PX) {
   EL._.countHook({}, hk, step(1), {}, { rated: false });
   EL._.countHook({}, hk, step(1, 'fold'), {}, { rated: true });
   t.eq(clone(hk.elite), { rotate: { on: 0, t: null, n: 1 } }, 'the answer hook counts rated elite answers only');
+  // fix round 3: a session's elite items for the summary's line (answered ones; rated only in Train)
+  const cnt = PX.ex.count(PX.ex.get('rotate')), row = (code, oc, kind = 'target', exId = 'rotate') => ({ exId, code, oc, kind });
+  const log = [row(cnt + 3, 1), row(cnt * 2 + 5, 0), row(5, 1), row(cnt + 7, 2), row(cnt + 9, 3), row(cnt + 1, 1, 'target', 'spin')];
+  t.eq([EL.sessionCounts({ mode: 'train', log }, 'rotate'), EL.sessionCounts({ mode: 'free', log }, 'rotate'), EL.sessionCounts({ mode: 'train', log: [] }, 'fold'), EL.sessionCounts(null, 'rotate')],
+    [{ items: 2, rated: 2 }, { items: 2, rated: 0 }, { items: 0, rated: 0 }, { items: 0, rated: 0 }], 'sessionCounts: answered elite items (voided and ordinary ones left out), rated only in Train');
   const r1 = newRecord(PX, T0), r2 = newRecord(PX, T0);
   EL.set(r1, 'rotate', true, T0 + 10, 'page');
   EL.set(r2, 'spin', true, T0 + 20, 'page');
