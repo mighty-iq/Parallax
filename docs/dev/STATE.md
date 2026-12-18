@@ -1,11 +1,18 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-17 21:58 UTC. **v1.3 is released** (16 Dec). **v1.4 has started** on the owner's go of 17 Dec, with an opt-in
-online layer inside it: plan docs/dev/v1.4/PLAN.md, online scope docs/dev/v1.4/ONLINE.md. Part A (Parallax Online) and
-the research for parts B (elite levels) and C (variety) run first.
+Updated 2026-12-18 08:47 UTC. **v1.3 is released** (16 Dec). **v1.4 is being built** on the owner's go of 17 Dec: plan
+docs/dev/v1.4/PLAN.md. Part A (Parallax Online) is built and tested locally (server, app, verify job); it goes live after
+the owner's setup (Cloudflare, Discord, four GitHub secrets) and the Worker address in js/core/net.js `ADDRESS`. Part B
+(elite levels, docs/dev/v1.4/ELITE.md) is being built.
+
 ## Phase
 - **v1.2: released** 27 Nov (DECISIONS 27 Nov).
-- **v1.4: phase 1 and part A** (DECISIONS 17 Dec). Agents: ON-server (server, deploy, verify), R-items (research). Waiting on the owner's setup (Cloudflare, Discord, GitHub secrets) for the first deploy.
+- **v1.4: parts A and B** (DECISIONS 17–18 Dec).
+  - Research R-items done (docs/research/v1.4/R-items.md): elite bands, Rotate kinds; "turn it the same way" and Form's reverse question deferred (they train what Other Way Round tests).
+  - A1 server done (server/, tools/deploy-server.mjs, tools/online-verify.mjs, .github/workflows/server.yml; Node online- 450 checks, local integration 55/55 with `npm install` then `node tests/online/run.mjs`).
+  - A2 app done (js/core/net.js, js/engine/online.js, js/ui/online.js, js/ui/boards.js, css/online.css; tests/e2e/online.py 82/0; online-ui 67/0; play 328/0, flows 72/0, phone long run 15/0 with online off).
+  - A3 live: waits for the owner's setup; then fill `ADDRESS`, deploy (server workflow), check the edge cache header on workers.dev (requests.md item 17), rerun the file:// suites that open Settings, the owner signs in on his phone (also from the home-screen app).
+  - B elite: builder EL (engine, Rotate R+1–R+4, Spin, UI, tests) running; Form elite after it (Form's builder).
 - **v1.3: released** 16 Dec (DECISIONS 16 Dec). Parts 1 to 3 built (docs/dev/v1.3/PART1.md, PART2.md, PART3.md); the owner chose on 10 Dec to build all of 1.3 before a release, and on 15 Dec asked to look into a player's Form screenshot and for a "don't show this again" on the baseline check.
   - Part 1 (4 Dec): check tasks practisable after a warning, the level caption, fit and layout, the Daily and Climb guard, Missing View 4, Reckon 3.
   - Part 2 (10 Dec): Reckon 4 (stops, curved legs, drift panel) and Steer (EX-21, experimental), Central Point 2 (weights), Hole Punch 4, Painted Cubes 5, Openings 4, Daily epoch 3.
@@ -34,9 +41,9 @@ the research for parts B (elite levels) and C (variety) run first.
 - Verified: full node 9,205/0 (74 files) on its code; the browser files it touches (mix, check, play, flows, practise, overlap, variants, harness_rotate, shell, screens, bets, plateau, game, single, twotabs) all pass; phone long run 24/0; `--tree` and the zip clean. Guide 73 pages; dist 6,336 KiB.
 
 ## Next three steps
-1. ON-server builds the Worker, D1 schema, deploy and verify scripts with local integration tests; R-items writes docs/research/v1.4/R-items.md.
-2. Then ON-app (screens, invitations, tests) against the local Worker; the elite-levels builder after R-items.
-3. When the owner's setup is done: push, the deploy job, his sign-in on a phone.
+1. EL finishes elite levels (Rotate, Spin); then Form elite (F+1–F+3) and part C (Rotate's new kinds: tubes, branched blocks, ball-and-stick).
+2. The owner's setup → `ADDRESS`, first deploy, live checks, his sign-in.
+3. Part D texts (guide, README, CHANGELOG, Discord post with the sign-up call) and the release round.
 
 Open owner items: tags v1.1.0, v1.2.0 and v1.3.0 (his taps under Releases; the proxy refuses tags); the GitHub Support purge from the 27 Nov rewrite; papers he may send (ACCESS.md). Unchecked by a person: Steer's motion, the sound, the feel on a real phone (the 1.3 checklist was not answered).
 
