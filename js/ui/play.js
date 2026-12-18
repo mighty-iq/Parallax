@@ -128,7 +128,10 @@
   // 1.4: an item that takes a range of picks (elite five options) is a kind of its own ('pick:5'), so its line comes once
   // even after the four-option kind was met
   function kindKey(item, cfg, def) {
-    return variantOf(item, def) + (pickRange(item) ? ':' + nOptions(def, item) : '') + (cfg && isObj(cfg.set) ? ':set' : '');
+    // 1.4 (FE, a fresh player's round): an elite item that names its kind (item.task, Form's elite kinds) is a kind of
+    // its own, so its one-line note comes once per kind
+    return variantOf(item, def) + (pickRange(item) ? ':' + nOptions(def, item) : '') + (cfg && isObj(cfg.set) ? ':set' : '') +
+      (item && item.elite && typeof item.task === 'string' ? ':' + item.task : '');
   }
   function markKind(exId, key) { if (exId) seenMap()['kind:' + exId + ':' + key] = now(); }
   function isSeen(k) { return !!seenMap()[k]; }

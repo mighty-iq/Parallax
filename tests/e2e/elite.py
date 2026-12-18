@@ -370,7 +370,7 @@ def keyboard_pick(page, C, tag):
     C.ok('of the five options' in words and 'pick every turned copy' in words and 'two turned copies' not in words,
          f'{tag}: the first five-option item says how it works ({words[:120]!r})')
     it = page.evaluate('({ key: __play.key, pick: __play.item.nPick, n: __play.item.nOptions })')
-    conf = page.locator('.pl-confirm .px-btn').first
+    conf = page.locator('.pl-confirm .px-btn:not([data-enlarge])').first
     words = page.locator('.pl-confirm-text').inner_text()
     C.ok(it['pick'] == [1, 3] and it['n'] == 5 and conf.is_disabled() and 'Pick 1 to 3' in words, f'{tag}: five options, Confirm held until a pick ("{words}")')
     for i in it['key']:
@@ -613,7 +613,8 @@ PLACE_JS = r"""() => { const b = document.querySelector('[data-enlarge]'); if (!
   return { at: b.getAttribute('data-enlarge-at'), w: Math.round(r.width), h: Math.round(r.height), over, scrolls: se.scrollHeight > innerHeight + 1,
     inView: r.top >= -0.5 && r.bottom <= innerHeight + 0.5 && r.left >= -0.5 && r.right <= innerWidth + 0.5 }; }"""
 SEEN_KINDS_JS = r"""(ex) => { const r = PX.core.store.state, d = PX.ex.get(ex), t = Date.now(); r.ui = r.ui || {}; r.ui.seen = r.ui.seen || {};
-  (Array.isArray(d.variants) && d.variants.length ? d.variants : ['']).forEach((v) => { r.ui.seen['kind:' + ex + ':' + v] = t; r.ui.seen['kind:' + ex + ':' + v + ':5'] = t; });
+  (Array.isArray(d.variants) && d.variants.length ? d.variants : ['']).forEach((v) => { r.ui.seen['kind:' + ex + ':' + v] = t; r.ui.seen['kind:' + ex + ':' + v + ':5'] = t;
+    ['elite-chain', 'elite-faces', 'elite-compound', 'elite-below'].forEach((k) => { r.ui.seen['kind:' + ex + ':' + v + ':' + k] = t; }); });
   PX.core.store.save(); }"""
 # how far the page would scroll past the screen with the button's place, against without it (strip and cell boxes
 # hidden, a confirm-row or title-row button taken out for the measure)
