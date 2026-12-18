@@ -19,6 +19,7 @@
       the others, the most alike pair) and each kind's own cues (tubes: the end arms' angle on screen, the sharp bends
       on screen; branched blocks and balls: the longest and the shortest arm or stick on screen): each ≤ chance + 10
       points; a cell over by less than two standard errors is printed as sampling noise
+   4b. the cube form's two scoped 2D readings, capped per cell (pick: the most alike pair; same or mirror: the 2D distance)
    5. the fallback construction for every params combination; generation time (CPU, p95 < 20 ms at the hardest level)
    6. learn data: each kind's goals, parts, demo seeds, its own Try (practice entries with forVariant), tips */
 import { MANIFEST, deepDiff } from './run.mjs';
@@ -45,6 +46,7 @@ export async function run(t) {
   t.ok(def && Array.isArray(def.kinds) && def.kinds.length >= 1, 'rotate declares its figure kinds');
   if (!def) return;
   definition(t, PX, def);
+  cubeForm(t, PX, def);
   for (const K of def.kinds) {
     if (ONLY && !ONLY.includes(K.id)) continue;
     for (const base of ['samediff', 'pick']) {
@@ -426,26 +428,68 @@ function scoresOf(L, def, item, rng) {
 // are the copies. The cube form reads the same (about 30 % pooled, 40 % on horizontal turns: printed below from cube
 // items); bounded here at a cap, not at chance + 10, until a format change (requests.md).
 const SCOPED = { 'blind: most alike pair in 2D': 0.45 };
-let CUBE_PAIR = null; // the cube form's own reading of that cue, once per run
-function cubePair(PX, def) {
-  if (CUBE_PAIR) return CUBE_PAIR;
-  const L = def.lib, cells = {};
-  for (const p of PX.ex.enumerate(def).filter((q) => q.variant === 'pick')) {
-    for (let s = 0; s < 6; s++) {
-      const it = def.generate(PX.rng(PX.rng.hash('rotate-kinds-cubepair', PX.ex.paramsCode(def, p), s)), p);
-      const pics = it.figs.map((f) => L.project(it.shapes[f.s], L.fromQuat(f.q), it.radius));
-      let best = null;
-      for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) { const d = L.picDistance(pics[a], pics[b]); if (!best || d < best[0]) best = [d, a, b]; }
-      const hit = best[1] === it.key[0] && best[2] === it.key[1] ? 1 : 0;
-      for (const k of ['all', 'axis=' + p.axis]) { const c = cells[k] || (cells[k] = [0, 0]); c[0] += hit; c[1]++; }
+let CUBE_PAIR = null; // the cube form's reading of that cue (cubeForm), printed beside each kind's pick form
+
+/* ---------- 4b. the cube form's two scoped readings (DECISIONS 2026-12-18, lead, on RK's requests item 5) ----------
+   Rotate's cube items are unchanged since 1.0 (a fix changes the Daily, Climb seeds and challenge codes, so it waits
+   for a Rotate version 2), and two 2D readings sit over chance + 10 there: scoped exceptions with per-cell caps.
+   (a) pick: "the two options whose pictures are most alike are the copies" (role blind): ≤ 45 % in every cell (every
+       level of every dim, and the pool), as on the kinds;
+   (b) same or mirror: "the right picture looks like the left one" (the 2D distance, best threshold, two-fold
+       cross-validated): ≤ 85 % at 20°, ≤ 67 % at 40°, ≤ 60 % from 60° on; per angle level, and per level of the other
+       dims within each angle band where the cell holds ≥ 200 items (from 60° on: the pool and every axis and cubes level).
+   14 items per cube combination (2,016 per form), seeds of their own. */
+const CUBE_PER_COMBO = 14;
+const CUBE_CAP_PAIR = 0.45;
+const CUBE_CAP_SD = (angleLevel) => (angleLevel === 0 ? 0.85 : angleLevel === 1 ? 0.67 : 0.60);
+function cubeForm(t, PX, def) {
+  t.section('the cube form: two scoped 2D readings per cell');
+  const L = def.lib, rng = lcg(11), pair = new Map(), sd = new Map();
+  const add = (m, k, f) => { const c = m.get(k) || { n: 0, hit: 0, s: [], y: [] }; f(c); c.n++; m.set(k, c); };
+  for (const variant of ['pick', 'samediff']) {
+    for (const p of PX.ex.enumerate(def).filter((q) => q.variant === variant)) {
+      for (let s = 0; s < CUBE_PER_COMBO; s++) {
+        const it = def.generate(PX.rng(PX.rng.hash('rotate-kinds-cubeform', PX.ex.paramsCode(def, p), s)), p);
+        if (it.kind || it.variant !== variant) continue;
+        const pic = (g) => L.project(it.shapes[g.s], L.fromQuat(g.q), it.radius);
+        if (variant === 'pick') {
+          const pics = it.figs.map(pic), ab = alikePair(pics, (a, b) => L.picDistance(a, b), rng);
+          const hit = ab[0] === it.key[0] && ab[1] === it.key[1] ? 1 : 0;
+          for (const k of ['all'].concat(def.dims.map((d) => d.key + '=' + p[d.key]))) add(pair, k, (c) => { c.hit += hit; });
+        } else {
+          const d = L.picDistance(pic(it.ref), pic(it.figs[0])), band = Math.min(p.angle, 2);
+          add(sd, 'angle=' + p.angle, (c) => { c.s.push(d); c.y.push(it.key === true); });
+          for (const k of ['all'].concat(def.dims.filter((x) => x.key !== 'angle').map((x) => x.key + '=' + p[x.key]))) {
+            add(sd, k + (band === 2 ? ', from 60°' : band === 1 ? ', at 40°' : ', at 20°') + '|' + band, (c) => { c.s.push(d); c.y.push(it.key === true); });
+          }
+        }
+      }
     }
   }
-  CUBE_PAIR = Object.entries(cells).map(([k, c]) => k + ' ' + (100 * c[0] / c[1]).toFixed(1) + ' %').join(', ');
-  return CUBE_PAIR;
+  const pct = (x) => (100 * x).toFixed(1) + ' %';
+  const pairRows = [...pair].map(([k, c]) => ({ k, n: c.n, acc: c.hit / c.n }));
+  const pairOver = pairRows.filter((r) => r.acc > CUBE_CAP_PAIR);
+  const pairWorst = pairRows.filter((r) => r.k !== 'all').sort((a, b) => b.acc - a.acc)[0];
+  CUBE_PAIR = pairRows.filter((r) => r.k === 'all' || r.k.startsWith('axis=')).map((r) => r.k + ' ' + pct(r.acc)).join(', ');
+  t.ok(pairRows.length && pairRows.every((r) => r.n >= MIN_CELL) && !pairOver.length, `cube pick: "the two most alike pictures are the copies" ≤ ${pct(CUBE_CAP_PAIR)} in every cell (${pairRows.length} cells of ≥ ${MIN_CELL} items; pool ${pct(pair.get('all').hit / pair.get('all').n)}, worst ${pairWorst.k} ${pct(pairWorst.acc)})` + (pairOver.length ? '; over: ' + pairOver.map((r) => r.k + ' ' + pct(r.acc)).join(', ') : ''));
+  const sdRows = [];
+  for (const [k, c] of sd) {
+    if (c.n < MIN_CELL) continue; // the 20° and 40° bands of an axis or cubes level (56 items): judged in their angle cell
+    const band = k.startsWith('angle=') ? Math.min(+k.slice(6), 2) : +k.split('|')[1];
+    const cap = k.startsWith('angle=') ? CUBE_CAP_SD(+k.slice(6)) : CUBE_CAP_SD(band);
+    sdRows.push({ k: k.split('|')[0], n: c.n, acc: cvThreshold(c.s, c.y), cap });
+  }
+  const sdOver = sdRows.filter((r) => r.acc > r.cap);
+  const angleCells = sdRows.filter((r) => r.k.startsWith('angle=')).sort((a, b) => +a.k.slice(6) - +b.k.slice(6));
+  const worstRel = [...sdRows].sort((a, b) => (b.acc - b.cap) - (a.acc - a.cap))[0];
+  console.log('       cube same or mirror, 2D distance (best threshold) per angle: ' + angleCells.map((r) => [20, 40, 60, 80, 100, 120, 140, 160, 180][+r.k.slice(6)] + '° ' + pct(r.acc)).join(', '));
+  console.log('       cube same or mirror, from 60° on per level: ' + sdRows.filter((r) => r.k.indexOf('from 60°') >= 0).map((r) => r.k.replace(', from 60°', '') + ' ' + pct(r.acc)).join(', ') + '; closest to its cap: ' + worstRel.k + ' ' + pct(worstRel.acc) + ' against ' + pct(worstRel.cap));
+  console.log('       cube pick, most alike pair in 2D per cell: ' + pairRows.map((r) => r.k + ' ' + pct(r.acc)).join(', '));
+  t.ok(angleCells.length === 9 && !sdOver.length, `cube same or mirror: "the right picture looks like the left one" ≤ 85 % at 20°, ≤ 67 % at 40°, ≤ 60 % from 60° on (${sdRows.length} cells of ≥ ${MIN_CELL} items; closest to its cap ${worstRel.k} ${pct(worstRel.acc)} against ${pct(worstRel.cap)})` + (sdOver.length ? '; over: ' + sdOver.map((r) => r.k + ' ' + pct(r.acc) + ' > ' + pct(r.cap)).join(', ') : ''));
 }
 
 function solvers(t, PX, def, K, v, pool) {
-  if (pool[0] && pool[0].answer === 'multi') console.log('       the cube form, most alike pair in 2D (for comparison): ' + cubePair(PX, def));
+  if (pool[0] && pool[0].answer === 'multi' && CUBE_PAIR) console.log('       the cube form, most alike pair in 2D (for comparison): ' + CUBE_PAIR);
   t.section(v + ': shortcut solvers per level');
   const L = def.lib, rng = lcg(7), cells = new Map(), totals = new Map();
   const yesno = pool[0] && pool[0].answer === 'yesno', chance = def.chance({ variant: v });

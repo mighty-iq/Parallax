@@ -43,6 +43,11 @@ Times are UTC.
   tests/e2e/rotate_kinds.py checks them (words 7/0; app and desktop parts 40/0); practise.py 57/0; tests/node/run.mjs
   WEIGHTS for rotate-kinds (200 s) and rotate-kinds-deal (2 s): shards 47/0, five shards of 881–883 s.
 
+- 2026-12-18 11:23 UTC: the cube form's two scoped readings asserted per cell in tests/node/rotate-kinds.test.mjs (section 4b, 2,016
+  cube items per form, about 5 s): pick "most alike pair in 2D" pool 31.0 %, worst axis=1 36.9 % (cap 45 %); same or
+  mirror 2D distance 77.2 % at 20° (cap 85 %), 63.8 % at 40° (cap 67 %), from 60° on at most 59.4 % (axis=0) and 58.9 %
+  (160°) against 60 %. No cube item changed; the file stays within its 200 s weight.
+
 ## Design (decided 09:09 UTC; reasons below)
 
 1. **A kind is a pair of appended variants** of Rotate, as Knots' ring is: `tubes` / `tubes-pick`,
