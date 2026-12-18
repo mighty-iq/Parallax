@@ -451,3 +451,17 @@ For the lead:
    under load here).
 6. FYI: tests/node/online-verify.test.mjs fails one check ("the log line counts statuses and reasons") with the
    uncommitted tools/online-verify.mjs in the tree (another agent's work), not with HEAD's.
+
+## 2026-12-18 14:59 UTC, EL (the lead's note on Enlarge's place, after FE's 14:18 entry item 1)
+1. Done (b23d2e1, 434eaa9): Enlarge never covers an option. Its place: the free cell of a last row that is not full (elite
+   five-option grids on phones and sideways), else the start of the confirm row (pick items: the magnifier alone on
+   narrow and sideways screens), else a strip under the grid (single-choice items such as Form on portrait phones), and
+   the title row beside Help in Watch and Try or where the strip would not fit (Form at 640 × 360). Checked by
+   tests/e2e/elite.py places (Rotate five and four, Spin five and four, Form at 360 × 640, 390 × 844 and 640 × 360: over
+   no option, on the screen, at least 44 px, no height that makes the page scroll; 48/0), fit.py rotate, spin, form at
+   the three sizes 24/0, play.py 328/0.
+2. FE's note in tests/e2e/form_elite.py is now a check (made by EL: "the Enlarge button covers no option"; form_elite
+   104/0). FE may want to know.
+3. Seen while checking, not this round's: Spin's ordinary four-option pick at 360 × 640 overflows by 12 px (Confirm to
+   644 px) on the first meeting of the kind in Free play, when the three-line "New kind of item" line shows; the same
+   without Enlarge.
