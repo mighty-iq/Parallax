@@ -166,7 +166,8 @@
   /* ---------- mount, present, reveal ---------- */
   function describe(item) {
     var n = item.marks.filter(function (x) { return x; }).length;
-    return 'A flat pattern of ' + item.net.length + ' faces' + (n ? ' with ' + n + ' marked' : ', none marked') + '; ' + (lib.plainFolds(item) ? 'every line inside it folds' : 'dashed lines fold') + '. Which of four pictured solids, A to D, each turned its own way, folds from it?';
+    var tag = item.elite ? 'Elite item' + (lib.belowOf(item.elite) ? ', the solids seen from below' : '') + '. ' : ''; // 1.4
+    return tag + 'A flat pattern of ' + item.net.length + ' faces' + (n ? ' with ' + n + ' marked' : ', none marked') + '; ' + (lib.plainFolds(item) ? 'every line inside it folds' : 'dashed lines fold') + '. Which of four pictured solids, A to D, each turned its own way, folds from it?';
   }
   function mount(ctx) {
     var root = h('div.fm-stem'), stage = h('div.ex-stage.fm-stage');
@@ -174,13 +175,16 @@
     var label = h('span.ex-label.fm-label', 'Pattern');
     var foldSvg = SV.el('svg', { class: 'fm-foldup', 'aria-hidden': 'true', focusable: 'false' });
     foldSvg.style.display = 'none';
-    stage.appendChild(svg); stage.appendChild(foldSvg); stage.appendChild(label);
+    // 1.4: an elite item says so on the stage (a word, never colour alone; css/elite.css), clear of the pattern (the
+    // view keeps the stage's top strip for the labels)
+    var eliteTag = h('span.ex-elite-tag', { hidden: true, 'aria-hidden': 'true' }, 'Elite');
+    stage.appendChild(svg); stage.appendChild(foldSvg); stage.appendChild(label); stage.appendChild(eliteTag);
     var caption = h('p.ex-caption', { 'aria-live': 'polite' }), verdict = h('div.ex-verdict.fm-verdict', { hidden: true, role: 'status' }), desc = h('p.px-sr');
     root.appendChild(stage);
     root.appendChild(h('div.fm-under', caption, verdict));
     root.appendChild(desc);
     ctx.host.appendChild(root);
-    st = { ctx: ctx, root: root, stage: stage, svg: svg, foldSvg: foldSvg, label: label, caption: caption, verdict: verdict, desc: desc, item: null, optItem: null, opts: [], k: 30 };
+    st = { ctx: ctx, root: root, stage: stage, svg: svg, foldSvg: foldSvg, label: label, eliteTag: eliteTag, caption: caption, verdict: verdict, desc: desc, item: null, optItem: null, opts: [], k: 30 };
   }
   function present(item, ctx) {
     if (!st) mount(ctx);
@@ -192,6 +196,7 @@
     st.root.classList.toggle('is-plain', lib.plainFolds(item));
     st.verdict.hidden = true;
     st.caption.textContent = '';
+    st.eliteTag.hidden = !item.elite;
     st.desc.textContent = describe(item);
     drawNet(item);
     showFold(false);

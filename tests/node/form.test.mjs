@@ -595,8 +595,13 @@ function testLearn(t, PX, def) {
   t.ok(ds.every((x, i) => i === 0 || x >= ds[i - 1] - 1e-9), `practice goes from easy to harder (${ds.map((x) => x.toFixed(2)).join(', ')})`);
   for (const tip of L.tips || []) {
     const tr = tip.when || {};
-    t.ok(tip.id && tip.text && tr.dim && def.dims.some((d) => d.key === tr.dim && (tr.levels || []).every((l) => l >= 0 && l < d.levels.length)), `tip ${tip.id} has a valid trigger`);
+    // 1.4: a tip may trigger on an elite level (params.elite, 1 … the ladder's length; js/engine/elite.js)
+    const eliteOk = tr.dim === 'elite' && def.elite && (tr.levels || []).length > 0 && tr.levels.every((l) => Number.isInteger(l) && l >= 1 && l <= def.elite.levels.length);
+    t.ok(tip.id && tip.text && tr.dim && (eliteOk || def.dims.some((d) => d.key === tr.dim && (tr.levels || []).every((l) => l >= 0 && l < d.levels.length))), `tip ${tip.id} has a valid trigger`);
   }
+  const eliteTips = (L.tips || []).filter((x) => x.when && x.when.dim === 'elite');
+  t.ok(eliteTips.length === 4 && (L.tips || []).slice(0, 4).every((x) => x.when.dim === 'elite') && [1, 2, 3, 4, 5, 6].every((e) => eliteTips.some((x) => x.when.levels.includes(e))),
+    'elite tips come first and every elite level has one (the fold chain, more faces, compound solids, from below)');
   t.ok((L.tips || []).length >= 3, 'just-in-time tips');
   t.eq((L.strategies || []).map((s) => s.id), ['imagery', 'analytic', 'switch'], 'strategy cards: imagery, analytic, when to switch');
   t.ok(L.strategies.every((s) => s.title && s.text && Array.isArray(s.steps) && s.steps.length >= 2 && s.when), 'every card has a title, a text, steps and when to use it');

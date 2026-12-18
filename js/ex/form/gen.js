@@ -41,7 +41,16 @@
    Exactly one option is possible.
 
    Item: { ex: 'form', seed, params, solid: { kind, dims, verts, faces }, net: [{ face, poly, parent,
-           hinge }], marks: [per face 0 | 1 | { h: i }], key, options: [{ kind, solid, marks, view }] }. */
+           hinge }], marks: [per face 0 | 1 | { h: i }], key, options: [{ kind, solid, marks, view }] }.
+
+   Elite levels (1.4; docs/dev/v1.4/ELITE.md, docs/research/v1.4/R-items.md §9.3): params.elite e = 1 … 6 (an extraParam;
+   the engine deals them only to a player who switched elite levels on, js/engine/elite.js). Each level keeps the ones
+   below it and starts from the hardest ordinary solids and marks (L-, T- and U-prisms; one shaded and two half-shaded
+   faces), pictures and foils at any level: 1–3 a shaded and a half-shaded face that meet on the solid lie 3, 4, then 5
+   fold lines apart in the pattern, the path turning at least once (the fold chain); 4 hexagonal, octagonal, stepped and
+   notched prisms; 5 compound solids join them; 6 pictures from below. Elite items carry elite and are built and
+   validated by their own functions (buildElite, checkElite) over the shared ones, so every ordinary item is drawn and
+   checked exactly as before. */
 (function (PX) {
   'use strict';
   var Mth = Math, INF = 1 / 0, EPS = 1e-6;
@@ -125,11 +134,31 @@
       var a = d[0] / 2, b = d[1] / 2, s = d[3], H = d[2], verts = [[-a, 0, -b], [a, 0, -b], [a, 0, b], [-a, 0, b], [-a * s, H, -b * s], [a * s, H, -b * s], [a * s, H, b * s], [-a * s, H, b * s]];
       return finish('frus', d, verts, [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]);
     },
+    // 1.4, elite levels only (F+2, R-items §9.3): more faces and non-convex prisms, then compound solids; at most 10
+    // faces each. d = [flat edge, side offset, half height, length]: a hexagon on a flat edge, pointed left and right
+    hex: function (d) { var f = d[0] / 2; return prism('hex', d, [[-f, 0], [f, 0], [f + d[1], d[2]], [f, 2 * d[2]], [-f, 2 * d[2]], [-f - d[1], d[2]]], d[3]); },
+    // d = [width, height, corner cut, length]: a rectangle with its four corners cut at 45°
+    oct: function (d) { var w = d[0] / 2, H = d[1], c = d[2]; return prism('oct', d, [[-w + c, 0], [w - c, 0], [w, c], [w, H - c], [w - c, H], [-w + c, H], [-w, H - c], [-w, c]], d[3]); },
+    // d = [tread, riser, top tread, length]: a staircase of three risers (non-convex)
+    step: function (d) { var t = d[0], a = d[1], b = d[2]; return ncPrism('step', d, [[0, 0], [2 * t + b, 0], [2 * t + b, a], [t + b, a], [t + b, 2 * a], [b, 2 * a], [b, 3 * a], [0, 3 * a]], d[3]); },
+    // d = [width, height, notch width, notch depth, length]: a box notched along two opposite edges (a Z-shaped end)
+    zig: function (d) { var W = d[0], H = d[1], n = d[2], m = d[3]; return ncPrism('zig', d, [[0, 0], [W - n, 0], [W - n, m], [W, m], [W, H], [n, H], [n, H - m], [0, H - m]], d[4]); },
+    // compound: a box capped by a pyramid; d = [width, depth, wall height, roof height]
+    tower: function (d) {
+      var a = d[0] / 2, b = d[1] / 2, h = d[2], verts = [[-a, 0, -b], [a, 0, -b], [a, 0, b], [-a, 0, b], [-a, h, -b], [a, h, -b], [a, h, b], [-a, h, b], [0, h + d[3], 0]];
+      return finish('tower', d, verts, [[0, 1, 2, 3], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 8], [5, 6, 8], [6, 7, 8], [7, 4, 8]]);
+    },
+    // compound: a box with a hipped roof (a ridge along the width, sloping on all four sides); d = [width, depth, wall
+    // height, roof height, hip run]
+    hip: function (d) {
+      var a = d[0] / 2, b = d[1] / 2, h = d[2], r = a - d[4], verts = [[-a, 0, -b], [a, 0, -b], [a, 0, b], [-a, 0, b], [-a, h, -b], [a, h, -b], [a, h, b], [-a, h, b], [-r, h + d[3], 0], [r, h + d[3], 0]];
+      return finish('hip', d, verts, [[0, 1, 2, 3], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 9, 8], [6, 7, 8, 9], [7, 4, 8], [5, 6, 9]]);
+    },
   };
   // dim 'solid'. The three-sided pyramid ('tet') is built but not used: it has no four-sided face for
   // the half mark that every level now carries.
   var KINDS = [['box', 'tri', 'trap', 'bevel'], ['wedge', 'pyr'], ['frus', 'house'], ['L', 'T', 'U']];
-  var NCK = { L: 1, T: 1, U: 1 }; // the non-convex kinds (version 3, O51)
+  var NCK = { L: 1, T: 1, U: 1, step: 1, zig: 1 }; // the non-convex kinds (version 3, O51; 1.4 elite: step, zig)
   function isNC(s) { return !!(s && NCK[s.kind]); }
   // Sizes per kind, in units (half-unit lattice); the solid is never a cube.
   function randomDims(rng, kind) {
@@ -146,6 +175,7 @@
     if (kind === 'L') { do { d = [half(rng, 2, 3), half(rng, 2, 3), half(rng, 1, 1.5), half(rng, 1, 1.5), half(rng, 1.5, 2.5)]; } while (!okDims('L', d)); return d; }
     if (kind === 'T') { do { d = [half(rng, 3, 4), half(rng, 2, 3), half(rng, 1, 2), 1, half(rng, 1.5, 2.5)]; } while (!okDims('T', d)); return d; }
     if (kind === 'U') { do { d = [half(rng, 3, 4), half(rng, 2, 3), 1, 1, half(rng, 1.5, 2.5)]; } while (!okDims('U', d)); return d; }
+    if (ELITE_DIMS[kind]) { do { d = ELITE_DIMS[kind].draw(rng); } while (!okDims(kind, d)); return d; }
     return [half(rng, 2, 3.5), half(rng, 2, 3.5), half(rng, 1.5, 2.5), 0.5];
   }
   function build(kind, dims) { return BUILD[kind](dims); }
@@ -163,6 +193,7 @@
   // The sizes a kind of solid allows (a trapezoid's top narrower than its base by a unit or more; a box
   // never a cube; a bevel at least a unit short of the width and the height).
   function okDims(kind, d) {
+    if (ELITE_DIMS[kind]) return d.length === ELITE_DIMS[kind].n && d.every(function (x) { return x >= 0.5 && x <= 5 && x * 2 === Mth.round(x * 2); }) && ELITE_DIMS[kind].ok(d);
     if (d.some(function (x) { return !(x >= 1); })) return false;
     if (kind === 'trap') return d[1] <= d[0] - 1;
     if (kind === 'box') return d[0] !== d[1] && d[1] !== d[2] && d[0] !== d[2];
@@ -171,6 +202,23 @@
     if (kind === 'U') return 2 * d[2] <= d[0] - 1 && d[3] <= d[1] - 1;
     return true;
   }
+  // 1.4, the elite kinds (F+2): n sizes on the half-unit lattice (0.5 to 5), drawn by draw, and each kind's own rules
+  // (a hexagon's sides at least a unit, an octagon's straight sides at least a unit, the notches of the Z-shaped end
+  // apart, a tower's base never square, a hipped roof's ridge at least a unit long)
+  var ELITE_DIMS = {
+    hex: { n: 4, draw: function (rng) { return [half(rng, 1, 2), half(rng, 0.5, 1), half(rng, 1, 1.5), half(rng, 1.5, 2.5)]; },
+      ok: function (d) { return d[0] >= 1 && d[2] >= 1 && d[3] >= 1.5; } },
+    oct: { n: 4, draw: function (rng) { return [half(rng, 3, 4), half(rng, 3, 3.5), 1, half(rng, 1.5, 2.5)]; },
+      ok: function (d) { return d[2] >= 1 && d[0] - 2 * d[2] >= 1 && d[1] - 2 * d[2] >= 1 && d[3] >= 1.5; } },
+    step: { n: 4, draw: function (rng) { return [half(rng, 1, 1.5), half(rng, 1, 1.5), half(rng, 1, 1.5), half(rng, 1.5, 2.5)]; },
+      ok: function (d) { return d[0] >= 1 && d[1] >= 1 && d[2] >= 1 && d[3] >= 1.5; } },
+    zig: { n: 5, draw: function (rng) { return [half(rng, 3, 4), half(rng, 2.5, 3), half(rng, 1, 1.5), 1, half(rng, 1.5, 2.5)]; },
+      ok: function (d) { return d[2] >= 1 && d[3] >= 1 && d[0] >= 2 * d[2] + 1 && d[1] >= 2 * d[3] + 1 && d[4] >= 1.5; } },
+    tower: { n: 4, draw: function (rng) { return [half(rng, 2, 3), half(rng, 1.5, 2.5), half(rng, 1.5, 2.5), half(rng, 1, 1.5)]; },
+      ok: function (d) { return d[0] >= 1.5 && d[1] >= 1.5 && d[0] !== d[1] && d[2] >= 1 && d[3] >= 1; } },
+    hip: { n: 5, draw: function (rng) { return [half(rng, 3, 4), half(rng, 2, 2.5), half(rng, 1.5, 2), half(rng, 1, 1.5), 1]; },
+      ok: function (d) { return d[1] >= 1.5 && d[2] >= 1 && d[3] >= 1 && d[4] >= 1 && d[0] - 2 * d[4] >= 1; } },
+  };
   function mirrored(s) { // reflected through x = 0, faces reoriented
     return { kind: s.kind, dims: s.dims, mirror: true, verts: s.verts.map(function (v) { return [-v[0], v[1], v[2]]; }), faces: s.faces.map(function (f) { return f.slice().reverse(); }) };
   }
@@ -179,8 +227,13 @@
   // A picture turns the solid by Ry(yaw) · tilt and looks from azimuth 30° at elevation 35° or 60°, or (version 4,
   // ISO) from azimuth 45° at elevation 35.26°: the isometric view, used with turns of 0°, 90°, 180° or 270° only, in
   // which the solid's three axes are drawn at the same 0.816 of their length, so its drawn proportions are its own.
-  var VIEWS = [[0.4095760221, 0.5735764364, 0.7094064799], [0.25, 0.8660254038, 0.4330127019], [0.5773502692, 0.5773502692, 0.5773502692]], VIEW = VIEWS[0];
-  var ISO = 2, RIGHTS = [[0.8660254038, 0, -0.5], [0.8660254038, 0, -0.5], [0.7071067812, 0, -0.7071067812]]; // per view: right on the screen
+  // 1.4 (elite level F+3, R-items §9.3): the same three cameras from below (3: 35°, 4: 60°, 5: isometric), the viewer
+  // under the solid, the picture still upright (world up drawn up); only elite items use them.
+  var VIEWS = [[0.4095760221, 0.5735764364, 0.7094064799], [0.25, 0.8660254038, 0.4330127019], [0.5773502692, 0.5773502692, 0.5773502692],
+    [0.4095760221, -0.5735764364, 0.7094064799], [0.25, -0.8660254038, 0.4330127019], [0.5773502692, -0.5773502692, 0.5773502692]], VIEW = VIEWS[0];
+  var ISO = 2, ISO_B = 5, RIGHTS = [[0.8660254038, 0, -0.5], [0.8660254038, 0, -0.5], [0.7071067812, 0, -0.7071067812],
+    [0.8660254038, 0, -0.5], [0.8660254038, 0, -0.5], [0.7071067812, 0, -0.7071067812]]; // per view: right on the screen
+  function isIso(el) { return el === ISO || el === ISO_B; }
   var R3_2 = 0.8660254037844386;
   var YAW = [[1, 0], [R3_2, 0.5], [0.5, R3_2], [0, 1], [-0.5, R3_2], [-R3_2, 0.5], [-1, 0], [-R3_2, -0.5], [-0.5, -R3_2], [0, -1], [0.5, -R3_2], [R3_2, -0.5]]; // cos, sin of 30°·k
   var TILTS = { I: [1, 0, 0, 0, 1, 0, 0, 0, 1], X: [1, 0, 0, 0, 0, -1, 0, 1, 0], Xm: [1, 0, 0, 0, 0, 1, 0, -1, 0], Z: [0, -1, 0, 1, 0, 0, 0, 0, 1], Zm: [0, 1, 0, -1, 0, 0, 0, 0, 1], X2: [1, 0, 0, 0, -1, 0, 0, 0, -1], Z2: [-1, 0, 0, 0, -1, 0, 0, 0, 1] };
@@ -367,9 +420,10 @@
     var b = [INF, INF, -INF, -INF], st = 0.25;
     net.forEach(function (n) { var q = boxOf(n.poly); b = [Mth.min(b[0], q[0]), Mth.min(b[1], q[1]), Mth.max(b[2], q[2]), Mth.max(b[3], q[3])]; });
     var W = Mth.ceil((b[2] - b[0]) / st) + 2, H = Mth.ceil((b[3] - b[1]) / st) + 2, cell = new Array(W * H), stack = [], i, j;
+    var bx = net.map(function (n) { return boxOf(n.poly); }); // (1.4: a piece is tested only where its box holds the point)
     for (i = 0; i < W; i++) for (j = 0; j < H; j++) {
       var x = b[0] + (i - 0.5) * st, y = b[1] + (j - 0.5) * st;
-      cell[i * H + j] = net.some(function (n) { return pip2(n.poly, x, y); }) ? 1 : 0;
+      cell[i * H + j] = net.some(function (n, m) { var q = bx[m]; return x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3] && pip2(n.poly, x, y); }) ? 1 : 0;
     }
     stack.push(0); cell[0] = 2;
     while (stack.length) {
@@ -495,7 +549,17 @@
     }
     return out;
   }
-  function faceKey(F) { return F.slice().sort(function (a, b) { return a - b; }).join(','); }
+  // (1.4: three and four corners sorted by hand, the same keys, faster)
+  function faceKey(F) {
+    var a = F[0], b = F[1], c = F[2], d, t;
+    if (F.length === 3) { if (a > b) { t = a; a = b; b = t; } if (b > c) { t = b; b = c; c = t; } if (a > b) { t = a; a = b; b = t; } return a + ',' + b + ',' + c; }
+    if (F.length === 4) {
+      d = F[3];
+      if (a > b) { t = a; a = b; b = t; } if (c > d) { t = c; c = d; d = t; } if (a > c) { t = a; a = c; c = t; } if (b > d) { t = b; b = d; d = t; } if (b > c) { t = b; b = c; c = t; }
+      return a + ',' + b + ',' + c + ',' + d;
+    }
+    return F.slice().sort(function (x, y) { return x - y; }).join(',');
+  }
   // Marks: 0 plain, 1 shaded, { h: i } the triangle F[i], F[i+1], F[i+2] of a four-sided face shaded.
   function halfSet(F, h) { return [F[h % 4], F[(h + 1) % 4], F[(h + 2) % 4]]; }
   // Is the pictured solid O (marks mO, view v) the solid S with marks mS, turned? Only the faces O
@@ -639,18 +703,18 @@
   // accept (optional): a further test of the view (a wrong-size solid's pictures, sizeGap).
   function randomView(rng, s, m, level, el, accept) {
     for (var t = 0; t < (isNC(s) ? 40 : 24); t++) {
-      var v = { yaw: el === ISO ? 3 * rint(rng, 0, 3) : rint(rng, 0, 11), tilt: rpick(rng, TILT_SETS[level]), el: el || 0 };
+      var v = { yaw: isIso(el) ? 3 * rint(rng, 0, 3) : rint(rng, 0, 11), tilt: rpick(rng, TILT_SETS[level]), el: el || 0 };
       if (viewOk(s, m, v) && (!accept || accept(v))) return v;
     }
     return null;
   }
   // Every view of the level's kind from height el (twelve turns about the vertical times the level's tilts), in
-  // random order (rng) or in order (no rng): the first that passes, or null.
-  function anyView(rng, s, m, level, el) {
+  // random order (rng) or in order (no rng): the first that passes (and accept, when given), or null.
+  function anyView(rng, s, m, level, el, accept) {
     var all = [];
-    for (var y = 0; y < 12; y += el === ISO ? 3 : 1) TILT_SETS[level].forEach(function (t) { all.push({ yaw: y, tilt: t, el: el || 0 }); });
+    for (var y = 0; y < 12; y += isIso(el) ? 3 : 1) TILT_SETS[level].forEach(function (t) { all.push({ yaw: y, tilt: t, el: el || 0 }); });
     if (rng) all = rshuffle(rng, all);
-    for (var i = 0; i < all.length; i++) if (viewOk(s, m, all[i])) return all[i];
+    for (var i = 0; i < all.length; i++) if (viewOk(s, m, all[i]) && (!accept || accept(all[i]))) return all[i];
     return null;
   }
   // The key's picture, and with it the item's one camera (version 4). Wherever a wrong-size solid is dealt
@@ -771,7 +835,7 @@
   }
 
   /* ------------------------------------------------------------ generate */
-  var stats = { tries: 0, nulls: 0, invalid: 0, errors: 0, fallbacks: 0, nets: 0, noView: 0, noMarks: 0, fewOrbits: 0, fewFoils: 0, noSet: 0, twins: 0, lastInvalid: null, lastError: null };
+  var stats = { tries: 0, nulls: 0, invalid: 0, errors: 0, fallbacks: 0, nets: 0, noView: 0, noMarks: 0, fewOrbits: 0, fewFoils: 0, noSet: 0, twins: 0, small: 0, layPath: 0, layRest: 0, layEnd: 0, lastInvalid: null, lastError: null };
   var FOILS = ['shape', 'marks'];
   function lvl(params, k, n) { var x = params ? params[k] : 0; return Number.isInteger(x) && x >= 0 && x < n ? x : 0; }
   function cleanParams(params) { return { solid: lvl(params, 'solid', 4), marks: lvl(params, 'marks', 7), view: lvl(params, 'view', 3), foil: lvl(params, 'foil', 2) }; }
@@ -987,6 +1051,7 @@
   }
 
   function buildItem(rng, p) {
+    if (p.elite) return buildElite(rng, p);
     if (p.marks === 0) return buildBand(rng, p);
     if (p.marks === 1) return buildPlain(rng, p);
     return buildMarked(rng, p, MARKS[p.marks]);
@@ -1018,12 +1083,20 @@
     var kind = rpick(rng, kinds), S = build(kind, randomDims(rng, kind)), net = null;
     for (var t = 0; t < 12 && !net; t++) net = unfold(rng, S, true);
     if (!net) { stats.nets++; return null; }
-    var all1 = S.faces.map(function () { return 1; }), kv = keyView(rng, S, isNC(S) ? null : all1, p), el = kv && kv.el;
+    var all1 = S.faces.map(function () { return 1; }), kv = keyView(rng, S, isNC(S) ? null : all1, p);
     if (!kv) { stats.noView++; return null; }
-    var gap = sizeGap(S, kv);
     var shadedKind = p.marks === 2 || p.marks === 3, apart = p.marks === 3;
     var M = shadedKind ? shadePair(rng, S, net, kv, apart) : randomMarks(rng, S, setup, seenFaces(S, kv), markable(S, kv));
     if (!M) { stats.noMarks++; return null; }
+    return marksFoils(rng, p, S, net, kv, M, null);
+  }
+  // The wrong solids of a marked item and the set of three (version 3), shared by the elite levels (1.4: X = { chain }
+  // for an elite item, null otherwise). Lures: on 'shaded, apart in the pattern' a wrong solid whose shades in view do
+  // not meet; on an elite item a wrong solid that shows no two marks meeting (the false rule "apart in the pattern,
+  // apart on the solid" expects that), while the right solid and the other wrong ones show two marks meeting.
+  function marksFoils(rng, p, S, net, kv, M, X) {
+    var el = kv.el, gap = sizeGap(S, kv);
+    var shadedKind = p.marks === 2 || p.marks === 3, apart = p.marks === 3, chain = !!X, lures = apart || chain;
     // Mark foils: each mark moved to a congruent face, one foil per different marked solid (turns of
     // the solid carry arrangements of one marked solid onto each other); the mirror image is one of them.
     var A = autos(S), maps = A.map(function (a) { return a.v; }), kc = canon(S, A, M), R = reflection(S);
@@ -1031,8 +1104,9 @@
     // the shaded kind (whole shades only): on these symmetric solids moves to congruent faces leave at most
     // a mirror pair, so a shade may also move to a face of another shape, where the shaded face's shape
     // tells the foil (the band's method, now with two shades and plain fold lines; DECISIONS)
-    var anyFace = shadedKind;
-    arrangements(S, M, anyFace).forEach(function (cfg) {
+    var anyFace = shadedKind, arr = arrangements(S, M, anyFace);
+    if (chain && arr.length > 240) arr = rshuffle(rng, arr).slice(0, 240); // elite: 240 at random are enough for the orbits used
+    arr.forEach(function (cfg) {
       var c = canon(S, A, cfg);
       if (c === kc) return;
       if (!groups[c]) { groups[c] = []; names.push(c); }
@@ -1041,10 +1115,34 @@
     if (names.length < (p.foil === 0 ? 2 : 3)) { stats.fewOrbits++; return null; }
     names = rshuffle(rng, names);
     if (mc !== kc && groups[mc]) names = [mc].concat(names.filter(function (c) { return c !== mc; }));
-    // apart: marked solids whose two shades do not meet come first (lures are among them)
+    // apart: marked solids whose two shades do not meet come first (lures are among them); elite: whose shaded face meets
+    // no half-shaded face
     var adjS = adjSet(S);
-    function meets(cfg) { var f = []; cfg.forEach(function (x, g) { if (x) f.push(g); }); return f.length === 2 && adjS[f[0] + ',' + f[1]]; }
-    if (apart) { // up to three that do not meet (lures) and five that do
+    function meets(cfg) {
+      var f = []; cfg.forEach(function (x, g) { if (x) f.push(g); });
+      if (!chain) return f.length === 2 && adjS[f[0] + ',' + f[1]];
+      var w = cfg.indexOf(1);
+      return f.some(function (g) { return g !== w && adjS[Mth.min(w, g) + ',' + Mth.max(w, g)]; });
+    }
+    // elite: how many half-shaded faces the picture shows meeting the shaded face (both in view, sharing an edge)
+    function meetSeen(solid, cfg, v) {
+      var sv = seenFaces(solid, v), w = cfg.indexOf(1);
+      if (sv.indexOf(w) < 0) return 0;
+      return sv.filter(function (g) { return g !== w && cfg[g] && adjS[Mth.min(w, g) + ',' + Mth.max(w, g)]; }).length;
+    }
+    // elite: the marked area a picture draws (the shaded parts of the faces it shows clearly, in the picture's units)
+    function markArea(o) {
+      var P = screenPts(o.solid, o.view), a = 0;
+      seenFaces(o.solid, o.view).forEach(function (g) {
+        var x = o.marks[g], F = o.solid.faces[g];
+        if (!x) return;
+        var Q = typeof x === 'object' ? halfSet(F, x.h) : F, s2 = 0;
+        for (var i = 0; i < Q.length; i++) { var p0 = P[Q[i]], p1 = P[Q[(i + 1) % Q.length]]; s2 += p0[0] * p1[1] - p1[0] * p0[1]; }
+        a += Mth.abs(s2) / 2;
+      });
+      return a;
+    }
+    if (lures) { // up to three that do not meet (lures) and five that do
       var apartN = names.filter(function (c) { return !meets(groups[c][0]); }).slice(0, 3), meetN = names.filter(function (c) { return meets(groups[c][0]); }).slice(0, 5);
       names = apartN.concat(meetN);
     }
@@ -1052,38 +1150,61 @@
     names.slice(0, 8).forEach(function (c) {
       var reps = rshuffle(rng, groups[c]), got = 0;
       for (var r = 0; r < reps.length && r < 6 && got < 2; r++) {
+        if (chain) { // elite: a view that shows two marks meeting and one that shows none (a lure), when the turns allow
+          var vm = null, vl = null;
+          for (var tc = 0; tc < 4 && !(vm && vl); tc++) {
+            var vc = randomView(rng, S, reps[r], p.view, el);
+            if (!vc || possible(S, M, S, reps[r], vc, maps)) continue;
+            if (meetSeen(S, reps[r], vc) >= 1) { if (!vm) vm = vc; } else if (!vl) vl = vc;
+          }
+          [[vm, false], [vl, true]].forEach(function (x) { if (x[0]) pool.push({ kind: c === mc ? 'mirror' : 'marks', solid: S, marks: reps[r], view: x[0], orbit: c, lure: x[1] }); });
+          if (vm || vl) got++;
+          continue;
+        }
         // apart: a wrong solid whose shades meet shows both, as the right one does (the marks a picture
-        // shows never tell them apart); a lure may show any
+        // shows never tell them apart); a lure may show any. Elite: a wrong solid with marks that meet shows two
+        // of them meeting.
         var v = null;
-        for (var tv = 0; tv < (apart ? 4 : 1) && !v; tv++) { var vv = randomView(rng, S, reps[r], p.view, el); if (vv && (!apart || !meets(reps[r]) || markedSeen(S, reps[r], vv) === 2)) v = vv; }
+        for (var tv = 0; tv < (lures ? 4 : 1) && !v; tv++) {
+          var vv = randomView(rng, S, reps[r], p.view, el);
+          if (vv && (!lures || !meets(reps[r]) || (chain ? meetSeen(S, reps[r], vv) >= 1 : markedSeen(S, reps[r], vv) === 2))) v = vv;
+        }
         if (v && !possible(S, M, S, reps[r], v, maps)) {
           // the lure: its shades in view do not meet (one in view, or two apart), as the false rule expects
-          var sv = seenFaces(S, v).filter(function (g) { return reps[r][g]; }), lure = apart && !(sv.length === 2 && adjS[Mth.min(sv[0], sv[1]) + ',' + Mth.max(sv[0], sv[1])]);
+          var sv = seenFaces(S, v).filter(function (g) { return reps[r][g]; });
+          var lure = chain ? meetSeen(S, reps[r], v) === 0 : apart && !(sv.length === 2 && adjS[Mth.min(sv[0], sv[1]) + ',' + Mth.max(sv[0], sv[1])]);
           pool.push({ kind: c === mc ? 'mirror' : 'marks', solid: S, marks: reps[r], view: v, orbit: c, lure: lure }); got++;
         }
       }
     });
-    if (apart && !pool.some(function (o) { return o.lure; })) { stats.fewFoils++; return null; }
+    if (lures && !pool.some(function (o) { return o.lure; })) { stats.fewFoils++; return null; }
     // apart, foil level 0: the solid in other proportions is the lure (one shade in view), so that neither
-    // the marks a picture shows nor its sizes single out the right solid among the other three
+    // the marks a picture shows nor its sizes single out the right solid among the other three (elite: no two marks
+    // in view meet)
     if (p.foil === 0) for (var s = 0; s < 3; s++) {
       var st = stretched(rng, S), sv = null;
-      for (var tw = 0; tw < (apart ? 6 : 1) && st && !sv; tw++) { var vw = randomView(rng, st, M, p.view, el, gap(st)); if (vw && (!apart || markedSeen(st, M, vw) < 2)) sv = vw; }
-      if (sv && !possible(S, M, st, M, sv)) pool.push({ kind: 'shape', solid: st, marks: M, view: sv, orbit: 'shape' + s, lure: apart });
+      for (var tw = 0; tw < (lures ? 6 : 1) && st && !sv; tw++) {
+        var vw = randomView(rng, st, M, p.view, el, gap(st));
+        if (vw && (!lures || (chain ? meetSeen(st, M, vw) === 0 : markedSeen(st, M, vw) < 2))) sv = vw;
+      }
+      if (sv && !possible(S, M, st, M, sv)) pool.push({ kind: 'shape', solid: st, marks: M, view: sv, orbit: 'shape' + s, lure: lures });
     }
     var nShape = pool.filter(function (o) { return o.kind === 'shape'; }).length, nOrb = {};
     pool.forEach(function (o) { if (o.kind !== 'shape') nOrb[o.orbit] = 1; });
     if (Object.keys(nOrb).length < (p.foil === 0 ? 2 : 3) || (p.foil === 0 && !nShape)) { stats.fewFoils++; return null; }
     var netAdj = netTouch(net, M), kf = optFeats(key, netAdj), pf = pool.map(function (o) { return optFeats(o, netAdj); });
     var want = SOLVERS.map(function () { return rng.chance(0.25) ? 1 : 0; }), best = null, bestScore = INF;
+    // elite: the largest and the smallest marked area drawn join the balance (the right solid shows two marks meeting)
+    var wantA = chain ? [rng.chance(0.25) ? 1 : 0, rng.chance(0.25) ? 1 : 0] : null, ka = chain ? markArea(key) : 0, pa = chain ? pool.map(markArea) : null;
     var idx = rshuffle(rng, pool.map(function (_, i) { return i; })).slice(0, 14);
     for (var a = 0; a < idx.length; a++) for (var b = a + 1; b < idx.length; b++) for (var c = b + 1; c < idx.length; c++) {
       var tri = [idx[a], idx[b], idx[c]], set = tri.map(function (i) { return pool[i]; });
       if (set[0].orbit === set[1].orbit || set[0].orbit === set[2].orbit || set[1].orbit === set[2].orbit) continue;
       if (set.filter(function (o) { return o.kind === 'shape'; }).length !== (p.foil === 0 ? 1 : 0)) continue;
-      if (apart && set.filter(function (o) { return o.lure; }).length !== 1) continue; // one lure; the others show both shades
+      if (lures && set.filter(function (o) { return o.lure; }).length !== 1) continue; // one lure; the others show both shades
       var sh = shares([kf].concat(tri.map(function (i) { return pf[i]; }))), score = 0;
       for (var k = 0; k < sh.length; k++) score += WEIGHTS[k] * Mth.abs(sh[k] - want[k]);
+      if (chain) { var ar = [ka].concat(tri.map(function (i) { return pa[i]; })); score += 1.5 * Mth.abs(pickShare(ar, true) - wantA[0]) + 1.5 * Mth.abs(pickShare(ar, false) - wantA[1]); }
       if (set.some(function (o) { return o.kind === 'mirror'; })) score -= 0.15;
       if (score < bestScore - 1e-9) { bestScore = score; best = set; }
     }
@@ -1094,6 +1215,302 @@
       solid: pubSolid(S), net: net, marks: M, key: perm.indexOf(0),
       options: perm.map(function (i) { var o = all[i]; return { kind: o.kind, solid: pubSolid(o.solid), marks: o.marks, view: o.view }; }),
     };
+  }
+
+  /* ------------------------------------------------------------ elite levels (1.4; docs/research/v1.4/R-items.md §9.3) */
+  // The ladder: each level keeps the ones below it and starts from the hardest ordinary settings (L-, T- and U-prisms,
+  // one shaded face and two half-shaded; pictures and foils at any level). step: logits over the level below, hand-set
+  // (R-items §9.3) and logged with every trial for the refits from pooled exports.
+  //   1–3 fold chains: a shaded face and a half-shaded face that meet on the solid lie 3, then 4, then 5 fold lines apart
+  //       in the pattern, the chain turning at least once (Shepard & Feng 1972; Dahm & Draxler 2023)
+  //   4   more faces and non-convex prisms: hexagonal and octagonal prisms, a staircase, a box notched along two
+  //       opposite edges (8 to 10 faces)
+  //   5   compound solids join them: a box capped by a pyramid, a box with a hipped roof (9 faces)
+  //   6   pictures from below (Pawlak-Jakubowska & Terczyńska 2023)
+  var ELITE = [
+    { key: 'chain3', label: 'marks 3 folds apart', step: 0.5 },
+    { key: 'chain4', label: 'marks 4 folds apart', step: 0.5 },
+    { key: 'chain5', label: 'marks 5 folds apart', step: 0.5 },
+    { key: 'faces', label: 'more faces and non-convex prisms', step: 0.5 },
+    { key: 'compound', label: 'compound solids', step: 0.5 },
+    { key: 'below', label: 'pictures from below', step: 0.4 },
+  ];
+  var ELITE_CUM = [0];
+  ELITE.forEach(function (L, i) { ELITE_CUM.push(ELITE_CUM[i] + L.step); });
+  var F2_KINDS = ['hex', 'oct', 'step', 'zig'], COMPOUND = ['tower', 'hip'];
+  function eliteOf(p) { var e = p ? p.elite : 0; return Number.isInteger(e) && e >= 1 && e <= ELITE.length ? e : 0; }
+  function chainOf(e) { return e >= 3 ? 5 : e + 2; }
+  function belowOf(e) { return e >= 6; }
+  function eliteKinds(e) { return e <= 3 ? KINDS[3].slice() : e === 4 ? F2_KINDS.slice() : F2_KINDS.concat(COMPOUND); }
+  // from level 5 on, a compound solid every other item
+  function eliteKind(rng, e) { return e <= 3 ? rpick(rng, KINDS[3]) : e === 4 || !rng.chance(0.5) ? rpick(rng, F2_KINDS) : rpick(rng, COMPOUND); }
+  // Elite params keep the ladder's base (solid 3, marks 6), the item's pictures and foils, and the level.
+  function eliteParams(params) { var p = cleanParams(params); return { solid: 3, marks: 6, view: p.view, foil: p.foil, elite: eliteOf(params) }; }
+
+  // Phones (R3 §8.6: patterns of at most 10 faces, edges at least 30 px): the pattern's shortest edge in px at its drawn
+  // size on a 390 × 844 and a 360 × 640 phone. STAGES: the pattern's drawing box in the player (the stage less its 22 px
+  // label strip), measured 18 Dec: 356 × 232 and 326 × 136 px; view.js fits the pattern with 8 % to spare, at most 60 px
+  // a unit. LEGIBLE: the least px an elite pattern's shortest edge gets on each: the median of today's hardest ordinary
+  // patterns (L-, T- and U-prisms: 21.5 and 12.6 px over 900 items, 18 Dec), so no elite pattern is drawn smaller than
+  // half of those. R3's 30 px cannot hold at 360 × 640 for patterns of 8 to 10 faces: the box is 136 px tall.
+  var STAGES = [[356, 232], [326, 136]], LEGIBLE = [22, 13];
+  function netPx(net) {
+    var b = [INF, INF, -INF, -INF], me = INF;
+    net.forEach(function (n) {
+      var P = n.poly;
+      for (var i = 0; i < P.length; i++) {
+        var q = P[i], r = P[(i + 1) % P.length];
+        b = [Mth.min(b[0], q[0]), Mth.min(b[1], q[1]), Mth.max(b[2], q[0]), Mth.max(b[3], q[1])];
+        me = Mth.min(me, Mth.sqrt((r[0] - q[0]) * (r[0] - q[0]) + (r[1] - q[1]) * (r[1] - q[1])));
+      }
+    });
+    return STAGES.map(function (st) { return me * Mth.min(st[0] / ((b[2] - b[0]) * 1.08), st[1] / ((b[3] - b[1]) * 1.08), 60); });
+  }
+  function legible(net) { var px = netPx(net); return px[0] >= LEGIBLE[0] - 1e-9 && px[1] >= LEGIBLE[1] - 1e-9; }
+
+  // Pieces' distances in the pattern (fold lines on the path between them), per face pair, from the stored parents.
+  function netDist(net) {
+    var at = {}, nb = net.map(function () { return []; }), D = {};
+    net.forEach(function (n, i) { at[n.face] = i; });
+    net.forEach(function (n, i) { if (n.parent >= 0 && at[n.parent] !== undefined) { nb[i].push(at[n.parent]); nb[at[n.parent]].push(i); } });
+    net.forEach(function (n, s) {
+      var d = net.map(function () { return -1; }), q = [s];
+      d[s] = 0;
+      while (q.length) { var x = q.shift(); nb[x].forEach(function (y) { if (d[y] < 0) { d[y] = d[x] + 1; q.push(y); } }); }
+      D[n.face] = {};
+      net.forEach(function (m, j) { D[n.face][m.face] = d[j]; });
+    });
+    return D;
+  }
+  // The pieces on the path from face f to face g in the pattern, f first.
+  function netPath(net, f, g) {
+    var at = {}, prev = {}, q = [f], seen = {};
+    net.forEach(function (n) { at[n.face] = n; });
+    seen[f] = 1;
+    while (q.length) {
+      var x = q.shift();
+      if (x === g) break;
+      net.forEach(function (n) {
+        var y = n.parent === x ? n.face : at[x].parent === n.face ? n.face : -1;
+        if (y >= 0 && !seen[y]) { seen[y] = 1; prev[y] = x; q.push(y); }
+      });
+    }
+    if (!seen[g]) return null;
+    var out = [g];
+    while (out[0] !== f) out.unshift(prev[out[0]]);
+    return out.map(function (h) { return at[h]; });
+  }
+  // The direction of the fold line between pieces x and y, drawn on piece x (a unit vector), or null.
+  function hingeDir(S, x, y) {
+    var h = y.parent === x.face ? y.hinge : x.parent === y.face ? x.hinge : null;
+    if (!h) return null;
+    var F = S.faces[x.face], i = F.indexOf(h[0]), j = F.indexOf(h[1]);
+    if (i < 0 || j < 0) return null;
+    var p = x.poly[i], q = x.poly[j], dx = q[0] - p[0], dy = q[1] - p[1], l = Mth.sqrt(dx * dx + dy * dy);
+    return l > 1e-9 ? [dx / l, dy / l] : null;
+  }
+  // A change of folding direction on the path: an inner piece whose fold lines in and out are not parallel.
+  function pathTurns(S, path) {
+    if (!path) return false;
+    for (var i = 1; i + 1 < path.length; i++) {
+      var u = hingeDir(S, path[i], path[i - 1]), w = hingeDir(S, path[i], path[i + 1]);
+      if (u && w && Mth.abs(u[0] * w[1] - u[1] * w[0]) > 1e-3) return true;
+    }
+    return false;
+  }
+
+  // The pattern of an elite item. First the chain: a random depth-first search over the solid's faces from a, each step
+  // laid flat through the edge it shares with the face before (no overlap, no touch but at the hinge, as unfoldNC lays
+  // pieces), k steps ending on b, turning at least once (on some inner face the edges in and out are not parallel). Then
+  // every other face, compactly (below); hung from a random root; turned a quarter when taller than wide (the stage is
+  // wide); no gap closed in; and accept(net) must take it (it returns the second half mark's faces, or null); else the
+  // search goes on. The path between a and b in the pattern is then the chain: k fold lines. { net, third }, or null.
+  function layChain(rng, s, a, b, k, byFace, accept) {
+    var E = rshuffle(rng, adjacency(s)), nF = s.faces.length, placed = {}, pieces = [], tree = [];
+    placed[a] = flat(s, a);
+    pieces.push({ face: a, poly: placed[a] });
+    // face g laid onto face f's piece through edge e (its polygon); whether it fits: no overlap with a piece, no touch
+    // along an edge but its parent's hinge
+    function layPoly(f, e, g) {
+      var Pf = s.faces[f], Pg = s.faces[g], A = placed[f][Pf.indexOf(e.a)], B = placed[f][Pf.indexOf(e.b)];
+      var loc = flat(s, g), a2 = loc[Pg.indexOf(e.a)], b2 = loc[Pg.indexOf(e.b)];
+      var ang = Mth.atan2(B[1] - A[1], B[0] - A[0]) - Mth.atan2(b2[1] - a2[1], b2[0] - a2[0]), c = Mth.cos(ang), sn = Mth.sin(ang);
+      return loc.map(function (q) { var dx = q[0] - a2[0], dy = q[1] - a2[1]; return [A[0] + c * dx - sn * dy, A[1] + sn * dx + c * dy]; });
+    }
+    function fits(f, e, g, poly) {
+      var Pg = s.faces[g], pb = boxOf(poly);
+      return !pieces.some(function (n) {
+        var nb = n.box || (n.box = boxOf(n.poly));
+        if (pb[0] > nb[2] + 0.1 || pb[2] < nb[0] - 0.1 || pb[1] > nb[3] + 0.1 || pb[3] < nb[1] - 0.1) return false; // apart: neither overlaps nor touches
+        return overlapPair(poly, n.poly) || (n.face !== f ? sharedRun(poly, n.poly) > 0.05 : sharedRun(poly, n.poly, Pg.indexOf(e.a), Pg.indexOf(e.b)) > 0.05);
+      });
+    }
+    function layOne(f, e, g) { var poly = layPoly(f, e, g); return fits(f, e, g, poly) ? poly : null; }
+    // a pattern whose pieces so far already span too much for its shortest edge to be legible on a phone (legible) is
+    // given up at once: pieces only add to its extent
+    var me = INF;
+    s.faces.forEach(function (F) { for (var j = 0; j < F.length; j++) me = Mth.min(me, len(sub(s.verts[F[(j + 1) % F.length]], s.verts[F[j]]))); });
+    function hopeless(bx) {
+      var w = bx[2] - bx[0], h = bx[3] - bx[1], lo = Mth.min(w, h), hi = Mth.max(w, h);
+      for (var j = 0; j < STAGES.length; j++) if (me * Mth.min(STAGES[j][0] / (hi * 1.08), STAGES[j][1] / (lo * 1.08), 60) < LEGIBLE[j] - 1e-9) return true;
+      return false;
+    }
+    function spanOf() { var bx = [INF, INF, -INF, -INF]; pieces.forEach(function (n) { var b0 = n.box || (n.box = boxOf(n.poly)); bx = [Mth.min(bx[0], b0[0]), Mth.min(bx[1], b0[1]), Mth.max(bx[2], b0[2]), Mth.max(bx[3], b0[3])]; }); return bx; }
+    var used = {}, chain = [], tries = 0;
+    used[a] = 1;
+    function dirOf(e) { return sub(s.verts[e.b], s.verts[e.a]); }
+    function turns() {
+      for (var i = 1; i < chain.length; i++) if (len(cross(dirOf(chain[i - 1]), dirOf(chain[i]))) > 1e-6) return true;
+      return false;
+    }
+    var found = null;
+    function rec(f, depth) {
+      if (++tries > 800) return false;
+      if (depth === k) {
+        if (f !== b || !turns()) return false;
+        var net = complete(), third = net ? accept(net) : null;
+        if (third) found = { net: net, third: third };
+        return !!found;
+      }
+      var opts = rshuffle(rng, byFace[f]);
+      for (var i = 0; i < opts.length; i++) {
+        var e = opts[i], g = e.f === f ? e.g : e.f;
+        if (used[g] || (g === b) !== (depth === k - 1)) continue;
+        var poly = layOne(f, e, g);
+        if (!poly) continue;
+        used[g] = 1; placed[g] = poly; pieces.push({ face: g, poly: poly }); tree.push({ f: f, g: g, e: e }); chain.push(e);
+        if (!hopeless(spanOf()) && rec(g, depth + 1)) return true;
+        used[g] = 0; delete placed[g]; pieces.pop(); tree.pop(); chain.pop();
+      }
+      return false;
+    }
+    if (!rec(a, 0)) { if (tries <= 800) stats.layPath++; return null; }
+    return found;
+    // The pattern on the chain laid so far, or null; whatever it lays is taken back before it returns.
+    function complete() {
+      var n0 = pieces.length, net = buildNet();
+      pieces.slice(n0).forEach(function (x) { delete placed[x.face]; });
+      pieces.length = n0; tree.length = n0 - 1;
+      return net;
+    }
+    function buildNet() {
+    var box = [INF, INF, -INF, -INF];
+    pieces.forEach(function (n) { var b0 = n.box || (n.box = boxOf(n.poly)); box = [Mth.min(box[0], b0[0]), Mth.min(box[1], b0[1]), Mth.max(box[2], b0[2]), Mth.max(box[3], b0[3])]; });
+    // the other faces: each time the hinge that lays a face without overlap or touch and keeps the pattern most compact
+    // for a phone's wide stage (its long side over 326 px, its short side over 136), give or take 5 % at random (the
+    // candidates are ranked by that first, then tested for overlap in that order)
+    while (pieces.length < nF) {
+      var cands = [];
+      for (var x = 0; x < E.length; x++) {
+        var e = E[x], f = placed[e.f] && !placed[e.g] ? e.f : placed[e.g] && !placed[e.f] ? e.g : -1;
+        if (f < 0) continue;
+        var g = f === e.f ? e.g : e.f, poly = layPoly(f, e, g), pb = boxOf(poly);
+        var b2 = [Mth.min(box[0], pb[0]), Mth.min(box[1], pb[1]), Mth.max(box[2], pb[2]), Mth.max(box[3], pb[3])], w = b2[2] - b2[0], h = b2[3] - b2[1];
+        cands.push({ f: f, e: e, g: g, poly: poly, pb: pb, rank: Mth.max(Mth.max(w, h) / 326, Mth.min(w, h) / 136) * (1 + 0.05 * rng.next()), box: b2 });
+      }
+      cands.sort(function (u, v) { return u.rank - v.rank; });
+      var pick = null;
+      for (var y = 0; y < cands.length && !pick; y++) if (fits(cands[y].f, cands[y].e, cands[y].g, cands[y].poly)) pick = cands[y];
+      if (!pick) { stats.layRest++; return null; }
+      placed[pick.g] = pick.poly; pieces.push({ face: pick.g, poly: pick.poly, box: pick.pb }); tree.push({ f: pick.f, g: pick.g, e: pick.e }); box = pick.box;
+      if (hopeless(box)) { stats.small++; return null; }
+    }
+    var root = rint(rng, 0, nF - 1), nbr = {}, net = [], q = [root], seen = {};
+    tree.forEach(function (t) { (nbr[t.f] || (nbr[t.f] = [])).push({ to: t.g, e: t.e }); (nbr[t.g] || (nbr[t.g] = [])).push({ to: t.f, e: t.e }); });
+    seen[root] = 1;
+    net.push({ face: root, poly: placed[root], parent: -1, hinge: null });
+    while (q.length) {
+      var f0 = q.shift();
+      (nbr[f0] || []).forEach(function (y) {
+        if (seen[y.to]) return;
+        seen[y.to] = 1; q.push(y.to);
+        net.push({ face: y.to, poly: placed[y.to], parent: f0, hinge: [y.e.a, y.e.b] });
+      });
+    }
+    var bx = [INF, INF, -INF, -INF];
+    net.forEach(function (n) { n.poly.forEach(function (p) { bx = [Mth.min(bx[0], p[0]), Mth.min(bx[1], p[1]), Mth.max(bx[2], p[0]), Mth.max(bx[3], p[1])]; }); });
+    var quarter = bx[3] - bx[1] > bx[2] - bx[0] + 1e-9;
+    net.forEach(function (n) {
+      n.poly = n.poly.map(function (p) { var x0 = Mth.round(p[0] * 10000) / 10000, y0 = Mth.round(p[1] * 10000) / 10000; return quarter ? [-y0 || 0, x0] : [x0, y0]; }); // a ten-thousandth: long chains fold back true
+    });
+    if (overlapping(net) || touchesOffHinge(net, s) || enclosesHole(net)) { stats.layEnd++; return null; }
+    return net;
+    }
+  }
+  // A chain pattern for one of the given pairs [a, b] (faces meeting on the solid) that accept(net, a, b) takes (it
+  // returns the second half mark's faces, or null): { net, a, b, third }, or null.
+  function chainNet(rng, s, k, pairs, accept) {
+    var byFace = s.faces.map(function () { return []; });
+    adjacency(s).forEach(function (e) { byFace[e.f].push(e); byFace[e.g].push(e); });
+    var pr = rshuffle(rng, pairs);
+    for (var t = 0; t < pr.length && t < 8; t++) {
+      var a = pr[t][0], b = pr[t][1], got = layChain(rng, s, a, b, k, byFace, function (net) { return accept(net, a, b); });
+      if (got) return { net: got.net, a: a, b: b, third: got.third };
+    }
+    return null;
+  }
+  // The item's one camera: from below at F+3, from above under it; isometric where a solid of other proportions is
+  // dealt (version 4), else 35° or 60°, the other when the first gives no picture. No marks yet (m null).
+  function eliteView(rng, S, p, e) {
+    var e0 = belowOf(e) ? 3 : 0, iso = belowOf(e) ? ISO_B : ISO;
+    if (sizeFoils(p)) return randomView(rng, S, null, p.view, iso) || anyView(rng, S, null, p.view, iso);
+    var x = e0 + rint(rng, 0, 1);
+    return randomView(rng, S, null, p.view, x) || randomView(rng, S, null, p.view, x === e0 ? e0 + 1 : e0);
+  }
+  // An elite item: the solid of the level, the camera, a shaded face and a half-shaded face that meet on the solid and
+  // that the right solid's picture shows (the pair that decides: the chain), the pattern with them k fold lines apart, a
+  // second half mark (on a four-sided face two fold lines or more from both; where it meets one of them on the solid, k
+  // or more with a turn), then the wrong solids as on the marked kinds, with the elite lure.
+  // The kind is drawn once per attempt and up to ELITE_TRIES solids of it are tried, so kinds whose patterns fit a phone
+  // less often (U-prisms, staircases) still come up.
+  var ELITE_TRIES = 6;
+  function buildElite(rng, p) {
+    var e = p.elite, k = chainOf(e), kind = eliteKind(rng, e), S = null, kv = null, ok = null, ch = null;
+    for (var t = 0; t < ELITE_TRIES && !ch; t++) {
+      S = build(kind, randomDims(rng, kind));
+      kv = eliteView(rng, S, p, e);
+      if (!kv) { stats.noView++; continue; }
+      var seen = seenFaces(S, kv), pairs = [];
+      ok = markable(S, kv);
+      adjacency(S).forEach(function (x) {
+        if (seen.indexOf(x.f) < 0 || seen.indexOf(x.g) < 0) return;
+        [[x.f, x.g], [x.g, x.f]].forEach(function (q) { if (S.faces[q[1]].length === 4 && ok[q[0]] && ok[q[1]]) pairs.push(q); });
+      });
+      if (!pairs.length) { stats.noMarks++; continue; }
+      ch = chainNet(rng, S, k, pairs, thirdMarks);
+      if (!ch) stats.nets++;
+    }
+    // the faces the second half mark may take on the pattern net (null when none): four-sided, two fold lines or more
+    // from both marks, and k or more with a turn from one it meets on the solid; the pattern legible on a phone
+    function thirdMarks(net, a, b) {
+      if (!legible(net)) { stats.small++; return null; }
+      var D = netDist(net), adj = adjSet(S), out = [];
+      function meetOn(x, y) { return !!adj[Mth.min(x, y) + ',' + Mth.max(x, y)]; }
+      function farEnough(x, y) { return !meetOn(x, y) || (D[x][y] >= k && pathTurns(S, netPath(net, x, y))); }
+      S.faces.forEach(function (F, c) {
+        if (c === a || c === b || F.length !== 4 || !ok[c] || D[c][a] < 2 || D[c][b] < 2) return;
+        if (farEnough(c, a) && farEnough(c, b)) out.push(c);
+      });
+      if (!out.length) { stats.noMarks++; return null; }
+      return out;
+    }
+    if (!ch) return null;
+    var net = ch.net, a = ch.a, b = ch.b, cls = shapeClasses(S), cand = ch.third;
+    var pref = cand.filter(function (f) { return cls.some(function (x, g) { return g !== f && x === cls[f]; }); });
+    var c = rpick(rng, pref.length && rng.chance(0.7) ? pref : cand), M = S.faces.map(function () { return 0; });
+    M[a] = 1; M[b] = { h: rint(rng, 0, 3) }; M[c] = { h: rint(rng, 0, 3) };
+    var item = marksFoils(rng, p, S, net, kv, M, { chain: k });
+    if (item) item.elite = e;
+    return item;
+  }
+  // Display values of an elite combination (js/engine/elite.js settingsAt): the solids, and the settings that are no
+  // dim (how far apart the deciding marks lie in the pattern; pictures from below).
+  function eliteShow(params) {
+    var e = eliteOf(params);
+    if (!e) return null;
+    var extra = [{ key: 'chain', label: 'Fold chain', value: chainOf(e), text: 'marks ' + chainOf(e) + ' folds apart' }];
+    if (belowOf(e)) extra.push({ key: 'below', label: 'Camera', value: 'below', text: 'pictures from below' });
+    return { solid: e <= 3 ? 'L-, T- and U-prisms' : e === 4 ? 'hexagonal, octagonal, stepped and notched prisms' : 'many-faced and compound solids', extra: extra };
   }
 
   /* ------------------------------------------------------------ validate (independent: fold the net) */
@@ -1285,23 +1702,25 @@
       var e1 = unit(sub(P[1], P[0])), e2 = cross(n, e1);
       return { P: P, n: n, e1: e1, e2: e2, Q: P.map(function (q) { var w = sub(q, P[0]); return [dot(w, e1), dot(w, e2)]; }) };
     });
+    // (1.4: the same arithmetic in scalars, in the same order, without arrays in the loop: the same shares, faster)
+    var dns = Fs.map(function (H) { return dot(H.n, d); });
     return Fs.map(function (F, g) {
       if (dot(F.n, d) <= 1e-9) return 0;
-      var u0 = INF, u1 = -INF, w0 = INF, w1 = -INF, all = 0, shown = 0;
+      var u0 = INF, u1 = -INF, w0 = INF, w1 = -INF, all = 0, shown = 0, P0 = F.P[0], e1 = F.e1, e2 = F.e2;
       F.Q.forEach(function (q) { u0 = Mth.min(u0, q[0]); u1 = Mth.max(u1, q[0]); w0 = Mth.min(w0, q[1]); w1 = Mth.max(w1, q[1]); });
       for (var i = 0; i < 9; i++) for (var j = 0; j < 9; j++) {
         var u = u0 + (u1 - u0) * (i + 0.5) / 9, w = w0 + (w1 - w0) * (j + 0.5) / 9;
         if (!wind(F.Q, u, w)) continue;
         all++;
-        var X = add(F.P[0], add(mul(F.e1, u), mul(F.e2, w))), hid = false;
+        var X0 = P0[0] + (e1[0] * u + e2[0] * w), X1 = P0[1] + (e1[1] * u + e2[1] * w), X2 = P0[2] + (e1[2] * u + e2[2] * w), hid = false;
         for (var h = 0; h < Fs.length && !hid; h++) {
           if (h === g) continue;
-          var H = Fs[h], dn = dot(H.n, d);
+          var H = Fs[h], dn = dns[h];
           if (Mth.abs(dn) < 1e-9) continue;
-          var t = dot(H.n, sub(H.P[0], X)) / dn;
+          var Hn = H.n, HP = H.P[0], t = (Hn[0] * (HP[0] - X0) + Hn[1] * (HP[1] - X1) + Hn[2] * (HP[2] - X2)) / dn;
           if (t <= 1e-6) continue;
-          var Y = sub(add(X, mul(d, t)), H.P[0]);
-          if (wind(H.Q, dot(Y, H.e1), dot(Y, H.e2))) hid = true;
+          var Y0 = (X0 + d[0] * t) - HP[0], Y1 = (X1 + d[1] * t) - HP[1], Y2 = (X2 + d[2] * t) - HP[2], a1 = H.e1, a2 = H.e2;
+          if (wind(H.Q, Y0 * a1[0] + Y1 * a1[1] + Y2 * a1[2], Y0 * a2[0] + Y1 * a2[1] + Y2 * a2[2])) hid = true;
         }
         if (!hid) shown++;
       }
@@ -1323,24 +1742,32 @@
   // Points every 0.02 units along each edge of one face that lie on another face's outline, faces not
   // joined by a hinge: a run of four or more is a cut inside the pattern (the validator's own check).
   function cutInside(net) {
-    function onOutline(P, x, y) {
-      for (var k = 0; k < P.length; k++) {
-        var a = P[k], b = P[(k + 1) % P.length], vx = b[0] - a[0], vy = b[1] - a[1], ll = vx * vx + vy * vy;
+    // (1.4: only the outline's edges near the sampled edge, ks, are measured: the others lie farther than the tolerance)
+    function onOutline(P, x, y, ks) {
+      for (var z = 0; z < ks.length; z++) {
+        var k = ks[z], a = P[k], b = P[(k + 1) % P.length], vx = b[0] - a[0], vy = b[1] - a[1], ll = vx * vx + vy * vy;
         var u = ll ? Mth.max(0, Mth.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / ll)) : 0;
         if (Mth.hypot(x - a[0] - u * vx, y - a[1] - u * vy) < 0.006) return true;
       }
       return false;
     }
+    // (1.4: pieces, and edges, farther than the tolerance from another piece's box are skipped: the same answers, faster)
+    var boxes = net.map(function (x) { return boxOf(x.poly); }), tol = 0.01;
     for (var i = 0; i < net.length; i++) for (var j = 0; j < net.length; j++) {
       if (i === j) continue;
-      var A = net[i].poly, B = net[j].poly, kin = net[i].parent === net[j].face || net[j].parent === net[i].face;
+      var A = net[i].poly, B = net[j].poly, kin = net[i].parent === net[j].face || net[j].parent === net[i].face, Bx = boxes[j], Ax = boxes[i];
+      if (Ax[0] > Bx[2] + tol || Ax[2] < Bx[0] - tol || Ax[1] > Bx[3] + tol || Ax[3] < Bx[1] - tol) continue;
       for (var k = 0; k < A.length; k++) {
         var a = A[k], b = A[(k + 1) % A.length], n = Mth.max(2, Mth.ceil(Mth.hypot(b[0] - a[0], b[1] - a[1]) / 0.02)), run = 0;
+        if (Mth.min(a[0], b[0]) > Bx[2] + tol || Mth.max(a[0], b[0]) < Bx[0] - tol || Mth.min(a[1], b[1]) > Bx[3] + tol || Mth.max(a[1], b[1]) < Bx[1] - tol) continue;
         // parent and child: the fold line they share (the same edge both ways) is not a cut
         if (kin && B.some(function (q, m) { var r = B[(m + 1) % B.length]; return d2(a, r) < FIT && d2(b, q) < FIT; })) continue;
+        var ex0 = Mth.min(a[0], b[0]) - tol, ex1 = Mth.max(a[0], b[0]) + tol, ey0 = Mth.min(a[1], b[1]) - tol, ey1 = Mth.max(a[1], b[1]) + tol, ks = [];
+        for (var m = 0; m < B.length; m++) { var q0 = B[m], q1 = B[(m + 1) % B.length]; if (!(Mth.min(q0[0], q1[0]) > ex1 || Mth.max(q0[0], q1[0]) < ex0 || Mth.min(q0[1], q1[1]) > ey1 || Mth.max(q0[1], q1[1]) < ey0)) ks.push(m); }
+        if (!ks.length) continue;
         for (var s0 = 1; s0 < n; s0++) {
           var x = a[0] + (b[0] - a[0]) * s0 / n, y = a[1] + (b[1] - a[1]) * s0 / n;
-          run = onOutline(net[j].poly, x, y) ? run + 1 : 0;
+          run = onOutline(B, x, y, ks) ? run + 1 : 0;
           if (run >= 4) return true;
         }
       }
@@ -1355,9 +1782,32 @@
     return lines.every(function (e) { return at[item.net[e.i].parent] === e.j || at[item.net[e.j].parent] === e.i; });
   }
 
+  // The four pictures: well formed (cameras 0 to maxEl: ordinary items from above, elite ones also from below), three
+  // faces clearly in sight, no mark half hidden, no face at the edge of being seen, drawn as a solid, a mark in sight
+  // (but on the plain kind), and the two checks agreeing: only the key folds from the pattern. A message, or null.
+  function checkOptions(item, lines, lv, maxEl, shares) { // shares (optional): filled with each option's rays (shownShare)
+    for (var i = 0; i < 4; i++) {
+      var o = item.options[i];
+      if (!o || !okSolid(o.solid) || !okMarks(o.solid, o.marks) || !o.view || !YAW[o.view.yaw] || !TILTS[o.view.tilt] || !VIEWS[o.view.el] || !(o.view.el <= maxEl)) return 'option ' + i + ' is malformed';
+      var c = facing(o.solid, o.view), sh = isNC(o.solid) ? shownShare(o.solid, o.view) : null;
+      if (shares) shares[i] = sh;
+      if (c.filter(function (x, g) { return x >= SEEN && (!sh || sh[g] >= 0.8); }).length < 3) return 'option ' + i + ' shows fewer than three faces clearly';
+      if (sh && o.marks.some(function (x, g) { return x && c[g] > 0 && sh[g] > 0.1 && sh[g] < 0.85; })) return 'option ' + i + ' shows a mark only in part';
+      if (c.some(function (x) { return x > SEEN - BAND && x < SEEN + BAND; })) return 'option ' + i + ' has a face at the edge of being seen';
+      if (!looksSolid(o.solid, o.view)) return 'option ' + i + ' is drawn flat (no corner of three faces in sight)';
+      if (lv !== 1 && !markedSeen(o.solid, o.marks, o.view)) return 'option ' + i + ' shows no mark';
+      var ok = possible(item.solid, item.marks, o.solid, o.marks, o.view);
+      if (ok !== foldsOnto(item, o, lines)) return 'option ' + i + ': the two checks disagree';
+      if (i === item.key && !ok) return 'the key is not the folded net';
+      if (i !== item.key && ok) return 'option ' + i + ' could also be the folded net';
+    }
+    return null;
+  }
   function validate(item) {
     try {
+      if (item && item.params && eliteOf(item.params)) return checkElite(item);
       if (!item || !okSolid(item.solid) || item.solid.mirror) return 'the solid is not a closed convex solid';
+      if (ELITE_DIMS[item.solid.kind] || item.options && item.options.some(function (o) { return o && o.solid && ELITE_DIMS[o.solid.kind]; })) return 'a solid of the elite levels in an ordinary item';
       if (item.solid.kind === 'box' && new Set(item.solid.dims.slice(0, 3)).size < 3) return 'a box must not be a cube';
       var lv = cleanParams(item.params).marks;
       if (!okMarks(item.solid, item.marks) || (lv !== 1 && !item.marks.some(function (x) { return x; }))) return 'bad marks';
@@ -1368,20 +1818,8 @@
       var lines = foldLines(item.net);
       if (!linesMatchHinges(item, lines)) return 'the fold lines in the layout are not the drawn hinges';
       if (plainFolds(item) && cutInside(item.net)) return 'a cut edge lies along another face (it would read as a fold line)';
-      for (var i = 0; i < 4; i++) {
-        var o = item.options[i];
-        if (!o || !okSolid(o.solid) || !okMarks(o.solid, o.marks) || !o.view || !YAW[o.view.yaw] || !TILTS[o.view.tilt] || !VIEWS[o.view.el]) return 'option ' + i + ' is malformed';
-        var c = facing(o.solid, o.view), sh = isNC(o.solid) ? shownShare(o.solid, o.view) : null;
-        if (c.filter(function (x, g) { return x >= SEEN && (!sh || sh[g] >= 0.8); }).length < 3) return 'option ' + i + ' shows fewer than three faces clearly';
-        if (sh && o.marks.some(function (x, g) { return x && c[g] > 0 && sh[g] > 0.1 && sh[g] < 0.85; })) return 'option ' + i + ' shows a mark only in part';
-        if (c.some(function (x) { return x > SEEN - BAND && x < SEEN + BAND; })) return 'option ' + i + ' has a face at the edge of being seen';
-        if (!looksSolid(o.solid, o.view)) return 'option ' + i + ' is drawn flat (no corner of three faces in sight)';
-        if (lv !== 1 && !markedSeen(o.solid, o.marks, o.view)) return 'option ' + i + ' shows no mark';
-        var ok = possible(item.solid, item.marks, o.solid, o.marks, o.view);
-        if (ok !== foldsOnto(item, o, lines)) return 'option ' + i + ': the two checks disagree';
-        if (i === item.key && !ok) return 'the key is not the folded net';
-        if (i !== item.key && ok) return 'option ' + i + ' could also be the folded net';
-      }
+      var bad = checkOptions(item, lines, lv, ISO);
+      if (bad) return bad;
       if (!picturesApart(item)) return 'two options draw the same picture';
       // version 4: one camera for every picture of an item; isometric wherever a wrong-size solid is dealt
       var el0 = item.options[0].view.el, pv = cleanParams(item.params);
@@ -1492,6 +1930,100 @@
     });
     return lure ? true : 'apart: one wrong solid shows shades that do not meet (the net-adjacency lure)';
   }
+  // 1.4: an elite item (R-items §9.3). The shared checks (closure, the two independent checks on every picture, one
+  // right answer), then every promise of the level on what is stored, in the validator's own terms: faces in view from
+  // its cosines (and rays on non-convex prisms), the pattern's pieces and paths from the fold lines it finds in the
+  // layout, the solid's edges from its corner lists.
+  function checkElite(item) {
+    var p = item.params, e = eliteOf(p), k = chainOf(e), S = item.solid;
+    if (p.solid !== 3 || p.marks !== 6 || !(Number.isInteger(p.view) && p.view >= 0 && p.view <= 2) || !(p.foil === 0 || p.foil === 1)) return 'params are not valid elite form params';
+    if (item.elite !== e) return 'item.elite does not match its params';
+    if (!S || eliteKinds(e).indexOf(S.kind) < 0) return 'elite: the solid is not of the level\'s kinds';
+    if (!okSolid(S) || S.mirror) return 'the solid is not a closed solid';
+    function sameVerts(A, B) { return A.verts.length === B.verts.length && A.verts.every(function (v, i) { return len(sub(v, B.verts[i])) < 1e-9; }); }
+    if (!okDims(S.kind, S.dims) || !sameVerts(BUILD[S.kind](S.dims), S)) return 'elite: the solid is not its stated sizes';
+    if (S.faces.length > 10) return 'elite: more than 10 faces';
+    if (!okMarks(S, item.marks)) return 'bad marks';
+    function marksOf(m) { var w = [], hs = []; m.forEach(function (x, f) { if (x === 1) w.push(f); else if (x) hs.push(f); }); return { w: w, h: hs }; }
+    var mk = marksOf(item.marks);
+    if (mk.w.length !== 1 || mk.h.length !== 2) return 'elite: one shaded face and two half-shaded';
+    var vn = validNet(item);
+    if (vn !== true) return vn;
+    if (!Array.isArray(item.options) || item.options.length !== 4) return 'needs 4 options';
+    if (!(Number.isInteger(item.key) && item.key >= 0 && item.key < 4)) return 'key out of range';
+    var lines = foldLines(item.net);
+    if (!linesMatchHinges(item, lines)) return 'the fold lines in the layout are not the drawn hinges';
+    if (cutInside(item.net)) return 'a cut edge lies along another face (it would read as a fold line)';
+    if (!legible(item.net)) return 'elite: the pattern\'s shortest edge is drawn too small on a phone';
+    var shares = [], bad = checkOptions(item, lines, 6, ISO_B, shares);
+    if (bad) return bad;
+    if (!picturesApart(item)) return 'two options draw the same picture';
+    // one camera: from below at level 6, from above under it; isometric (at quarter turns) exactly where a solid of other
+    // proportions is dealt (version 4)
+    var el0 = item.options[0].view.el;
+    if (item.options.some(function (o) { return o.view.el !== el0; })) return 'the pictures are seen from different heights';
+    if ((el0 >= 3) !== belowOf(e)) return belowOf(e) ? 'elite: the pictures are seen from below at this level' : 'elite: the pictures are seen from above below level 6';
+    if (isIso(el0) !== (p.foil === 0)) return 'elite: isometric pictures exactly where a solid of other proportions is dealt';
+    if (isIso(el0) && item.options.some(function (o) { return o.view.yaw % 3 !== 0; })) return 'an isometric picture turns the solid by quarter turns only';
+    // the right solid is the pattern's own; every option the pattern's kind at its stated sizes, with the pattern's
+    // marks; at foil level 0 exactly one in other proportions (one size a quarter off or more, drawn farther from the
+    // pattern's proportions than the right one), at level 1 none
+    var K = item.options[item.key], shapeOpt = -1;
+    if (!sameVerts(K.solid, S) || K.solid.faces.length !== S.faces.length || K.solid.faces.some(function (F, f) { return F.join() !== S.faces[f].join(); })) return 'elite: the right solid is drawn from the pattern\'s solid';
+    for (var i = 0; i < 4; i++) {
+      var o = item.options[i], z = sizeOff(item, o), om = marksOf(o.marks);
+      if (!z || z.other) return 'elite: option ' + i + ' must be the pattern\'s kind of solid at its stated sizes';
+      if (om.w.length !== 1 || om.h.length !== 2) return 'elite: option ' + i + ' must carry one shaded face and two half-shaded';
+      if (z.n) {
+        if (shapeOpt >= 0 || z.n !== 1 || z.least < 0.25 - 1e-9) return 'elite: option ' + i + ' must differ from the pattern in one size, a quarter or more';
+        shapeOpt = i;
+      }
+    }
+    if ((shapeOpt >= 0) !== (p.foil === 0)) return 'elite: wrong number of solids in other proportions for the level';
+    if (shapeOpt >= 0) {
+      var T0 = trueLogs(S), sOpt = item.options[shapeOpt], need = gapNeed(S, sOpt.solid, T0);
+      if (need && drawnOff(sOpt.solid, sOpt.view, T0) < drawnOff(K.solid, K.view, T0) + need - 1e-6) return 'elite: the solid of other sizes is drawn as near the pattern\'s proportions as the right solid';
+    }
+    // the chain (F+1), on the pattern: pieces and paths from the fold lines in the layout
+    function edgeSet(s0) { var x = {}, out = {}; s0.faces.forEach(function (F, f) { for (var j = 0; j < F.length; j++) { var a = F[j], b = F[(j + 1) % F.length], kk = Mth.min(a, b) + '-' + Mth.max(a, b); if (x[kk] !== undefined) out[Mth.min(x[kk], f) + ',' + Mth.max(x[kk], f)] = 1; else x[kk] = f; } }); return out; }
+    var at = {}, nb = item.net.map(function () { return []; }), ES = edgeSet(S);
+    item.net.forEach(function (n, j) { at[n.face] = j; });
+    lines.forEach(function (L) { nb[L.i].push({ to: L.j, mine: L.a, theirs: L.b }); nb[L.j].push({ to: L.i, mine: L.b, theirs: L.a }); });
+    // the path from face f to face g: its length in fold lines, and whether it turns (an inner piece whose fold lines in
+    // and out are not parallel as drawn)
+    function route(f, g) {
+      var s0 = at[f], t0 = at[g], prev = {}, q = [s0], seen = {};
+      seen[s0] = 1;
+      while (q.length) { var x = q.shift(); nb[x].forEach(function (y) { if (!seen[y.to]) { seen[y.to] = 1; prev[y.to] = { from: x, link: y }; q.push(y.to); } }); }
+      if (!seen[t0]) return { d: -1, turns: false };
+      var ps = [t0], links = [];
+      while (ps[0] !== s0) { var pr = prev[ps[0]]; links.unshift(pr.link); ps.unshift(pr.from); }
+      var turns = false;
+      for (var m = 1; m + 1 < ps.length; m++) {
+        var P = item.net[ps[m]].poly, a0 = links[m - 1].theirs, a1 = links[m].mine;
+        var u = [P[(a0 + 1) % P.length][0] - P[a0][0], P[(a0 + 1) % P.length][1] - P[a0][1]], w = [P[(a1 + 1) % P.length][0] - P[a1][0], P[(a1 + 1) % P.length][1] - P[a1][1]];
+        if (Mth.abs(u[0] * w[1] - u[1] * w[0]) > 1e-3 * Mth.sqrt((u[0] * u[0] + u[1] * u[1]) * (w[0] * w[0] + w[1] * w[1]))) turns = true;
+      }
+      return { d: links.length, turns: turns };
+    }
+    function pk2(x, y) { return Mth.min(x, y) + ',' + Mth.max(x, y); }
+    var marked = mk.w.concat(mk.h);
+    for (var x1 = 0; x1 < marked.length; x1++) for (var x2 = x1 + 1; x2 < marked.length; x2++) {
+      var r = route(marked[x1], marked[x2]);
+      if (r.d < 2) return 'elite: two marks share a fold line in the pattern';
+      if (ES[pk2(marked[x1], marked[x2])] && (r.d < k || !r.turns)) return 'elite: two marks that meet on the solid lie fewer than ' + k + ' fold lines apart in the pattern, or in a straight run';
+    }
+    function inView(o) { var c = faceCos(o.solid, o.view), sh = shares[item.options.indexOf(o)]; return function (g) { return c[g] >= SEEN && (!sh || sh[g] >= 0.8); }; }
+    var seenK = inView(K);
+    if (!mk.h.some(function (hh) { return ES[pk2(mk.w[0], hh)] && route(mk.w[0], hh).d === k && seenK(mk.w[0]) && seenK(hh); })) return 'elite: the right solid shows no shaded and half-shaded faces that meet on it ' + k + ' fold lines apart in the pattern';
+    // the lure: exactly one wrong solid shows its shaded face meeting no half-shaded one (at foil level 0 the one in other
+    // proportions); the right solid and the other wrong ones show a shaded face meeting a half-shaded one
+    function meetN(o) { var v = inView(o), E2 = edgeSet(o.solid), w = o.marks.indexOf(1); return !v(w) ? 0 : o.marks.filter(function (x, g) { return x && x !== 1 && v(g) && E2[pk2(w, g)]; }).length; }
+    var lureAt = [];
+    item.options.forEach(function (o, j) { if (j !== item.key && !meetN(o)) lureAt.push(j); });
+    if (lureAt.length !== 1 || (shapeOpt >= 0 && lureAt[0] !== shapeOpt)) return 'elite: one wrong solid (at foil level 0 the one in other proportions) shows no shaded face meeting a half-shaded one, the others one';
+    return true;
+  }
   function score(item, response) { return { correct: Number.isInteger(response) && response === item.key }; }
 
   function attempt(rng, p) {
@@ -1518,12 +2050,18 @@
     return out.sort().join(';');
   }
   function picturesApart(item) { var k = {}; item.options.forEach(function (o) { k[pictureKey(o)] = 1; }); return Object.keys(k).length === item.options.length; }
+  // 1.4: elite params (params.elite) are built by buildElite; their items carry the ladder's base settings and the level
+  // (eliteParams). As for ordinary items, the builder is trusted here and its items validated in the node tests
+  // (tests/node/elite-form.test.mjs: 10,000 or more per elite level).
   function generate(rng, params) {
-    var p = cleanParams(params), item = null;
-    for (var i = 0; i < 50 && !item; i++) item = attempt(i === 0 ? rng : rng.fork('retry' + i), p);
-    if (!item) item = fallback(p);
+    var e = eliteOf(params), p = e ? eliteParams(params) : cleanParams(params), item = null;
+    for (var i = 0; i < 50 && !item; i++) {
+      item = attempt(i === 0 ? rng : rng.fork('retry' + i), p);
+      if (item && e) item.params = p;
+    }
+    if (!item) item = e ? fallbackElite(p) : fallback(p);
     item.seed = rng.seed;
-    item.params = params ? PX.util.deepCopy(params) : p;
+    item.params = e ? PX.util.deepCopy(item.params) : params ? PX.util.deepCopy(params) : p;
     return item;
   }
   function fallback(p) {
@@ -1535,6 +2073,18 @@
       if (item && validate(item) === true) { item.fallback = true; return item; }
     }
     throw new Error('form: no valid item could be built'); // unreachable while the fallback test passes
+  }
+  // An elite level's fixed-seed search (the node tests run it for every elite setting); then the same level with upright
+  // pictures and mark foils only.
+  function fallbackElite(p) {
+    stats.fallbacks++;
+    var tries = [p, { solid: 3, marks: 6, view: 0, foil: 1, elite: p.elite }];
+    for (var t = 0; t < tries.length; t++) for (var k = 0; k < 400; k++) {
+      var q = tries[t], item = attempt(PX.rng(PX.rng.hash('form-fallback-elite', q.elite, q.view, q.foil, k)), q);
+      if (item) item.params = q;
+      if (item && validate(item) === true) { item.fallback = true; return item; }
+    }
+    throw new Error('form: no valid elite item could be built'); // unreachable while the fallback test passes
   }
 
   // v1.2 (fresh-player test: a scored item was the Watch's own item, answerable from memory): an item of
@@ -1579,20 +2129,38 @@
   // bevelled boxes join the first solids; L-, T- and U-prisms are a fourth solid level (O51; +1.5, the
   // step's 0.5 on); the band's wrong sizes are twice or half (foil 0), 1.5 to 2 times (foil 1). Hand-set, to be refitted from pooled
   // exports. The range grows to −3.7 … 2.3 (the new top); js/engine/rebase.js re-bases stored levels.
+  // The dims' steps in one place: the definition's dims and its difficulty() read the same numbers (1.4).
+  var MARK_AT = [-1.5, -0.9, -0.4, -0.15, 0, 0.6, 1.2];
+  var DIMS_FOR_B = [{ key: 'solid', step: 0.5 }, { key: 'marks', step: 0.6, at: MARK_AT }, { key: 'view', step: 0.5 }, { key: 'foil', step: 0.8 }];
   PX.ex.define({
     id: 'form', version: 4, code: 'EX-19', name: 'Form', short: 'Form',
     abilities: ['Vz'], cell: 'intrinsic-dynamic', role: 'train', answer: 'choice', nOptions: 4, pat: true,
     bet: 'format', format: 'form:pattern-to-solid', // v1.2 wave 2 (W2-bets): PLAN milestone 4, CONTRACT-v1.2 S; note T1 §3.2
     starter: { dim: 'marks', levels: 1 },
     dims: [
-      { key: 'solid', label: 'Solid', levels: ['boxes and prisms', 'wedges and pyramids', 'frusta and five-sided', 'L-, T- and U-prisms'], step: 0.5 },
-      { key: 'marks', label: 'Marks', levels: MARK_LABELS.slice(), step: 0.6, at: [-1.5, -0.9, -0.4, -0.15, 0, 0.6, 1.2] },
-      { key: 'view', label: 'Pictures', levels: ['upright', 'on a side', 'upside down'], step: 0.5 },
+      { key: 'solid', label: 'Solid', levels: ['boxes and prisms', 'wedges and pyramids', 'frusta and five-sided', 'L-, T- and U-prisms'], step: DIMS_FOR_B[0].step },
+      { key: 'marks', label: 'Marks', levels: MARK_LABELS.slice(), step: DIMS_FOR_B[1].step, at: MARK_AT.slice() },
+      { key: 'view', label: 'Pictures', levels: ['upright', 'on a side', 'upside down'], step: DIMS_FOR_B[2].step },
       // version 3: 'close' is the same kind of solid in every option (sizes nearer, or only the marks differ),
       // 'clear' another kind, a size well off or the marks (the old labels named marks, which the plain kind lacks)
-      { key: 'foil', label: 'Foils', levels: ['clear', 'close'], step: 0.8 },
+      { key: 'foil', label: 'Foils', levels: ['clear', 'close'], step: DIMS_FOR_B[3].step },
     ],
     base: -2.2,
+    // 1.4: an elite item (params.elite, js/engine/elite.js) adds the steps of its ladder to the difficulty of its base
+    // combination (L-, T- and U-prisms, one shaded and two half-shaded faces, its pictures and foils); an ordinary
+    // combination's difficulty is computed exactly as the registry's default (base, then each dim's step × level or its
+    // own value), so its value, the range and every level stay the same to the last bit.
+    difficulty: function (params) {
+      var b = -2.2, dims = DIMS_FOR_B;
+      for (var i = 0; i < dims.length; i++) {
+        var ix = params ? params[dims[i].key] : 0;
+        ix = Number.isInteger(ix) ? ix : 0;
+        b += dims[i].at ? (ix >= 0 && ix < dims[i].at.length ? dims[i].at[ix] : 0) : dims[i].step * ix;
+      }
+      var e = eliteOf(params);
+      return e ? b + ELITE_CUM[e] : b;
+    },
+    elite: { base: { solid: 3, marks: 6 }, levels: ELITE, show: eliteShow },
     // Test range (CONTRACT-v1.2 W3; DECISIONS 19 Nov): format features only, never the test's difficulty
     testRange: {
       dims: LEVEL_TAGS,
@@ -1601,7 +2169,7 @@
         '*': 'From the plain kind on, fold lines are drawn plain and the solids are plain line drawings, as on the official sample.',
       },
     },
-    generate: generateFresh, extraParams: ['task'], validate: validate, score: score,
+    generate: generateFresh, extraParams: ['task', 'elite'], validate: validate, score: score,
     lib: {
       LEVEL_TAGS: LEVEL_TAGS, rangeOf: rangeOf, plainFolds: plainFolds, MARK_LABELS: MARK_LABELS, BAND_RATIO: BAND_RATIO, looksSolid: looksSolid, pictureKey: pictureKey, picturesApart: picturesApart, LOOK_DET: LOOK_DET, LOOK_MIN: LOOK_MIN, LOOK_MAX: LOOK_MAX, okDims: okDims,
       sizeFoils: sizeFoils, keyView: keyView, anyView: anyView, viewOk: viewOk, ISO: ISO, RIGHTS: RIGHTS, SIZE_GAP: SIZE_GAP, gapNeed: gapNeed, trueLogs: trueLogs, drawnOff: drawnOff, truestView: truestView, extentsOf: extentsOf, buildPlain: buildPlain, buildMarked: buildMarked, volume: volume, resized: resized, sizeDist: sizeDist, plainFeats: plainFeats,
@@ -1615,6 +2183,12 @@
       foldLines: foldLines, layings: layings, foldsOnto: foldsOnto, faceCos: faceCos,
       fold: fold, validNet: validNet, okSolid: okSolid, buildItem: buildItem, fallback: fallback, cleanParams: cleanParams, mvec: mvec, newell: newell,
       buildBand: buildBand, validBand: validBand, classCount: classCount, shapeClasses: shapeClasses, BAND_KINDS: BAND_KINDS,
+      // 1.4 elite levels: the ladder, its builders and checks, for the view and tests/node/elite-form.test.mjs
+      ELITE: ELITE, ELITE_CUM: ELITE_CUM, eliteOf: eliteOf, chainOf: chainOf, belowOf: belowOf, eliteKinds: eliteKinds, eliteParams: eliteParams,
+      F2_KINDS: F2_KINDS, COMPOUND: COMPOUND, ELITE_DIMS: ELITE_DIMS, ISO_B: ISO_B, isIso: isIso, STAGES: STAGES, LEGIBLE: LEGIBLE, netPx: netPx, legible: legible,
+      netDist: netDist, netPath: netPath, hingeDir: hingeDir, pathTurns: pathTurns, layChain: layChain, chainNet: chainNet,
+      eliteView: eliteView, buildElite: buildElite, checkElite: checkElite, fallbackElite: fallbackElite, eliteShow: eliteShow, marksFoils: marksFoils,
+      checkOptions: checkOptions, MARK_AT: MARK_AT, DIMS_FOR_B: DIMS_FOR_B,
     },
   });
 })(window.PX);

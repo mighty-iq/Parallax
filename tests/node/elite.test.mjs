@@ -89,8 +89,8 @@ const sig4 = (s) => [s.step.exId, s.step.key, s.step.seed, s.step.kind].join('|'
 function moduleChecks(t, PX) {
   t.section('the module');
   const E = PX.engine, EL = E.elite;
-  t.eq(EL.ids().slice().sort(), ['rotate', 'spin'], 'Rotate and Spin have elite levels (Form comes later)');
-  t.eq([EL.info(PX.ex.get('rotate')).n, EL.info(PX.ex.get('spin')).n], [5, 3], 'Rotate five elite levels, Spin three');
+  t.eq(EL.ids().slice().sort(), ['form', 'rotate', 'spin'], 'Rotate, Spin and Form have elite levels');
+  t.eq([EL.info(PX.ex.get('rotate')).n, EL.info(PX.ex.get('spin')).n, EL.info(PX.ex.get('form')).n], [5, 3, 6], 'Rotate five elite levels, Spin three, Form six (its items: elite-form.test.mjs)');
   const hooks = E.modes.hooks('pick'), at = (id) => hooks.findIndex((h) => h.id === id);
   t.ok(at('elite.pick') >= 0 && hooks[at('elite.pick')].order === 88, 'the pick hook elite.pick, order 88');
   t.ok(at('elite.pick') < at('trainmix.forms') && at('trainmix.forms') < at('dims.scoped') && at('dims.scoped') === hooks.length - 1,
@@ -128,7 +128,7 @@ function record(t, PX) {
   EL.set(rec, 'rotate', false, T0 + 2000, 'offer');
   t.ok(!EL.on(rec, 'rotate') && EL.state(rec, 'rotate').t === T0 + 2000, 'off again, with its time');
   t.eq(EL.set(rec, 'track', true, T0).why, 'none', 'an exercise without a ladder has no switch');
-  t.ok(!EL.on(rec, 'form') && !EL.available(PX.ex.get('form')), 'Form has none yet');
+  t.ok(!EL.on(rec, 'form') && EL.available(PX.ex.get('form')) && !EL.on(rec, 'fold') && !EL.available(PX.ex.get('fold')), 'Form\'s switch is off by default too; Fold has none');
   const rows = E.events.list(rec, { kind: 'elite' }).map((e) => [e.t - T0, e.exId, e.data.on ? 1 : 0, e.data.via]);
   t.eq(rows, [[0, 'rotate', 1, 'page'], [2000, 'rotate', 0, 'offer']], 'one event row per change (on, via)');
   EL.set(rec, 'spin', true, T0 + 3000, 'Bad Token!');
