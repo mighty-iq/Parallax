@@ -770,6 +770,10 @@ def desktop(p, site, wk, P):
     go(page, 'online', {'tab': 'goal'})
     page.wait_for_selector('.on-goal', timeout=15000)
     shot(page, 'desktop-goal', None)
+    go(page, 'online', {'tab': 'improved'})
+    page.wait_for_function('/re-scored \\(at least \\d+ in each half\\)/.test(document.querySelector(".on-board").textContent)', timeout=15000)
+    C.ok('Daily points' in page.locator('.on-board').inner_text(), 'desktop: Most improved says what it measures: checked Daily points (RV-online-1.4 M4)')
+    shot(page, 'desktop-improved', '.on-board')
     go(page, 'online', {'tab': 'daily'})
     page.wait_for_selector('.on-total', timeout=15000)
     shot(page, 'desktop-boards', None, full=True)
@@ -794,7 +798,7 @@ def forged_link(p, site, wk):
     C.ok(msg == NOT_HERE and not page.evaluate('PX.ui.online.signedIn()') and not any(x['url'].endswith('/auth/exchange') for x in calls),
          f'a device that started no sign-in refuses the link, without a request ({msg!r})')
     C.ok(online_state(page) is None and 'online' not in page.evaluate(SAVED_KEYS), 'and its record still holds no online block')
-    shot(page, 'forged-link-refused', '.on-acct')
+    shot(page, 'forged-link-refused')
     # a device with a sign-in of its own pending: the Worker refuses a code that another nonce started
     page.evaluate('(() => { const s = PX.core.store.state; s.online = PX.engine.online.blank(); s.online.pending = { nonce: PX.core.net.nonce(), t: Date.now() }; '
                   'PX.core.store.save(); PX.core.store.flush({ evenIfHeld: true }); })()')
