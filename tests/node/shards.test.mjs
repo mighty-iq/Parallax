@@ -24,9 +24,9 @@ export async function run(t) {
   }
   t.section('shards: CI');
   const ci = fs.readFileSync(new URL('../../.github/workflows/tests.yml', import.meta.url), 'utf8');
-  t.ok(/shard: \[1, 2, 3, 4\]/.test(ci) && /run\.mjs --shard \$\{\{ matrix\.shard \}\}\/4/.test(ci), 'CI runs four shards');
-  const loads = [1, 2, 3, 4].map((k) => shardFiles(files, k, 4).load);
-  t.ok(Math.max(...loads) <= 15 * 60, `each of CI's four shards expects at most half its 30 minutes (${loads.map(Math.round).join(', ')} s)`);
+  t.ok(/shard: \[1, 2, 3, 4, 5\]/.test(ci) && /run\.mjs --shard \$\{\{ matrix\.shard \}\}\/5/.test(ci), 'CI runs five shards');
+  const loads = [1, 2, 3, 4, 5].map((k) => shardFiles(files, k, 5).load);
+  t.ok(Math.max(...loads) <= 15 * 60, `each of CI's five shards expects at most half its 30 minutes (${loads.map(Math.round).join(', ')} s)`);
   t.ok(Object.keys(WEIGHTS).every((f) => files.indexOf(f) >= 0), 'every weighed file exists');
   t.section('shards: the --shard argument');
   t.eq(parseShard(['--shard', '2/4', 'knots']), { shard: { k: 2, n: 4 }, rest: ['knots'] }, '--shard 2/4 with a name filter');
