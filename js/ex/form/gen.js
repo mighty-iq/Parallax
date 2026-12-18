@@ -1196,7 +1196,8 @@
     // meeting); the right solid's gets as many tries.
     var srcs = [], tk = {}, kM = mkey(M);
     if (p.foil === 0) {
-      rshuffle(rng, pool.filter(function (o) { return !(lures && o.lure); })).forEach(function (o) { var kk = mkey(o.marks); if (!tk[kk] && srcs.length < 4) { tk[kk] = 1; srcs.push(o.marks); } });
+      var elig = pool.filter(function (o) { return !(lures && o.lure); });
+      elig.filter(function (o) { return o.kind === 'mirror'; }).concat(rshuffle(rng, elig.filter(function (o) { return o.kind !== 'mirror'; }))).forEach(function (o) { var kk = mkey(o.marks); if (!tk[kk] && srcs.length < 4) { tk[kk] = 1; srcs.push(o.marks); } });
       srcs = srcs.map(function () { return M; }).concat(srcs);
       for (var s = 0; s < 3; s++) {
         var st = stretched(rng, S);
@@ -1220,8 +1221,10 @@
     var wantA = chain ? [rng.chance(0.25) ? 1 : 0, rng.chance(0.25) ? 1 : 0] : null, ka = chain ? markArea(key) : 0, pa = chain ? pool.map(markArea) : null;
     // foil level 0: up to 11 wrong solids of the right size (those whose marking a solid in other proportions carries first) and 4 solids
     // in other proportions of each kind go into the search
-    var all0 = pool.map(function (_, i) { return i; }), idx, cands = [];
+    var all0 = pool.map(function (_, i) { return i; }), idx, cands = [], pkK = null, pkP = null;
     if (p.foil === 0) {
+      // the four pictures differ (picturesApart, checked here so that no set is lost after its twin is drawn)
+      pkK = pictureKey(key); pkP = pool.map(pictureKey);
       var ns = rshuffle(rng, all0.filter(function (i) { return pool[i].kind !== 'shape'; })), sh0 = rshuffle(rng, all0.filter(function (i) { return pool[i].kind === 'shape'; }));
       ns = ns.filter(function (i) { return tk[mkey(pool[i].marks)]; }).concat(ns.filter(function (i) { return !tk[mkey(pool[i].marks)]; }));
       idx = ns.slice(0, 11).concat(sh0.filter(function (i) { return pool[i].twin === kM; }).slice(0, 4), sh0.filter(function (i) { return pool[i].twin !== kM; }).slice(0, 4));
@@ -1232,6 +1235,8 @@
       if (set.filter(function (o) { return o.kind === 'shape'; }).length !== (p.foil === 0 ? 1 : 0)) continue;
       var so = null, wo = null, tw0 = -1;
       if (p.foil === 0) { // the solid in other proportions marked like the right solid (0) or like a wrong solid of the set (1)
+        var q0 = pkP[tri[0]], q1 = pkP[tri[1]], q2 = pkP[tri[2]];
+        if (q0 === pkK || q1 === pkK || q2 === pkK || q0 === q1 || q0 === q2 || q1 === q2) continue;
         so = set.filter(function (o) { return o.kind === 'shape'; })[0]; wo = set.filter(function (o) { return o.kind !== 'shape'; });
         tw0 = so.twin === kM ? 0 : so.twin === mkey(wo[0].marks) || so.twin === mkey(wo[1].marks) ? 1 : -1;
         if (tw0 < 0) continue;
@@ -1240,7 +1245,7 @@
       var sh = shares([kf].concat(tri.map(function (i) { return pf[i]; }))), score = 0;
       for (var k = 0; k < sh.length; k++) score += WEIGHTS[k] * Mth.abs(sh[k] - want[k]);
       if (chain) { var ar = [ka].concat(tri.map(function (i) { return pa[i]; })); score += 1.5 * Mth.abs(pickShare(ar, true) - wantA[0]) + 1.5 * Mth.abs(pickShare(ar, false) - wantA[1]); }
-      if (set.some(function (o) { return o.kind === 'mirror'; })) score -= 0.15;
+      if (set.some(function (o) { return o.kind === 'mirror'; })) score -= p.foil === 0 ? 0.3 : 0.15; // foil level 0: fewer sets to choose from (version 5)
       if (p.foil === 0) { // chosen below, once the twin and the roles are drawn
         var d01 = markDiff(M, wo[0].marks), d02 = markDiff(M, wo[1].marks), d12 = markDiff(wo[0].marks, wo[1].marks);
         var s3 = [d01 + d02, d01 + d12, d02 + d12], s4 = [s3[0] + markDiff(M, so.marks), s3[1] + markDiff(wo[0].marks, so.marks), s3[2] + markDiff(wo[1].marks, so.marks)];
@@ -2166,7 +2171,7 @@
   // the tutorial (params.task 'tutorial': the Watch, the Try items and the worked examples in learn.js)
   // never comes back as a rated item. A rated item whose stem is one of theirs (TUTORIAL: hashes of
   // their stems; the node test recomputes them from learn.js) is drawn again from the seed's stream.
-  var TUTORIAL = [71132236, 212697581, 1322336970, 3172041392, 3955013173, 4184995801];
+  var TUTORIAL = [212697581, 1322336970, 3172041392, 3346198429, 3955013173, 4184995801];
   function stemSig(item) { return PX.rng.hash('form-stem', JSON.stringify([item.solid.kind, item.solid.verts, item.net, item.marks])); }
   function generateFresh(rng, params) {
     var item = generate(rng, params), sig;
