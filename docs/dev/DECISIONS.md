@@ -1019,3 +1019,11 @@
   but the player's own tap on a switch sends at once (it is this device's act). A result that ends while "Post my
   results" is off is kept on the device for good (never posted later); results that ended while it was on and still
   wait go out when it is switched on again.
+- 2026-12-18 (lead, on RK's Rotate 2 finding): where no role-blind posing keeps "the most alike pair is the copies"
+  within bound (the horizontal axis at every angle, the vertical axis at 160° and 180°: from the raised camera only one
+  tilt direction reads, and at 160–180° both directions are one turn), the pick form is not dealt; those cells deal
+  same-or-mirror items, for the cube form and the kinds alike. Chosen over five options there (a second answer format
+  inside one form, a 1-in-25 guess rate for ordinary players, and the five-option format's own cues) and over a scoped
+  exception (the cue is a cheap rule that beats chance by 17–30 points). Rotate 1 challenge codes get the existing
+  "made with another version" refusal; a Daily day of epochs 1–3 replayed in 1.4 deals Rotate 2's items (1.4 never deals
+  those epochs live).
