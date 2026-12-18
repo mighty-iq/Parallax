@@ -48,6 +48,16 @@ Times are UTC.
   - Decisions to confirm: (1) a switch tapped on in the sign-in's visit sends at once (it is this device's own act;
     automatic sends wait for the next visit); (2) results finished while posting was off are never posted later;
     (3) "Don't ask again" and the Home card's Later live in `onlineAsk`, a non-secret field, so backups keep them.
+- 2026-12-18 12:38 UTC: fix round DONE. Commits 48b7f48 a3573f8 b4e250c 0b20bc5 ffd4dd2 a7fb9b3 ab4608d. Follow-ups to the Worker
+  as ON-server changed it: `return` dropped, `error=server`, Most improved from re-scored Daily points, a profile's
+  best Climb as an object, the in-app notice and the Post my results line from the rewritten docs/privacy.md, online-ui
+  with real challenge codes and the WebGL-only `cannot`. Results: online-ui 111/0; related Node files 2,175/0;
+  tests/e2e/online.py 115/0 against the Worker in the tree (screenshots looked at: the kept Climb and challenge, the
+  sharing switch "on elsewhere", the refused link, most improved); flows.py 72/0; play.py 327/1, the srcdoc check
+  "no console errors" failing on Chromium's "Permissions policy violation: focus-without-user-activation": the same at
+  d438b01 and 40d0cf5 in this workspace (328/0 before the workspace was replaced), so it comes from the browser build,
+  not this round; privacy `--tree HEAD` clean. ab4608d copies docs/privacy.md's choices as ON-server rewrote them
+  (that file was uncommitted at the time): push the two together, or online-ui fails until both are in.
 
 ## How to run
 - Node: `node tests/node/run.mjs online-ui` (pure part; re-scores the app's results with tools/online-verify.mjs).
