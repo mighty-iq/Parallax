@@ -66,7 +66,10 @@ export async function run(t) {
   t.eq(ep, t.PX.engine.config.daily2.epochs.filter((e) => typeof e.from === 'string').map((e) => ({ n: e.n, from: e.from })), 'DAILY_EPOCHS: the epochs with a start day, from the app\'s engine');
   t.ok(ep.length >= 3 && out.includes("DAILY_EPOCHS = '" + JSON.stringify(ep) + "'"), 'written into the config as a literal string');
   const bounds = Dp.engineBounds();
-  t.eq([bounds.tops.Vz, bounds.tops.SR, bounds.tops.MV, 'VB' in bounds.tops], [148, 140, 100, false], 'BOUNDS from the engine: Vz 148 (Form), SR 140 (Rotate; Spin 129), others 100, never the verbal control');
+  const E = t.PX.engine, expect = {};
+  for (const d of t.PX.ex.list('train')) for (const a of d.abilities || []) if (a !== 'VB') expect[a] = Math.max(expect[a] || 0, E.elite.topLevel(d));
+  t.eq(bounds.tops, expect, 'BOUNDS from the engine: each ability at the highest top of the exercises that train it, elite levels included');
+  t.ok(bounds.tops.Vz > 100 && bounds.tops.SR > 100 && bounds.tops.MV === 100 && !('VB' in bounds.tops), 'elite levels raise Vz and SR past 100 (Form 148, Rotate 140, Spin 129 in 1.4); never the verbal control');
   t.ok(bounds.atlas > 100 && bounds.achievements.includes('summit') && bounds.dailyFrom === '2026-11-01' && bounds.goalFrom === '2026-10-26', 'the Atlas\'s cells, the achievement ids, Daily #1 and its week');
   t.ok(out.includes("BOUNDS = '" + JSON.stringify(bounds) + "'"), 'written into the config too');
   t.throws(() => Dp.render(tpl, id, '123456789012345678', '[]'), 'epochs', 'a config without epochs is refused');

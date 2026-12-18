@@ -7,7 +7,9 @@
    histogram), "post my results" off and on, profiles and snapshots, most improved from verified Dailies (M4) and the
    community goal from the kept week sums (M1), the kept sums against a rebuild after each step.
    Part 2 is online-social.test.mjs. Skips with a note where node:sqlite is missing (Node < 22.5). */
-import { freshDb, testEnv, call, serverModule, loadSqlite, ORIGIN, keptSumsDiffer, nonceAndHash } from './online-lib.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { freshDb, testEnv, call, serverModule, loadSqlite, ORIGIN, keptSumsDiffer, nonceAndHash, D1, SERVER } from './online-lib.mjs';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const DAYMS = 86400000;
@@ -315,6 +317,23 @@ export async function run(t) {
   t.eq([com.body.goal.metres, com.body.goal.plays, com.body.last], [300, 50, { climbMetres: 0, dailyPlays: 0, players: 0 }], 'the goal from last week (the floors)');
   t.eq(db.raw.prepare('SELECT COUNT(*) AS n FROM weeks').get().n, 1, 'one kept row a week');
   sums('the end of part 1');
+
+  t.section('migration 0002 on a database that holds data already');
+  const sqlite = await loadSqlite(), raw = new sqlite.DatabaseSync(':memory:'), mig = (f) => raw.exec(fs.readFileSync(path.join(SERVER, 'migrations', f), 'utf8'));
+  mig('0001_init.sql');
+  const pl = raw.prepare('INSERT INTO players (id, uid, nickname, nick_key, post_results, created, seen) VALUES (?1, ?2, ?3, ?4, ?5, 0, 0)');
+  pl.run('p00000000001', 'u1', 'Mira', 'mira', 1); pl.run('p00000000002', 'u2', 'M1ra5', 'm1ra5', 1); pl.run('p00000000003', 'u3', 'Off', 'off', 0); pl.run('p00000000004', 'u4', 'M1RA', 'm1ra', 1);
+  const rs = raw.prepare("INSERT INTO results (id, pid, kind, key, attempt, score, misses, detail, status, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, '{}', ?8, ?9)");
+  const wk0 = monday(today());
+  [['r1', 'p00000000001', 'daily', today(), '', 20, 0, 'ok'], ['r2', 'p00000000002', 'daily', today(), '', 30, 0, 'new'], ['r3', 'p00000000001', 'climb', wk0, 'A', 12, 2, 'ok'],
+    ['r4', 'p00000000001', 'climb', wk0, 'B', 15, 2, 'flagged'], ['r5', 'p00000000003', 'daily', today(), '', 9, 0, 'ok'], ['r6', 'p00000000002', 'daily', keyAdd(wk0, -3), '', 7, 0, 'ok']]
+    .forEach((r, i) => rs.run(...r, i));
+  raw.exec("INSERT INTO entries (kind, key, pid, rid, score, misses) VALUES ('daily', '" + today() + "', 'p00000000001', 'r1', 20, 0), ('daily', '" + today() + "', 'p00000000002', 'r2', 30, 0), " +
+    "('climb', '" + wk0 + "', 'p00000000001', 'r3', 12, 2), ('daily', '" + keyAdd(wk0, -3) + "', 'p00000000002', 'r6', 7, 0)");
+  mig('0002_review.sql');
+  t.eq(keptSumsDiffer(new D1(raw)), [], 'its backfill gives the kept sums a rebuild gives');
+  t.eq(raw.prepare('SELECT nick_key FROM players ORDER BY id').all().map((r) => r.nick_key), ['mira', 'miras', 'off', 'm1ra'], 'nickname keys folded (0/o, 1/l/i, 5/s); one that would collide keeps its old key');
+  t.eq(raw.prepare("SELECT COUNT(*) AS n FROM logins WHERE kind = 'state'").get().n + raw.prepare('SELECT COUNT(*) AS n FROM meta').get().n, 0, 'no stored states, no fingerprint until the deploy makes one');
 
   t.section('D1 calls per request');
   t.ok(db.most.n <= 45, 'every request makes at most 45 D1 queries, each statement of a batch counted (the free plan allows 50): the most was ' + db.most.n + ' (' + db.most.path + ')');
