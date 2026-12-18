@@ -35,6 +35,9 @@ NOISE = (
     'Automatic fallback to software WebGL has been deprecated',
     'GL Driver Message',
     'WebGL: INVALID_OPERATION',  # none expected; listed so a driver quirk shows as a warning
+    # The Chromium build installed since 18 Dec blocks programmatic focus in a sandboxed srcdoc frame before the first
+    # user gesture and logs it as an error; focus simply stays put there (the app's own errors are still caught)
+    'focus-without-user-activation',
 )
 
 
