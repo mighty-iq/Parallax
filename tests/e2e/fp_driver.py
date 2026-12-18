@@ -19,6 +19,7 @@ Run the seed commands first, then give the player the port: they play real items
 player, then return to Home and reload, so the record, Library and Log look like a returner's. Nothing is drawn on
 the page: the player sees exactly what the app shows.
 """
+import random
 import argparse, contextlib, http.server, json, os, queue, shutil, socket, socketserver, sys, tempfile, threading, time
 
 HELP = '''commands (sent to a running server with --port N):
@@ -288,6 +289,9 @@ class Driver:
                 if nb.count() and nb.first.is_visible():
                     nb.first.click()
                 else:
+                    # answer after a human-like pause: instant answers gave the record response times no person has,
+                    # and the timed items that open with Speed then started at the 0.3 s floor (fresh-player run f2)
+                    pg.wait_for_timeout(int(900 + random.random() * 1700))
                     pg.evaluate(f'__play.answer(Math.random() < {right}).catch(() => 0)')
             elif st in ('reveal', 'showme'):
                 pg.evaluate('__play.next()')
