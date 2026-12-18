@@ -1166,3 +1166,11 @@
   10,000 items a level 1.40–2.00 times, median 1.5): half a unit on a part, such as a step's width, had changed the whole
   solid's extents by 14–20 %, and a fresh player read such a staircase as the same solid drawn smaller. Ordinary items keep
   their sizes (one size of a simpler solid 25–50 % off) and stay byte-identical.
+- 2026-12-18 (lead, on RK's Rotate 2 report): a definition may exclude cells with `def.excludes(params)`, read wherever a
+  copy deals or builds items (item choice, Free play's grid, the Daily and the Climb, challenge codes). Rotate 2
+  excludes its pick form on the horizontal axis and at 160–180° about the vertical axis (all forms), and branched blocks'
+  same-or-mirror items at 20° about the horizontal axis (no fair item without fallbacks); Spin excludes its ordinary
+  pick form (elite picks stay), which replaces the trainVariants change of this day's earlier line (so elite Spin's
+  five-option level is still dealt). Daily days of epochs 1–3 replayed in 1.4 follow the current rules, as already
+  accepted for Rotate 2; the game tests' digests change on purpose. The out-of-set solver "both extreme pairs are one copy
+  and one mirror" reads 26–29 % on some cells (bound 26.7 %): accepted, the slower per-seed pairing is backlog.
