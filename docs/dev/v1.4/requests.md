@@ -366,3 +366,7 @@ For the lead:
 9. Not testable here: the Discord revoke endpoint and the consent screen on discord.com, D1's real rows-read accounting
    (the local meter approximates it), the Cache API on workers.dev (item 17 above). First deploy: the job log should
    say "Made ID_HASH_KEY (first deploy: no accounts yet)"; a later push says "ID_HASH_KEY is set already: kept".
+10. (12:41 UTC) Items 1-3 are done on the app side (ab4608d): Node online- 950/0 with online-ui 111/0. For the lead:
+    tests/node/run.mjs WEIGHTS `online-verify.test.mjs` 6 → 9 (it now also reads 1,200 codes through js/ui/share.js and
+    replays the Climb fixtures of a device without WebGL: 7.6–8.6 s here, 16 s under load). The admin workflow's input is
+    now `player` (a nickname or a player id) instead of `nickname`.

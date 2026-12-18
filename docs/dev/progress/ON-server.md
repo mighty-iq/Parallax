@@ -70,6 +70,11 @@ Times are UTC.
 - 2026-12-18 12:30 UTC: docs/privacy.md rewritten (headings unchanged; "Your choices" changed in two lines the app copies:
   requests.md 18 Dec ON-server-2 item 3), ONLINE.md "Changes" 2026-12-18, requests.md items for ON-app and the lead.
   Node online-: every file passes but online-ui (3 checks need the app test's update: requests.md items 1-3).
+- 2026-12-18 12:41 UTC: round 2 DONE. The verify job writes in groups never split across calls (1c3a113); the local
+  integration stops its Worker while another process writes the local D1 (two workerd processes on one local database:
+  the dev server stopped answering in two runs of four), 72/72 twice; migration 0002 tested on a database with data
+  (ab618f9). Node online- 950/0 (9 files, online-ui included after ab4608d); D1 queries per request at most 18 in the
+  Node tests (POST /v1/results, each batch statement counted).
 
 ## How to run
 - Node tests (no packages, no wrangler; part of `npm test` and CI): `node tests/node/run.mjs online-`.
