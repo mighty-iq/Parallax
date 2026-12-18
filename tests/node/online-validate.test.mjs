@@ -124,6 +124,38 @@ export async function run(t) {
   t.eq(V.snapshot({ climbBest: 21 }).code, 'snapshot-climbBest', 'the Climb best is a height');
   t.eq(V.snapshot({ check: 1 }).code, 'snapshot', 'a snapshot with nothing to show is refused');
 
+  t.section('the folded nickname (RV-online-1.4 L2)');
+  t.eq(['Mira', 'M1RA', 'MlRA', 'mira'].map((x) => V.nickname(x).value.key), ['mira', 'mira', 'mira', 'mira'], 'case, 1/l/i fold to one key');
+  t.eq([V.fold('B0b'), V.fold('Ja5on'), V.fold('Bo.b')], ['bob', 'jason', 'bo.b'], '0/o and 5/s fold; separators stay (a different name)');
+
+  t.section('the sign-in\'s return path (L1)');
+  t.eq([V.retPath(undefined, '/Parallax/'), V.retPath('', '/Parallax/'), V.retPath('/Parallax/', '/Parallax/'), V.retPath('/Parallax/index.html', '/Parallax/'), V.retPath('/Parallax', '/Parallax/')],
+    ['/Parallax/', '/Parallax/', '/Parallax/', '/Parallax/index.html', '/Parallax/'], 'the app\'s own path or below it (none: its own)');
+  for (const bad of ['/', '/Parallax2/', '/x/Parallax/', 'Parallax/', 'https://evil.example/Parallax/', '//evil.example/Parallax/', '/Parallax/../x', '/Parallax/./x',
+    '/Parallax//x', '/Parallax/?a=1', '/Parallax/#x', '/Parallax/%2e%2e/', '/Parallax/\\x', 42]) {
+    t.eq(V.retPath(bad, '/Parallax/'), null, 'refused: ' + JSON.stringify(bad));
+  }
+  t.eq(V.retPath('/index.html', '/'), '/index.html', 'under a root base (local tests) any plain path');
+
+  t.section('snapshot bounds (M4)');
+  const B = V.parseBounds(JSON.stringify({ tops: { Vz: 148, SR: 140, MV: 100 }, atlas: 496, achievements: ['summit', 'weekly-goal'], dailyFrom: '2026-11-01', goalFrom: '2026-10-26' }));
+  t.eq([B.tops.Vz, B.atlas, B.achievements.length, B.dailyFrom], [148, 496, 2, '2026-11-01'], 'the BOUNDS variable is read');
+  t.eq([V.parseBounds('').tops, V.parseBounds('nope').level, V.parseBounds('{"tops":{"Vz":-1}}').tops], [null, 200, null], 'missing or malformed: the generous fallback');
+  const now = Date.UTC(2026, 11, 17, 12); // 46 days after Daily #1 (1 Nov), in the eighth goal week since 26 Oct
+  const sv = (data, ctx = {}) => V.snapshot(data, B, { now, ...ctx });
+  t.ok(sv({ abilities: { Vz: { level: 148, lo: 140, hi: 148 }, SR: { level: 140, lo: 130, hi: 140 } } }).ok, 'elite tops: Vz 148, SR 140');
+  t.eq(sv({ abilities: { SR: { level: 141, lo: 130, hi: 141 } } }).code, 'snapshot-abilities', 'one past the top is refused');
+  t.eq(sv({ abilities: { MV: { level: 90, lo: 80, hi: 101 } } }).code, 'snapshot-abilities', 'the range\'s top end too');
+  t.eq(Object.keys(sv({ abilities: { Vz: { level: 50, lo: 40, hi: 60 }, CS: { level: 50, lo: 40, hi: 60 } } }).value.abilities), ['Vz'], 'an ability no exercise of this version trains is dropped');
+  t.eq(sv({ achievements: ['summit', 'first-session', 'made-up'] }).value.achievements, ['summit'], 'achievement ids the app does not award are dropped');
+  t.eq([sv({ atlas: 496 }).ok, sv({ atlas: 497 }).code], [true, 'snapshot-atlas'], 'Atlas tiles up to the Atlas\'s cells');
+  t.eq([sv({ dailyDays: 48 }).ok, sv({ dailyDays: 49 }).code], [true, 'snapshot-dailyDays'], 'Daily days up to the days since Daily #1 (and one for a local date ahead)');
+  t.eq([sv({ weeksAtGoal: 8 }).ok, sv({ weeksAtGoal: 9 }).code], [true, 'snapshot-weeksAtGoal'], 'weeks at the goal up to the weeks since the first goal week');
+  const first = { day: '2026-12-10', data: { dailyDays: 20, weeksAtGoal: 3 } };
+  t.eq([sv({ dailyDays: 28 }, { earliest: first }).ok, sv({ dailyDays: 29 }, { earliest: first }).code], [true, 'snapshot-dailyDays'], 'from the first kept snapshot on, a Daily day a day at most (7 days: +8)');
+  t.eq([sv({ weeksAtGoal: 6 }, { earliest: first }).ok, sv({ weeksAtGoal: 7 }, { earliest: first }).code], [true, 'snapshot-weeksAtGoal'], 'and a goal week a week (+2 of room)');
+  t.ok(V.snapshot({ abilities: { Vz: { level: 190, lo: 180, hi: 199 } } }).ok, 'without BOUNDS the fallback (200) holds');
+
   t.section('Daily epochs and app versions (server/src/epochs.js)');
   const EP = await serverModule('epochs.js');
   const eps = EP.parseEpochs('[{"n":3,"from":"2026-12-16"},{"n":1,"from":"2026-11-01"},{"n":2,"from":"2026-11-27"}]');

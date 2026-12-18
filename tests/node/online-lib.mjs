@@ -45,8 +45,9 @@ class Stmt {
   }
 }
 
-// The subset of D1 the Worker uses: prepare/bind/first/all/run and batch (one transaction, one call). `calls` counts
-// the calls, so the tests can hold every request under D1's 50 queries per Worker invocation on the free plan.
+// The subset of D1 the Worker uses: prepare/bind/first/all/run and batch (one transaction). `calls` counts the
+// queries, each statement of a batch as one (the strict reading of D1's 50 queries per Worker invocation on the free
+// plan), so the tests can hold every request under it.
 export class D1 {
   constructor(raw) { this.raw = raw; this.calls = 0; this.most = { n: 0, path: null }; }
   prepare(sql) { return new Stmt(this, sql); }
@@ -54,7 +55,7 @@ export class D1 {
     this.raw.exec('BEGIN');
     try {
       const out = [];
-      this.calls++;
+      this.calls += stmts.length;
       for (const s of stmts) out.push(s.allNow());
       this.raw.exec('COMMIT');
       return out;
@@ -74,6 +75,40 @@ export async function freshDb() {
   const dir = path.join(SERVER, 'migrations');
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) raw.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
   return new D1(raw);
+}
+
+// The kept sums (hist, tally, weeks) and the boards' entries against what a rebuild from the results gives (VISIBLE and
+// the week of a result as in server/src/db.js): [] when they agree, else what differs.
+export function keptSumsDiffer(db) {
+  const q = (sql) => db.raw.prepare(sql).all().map(plain);
+  const VIS = "r.hidden = 0 AND r.status NOT IN ('flagged', 'old-version') AND p.hidden = 0 AND p.post_results = 1 AND p.nickname IS NOT NULL";
+  const WK = "CASE WHEN r.kind = 'climb' THEN r.key ELSE date(r.key, '-6 days', 'weekday 1') END";
+  const sets = {
+    entries: [q('SELECT kind, key, pid, rid, score, misses FROM entries ORDER BY kind, key, pid'),
+      q('SELECT kind, key, pid, id AS rid, score, misses FROM (SELECT r.kind, r.key, r.pid, r.id, r.score, r.misses, ROW_NUMBER() OVER (PARTITION BY r.kind, r.key, r.pid ' +
+        "ORDER BY r.score DESC, r.misses ASC, r.at ASC) AS rn FROM results r JOIN players p ON p.id = r.pid WHERE r.kind IN ('daily', 'climb') AND " + VIS + ') WHERE rn = 1 ORDER BY kind, key, pid')],
+    hist: [q('SELECT kind, key, score, misses, n FROM hist WHERE n <> 0 ORDER BY kind, key, score, misses'),
+      q('SELECT kind, key, score, misses, COUNT(*) AS n FROM entries GROUP BY kind, key, score, misses ORDER BY kind, key, score, misses')],
+    tally: [q('SELECT week, pid, metres, runs, plays, vpoints, vplays FROM tally ORDER BY week, pid'),
+      q("SELECT wk AS week, pid, SUM(CASE WHEN kind = 'climb' THEN score ELSE 0 END) AS metres, SUM(kind = 'climb') AS runs, SUM(kind = 'daily') AS plays, " +
+        "SUM(CASE WHEN kind = 'daily' AND status = 'ok' THEN score ELSE 0 END) AS vpoints, SUM(kind = 'daily' AND status = 'ok') AS vplays FROM (" +
+        'SELECT r.pid AS pid, r.kind AS kind, r.score AS score, r.status AS status, ' + WK + " AS wk FROM results r JOIN players p ON p.id = r.pid WHERE r.kind IN ('daily', 'climb') AND " + VIS +
+        ') GROUP BY wk, pid ORDER BY week, pid')],
+    weeks: [q('SELECT week, metres, runs, plays, players FROM weeks WHERE players <> 0 OR metres <> 0 OR runs <> 0 OR plays <> 0 ORDER BY week'),
+      q('SELECT week, SUM(metres) AS metres, SUM(runs) AS runs, SUM(plays) AS plays, COUNT(*) AS players FROM tally GROUP BY week ORDER BY week')],
+  };
+  const out = Object.entries(sets).filter(([, [a, b]]) => JSON.stringify(a) !== JSON.stringify(b))
+    .map(([k, [a, b]]) => k + ': kept ' + JSON.stringify(a).slice(0, 400) + ' vs rebuilt ' + JSON.stringify(b).slice(0, 400));
+  const neg = q('SELECT COUNT(*) AS n FROM hist WHERE n < 0')[0].n + q('SELECT COUNT(*) AS n FROM weeks WHERE metres < 0 OR runs < 0 OR plays < 0 OR players < 0')[0].n;
+  if (neg) out.push(neg + ' kept counts below zero');
+  return out;
+}
+
+// A test nonce (64 lower-case hex, as the app makes one) and its SHA-256 for the start's nh (RV-online-1.4 H1).
+export async function nonceAndHash(seedText) {
+  const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const nonce = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nonce:' + seedText)));
+  return { nonce, nh: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce))) };
 }
 
 // A Worker environment with test secrets made up here (never real values).

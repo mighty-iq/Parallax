@@ -10,7 +10,7 @@
             r = the response; skipped: rungs skipped after their voids (v1.3); cannot: the exercise ids of the
             week's pool this device could not show (the `can` input of E.climb.item). score = the height.
      Challenge result  { items: [{ s, r }] } (s: the seed the challenge dealt for the item; score = right answers). */
-import { GAME, ABILITIES } from './config.js';
+import { GAME, ABILITIES, BOUNDS_FALLBACK } from './config.js';
 import { ID_RE } from './crypto.js';
 
 const DAY = 86400000;
@@ -54,10 +54,28 @@ export function climbWeekOk(week, now) {
   return [t - 1, t, t + 1].some((n) => mondayOf(keyOf(n)) === week);
 }
 
+/* ---------- the sign-in's return path (RV-online-1.4 L1) ---------- */
+
+// The app's own path or one below it (base: the path of the app's address, e.g. '/Parallax/'), in plain path
+// characters, with no '.' or '..' segment and no '//': the sign-in returns only there, on the app's origin. A missing
+// path is the app's own.
+const PATH_RE = /^\/[A-Za-z0-9._~/-]{0,199}$/;
+export function retPath(raw, base) {
+  const b = typeof base === 'string' && base.startsWith('/') ? base : '/';
+  const dir = b.endsWith('/') ? b : b + '/';
+  if (raw === null || raw === undefined || raw === '') return b;
+  if (typeof raw !== 'string' || !PATH_RE.test(raw) || raw.includes('//') || /(^|\/)\.\.?(\/|$)/.test(raw)) return null;
+  if (raw + '/' === dir) return dir;
+  return raw === b || raw.startsWith(dir) ? raw : null;
+}
+
 /* ---------- nicknames ---------- */
 
 // Letters (ASCII: no look-alike letters from other scripts), digits, space, _ - . (ONLINE.md).
 const NICK_RE = /^[A-Za-z0-9 _.-]+$/;
+// Nicknames are unique on this folded form (RV-online-1.4 L2): case, and the look-alikes 0/o, 1/l/i, 5/s, so "Mira",
+// "M1ra" and "MLRA" are one name.
+export function fold(s) { return String(s).toLowerCase().replace(/0/g, 'o').replace(/[1l]/g, 'i').replace(/5/g, 's'); }
 const RESERVED_EXACT = ['admin', 'administrator', 'mod', 'mods', 'moderator', 'moderators', 'owner', 'owners', 'staff', 'team',
   'support', 'system', 'official', 'parallax', 'chimera', 'discord', 'anthropic', 'claude', 'root', 'null', 'undefined', 'none',
   'everyone', 'here', 'nobody', 'anonymous', 'deleted', 'server', 'bot', 'player', 'guest'];
@@ -77,7 +95,7 @@ export function nickname(raw) {
   if (v.length < 3 || v.length > 20) return bad('nickname-length', 'A nickname has 3 to 20 characters.');
   if (!NICK_RE.test(v) || !/[A-Za-z0-9]/.test(v)) return bad('nickname-chars', 'Use letters, digits, spaces and _ - . only.');
   if (reserved(v)) return bad('nickname-reserved', 'That nickname is reserved. Pick another.');
-  return ok({ nickname: v, key: v.toLowerCase() });
+  return ok({ nickname: v, key: fold(v) });
 }
 
 /* ---------- responses and seeds ---------- */
@@ -230,30 +248,72 @@ export function mePatch(body) {
   return ok(out);
 }
 
-// POST /me/snapshot { data }: whitelisted fields only; anything else is dropped, never stored. Levels may pass 100
-// (elite levels, 1.4 part B). Never Spatial Check results (rule 10).
-export function snapshot(data) {
+// What the app can put in a snapshot: the Worker's BOUNDS variable (tools/deploy-server.mjs writes it from the app's
+// engine) → { tops: { <ability>: top level, elite levels included } | null, atlas (the Atlas's cells), achievements
+// (the ids the app awards) | null, dailyFrom, goalFrom }. Missing or malformed: the generous fallback (config.js).
+const ACH_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,47}$/;
+export function parseBounds(text) {
+  let b = null;
+  try { b = isPlain(text) ? text : typeof text === 'string' && text.trim().startsWith('{') ? JSON.parse(text) : null; } catch (e) { b = null; }
+  const out = { ...BOUNDS_FALLBACK, tops: null, achievements: null };
+  if (!isPlain(b)) return out;
+  if (isPlain(b.tops) && Object.keys(b.tops).length && Object.entries(b.tops).every(([k, v]) => /^[A-Za-z]{1,8}$/.test(k) && isInt(v, 1, 1000))) out.tops = { ...b.tops };
+  if (isInt(b.atlas, 1, 1000000)) out.atlas = b.atlas;
+  if (Array.isArray(b.achievements) && b.achievements.length <= 500 && b.achievements.every((x) => typeof x === 'string' && ACH_RE.test(x))) out.achievements = b.achievements.slice();
+  if (isDayKey(b.dailyFrom)) out.dailyFrom = b.dailyFrom;
+  if (isDayKey(b.goalFrom)) out.goalFrom = b.goalFrom;
+  return out;
+}
+
+// POST /me/snapshot { data }: whitelisted fields only; anything else is dropped, never stored. Never Spatial Check
+// results (rule 10). The stats are the player's own report (GET /players/:id says so), bounded to what the app can
+// produce (RV-online-1.4 M4): each ability's level and range up to the top level of the exercises that train it (elite
+// levels included: Rotate 140, Spin 129, Form 148 in 1.4, so Vz 148 and SR 140), an ability no exercise trains dropped,
+// Atlas tiles up to the Atlas's cells, achievement ids the app awards; Daily days and weeks at the goal up to the days
+// and weeks since the Daily began, and, from the profile's first kept snapshot on (ctx.earliest), growing at most a
+// day a day and a week a week (with a little room for local dates and a week made up later).
+// bounds: parseBounds(…) (default: the fallback); ctx: { now, earliest: { day, data } | null }.
+export function snapshot(data, bounds, ctx) {
+  const B = bounds && Number.isFinite(bounds.level) ? bounds : parseBounds(null);
+  const now = ctx && Number.isFinite(ctx.now) ? ctx.now : Date.now();
+  const first = ctx && ctx.earliest && isDayKey(ctx.earliest.day) && isPlain(ctx.earliest.data) ? ctx.earliest : null;
   if (!isPlain(data)) return bad('snapshot', 'data must be an object.');
   const out = {};
   if (data.abilities !== undefined) {
     if (!isPlain(data.abilities)) return bad('snapshot-abilities', 'abilities must be { <code>: { level, lo, hi } }.');
     const ab = {};
     for (const [code, v] of Object.entries(data.abilities)) {
-      if (!ABILITIES.includes(code)) continue;
-      const num = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 1000;
-      if (!isPlain(v) || !num(v.level) || !num(v.lo) || !num(v.hi) || v.lo > v.level || v.level > v.hi) return bad('snapshot-abilities', 'Each ability is { level, lo, hi } with lo ≤ level ≤ hi.');
+      if (!ABILITIES.includes(code) || (B.tops && !Object.prototype.hasOwnProperty.call(B.tops, code))) continue;
+      const top = B.tops ? B.tops[code] : B.level;
+      const num = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= top;
+      if (!isPlain(v) || !num(v.level) || !num(v.lo) || !num(v.hi) || v.lo > v.level || v.level > v.hi) {
+        return bad('snapshot-abilities', 'Each ability is { level, lo, hi } with lo ≤ level ≤ hi, at most ' + top + ' for ' + code + '.');
+      }
       ab[code] = { level: Math.round(v.level * 10) / 10, lo: Math.round(v.lo * 10) / 10, hi: Math.round(v.hi * 10) / 10 };
     }
     out.abilities = ab;
   }
   if (data.achievements !== undefined) {
     const a = data.achievements;
-    if (!Array.isArray(a) || a.length > 300 || !a.every((x) => typeof x === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,47}$/.test(x))) return bad('snapshot-achievements', 'achievements must be a list of achievement ids.');
-    out.achievements = [...new Set(a)];
+    if (!Array.isArray(a) || a.length > 300 || !a.every((x) => typeof x === 'string' && ACH_RE.test(x))) return bad('snapshot-achievements', 'achievements must be a list of achievement ids.');
+    const ids = [...new Set(a)];
+    out.achievements = B.achievements ? ids.filter((x) => B.achievements.includes(x)) : ids;
   }
-  for (const [k, hi] of [['atlas', 100000], ['weeksAtGoal', 10000], ['dailyDays', 100000], ['climbBest', GAME.climbRungs]]) {
+  const today = dayNum(utcDay(now));
+  const caps = {
+    atlas: B.atlas,
+    weeksAtGoal: Math.max(0, Math.floor((today + 1 - dayNum(B.goalFrom)) / 7) + 1),
+    dailyDays: Math.max(0, today + 2 - dayNum(B.dailyFrom)),
+    climbBest: GAME.climbRungs,
+  };
+  if (first) {
+    const gap = Math.max(0, today - dayNum(first.day)), e = first.data;
+    if (isInt(e.dailyDays, 0, 1000000)) caps.dailyDays = Math.min(caps.dailyDays, e.dailyDays + gap + 1);
+    if (isInt(e.weeksAtGoal, 0, 1000000)) caps.weeksAtGoal = Math.min(caps.weeksAtGoal, e.weeksAtGoal + Math.floor(gap / 7) + 2);
+  }
+  for (const k of ['atlas', 'weeksAtGoal', 'dailyDays', 'climbBest']) {
     if (data[k] === undefined) continue;
-    if (!isInt(data[k], 0, hi)) return bad('snapshot-' + k, k + ' must be a whole number from 0 to ' + hi + '.');
+    if (!isInt(data[k], 0, caps[k])) return bad('snapshot-' + k, k + ' must be a whole number from 0 to ' + caps[k] + '.');
     out[k] = data[k];
   }
   if (!Object.keys(out).length) return bad('snapshot', 'The snapshot holds none of the fields a profile shows.');

@@ -1,11 +1,19 @@
 /* Parallax Online: the signed-in player's own account: settings, export, delete, snapshots, donations. */
-import { BODY, VERSION } from './config.js';
+import { BODY, VERSION, LIMITS } from './config.js';
 import { fail, json, readJson, readBody } from './http.js';
 import { requirePlayer, publicPlayer } from './auth.js';
 import { spend } from './limits.js';
-import { mePatch, snapshot as checkSnapshot, meanLevel, utcDay, mondayOf, isPlain } from './validate.js';
+import { mePatch, snapshot as checkSnapshot, meanLevel, utcDay, mondayOf, isPlain, parseBounds } from './validate.js';
 import { parseJson } from './results.js';
 import * as D from './db.js';
+
+// The Worker's BOUNDS variable (what a snapshot can hold, from the app's engine: tools/deploy-server.mjs), parsed once.
+let boundsMemo = { text: undefined, value: null };
+export function boundsOf(env) {
+  const text = env && typeof env.BOUNDS === 'string' ? env.BOUNDS : '';
+  if (boundsMemo.text !== text) boundsMemo = { text, value: parseBounds(text) };
+  return boundsMemo.value;
+}
 
 // GET /v1/me → { player }
 export async function get(request, env) {
@@ -13,18 +21,26 @@ export async function get(request, env) {
   return json({ player: publicPlayer(p, true) });
 }
 
-// PATCH /v1/me { nickname?, publicProfile?, postResults?, donate? } → { player }
+// PATCH /v1/me { nickname?, publicProfile?, postResults?, donate? } → { player }. At most LIMITS.patch a day, and a
+// nickname changes at most once a day after the first pick (RV-online-1.4 M1, L2); a refused rename is not counted.
 export async function patch(request, env) {
   const p = await requirePlayer(request, env);
   const v = mePatch(await readJson(request));
   if (!v.ok) fail(400, v.code, v.message);
-  const f = v.value, db = env.DB;
+  const f = v.value, db = env.DB, now = Date.now(), day = utcDay(now);
+  await spend(env, p, 'patch', now);
+  const renaming = !!(f.nickname && p.nickname && f.nickname.nickname !== p.nickname);
+  if (renaming && (await D.counted(db, p.id, day, 'rename')) >= LIMITS.rename) {
+    fail(429, 'limit', 'A nickname can change once a day. Try again after midnight UTC.', { limit: LIMITS.rename });
+  }
   const stmts = [D.patchPlayer(db, p.id, f)];
+  if (renaming) stmts.push(D.bumpStmt(db, p.id, day, 'rename'));
   // a private profile keeps no snapshots; a player who stops donating keeps no donation
   if (f.publicProfile === false) stmts.push(D.deleteSnapshots(db, p.id));
   if (f.donate === false) stmts.push(D.deleteDonations(db, p.id));
-  // boards follow the switches at once; a cached board may show the old nickname or profile
-  stmts.push(...D.refreshEntries(db, p.id), D.dropCache(db));
+  // boards and the weeks' sums follow "post my results" at once; a new nickname shows on boards at once
+  if (f.postResults !== undefined && f.postResults !== !!p.post_results) stmts.push(...D.refreshEntries(db, p.id), ...D.tallyStatements(db, p.id, null));
+  else if (f.nickname) stmts.push(D.dropBoardCaches(db));
   try { await db.batch(stmts); } catch (e) {
     if (/UNIQUE/i.test(String(e && e.message)) && f.nickname) fail(409, 'nickname-taken', 'That nickname is taken. Pick another.');
     throw e;
@@ -39,7 +55,8 @@ export async function remove(request, env) {
   return json({ ok: true, deleted: true });
 }
 
-// GET /v1/me/export → everything stored about the player (session tokens appear only as their expiry dates).
+// GET /v1/me/export → everything stored about the player (session tokens appear only as their expiry dates; reports
+// other players made about them as a count: those are the reporters' words).
 export async function exportMine(request, env) {
   const p = await requirePlayer(request, env);
   const all = await D.exportAll(env.DB, p.id);
@@ -49,23 +66,24 @@ export async function exportMine(request, env) {
   for (const d of all.donations) { const x = parseJson(d.data, null); d.data = x && x.data !== undefined ? x.data : x; } // stored as { data } (donate)
   return json({
     about: 'Everything Parallax Online stores about this account. Times are milliseconds since 1970 (UTC). ' +
-      'uid is a keyed hash of your Discord account number; the number itself is not stored.',
+      'uid is a keyed hash of your Discord account number; the number itself is not stored. Reports other players made about you are given as a count.',
     server: VERSION, exported: new Date().toISOString(), ...all,
   });
 }
 
-// POST /v1/me/snapshot { data } → { day, data } (one a day, only while the profile is public)
+// POST /v1/me/snapshot { data } → { day, data } (one a day, only while the profile is public). The stats are the
+// player's own report, bounded to what the app can produce (validate.snapshot; RV-online-1.4 M4).
 export async function postSnapshot(request, env) {
   const p = await requirePlayer(request, env);
   const body = await readJson(request);
-  const v = checkSnapshot(body && body.data);
-  if (!v.ok) fail(400, v.code, v.message);
   if (!p.nickname) fail(403, 'nickname-needed', 'Pick a nickname first.');
   if (!p.public_profile) fail(403, 'profile-private', 'Switch your public profile on to show your stats.');
-  const now = Date.now(), day = utcDay(now);
+  const now = Date.now(), day = utcDay(now), first = await D.earliestSnapshot(env.DB, p.id);
+  const v = checkSnapshot(body && body.data, boundsOf(env), { now, earliest: first ? { day: first.day, data: parseJson(first.data, {}) } : null });
+  if (!v.ok) fail(400, v.code, v.message);
   if (JSON.stringify(v.value).length > 16 * 1024) fail(413, 'too-large', 'The snapshot is too large.');
   await spend(env, p, 'snapshot', now);
-  await env.DB.batch([D.upsertSnapshot(env.DB, p.id, day, v.value, meanLevel(v.value)), D.dropCache(env.DB)]);
+  await D.upsertSnapshot(env.DB, p.id, day, v.value, meanLevel(v.value)).run();
   return json({ day, data: v.value }, 201);
 }
 

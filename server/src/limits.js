@@ -1,5 +1,6 @@
 /* Parallax Online: requests per player and UTC day (ONLINE.md: 30 result posts, 1 snapshot, 20 challenges,
-   10 reports; one data donation). A request over the limit still counts, so retrying does not help. */
+   10 reports; one data donation; since the review round 40 settings changes and one nickname change after the first
+   pick, me.js). A request over the limit still counts, so retrying does not help. */
 import { LIMITS } from './config.js';
 import { fail } from './http.js';
 import { utcDay } from './validate.js';
@@ -11,7 +12,8 @@ export function over(what, n) {
 }
 
 export function limitMessage(what) {
-  const words = { results: 'results posted', snapshot: 'profile updates', challenges: 'challenges made', reports: 'reports', donate: 'data donations' };
+  const words = { results: 'results posted', snapshot: 'profile updates', challenges: 'challenges made', reports: 'reports', donate: 'data donations',
+    patch: 'settings changes', rename: 'nickname changes' };
   return 'That is the most ' + (words[what] || what) + ' for today (' + LIMITS[what] + '). Try again after midnight UTC.';
 }
 

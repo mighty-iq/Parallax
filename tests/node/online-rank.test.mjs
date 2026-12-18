@@ -1,4 +1,4 @@
-/* Parallax Online (1.4 part A): ranks, neighbourhood windows, most improved and the community goal, pure
+/* Parallax Online (1.4 part A): ranks, neighbourhood windows, most improved (verified Dailies) and the community goal, pure
    (server/src/rank.js), and the daily limits (server/src/limits.js). Equal scores share a rank ("1224": speed is
    never a tie-break); the Climb orders by height, then fewer misses; the near window holds two above and two
    below where the board has them. */
@@ -45,21 +45,26 @@ export async function run(t) {
   }
   t.ok(okAll, 'windows on boards of 1 to 12 entries hold min(2, room) on each side');
 
-  t.section('most improved (provisional rule)');
-  const snap = (lv) => ({ abilities: Object.fromEntries(Object.entries(lv).map(([k, v]) => [k, { level: v, lo: v - 5, hi: v + 5 }])) });
-  t.eq(R.rise(snap({ Vz: 40, SR: 60 }), snap({ Vz: 50, SR: 64, MV: 10 })), { rise: 7, abilities: 2 }, 'the mean rise over the abilities both snapshots show');
-  t.eq(R.rise(snap({ Vz: 40 }), snap({ SR: 60 })), null, 'no shared ability, no rise');
-  const pairs = [
-    { id: 'p1', nickname: 'Ana', first: { day: '2026-12-01', data: snap({ Vz: 40 }) }, last: { day: '2026-12-15', data: snap({ Vz: 52 }) } },
-    { id: 'p2', nickname: 'Bo', first: { day: '2026-12-10', data: snap({ Vz: 40 }) }, last: { day: '2026-12-15', data: snap({ Vz: 70 }) } }, // 5 days apart
-    { id: 'p3', nickname: 'Cy', first: { day: '2026-12-01', data: snap({ Vz: 60 }) }, last: { day: '2026-12-15', data: snap({ Vz: 55 }) } }, // fell
-    { id: 'p4', nickname: 'Di', first: { day: '2026-12-02', data: snap({ Vz: 30, SR: 30 }) }, last: { day: '2026-12-16', data: snap({ Vz: 42, SR: 42 }) } },
-    { id: 'p0', nickname: 'Ed', first: { day: '2026-12-02', data: snap({ SR: 20 }) }, last: { day: '2026-12-09', data: snap({ SR: 32 }) } },
+  t.section('most improved: verified Dailies (RV-online-1.4 M4)');
+  const W = '2026-12-14', wk = (n) => new Date(Date.parse(W + 'T00:00:00Z') - n * 7 * 86400000).toISOString().slice(0, 10);
+  const row = (pid, nickname, back, vpoints, vplays) => ({ pid, nickname, week: wk(back), vpoints, vplays });
+  const imp = [
+    row('p1', 'Ana', 3, 21, 3), row('p1', 'Ana', 1, 60, 3),            // 7 → 20 a Daily: +13
+    row('p2', 'Bo', 2, 30, 3), row('p2', 'Bo', 0, 20, 1), row('p2', 'Bo', 1, 40, 2), // 10 → 20: +10, the halves add weeks 0+1 and 2+3
+    row('p3', 'Cy', 3, 60, 3), row('p3', 'Cy', 1, 30, 3),             // fell: left out
+    row('p4', 'Di', 2, 21, 3), row('p4', 'Di', 1, 40, 2),             // only 2 in the recent half: left out
+    row('p5', 'Ed', 3, 30, 3), row('p5', 'Ed', 0, 69, 3),             // +13: shares first with Ana
+    row('p6', 'Fy', 4, 0, 3), row('p6', 'Fy', 1, 60, 3),              // the earlier week is outside the four: left out
   ];
-  const ib = R.improvedBoard(pairs);
-  t.eq(ib.top.map((r) => [r.id, r.rise, r.rank]), [['p0', 12, 1], ['p1', 12, 1], ['p4', 12, 1]], 'snapshots under 7 days apart and falls are left out; equal rises share first (listed by id)');
-  t.eq(ib.total, 3, 'three players qualify');
-  t.ok(ib.top.every((r) => !('score' in r) && r.days >= 7), 'entries carry the rise and the days between the snapshots');
+  const ib = R.improvedBoard(imp, W);
+  t.eq(ib.top.map((r) => [r.id, r.rise, r.rank]), [['p1', 13, 1], ['p5', 13, 1], ['p2', 10, 3]], 'the mean points per checked Daily, the last two weeks against the two before; equal rises share a rank');
+  t.eq(ib.total, 3, 'three players qualify (a fall, too few Dailies and an old week left out)');
+  t.eq([ib.top[0].before, ib.top[0].after, ib.top[0].plays], [7, 20, 6], 'each row: the means before and after and the Dailies they come from');
+  t.ok(ib.top.every((r) => !('score' in r)), 'no internal score field');
+  t.eq(R.improvedBoard(imp, W, { minPlays: 2 }).top.map((r) => r.id), ['p1', 'p4', 'p5', 'p2'], 'the minimum plays is a parameter (Di: +13 with two; equal rises by player id)');
+  const view = R.improvedView(imp, W, Date.UTC(2026, 11, 17));
+  t.eq([view.rule, view.unit, view.week, view.since, view.windowDays, view.minPlays, view.total], ['daily-points-2w', 'points', W, '2026-11-23', 28, 3, 3], 'the answer names its rule, unit and window');
+  t.eq(R.reRank([{ id: 'a', rise: 5 }, { id: 'b', rise: 5 }, { id: 'c', rise: 2 }]).map((r) => r.rank), [1, 1, 3], 'ranks again after rows leave');
 
   t.section('the community goal');
   t.eq(R.goalFrom(null), { metres: 300, plays: 50 }, 'a first week: the floors');
@@ -69,7 +74,7 @@ export async function run(t) {
   t.eq(cm.last, { climbMetres: 1000, dailyPlays: 95, players: 25 }, 'last week rides along');
 
   t.section('limits per player and day');
-  t.eq(LIMITS, { results: 30, snapshot: 1, challenges: 20, reports: 10, donate: 1 }, 'the limits ONLINE.md names (and one donation)');
+  t.eq(LIMITS, { results: 30, snapshot: 1, challenges: 20, reports: 10, donate: 1, patch: 40, rename: 1 }, 'the limits ONLINE.md names (one donation; since the review, 40 settings changes and one rename)');
   t.ok(!L.over('results', 30) && L.over('results', 31), 'the 31st result post of a day is refused');
   t.ok(!L.over('snapshot', 1) && L.over('snapshot', 2), 'one snapshot a day');
   t.ok(!L.over('challenges', 20) && L.over('challenges', 21) && !L.over('reports', 10) && L.over('reports', 11), '20 challenges, 10 reports');

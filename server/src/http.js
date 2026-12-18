@@ -13,6 +13,13 @@ export const fail = (status, code, message, extra) => { throw new HttpError(stat
 
 export function isDev(env) { return !!env && String(env.DEV || '') === '1'; }
 
+// The app's address (sign-ins return under its path, challenge links point at it): APP_URL, or the Worker variable
+// APP_URL in local tests (DEV=1 only, as the Discord addresses).
+export function appBase(env) {
+  if (isDev(env) && typeof env.APP_URL === 'string' && /^https?:\/\/[^/\s?#]+\/[^\s?#]*$/.test(env.APP_URL)) return env.APP_URL;
+  return APP_URL;
+}
+
 // CORS (ONLINE.md "Server"): the app's origin always; http://127.0.0.1:<port> and http://localhost:<port> only
 // when the Worker runs with DEV=1 (local tests).
 const LOCAL_RE = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;

@@ -2,11 +2,16 @@
 /* Parallax Online: the verify job (docs/dev/v1.4/ONLINE.md "Verify"). Code under the MIT licence.
 
    Re-scores posted results with the app's own engine (Node loads the classic scripts as tests/node/run.mjs does) and
-   marks each `ok` or `flagged`: the Daily (the date's items by seed, each response scored by its exercise's score(),
-   the points of the date's epoch), the weekly Climb (the run replayed rung by rung with E.climb.item and the device's
-   `cannot` list) and online challenges (the challenge code's seeds). Results flagged leave the boards. It also
-   deletes accounts without signed-in activity for 24 months, expired sign-in values, old limit counters, and
-   challenges closed for over 30 days with their results. Speed is never checked: it is never ranked.
+   marks each `ok`, `flagged` or `old-version`: the Daily (the date's items by seed, each response scored by its
+   exercise's score(), the points of the date's epoch), the weekly Climb (the run replayed rung by rung from its week
+   and attempt with E.climb.item; the device's `cannot` list only as the app makes it, all or none of the pool's WebGL
+   exercises; skipped rungs only where the replay passes them: RV-online-1.4 M3) and online challenges (the code decoded
+   exactly as js/ui/share.js decodes it, and the items that code deals scored; a code of another exercise version is
+   old-version: M2). Results flagged or old-version leave the boards and challenge pages. Each run keeps the boards'
+   histograms and the weekly totals in step (server/src/db.js), rebuilds the recent ones every sixth hour, and writes
+   the most-improved board (verified Dailies only: M4). It also deletes accounts without signed-in activity for 24
+   months, expired sign-in codes, old limit counters, and challenges closed for over 30 days with their results. Speed
+   is never checked: it is never ranked. Its log holds counts only, never an id (L6).
 
    Usage
      node tools/online-verify.mjs                       GitHub Actions: D1 through `wrangler d1 execute --remote --json`
@@ -17,16 +22,19 @@
                                                         prints the report and the SQL it would run, writes nothing
      node tools/online-verify.mjs --make-fixtures DIR   writes such files, made by simulated players (never real data)
    Options: --config FILE (default server/wrangler.generated.toml), --limit N (results per run, default 400),
-            --now ISO (the clock, for fixtures), --dry-run (read and re-score, write nothing). */
+            --now ISO (the clock, for fixtures), --dry-run (read and re-score, write nothing), --resync (rebuild the
+            recent kept sums now; otherwise at 00, 06, 12 and 18 UTC). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createContext } from '../tests/node/run.mjs';
 import * as DB from '../server/src/db.js';
-import { GAME, TTL, DAY } from '../server/src/config.js';
+import { GAME, TTL, DAY, BOARD } from '../server/src/config.js';
 import { ID_RE } from '../server/src/crypto.js';
 import { compareVersions } from '../server/src/epochs.js';
+import { mondayOf, dayNum, keyOf, utcDay, isDayKey } from '../server/src/validate.js';
+import { improvedView } from '../server/src/rank.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MAX_SKIPS = 3; // a run with more rungs skipped (display failures) than this is flagged for a look
@@ -78,12 +86,36 @@ export function verifyDaily(PX, row) {
 
 /* ---------- the weekly Climb ---------- */
 
+/* What a device cannot show, as the app decides it (js/ui/play.js canRun): an exercise whose view needs WebGL, when the
+   one shared 3D renderer is not available; every other view always runs. So a Climb's `cannot` list is either empty or
+   every WebGL exercise of the week's pool, never a choice (RV-online-1.4 M3). The views (js/ex/<id>/view.js) declare
+   `needs: 'webgl'`; Node loads no views, so their files are read for it (tests check the set). */
+const NEEDS_GL = /\bneeds\s*:\s*(?:(['"])webgl\1|\[[^\]]*(['"])webgl\2[^\]]*\])/;
+let glMemo = null;
+export function webglIds(root = ROOT) {
+  if (glMemo && glMemo.root === root) return glMemo.ids;
+  const dir = path.join(root, 'js', 'ex'), ids = new Set();
+  for (const id of fs.readdirSync(dir).sort()) {
+    const f = path.join(dir, id, 'view.js');
+    if (fs.existsSync(f) && NEEDS_GL.test(fs.readFileSync(f, 'utf8'))) ids.add(id);
+  }
+  glMemo = { root, ids };
+  return ids;
+}
+// The one `cannot` list besides [] that a device can post for a week: the pool's WebGL exercises, sorted.
+export function climbCannot(PX, week) {
+  const gl = webglIds();
+  return PX.engine.daily.poolFor(week).map((d) => d.id).filter((id) => gl.has(id)).sort();
+}
+
 export function verifyClimb(PX, row) {
   const E = PX.engine, d = parse(row.detail), R = GAME.climbRungs, S = GAME.climbSpare;
   if (!d || !Array.isArray(d.steps) || !GAME.climbAttempts.includes(d.attempt)) return flag('detail');
   if (row.attempt !== d.attempt) return flag('attempt');
   if (E.streak.weekKey(row.key) !== row.key || !E.daily.epoch(row.key)) return flag('week: no Climb that week');
-  const cannot = new Set(Array.isArray(d.cannot) ? d.cannot : []);
+  const list = (Array.isArray(d.cannot) ? d.cannot.slice() : []).sort();
+  if (list.length && JSON.stringify(list) !== JSON.stringify(climbCannot(PX, row.key))) return flag('cannot: not a list the app makes (all or none of the pool\'s 3D exercises)');
+  const cannot = new Set(list);
   const can = cannot.size ? (def) => !cannot.has(def.id) : null;
   const skipped = new Set(Array.isArray(d.skipped) ? d.skipped : []), cleared = new Set();
   if (skipped.size > MAX_SKIPS) return flag('skips: ' + skipped.size + ' rungs skipped');
@@ -106,23 +138,56 @@ export function verifyClimb(PX, row) {
 
 /* ---------- online challenges ---------- */
 
-const CODE_RE = /^PXC-(\d{2})(?:V(\d{1,3}))?-/;
+// Challenge codes exactly as js/ui/share.js writes and reads them (encode, decode; tests compare the two on many codes):
+// PXC-<exercise number>[V<version>]-<settings>-<seed>-<items><check>, Crockford base 32, O read as 0 and I, L as 1.
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const SHARE_RE = /PXC\s*-\s*(\d{2})(?:V(\d+))?\s*-\s*([0-9A-Z]{1,12})\s*-\s*([0-9A-Z]{1,7})\s*-\s*(\d{1,2})([0-9A-Z])(?![0-9A-Z])/;
+function b32(n) { n = Math.floor(n); if (!(n >= 0)) return '0'; let s = ''; do { s = B32.charAt(n % 32) + s; n = Math.floor(n / 32); } while (n > 0); return s; }
+function unb32(s) { let n = 0; for (let i = 0; i < s.length; i++) { const k = B32.indexOf(s.charAt(i)); if (k < 0) return NaN; n = n * 32 + k; } return n; }
+function exNum(def) { const m = /(\d+)$/.exec(def.code || ''); return m ? ('0' + (+m[1])).slice(-2) : null; }
+function checkOf(PX, body) { return B32.charAt(PX.rng.hash('px-challenge-check', body) % 32); }
+export function encodeChallenge(PX, ch) {
+  const def = PX.ex.get(ch.exId);
+  if (!def) throw new Error('unknown exercise ' + ch.exId);
+  const body = 'PXC-' + exNum(def) + (def.version && def.version !== 1 ? 'V' + def.version : '') + '-' + b32(PX.ex.paramsCode(def, ch.params)) + '-' + b32(ch.seed >>> 0) + '-' + ch.n;
+  return body + checkOf(PX, body);
+}
+// { ok: true, code, exId, def, params, seed, n } or { ok: false, why: 'code' | 'check' | 'exercise' | 'version' | 'settings' }
+export function decodeChallenge(PX, text) {
+  const m = SHARE_RE.exec(String(text || '').toUpperCase());
+  if (!m) return { ok: false, why: 'code' };
+  const norm = (x) => x.replace(/O/g, '0').replace(/[IL]/g, '1');
+  m[3] = norm(m[3]); m[4] = norm(m[4]); m[6] = norm(m[6]);
+  const body = 'PXC-' + m[1] + (m[2] ? 'V' + m[2] : '') + '-' + m[3] + '-' + m[4] + '-' + m[5];
+  if (checkOf(PX, body) !== m[6]) return { ok: false, why: 'check' };
+  let def = null;
+  PX.ex.list('train').forEach((d) => { if (exNum(d) === m[1]) def = d; });
+  if (!def) return { ok: false, why: 'exercise' };
+  if ((+m[2] || 1) !== (def.version || 1)) return { ok: false, why: 'version', exId: def.id, version: +m[2] || 1, current: def.version || 1 };
+  let params;
+  const seed = unb32(m[4]), n = +m[5];
+  try { params = PX.ex.decodeParams(def, unb32(m[3])); } catch (e) { params = null; }
+  if (!params || PX.ex.validParams(def, params) !== true || !(seed >= 0 && seed <= 4294967295) || !(n >= 4 && n <= 20)) return { ok: false, why: 'settings' };
+  return { ok: true, code: body + m[6], exId: def.id, def, params, seed, n };
+}
+
+// The items the code deals (whatever the stored spec's exId and params say: the app plays the code).
 export function verifyChallenge(PX, row) {
   const spec = parse(row.spec), d = parse(row.detail);
   if (!spec) return ok('unchecked: the challenge is gone');
+  const c = decodeChallenge(PX, spec.code);
+  if (!c.ok && c.why === 'version') return oldVersion('code: made with ' + c.exId + ' version ' + c.version + ', this engine has ' + c.current);
+  if (!c.ok) return flag('code: ' + c.why);
   if (!d || !Array.isArray(d.items)) return flag('detail');
-  const def = PX.ex.get(spec.exId), m = CODE_RE.exec(spec.code || '');
-  if (!def || !m) return flag('exercise: ' + spec.exId);
-  if ((+m[2] || 1) !== (def.version || 1)) return ok('unchecked: made with ' + def.id + ' version ' + (+m[2] || 1));
-  if (PX.ex.validParams(def, spec.params) !== true) return flag('params');
+  if ((spec.seed >>> 0) !== c.seed || spec.n !== c.n) return flag('spec: its seed or item count differ from its code');
   const seeds = new Map();
-  for (let i = 0; i < spec.n; i++) seeds.set(PX.engine.select.sharedSeed(PX.rng.hash('px-challenge', spec.seed >>> 0, i)), i);
+  for (let i = 0; i < c.n; i++) seeds.set(PX.engine.select.sharedSeed(PX.rng.hash('px-challenge', c.seed >>> 0, i)), i);
   let nRight = 0;
   const used = new Set();
   for (const x of d.items) {
     if (!seeds.has(x.s) || used.has(x.s)) return flag('item: a seed that is not the challenge\'s');
     used.add(x.s);
-    if (right(def, gen(PX, def, x.s, spec.params), x.r)) nRight += 1;
+    if (right(c.def, gen(PX, c.def, x.s, c.params), x.r)) nRight += 1;
   }
   if (row.score !== nRight) return flag('score: posted ' + row.score + ', re-scored ' + nRight, { expected: nRight });
   return ok(null, { expected: nRight });
@@ -159,17 +224,25 @@ export function inline(sql, args) {
 const recorder = { prepare: (sql) => ({ sql, args: [], bind(...a) { return { sql, args: a }; } }) };
 const render = (stmts) => stmts.map((s) => inline(s.sql, s.args));
 
-export function plan(decisions, inactive, now) {
+// The statements a run writes: the statuses; for each board a flagged or old-version result leaves, its player's row
+// and the board's histogram; for each player and week a decision touches, the weekly totals and the week's sums (an ok
+// Daily joins most improved's verified points); deletions of inactive accounts; old rows; with opts.resync, a rebuild
+// of the kept sums of last week and this week (server/src/db.js rebuildStatements).
+export function plan(decisions, inactive, now, opts = {}) {
   const out = [], good = decisions.filter((x) => x.status === 'ok' && ID_RE.test(x.id));
   for (let i = 0; i < good.length; i += 50) {
-    out.push("UPDATE results SET status = 'ok', reason = " + 'NULL' + ' WHERE id IN (' + good.slice(i, i + 50).map((x) => literal(x.id)).join(', ') + ')');
+    out.push("UPDATE results SET status = 'ok', reason = NULL WHERE id IN (" + good.slice(i, i + 50).map((x) => literal(x.id)).join(', ') + ')');
   }
   // an ok with a note (a challenge that could not be checked) keeps its note
   for (const x of good.filter((x) => x.reason)) out.push(inline('UPDATE results SET reason = ?2 WHERE id = ?1', [x.id, x.reason]));
+  const boards = new Map(), weeks = new Map(), onBoard = (x) => (x.kind === 'daily' || x.kind === 'climb') && ID_RE.test(x.pid || '') && isDayKey(x.key);
   for (const x of decisions.filter((x) => (x.status === 'flagged' || x.status === 'old-version') && ID_RE.test(x.id))) {
     out.push(inline('UPDATE results SET status = ?3, reason = ?2 WHERE id = ?1', [x.id, x.reason || x.status, x.status]));
-    if ((x.kind === 'daily' || x.kind === 'climb') && ID_RE.test(x.pid)) out.push(...render(DB.refreshEntries(recorder, x.pid, x.kind, x.key)));
+    if (onBoard(x)) boards.set(x.pid + '|' + x.kind + '|' + x.key, x);
   }
+  for (const x of decisions.filter((x) => ID_RE.test(x.id) && onBoard(x))) { const w = mondayOf(x.key); weeks.set(x.pid + '|' + w, { pid: x.pid, week: w }); }
+  for (const b of boards.values()) out.push(...render(DB.refreshEntries(recorder, b.pid, b.kind, b.key)));
+  for (const w of weeks.values()) out.push(...render(DB.tallyStatements(recorder, w.pid, w.week, keyOf(dayNum(w.week) + 6))));
   for (const pid of inactive.filter((p) => ID_RE.test(p))) out.push(...render(DB.deleteAllStatements(recorder, pid)));
   const twoDaysAgo = new Date(now - 2 * DAY).toISOString().slice(0, 10);
   out.push(inline('DELETE FROM counters WHERE day < ?1', [twoDaysAgo]));
@@ -177,7 +250,27 @@ export function plan(decisions, inactive, now) {
   out.push(inline('DELETE FROM sessions WHERE expires < ?1', [now]));
   out.push(inline("DELETE FROM results WHERE kind = 'challenge' AND at < ?1", [now - TTL.challenge - 30 * DAY]));
   out.push(inline('DELETE FROM challenges WHERE expires < ?1', [now - 30 * DAY]));
+  if (opts.resync) out.push(...render(DB.rebuildStatements(recorder, keyOf(dayNum(mondayOf(utcDay(now))) - 7))));
   return out;
+}
+
+// Most improved (verified Dailies only: server/src/rank.js), written as the stored copy the Worker serves.
+export function improvedRange(now) { const week = mondayOf(utcDay(now)); return { week, from: keyOf(dayNum(week) - 7 * (BOARD.improvedWeeks - 1)) }; }
+export function improvedSql(rows, now) {
+  const view = improvedView(rows || [], improvedRange(now).week, now);
+  return { view, sql: inline('INSERT INTO cache (key, data, at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET data = ?2, at = ?3', ['improved', JSON.stringify(view), now]) };
+}
+
+// The log line: counts by status and by the reason's first word, never an id (results' ids are public on boards).
+export function summary(rep) {
+  const why = (st) => {
+    const by = {};
+    for (const d of rep.decisions.filter((x) => x.status === st)) { const k = String(d.reason || st).split(':')[0].replace(/[^A-Za-z -]/g, '').trim().slice(0, 24) || st; by[k] = (by[k] || 0) + 1; }
+    const keys = Object.keys(by).sort();
+    return keys.length ? ' (' + keys.map((k) => k + ' ' + by[k]).join(', ') + ')' : '';
+  };
+  return 'online-verify: ' + rep.checked + ' results re-scored: ' + rep.ok + ' ok, ' + rep.flagged + ' flagged' + why('flagged') + ', ' + rep.oldVersion + ' old-version' + why('old-version') +
+    '; ' + rep.inactive.length + ' inactive accounts to delete' + (rep.resync ? '; the recent kept sums rebuilt' : '') + '.';
 }
 
 export function inactiveIds(players, now) {
@@ -190,13 +283,13 @@ export const SELECT_NEW = "SELECT r.id AS id, r.pid AS pid, r.kind AS kind, r.ke
   "WHERE r.status = 'new' ORDER BY r.at LIMIT ";
 export const selectInactive = (now) => inline('SELECT id, seen FROM players WHERE seen < ?1 LIMIT 500', [now - TTL.inactive]);
 
-export function verifyAll(PX, rows, players, now) {
+export function verifyAll(PX, rows, players, now, opts = {}) {
   const decisions = rows.map((r) => verifyRow(PX, r));
   const inactive = inactiveIds(players, now);
   return {
     checked: decisions.length, ok: decisions.filter((x) => x.status === 'ok').length, flagged: decisions.filter((x) => x.status === 'flagged').length,
-    oldVersion: decisions.filter((x) => x.status === 'old-version').length,
-    decisions, inactive, sql: plan(decisions, inactive, now),
+    oldVersion: decisions.filter((x) => x.status === 'old-version').length, resync: !!opts.resync,
+    decisions, inactive, sql: plan(decisions, inactive, now, opts),
   };
 }
 
@@ -311,19 +404,31 @@ export function makeFixtures(PX, opts = {}) {
   add('c00000000002', 'p00000000002', c2, 'ok', 'an honest Climb run (attempt B)');
   const c3 = simulateClimb(PX, week, 'C', 0.97, 'p3', { skip: [6] });
   add('c00000000003', 'p00000000003', c3, 'ok', 'a run with a rung skipped after its voids');
-  const firstEx = PX.engine.climb.order(week, 'A', null)[0].id, c4 = simulateClimb(PX, week, 'A', 0.8, 'p4', { cannot: [firstEx] });
-  add('c00000000004', 'p00000000004', c4, 'ok', 'a device that could not show ' + firstEx + ' (swapped rungs)');
+  const gl = climbCannot(PX, week), c4 = simulateClimb(PX, week, 'A', 0.8, 'p4', { cannot: gl });
+  add('c00000000004', 'p00000000004', c4, 'ok', 'a device without WebGL: ' + gl.join(', ') + ' swapped for the next ones');
   const c5 = clone(c1); c5.score += 2; add('c00000000005', 'p00000000005', c5, 'flagged', 'height raised by hand');
   const c9 = clone(c1); c9.score += 2; add('c00000000009', 'p00000000009', c9, 'old-version', 'a run from an older app that does not replay', '1.2.0');
   const c6 = clone(c4); c6.detail.cannot = []; add('c00000000006', 'p00000000006', c6, 'flagged', 'the cannot list dropped (other items)');
   const c7 = clone(c2); c7.attempt = c7.detail.attempt = 'C'; add('c00000000007', 'p00000000007', c7, 'flagged', 'answers of attempt B posted as C');
   const c8 = clone(c3); c8.detail.skipped = [6, 7, 8, 9]; add('c00000000008', 'p00000000008', c8, 'flagged', 'too many skips');
-  const b32 = (n) => { let s = ''; do { s = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[n % 32] + s; n = Math.floor(n / 32); } while (n > 0); return s; };
+  const best = PX.engine.climb.order(week, 'B', null)[0].id, pick = PX.engine.daily.poolFor(week).map((d) => d.id).filter((id) => id !== best).sort();
+  const c10 = simulateClimb(PX, week, 'B', 0.9, 'p10', { cannot: pick });
+  add('c00000000010', 'p00000000010', c10, 'flagged', 'a cannot list of every exercise but one (every rung from ' + best + '): not one the app makes');
+  const c11 = simulateClimb(PX, week, 'C', 0.9, 'p11', { cannot: gl.slice(0, 1) });
+  add('c00000000011', 'p00000000011', c11, 'flagged', 'a cannot list of one 3D exercise of several: not one the app makes');
   const spin = PX.ex.get('spin'), spec = { code: '', exId: 'spin', params: PX.engine.model.pool(spin)[5].params, seed: 1234567890, n: 6 };
-  spec.code = 'PXC-' + spin.code.slice(-2) + (spin.version !== 1 ? 'V' + spin.version : '') + '-' + b32(PX.ex.paramsCode(spin, spec.params)) + '-' + b32(spec.seed) + '-6A';
+  spec.code = encodeChallenge(PX, spec);
   const g1 = simulateChallenge(PX, spec, 0.7, 'p1');
   add('g00000000001', 'p00000000001', { ...g1, spec: JSON.stringify(spec) }, 'ok', 'an honest challenge result');
   const g2 = clone(g1); g2.score = spec.n; add('g00000000002', 'p00000000002', { ...g2, spec: JSON.stringify(spec) }, 'flagged', 'a challenge score raised');
+  const rot = PX.ex.get('rotate'), wrong = { ...spec, exId: 'rotate', params: PX.engine.model.pool(rot)[3].params };
+  add('g00000000003', 'p00000000003', { ...g1, spec: JSON.stringify(wrong) }, 'ok', 'a spec whose exId and params differ from its code: the code\'s items are scored (as the app plays them)');
+  const body = 'PXC-' + spin.code.slice(-2) + 'V' + ((spin.version || 1) + 7) + spec.code.slice(spec.code.indexOf('-', 4), -1);
+  const vcode = body + '0123456789ABCDEFGHJKMNPQRSTVWXYZ'.charAt(PX.rng.hash('px-challenge-check', body) % 32);
+  add('g00000000004', 'p00000000004', { ...g1, spec: JSON.stringify({ ...spec, code: vcode }) }, 'old-version', 'a code made with another version of the exercise: its items differ, so old-version, not checked');
+  const bad = spec.code.slice(0, -1) + (spec.code.endsWith('0') ? '1' : '0');
+  add('g00000000005', 'p00000000005', { ...g1, spec: JSON.stringify({ ...spec, code: bad }) }, 'flagged', 'a code whose check letter is wrong (the app refuses to play it)');
+  add('g00000000006', 'p00000000006', { ...g1, spec: JSON.stringify({ ...spec, seed: spec.seed + 1 }) }, 'flagged', 'a spec whose seed is not its code\'s');
   const players = [
     { id: 'p00000000001', seen: now - DAY }, { id: 'p00000000002', seen: now - 700 * DAY },
     { id: 'p00000000099', seen: now - 731 * DAY, expect: 'deleted' },
@@ -339,7 +444,7 @@ function args(argv) {
     const a = argv[i], v = () => argv[++i];
     if (a === '--fixtures') o.fixtures = v(); else if (a === '--make-fixtures') o.make = v(); else if (a === '--local') o.local = v();
     else if (a === '--config') o.config = v(); else if (a === '--limit') o.limit = Math.max(1, Math.min(2000, parseInt(v(), 10) || 400));
-    else if (a === '--now') o.now = Date.parse(v()); else if (a === '--dry-run') o.dry = true;
+    else if (a === '--now') o.now = Date.parse(v()); else if (a === '--dry-run') o.dry = true; else if (a === '--resync') o.resync = true;
     else throw new Error('unknown option ' + a);
   }
   return o;
@@ -374,13 +479,17 @@ export async function main(argv) {
   const now = Number.isFinite(o.now) ? o.now : Date.now();
   const [rows] = d1(target, SELECT_NEW + o.limit);
   const [players] = d1(target, selectInactive(now));
-  const rep = verifyAll(PX, rows, players, now);
-  console.log('online-verify: ' + rep.checked + ' results re-scored: ' + rep.ok + ' ok, ' + rep.flagged + ' flagged, ' + rep.oldVersion + ' old-version; ' +
-    rep.inactive.length + ' inactive accounts to delete.');
-  for (const x of rep.decisions.filter((d) => d.status !== 'ok')) console.log('  ' + x.status + ' ' + x.kind + ' ' + x.key + ' (' + x.id + '): ' + x.reason);
+  const resync = !!o.resync || new Date(now).getUTCHours() % 6 === 0;
+  const rep = verifyAll(PX, rows, players, now, { resync });
+  console.log(summary(rep));
   if (o.dry) { console.log('dry run: nothing written.'); return 0; }
   d1Write(target, rep.sql);
-  console.log('online-verify: written (' + rep.sql.length + ' statements).');
+  // most improved from the weekly totals as they stand now (the statuses above included)
+  const r = improvedRange(now);
+  const [tallies] = d1(target, inline(DB.IMPROVED_SQL, [r.from, r.week]));
+  const imp = improvedSql(tallies, now);
+  d1Write(target, [imp.sql]);
+  console.log('online-verify: written (' + (rep.sql.length + 1) + ' statements); most improved lists ' + imp.view.total + (imp.view.total === 1 ? ' player.' : ' players.'));
   return 0;
 }
 

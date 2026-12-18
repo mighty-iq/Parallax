@@ -7,6 +7,8 @@ const HEX = '0123456789abcdef';
 const B32 = '0123456789abcdefghjkmnpqrstvwxyz';
 export const ID_RE = /^[0-9a-hjkmnp-tv-z]{12}$/;
 export const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+// The app's sign-in nonce (32 random bytes as 64 lower-case hex) and its SHA-256 (64 lower-case hex): RV-online-1.4 H1.
+export const HEX64_RE = /^[0-9a-f]{64}$/;
 
 function webcrypto() {
   const c = globalThis.crypto;
@@ -49,13 +51,24 @@ export async function sha256Hex(text) {
   return hex(d);
 }
 
-// HMAC-SHA256(key, message) as hex. The key is the secret's text (ID_HASH_KEY), used as bytes.
-export async function hmacHex(key, message) {
+// HMAC-SHA256(key, message). The key is the secret's text (ID_HASH_KEY), used as bytes.
+async function hmacBytes(key, message) {
   if (typeof key !== 'string' || key.length < 16) throw new Error('the HMAC key is missing or too short');
   const c = webcrypto();
   const k = await c.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const s = await c.subtle.sign('HMAC', k, enc.encode(String(message)));
-  return hex(s);
+  return new Uint8Array(await c.subtle.sign('HMAC', k, enc.encode(String(message))));
+}
+export async function hmacHex(key, message) { return hex(await hmacBytes(key, message)); }
+export async function hmacB64(key, message) { return base64url(await hmacBytes(key, message)); }
+
+// Text as base64url and back (the return path inside a signed OAuth state).
+export function textToB64(text) { return base64url(enc.encode(String(text))); }
+export function b64ToText(s) {
+  if (typeof s !== 'string' || !/^[A-Za-z0-9_-]*$/.test(s)) throw new Error('not base64url');
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: true }).decode(b);
 }
 
 // Equal strings in time that does not depend on where they differ (lengths are not secret here).

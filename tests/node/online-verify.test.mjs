@@ -1,17 +1,31 @@
 /* Parallax Online (1.4 part A): the verify job (tools/online-verify.mjs) with the app's own engine. Fixtures made by
    simulated players (never real data): honest Daily, Climb and challenge results are ok on every date and week tried;
    tampered copies (points or height raised, answers changed, another epoch, a foreign seed, items out of order, the
-   device's `cannot` list dropped, another attempt's answers, too many skips) are flagged. The SQL it writes runs on
-   the real schema (node:sqlite): statuses change, flagged results leave the boards, inactive accounts go. The CLI's
-   --make-fixtures and --fixtures modes give the same decisions. */
+   device's `cannot` list dropped or chosen, another attempt's answers, too many skips, a challenge code of another
+   version, a wrong check letter, a spec that is not its code's) are flagged or old-version (RV-online-1.4 M2, M3). The
+   challenge code is read exactly as js/ui/share.js reads it (both loaded here). The SQL it writes runs on the real
+   schema (node:sqlite): statuses change, flagged results leave the boards, the kept sums agree with a rebuild,
+   inactive accounts go, most improved is written. The log holds counts, never ids (L6). The CLI's --make-fixtures and
+   --fixtures modes give the same decisions. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { freshDb, loadSqlite } from './online-lib.mjs';
+import { createContext, wrapSource } from './run.mjs';
+import { freshDb, loadSqlite, keptSumsDiffer } from './online-lib.mjs';
 
 const DAY = 86400000;
+
+// js/ui/share.js in a context of its own (it needs only PX.ui.h and window.document at load)
+function shareOf(t) {
+  const c = createContext();
+  c.window.document = {};
+  c.PX.ui = c.PX.ui || {};
+  c.PX.ui.h = () => null;
+  c.run(wrapSource(fs.readFileSync(path.join(t.root, 'js/ui/share.js'), 'utf8')));
+  return { PX: c.PX, share: c.PX.ui.share.challenge };
+}
 
 export async function run(t) {
   const V = await import(pathToFileURL(path.join(t.root, 'tools/online-verify.mjs')).href);
@@ -24,12 +38,61 @@ export async function run(t) {
     const row = f.rows.find((r) => r.id === d.id);
     t.eq(d.status, row.expect, row.why + (d.reason ? ' (' + d.reason + ')' : ''));
   }
-  t.ok(rep.decisions.filter((d) => d.status === 'flagged').every((d) => typeof d.reason === 'string' && d.reason.length > 3), 'every flag says why');
+  t.ok(rep.decisions.filter((d) => d.status !== 'ok').every((d) => typeof d.reason === 'string' && d.reason.length > 3), 'every flag and old-version says why');
   t.eq(rep.inactive, ['p00000000099'], 'only the account unseen for more than 24 months is deleted');
   t.ok(f.rows.some((r) => r.kind === 'daily') && f.rows.some((r) => r.kind === 'climb') && f.rows.some((r) => r.kind === 'challenge'), 'both kinds (and challenges) are in the fixtures');
+  const line = V.summary(rep);
+  t.ok(/\d+ results re-scored: \d+ ok, \d+ flagged \(.*cannot \d.*\), \d+ old-version/.test(line), 'the log line counts statuses and reasons: ' + line);
+  t.ok(!f.rows.some((r) => line.includes(r.id) || line.includes(r.pid)), 'and names no result or player (ids are public on boards: L6)');
+
+  t.section('challenge codes read exactly as js/ui/share.js reads them (M2)');
+  const S = shareOf(t);
+  const ids = ['rotate', 'spin', 'fold', 'nets', 'views', 'orient', 'knots', 'centralpoint', 'glimpse', 'routes', 'openings', 'form'];
+  let same = 0, diff = [];
+  const sameDecode = (text) => {
+    const a = S.share.decode(text), b = V.decodeChallenge(PX, text);
+    const pick = (x) => (x.ok ? { ok: true, code: x.code, exId: x.exId, params: x.params, seed: x.seed, n: x.n } : { ok: false });
+    if (JSON.stringify(pick(a)) === JSON.stringify(pick(b))) same += 1; else diff.push(text);
+  };
+  for (let i = 0; i < 240; i++) {
+    const def = PX.ex.get(ids[i % ids.length]);
+    if (!def) continue;
+    const pool = PX.engine.model.pool(def), params = pool[(i * 7919) % pool.length].params;
+    const ch = { exId: def.id, params, seed: (i * 2654435761) >>> 0, n: 4 + (i % 17) };
+    const mine = V.encodeChallenge(PX, ch), theirs = S.share.encode(ch);
+    if (mine !== theirs) diff.push('encode ' + mine + ' vs ' + theirs);
+    sameDecode(mine);
+    sameDecode(mine.toLowerCase());
+    sameDecode('Here is my code: ' + mine.replace(/0/g, 'O').replace(/1/g, 'I') + ' good luck');
+    sameDecode(mine.slice(0, -1) + (mine.endsWith('A') ? 'B' : 'A'));
+    sameDecode(mine.replace(/^PXC-(\d\d)/, 'PXC-$1V9'));
+  }
+  for (const junk of ['', 'PXC-02', 'PXC-99-1-2-8X', 'pxc - 02 - 3m - 9f2k7qa - 8t', null, 42]) sameDecode(junk);
+  t.eq(diff.slice(0, 3), [], 'encode and decode agree with share.js on ' + same + ' codes (canonical, lower case, O/I read as 0/1, a typo, another version, junk)');
+  const vbody = V.encodeChallenge(PX, { exId: 'spin', params: PX.engine.model.pool(PX.ex.get('spin'))[2].params, seed: 77, n: 6 }).slice(0, -1).replace(/^PXC-(\d\d)/, 'PXC-$1V9');
+  const vr = V.decodeChallenge(PX, vbody + '0123456789ABCDEFGHJKMNPQRSTVWXYZ'.charAt(PX.rng.hash('px-challenge-check', vbody) % 32));
+  t.eq(S.share.decode(vbody + '0123456789ABCDEFGHJKMNPQRSTVWXYZ'.charAt(PX.rng.hash('px-challenge-check', vbody) % 32)).ok, false, 'share.js refuses it too (its items would differ)');
+  t.eq([vr.ok, vr.why, vr.exId], [false, 'version', 'spin'], 'another version is named as such (old-version, not ok)');
+
+  t.section('the Climb: what a device cannot show (M3)');
+  const gl = V.webglIds();
+  t.ok(['rotate', 'slice', 'views', 'track', 'homing', 'reckon', 'openings', 'viewmatch'].every((id) => gl.has(id)) && !gl.has('spin') && !gl.has('fold'), 'the views that need WebGL are found: ' + [...gl].join(', '));
+  const pools = PX.engine.config.daily2.epochs.map((e) => e.from).filter(Boolean).map((from) => V.climbCannot(PX, PX.engine.streak.weekKey(from)).join(','));
+  t.eq([...new Set(pools)], ['rotate,slice,views'], 'every Daily epoch\'s pool: rotate, slice and views are the 3D ones');
+  let bad = [];
+  for (const week of ['2026-12-14', '2026-12-21']) {
+    for (const att of ['A', 'B', 'C']) {
+      const r = V.simulateClimb(PX, week, att, 0.85, 'gl' + week + att, { cannot: V.climbCannot(PX, week) });
+      const v = V.verifyClimb(PX, { ...r, detail: JSON.stringify(r.detail) });
+      if (v.status !== 'ok') bad.push(week + att + ': ' + v.reason);
+      const one = { ...r, detail: JSON.stringify({ ...r.detail, cannot: ['rotate'] }) };
+      if (V.verifyClimb(PX, one).status !== 'flagged') bad.push(week + att + ': a chosen cannot list passed');
+    }
+  }
+  t.eq(bad, [], 'a device without WebGL climbs ok on every attempt; a cannot list it did not make is flagged');
 
   t.section('honest players on many dates and weeks');
-  let bad = [];
+  bad = [];
   for (let i = 0; i < 7; i++) {
     const day = new Date(Date.parse('2026-12-16T00:00:00Z') + i * DAY).toISOString().slice(0, 10);
     for (const p of [0.25, 0.6, 0.95]) {
@@ -67,25 +130,39 @@ export async function run(t) {
   t.throws(() => V.literal({}), 'cannot write', 'objects are never written');
   t.ok(rep.sql.every((s) => !/\?\d/.test(s)), 'every value is written in');
   if (await loadSqlite()) {
-    const db = await freshDb();
-    const ins = db.raw.prepare('INSERT INTO results (id, pid, kind, key, attempt, score, misses, extra, detail, status, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)');
-    const pids = [...new Set(f.rows.map((r) => r.pid).concat(f.players.map((p) => p.id)))];
-    pids.forEach((pid, i) => db.raw.prepare('INSERT INTO players (id, uid, nickname, nick_key, created, seen) VALUES (?1, ?2, ?3, ?4, 0, ?5)')
-      .run(pid, 'uid' + i, 'Player' + i, 'player' + i, (f.players.find((p) => p.id === pid) || { seen: f.now }).seen));
-    f.rows.forEach((r, i) => ins.run(r.id, r.pid, r.kind, r.key, r.attempt, r.score, r.misses, '{}', r.detail, 'new', f.now - 1000 * i));
-    db.raw.exec("INSERT INTO entries (kind, key, pid, rid, score, misses) SELECT kind, key, pid, id, score, misses FROM results WHERE kind <> 'challenge' AND attempt IN ('', 'A')");
-    db.raw.prepare("INSERT INTO results (id, pid, kind, key, attempt, score, misses, detail, at) VALUES ('x00000000001', 'p00000000099', 'daily', '2024-01-01', '', 3, 0, '{}', 0)").run();
-    for (const s of rep.sql) db.raw.exec(s);
-    const st = Object.fromEntries(db.raw.prepare('SELECT id, status FROM results').all().map((r) => [r.id, r.status]));
-    t.eq(f.rows.filter((r) => st[r.id] !== r.expect).map((r) => r.id), [], 'every result has the status the verify gave it');
-    const flaggedIn = db.raw.prepare("SELECT COUNT(*) AS n FROM entries e JOIN results r ON r.id = e.rid WHERE r.status = 'flagged'").get().n;
-    t.eq(flaggedIn, 0, 'no flagged result is left on a board');
-    t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM players WHERE id = 'p00000000099'").get().n + db.raw.prepare("SELECT COUNT(*) AS n FROM results WHERE pid = 'p00000000099'").get().n, 0,
-      'the inactive account and its results are gone');
-    t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM players WHERE id = 'p00000000002'").get().n, 1, 'an account seen 700 days ago stays');
-    db.raw.prepare("INSERT INTO results (id, pid, kind, key, attempt, score, misses, detail, at) VALUES ('g00000000077', 'p00000000001', 'challenge', 'oldchallenge', '', 1, 0, '{}', ?1)").run(f.now - 50 * DAY);
-    for (const s of V.plan([], [], f.now)) db.raw.exec(s);
-    t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM results WHERE kind = 'challenge'").get().n, 2, 'challenge results older than 44 days are removed, newer ones stay');
+    const DBm = await import(pathToFileURL(path.join(t.root, 'server/src/db.js')).href);
+    for (const resync of [false, true]) {
+      const db = await freshDb();
+      const ins = db.raw.prepare("INSERT INTO results (id, pid, kind, key, attempt, score, misses, extra, detail, status, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, '{}', ?8, 'new', ?9)");
+      const pids = [...new Set(f.rows.map((r) => r.pid).concat(f.players.map((p) => p.id)))];
+      pids.forEach((pid, i) => db.raw.prepare('INSERT INTO players (id, uid, nickname, nick_key, created, seen) VALUES (?1, ?2, ?3, ?4, 0, ?5)')
+        .run(pid, 'uid' + i, 'Player' + i, 'player' + i, (f.players.find((p) => p.id === pid) || { seen: f.now }).seen));
+      f.rows.forEach((r, i) => ins.run(r.id, r.pid, r.kind, r.key, r.attempt, r.score, r.misses, r.detail, f.now - 1000 * i));
+      db.raw.prepare("INSERT INTO results (id, pid, kind, key, attempt, score, misses, detail, at) VALUES ('x00000000001', 'p00000000099', 'daily', '2024-01-01', '', 3, 0, '{}', 0)").run();
+      await db.batch(DBm.rebuildStatements(db)); // the boards and sums as the Worker kept them before the run
+      t.eq(keptSumsDiffer(db), [], 'the start is consistent');
+      const run1 = V.verifyAll(PX, f.rows, f.players, f.now, { resync });
+      for (const s of run1.sql) db.raw.exec(s);
+      const st = Object.fromEntries(db.raw.prepare('SELECT id, status FROM results').all().map((r) => [r.id, r.status]));
+      t.eq(f.rows.filter((r) => st[r.id] !== r.expect).map((r) => r.id), [], 'every result has the status the verify gave it' + (resync ? ' (with the resync)' : ''));
+      const flaggedIn = db.raw.prepare("SELECT COUNT(*) AS n FROM entries e JOIN results r ON r.id = e.rid WHERE r.status IN ('flagged', 'old-version')").get().n;
+      t.eq(flaggedIn, 0, 'no flagged or old-version result is left on a board');
+      t.eq(keptSumsDiffer(db), [], 'the histograms and weekly totals agree with a rebuild' + (resync ? ' (resync)' : ' (kept step by step)'));
+      t.ok(db.raw.prepare('SELECT SUM(vplays) AS n FROM tally').get().n > 0, 'ok Dailies count as verified for most improved');
+      t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM players WHERE id = 'p00000000099'").get().n + db.raw.prepare("SELECT COUNT(*) AS n FROM results WHERE pid = 'p00000000099'").get().n, 0,
+        'the inactive account and its results are gone');
+      t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM players WHERE id = 'p00000000002'").get().n, 1, 'an account seen 700 days ago stays');
+      const r = V.improvedRange(f.now), tallies = db.raw.prepare(V.inline(DBm.IMPROVED_SQL, [r.from, r.week])).all();
+      const imp = V.improvedSql(tallies, f.now);
+      db.raw.exec(imp.sql);
+      const kept = JSON.parse(db.raw.prepare("SELECT data FROM cache WHERE key = 'improved'").get().data);
+      t.eq([kept.rule, kept.week, kept.windowDays], ['daily-points-2w', r.week, 28], 'most improved is written as the copy the Worker serves');
+      if (!resync) {
+        db.raw.prepare("INSERT INTO results (id, pid, kind, key, attempt, score, misses, detail, at) VALUES ('g00000000077', 'p00000000001', 'challenge', 'oldchallenge', '', 1, 0, '{}', ?1)").run(f.now - 50 * DAY);
+        for (const s of V.plan([], [], f.now)) db.raw.exec(s);
+        t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM results WHERE kind = 'challenge'").get().n, f.rows.filter((x) => x.kind === 'challenge').length, 'challenge results older than 44 days are removed, newer ones stay');
+      }
+    }
   }
 
   t.section('the command line');

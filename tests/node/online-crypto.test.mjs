@@ -19,6 +19,10 @@ export async function run(t) {
   const k2 = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   t.eq(await C.hmacHex(key, 'm'), C.hex(await crypto.subtle.sign('HMAC', k2, new TextEncoder().encode('m'))), 'hmacHex is HMAC-SHA256 over the key text');
   await t.rejects(() => C.hmacHex('short', 'm'), 'too short', 'a missing or short key is refused');
+  t.eq(await C.hmacB64(key, 'm'), C.base64url(new Uint8Array(await crypto.subtle.sign('HMAC', k2, new TextEncoder().encode('m')))), 'hmacB64: the same HMAC as base64url (43 characters)');
+  t.eq(C.b64ToText(C.textToB64('/Parallax/index.html')), '/Parallax/index.html', 'a return path survives base64url both ways');
+  t.throws(() => C.b64ToText('not base64!'), 'not base64url', 'anything else is refused');
+  t.ok(C.HEX64_RE.test('a'.repeat(64)) && !C.HEX64_RE.test('A'.repeat(64)) && !C.HEX64_RE.test('a'.repeat(63)), 'a nonce and its hash: 64 lower-case hex');
 
   t.section('uids');
   const u1 = await C.uidOf(key, '123456789012345678'), u2 = await C.uidOf(key, '123456789012345678');

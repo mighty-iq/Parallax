@@ -5,7 +5,7 @@
    A board's histogram: [{ score, misses, n }] (one row per distinct score; misses is 0 on the Daily), any order.
    Order on a board: higher score first, then fewer misses (the Climb's "height, then fewer misses"); entries with
    the same score and misses share a rank and are listed by player id (a neutral order: never time). */
-import { BOARD } from './config.js';
+import { BOARD, IMPROVED_RULE } from './config.js';
 
 export function cmp(a, b) { return (b.score - a.score) || ((a.misses || 0) - (b.misses || 0)); }
 
@@ -44,39 +44,52 @@ export function wouldRank(hist, score, misses = 0) {
   return { rank: r.rank, shared: r.same > 0, of: totalOf(hist) + 1 };
 }
 
-/* ---------- most improved (provisional rule, ONLINE.md; the lead may change it) ----------
-   A player's rise = the mean, over the abilities both snapshots show, of (newer level − older level), between the
-   player's latest snapshot in the last 28 days and the earliest one in that window, which must be at least 7 days
-   older. Public profiles only; only rises above zero are listed; equal rises share a rank. */
-export function rise(older, newer) {
-  const a = older && older.abilities, b = newer && newer.abilities;
-  if (!a || !b) return null;
-  const shared = Object.keys(b).filter((k) => a[k] && typeof a[k].level === 'number' && typeof b[k].level === 'number');
-  if (!shared.length) return null;
-  const mean = shared.reduce((s, k) => s + (b[k].level - a[k].level), 0) / shared.length;
-  return { rise: Math.round(mean * 10) / 10, abilities: shared.length };
-}
+/* ---------- most improved (ONLINE.md "Changes" 18 Dec; RV-online-1.4 M4: verified results only) ----------
+   A player's rise = the mean points of the Dailies the verify job found ok in the last two weeks (this week and the
+   week before, by their Mondays) minus the same mean in the two weeks before those, each half with at least
+   minPlays such Dailies. The Daily deals the same items to everyone on a date, so the points compare like with like.
+   Players shown on boards only (posting on, not hidden); only rises above zero are listed; equal rises share a rank.
+   Self-reported profile stats play no part. */
+const DAYMS = 86400000;
+const dayN = (k) => Math.round(Date.parse(k + 'T00:00:00Z') / DAYMS);
+const keyN = (n) => new Date(n * DAYMS).toISOString().slice(0, 10);
+const tenth = (x) => Math.round(x * 10) / 10;
 
-// pairs: [{ id, nickname, first: { day, data }, last: { day, data } }] (days 'YYYY-MM-DD')
-export function improvedBoard(pairs, opts = {}) {
-  const minGap = opts.minGapDays ?? BOARD.improvedMinGapDays, top = opts.top ?? BOARD.improvedTop;
-  const dayN = (k) => Math.round(Date.parse(k + 'T00:00:00Z') / 86400000);
-  const rows = [];
-  for (const p of pairs) {
-    if (!p.first || !p.last) continue;
-    const days = dayN(p.last.day) - dayN(p.first.day);
-    if (!(days >= minGap)) continue;
-    const r = rise(p.first.data, p.last.data);
-    if (!r || !(r.rise > 0)) continue;
-    rows.push({ id: p.id, nickname: p.nickname, score: r.rise, rise: r.rise, abilities: r.abilities, days, from: p.first.day, to: p.last.day });
+// rows: [{ pid, nickname, week, vpoints, vplays }] (db.improvedTallies) for the four weeks up to `week` (a Monday)
+export function improvedBoard(rows, week, opts = {}) {
+  const minPlays = opts.minPlays ?? BOARD.improvedMinPlays, top = opts.top ?? BOARD.improvedTop;
+  const W = dayN(week), by = new Map();
+  for (const r of rows || []) {
+    const d = (W - dayN(r.week)) / 7;
+    if (!(Number.isInteger(d) && d >= 0 && d < BOARD.improvedWeeks) || !(r.vplays > 0)) continue;
+    const x = by.get(r.pid) || { id: r.pid, nickname: r.nickname, rp: 0, rn: 0, ep: 0, en: 0 };
+    if (d < BOARD.improvedWeeks / 2) { x.rp += r.vpoints; x.rn += r.vplays; } else { x.ep += r.vpoints; x.en += r.vplays; }
+    by.set(r.pid, x);
   }
-  rows.sort((x, y) => (y.rise - x.rise) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
-  const hist = [];
-  for (const r of rows) {
-    const h = hist.find((x) => x.score === r.rise);
-    if (h) h.n += 1; else hist.push({ score: r.rise, misses: 0, n: 1 });
+  const list = [];
+  for (const x of by.values()) {
+    if (x.rn < minPlays || x.en < minPlays) continue;
+    const before = x.ep / x.en, after = x.rp / x.rn, rise = tenth(after - before);
+    if (!(rise > 0)) continue;
+    list.push({ id: x.id, nickname: x.nickname, score: rise, rise, before: tenth(before), after: tenth(after), plays: x.en + x.rn });
   }
-  return { total: rows.length, top: withRanks(rows.slice(0, top), hist).map(({ score, ...r }) => r) };
+  list.sort((a, b) => (b.rise - a.rise) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { total: list.length, top: reRank(list.slice(0, top)) };
+}
+// Shared ranks for a list sorted by rise (each entry's rank = 1 + the entries with a higher rise before it).
+export function reRank(sorted) {
+  return sorted.map((r, i) => {
+    let better = 0;
+    for (let j = 0; j < i; j++) if (sorted[j].rise > r.rise) better += 1;
+    const { score, rank, ...rest } = r;
+    return { rank: better + 1, ...rest };
+  });
+}
+// The board's answer: the rule in words for the app, and its window.
+export function improvedView(rows, week, now, opts = {}) {
+  const b = improvedBoard(rows, week, opts);
+  return { rule: IMPROVED_RULE, unit: 'points', week, since: keyN(dayN(week) - 7 * (BOARD.improvedWeeks - 1)), windowDays: 7 * BOARD.improvedWeeks,
+    minPlays: opts.minPlays ?? BOARD.improvedMinPlays, total: b.total, top: b.top, at: new Date(now).toISOString() };
 }
 
 /* ---------- the community goal (cooperation beside competition, G1) ----------
