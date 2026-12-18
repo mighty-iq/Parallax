@@ -129,6 +129,10 @@ export async function run(t) {
   t.throws(() => V.inline('?3', [1]), 'no value', 'a missing value is an error');
   t.throws(() => V.literal({}), 'cannot write', 'objects are never written');
   t.ok(rep.sql.every((s) => !/\?\d/.test(s)), 'every value is written in');
+  const calls = V.packGroups(rep.groups);
+  const starts = new Set(calls.map((c) => c[0]));
+  t.ok(calls.every((c) => c.length <= 40 && c.join('; ').length <= 60000) && rep.groups.every((g) => g.length === 1 || calls.some((c) => c.join('\n').includes(g.join('\n')))) &&
+    calls.flat().length === rep.sql.length && rep.groups.filter((g) => g.length > 1).every((g) => !starts.has(g[1])), 'written in calls of at most 40 statements and 60,000 characters, never splitting a group (a board row with its histogram, a player\'s week with its sums)');
   if (await loadSqlite()) {
     const DBm = await import(pathToFileURL(path.join(t.root, 'server/src/db.js')).href);
     for (const resync of [false, true]) {

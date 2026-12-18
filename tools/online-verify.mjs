@@ -228,30 +228,47 @@ const render = (stmts) => stmts.map((s) => inline(s.sql, s.args));
 // and the board's histogram; for each player and week a decision touches, the weekly totals and the week's sums (an ok
 // Daily joins most improved's verified points); deletions of inactive accounts; old rows; with opts.resync, a rebuild
 // of the kept sums of last week and this week (server/src/db.js rebuildStatements).
-export function plan(decisions, inactive, now, opts = {}) {
-  const out = [], good = decisions.filter((x) => x.status === 'ok' && ID_RE.test(x.id));
+export function planGroups(decisions, inactive, now, opts = {}) {
+  // groups: statements that must reach D1 in one call (a player's board row with its histogram, a player's weekly
+  // totals with the week's sums, an account's deletion), so another request never lands between their parts
+  const out = [], one = (sql) => out.push([sql]), good = decisions.filter((x) => x.status === 'ok' && ID_RE.test(x.id));
   for (let i = 0; i < good.length; i += 50) {
-    out.push("UPDATE results SET status = 'ok', reason = NULL WHERE id IN (" + good.slice(i, i + 50).map((x) => literal(x.id)).join(', ') + ')');
+    one("UPDATE results SET status = 'ok', reason = NULL WHERE id IN (" + good.slice(i, i + 50).map((x) => literal(x.id)).join(', ') + ')');
   }
   // an ok with a note (a challenge that could not be checked) keeps its note
-  for (const x of good.filter((x) => x.reason)) out.push(inline('UPDATE results SET reason = ?2 WHERE id = ?1', [x.id, x.reason]));
+  for (const x of good.filter((x) => x.reason)) one(inline('UPDATE results SET reason = ?2 WHERE id = ?1', [x.id, x.reason]));
   const boards = new Map(), weeks = new Map(), onBoard = (x) => (x.kind === 'daily' || x.kind === 'climb') && ID_RE.test(x.pid || '') && isDayKey(x.key);
   for (const x of decisions.filter((x) => (x.status === 'flagged' || x.status === 'old-version') && ID_RE.test(x.id))) {
-    out.push(inline('UPDATE results SET status = ?3, reason = ?2 WHERE id = ?1', [x.id, x.reason || x.status, x.status]));
+    one(inline('UPDATE results SET status = ?3, reason = ?2 WHERE id = ?1', [x.id, x.reason || x.status, x.status]));
     if (onBoard(x)) boards.set(x.pid + '|' + x.kind + '|' + x.key, x);
   }
   for (const x of decisions.filter((x) => ID_RE.test(x.id) && onBoard(x))) { const w = mondayOf(x.key); weeks.set(x.pid + '|' + w, { pid: x.pid, week: w }); }
-  for (const b of boards.values()) out.push(...render(DB.refreshEntries(recorder, b.pid, b.kind, b.key)));
-  for (const w of weeks.values()) out.push(...render(DB.tallyStatements(recorder, w.pid, w.week, keyOf(dayNum(w.week) + 6))));
-  for (const pid of inactive.filter((p) => ID_RE.test(p))) out.push(...render(DB.deleteAllStatements(recorder, pid)));
+  for (const b of boards.values()) out.push(render(DB.refreshEntries(recorder, b.pid, b.kind, b.key)));
+  for (const w of weeks.values()) out.push(render(DB.tallyStatements(recorder, w.pid, w.week, keyOf(dayNum(w.week) + 6))));
+  for (const pid of inactive.filter((p) => ID_RE.test(p))) out.push(render(DB.deleteAllStatements(recorder, pid)));
   const twoDaysAgo = new Date(now - 2 * DAY).toISOString().slice(0, 10);
-  out.push(inline('DELETE FROM counters WHERE day < ?1', [twoDaysAgo]));
-  out.push(inline('DELETE FROM logins WHERE expires < ?1', [now]));
-  out.push(inline('DELETE FROM sessions WHERE expires < ?1', [now]));
-  out.push(inline("DELETE FROM results WHERE kind = 'challenge' AND at < ?1", [now - TTL.challenge - 30 * DAY]));
-  out.push(inline('DELETE FROM challenges WHERE expires < ?1', [now - 30 * DAY]));
-  if (opts.resync) out.push(...render(DB.rebuildStatements(recorder, keyOf(dayNum(mondayOf(utcDay(now))) - 7))));
+  one(inline('DELETE FROM counters WHERE day < ?1', [twoDaysAgo]));
+  one(inline('DELETE FROM logins WHERE expires < ?1', [now]));
+  one(inline('DELETE FROM sessions WHERE expires < ?1', [now]));
+  one(inline("DELETE FROM results WHERE kind = 'challenge' AND at < ?1", [now - TTL.challenge - 30 * DAY]));
+  one(inline('DELETE FROM challenges WHERE expires < ?1', [now - 30 * DAY]));
+  if (opts.resync) out.push(render(DB.rebuildStatements(recorder, keyOf(dayNum(mondayOf(utcDay(now))) - 7))));
   return out;
+}
+export function plan(decisions, inactive, now, opts = {}) { return planGroups(decisions, inactive, now, opts).flat(); }
+
+// Groups packed into calls of at most 40 statements and 60,000 characters (D1 takes 100 KB a statement), never
+// splitting a group.
+export function packGroups(groups, maxN = 40, maxLen = 60000) {
+  const calls = [];
+  let cur = [], len = 0;
+  for (const g of groups) {
+    const gl = g.reduce((a, x) => a + x.length + 2, 0);
+    if (cur.length && (cur.length + g.length > maxN || len + gl > maxLen)) { calls.push(cur); cur = []; len = 0; }
+    cur.push(...g); len += gl;
+  }
+  if (cur.length) calls.push(cur);
+  return calls;
 }
 
 // Most improved (verified Dailies only: server/src/rank.js), written as the stored copy the Worker serves.
@@ -289,7 +306,8 @@ export function verifyAll(PX, rows, players, now, opts = {}) {
   return {
     checked: decisions.length, ok: decisions.filter((x) => x.status === 'ok').length, flagged: decisions.filter((x) => x.status === 'flagged').length,
     oldVersion: decisions.filter((x) => x.status === 'old-version').length, resync: !!opts.resync,
-    decisions, inactive, sql: plan(decisions, inactive, now, opts),
+    decisions, inactive, groups: planGroups(decisions, inactive, now, opts),
+    get sql() { return this.groups.flat(); },
   };
 }
 
@@ -308,8 +326,8 @@ function d1(target, sql) {
   const parsed = JSON.parse(out.slice(start));
   return parsed.map((x) => x.results || []);
 }
-function d1Write(target, statements) {
-  for (let i = 0; i < statements.length; i += 40) d1(target, statements.slice(i, i + 40).join('; '));
+function d1Write(target, groups) {
+  for (const call of packGroups(groups)) d1(target, call.join('; '));
 }
 
 /* ---------- fixtures made by simulated players ---------- */
@@ -483,12 +501,12 @@ export async function main(argv) {
   const rep = verifyAll(PX, rows, players, now, { resync });
   console.log(summary(rep));
   if (o.dry) { console.log('dry run: nothing written.'); return 0; }
-  d1Write(target, rep.sql);
+  d1Write(target, rep.groups);
   // most improved from the weekly totals as they stand now (the statuses above included)
   const r = improvedRange(now);
   const [tallies] = d1(target, inline(DB.IMPROVED_SQL, [r.from, r.week]));
   const imp = improvedSql(tallies, now);
-  d1Write(target, [imp.sql]);
+  d1Write(target, [[imp.sql]]);
   console.log('online-verify: written (' + (rep.sql.length + 1) + ' statements); most improved lists ' + imp.view.total + (imp.view.total === 1 ? ' player.' : ' players.'));
   return 0;
 }

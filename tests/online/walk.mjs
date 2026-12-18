@@ -132,7 +132,7 @@ export async function walk(X) {
   section('a report, the admin flag (tools/deploy-server.mjs --admin, by uid) and a hide');
   check((await call('POST', '/v1/reports', { token: bob.token, body: { kind: 'result', id: pc.body.id, reason: 'that score cannot be right' } })).status === 201, 'Bob reports Cyan\'s Daily');
   check((await call('GET', '/v1/admin/reports', { token: mira.token })).body.error === 'admin-only', 'the report list needs the admin flag');
-  const adm = node(['tools/deploy-server.mjs', '--admin', 'Mira', '--local', S.state, '--config', S.config]);
+  const adm = await X.offline(() => node(['tools/deploy-server.mjs', '--admin', 'Mira', '--local', S.state, '--config', S.config]));
   check(adm.status === 0 && adm.stdout.includes('Set the admin flag of player ' + mira.id) && !/Mira/.test(adm.stdout), 'the workflow\'s admin step sets it by uid, and its log names the player id, not the nickname', (adm.stdout + adm.stderr).slice(-300));
   const rl = await call('GET', '/v1/admin/reports', { token: mira.token });
   check(rl.status === 200 && rl.body.reports.length === 1 && rl.body.reports[0].about.player.nickname === 'Cyan' && rl.body.next === null, 'the admin sees the report and what it is about (one page)', rl.body);
@@ -154,11 +154,11 @@ export async function walk(X) {
   const so = await post(dee, stale);
   check(so.status === 409 && so.body.error === 'old-version', 'a Daily dealt under an older epoch than the date\'s: 409 old-version (the app asks for a reload)', so.body);
   const dd = await post(dee, X.simulateDaily(PX, day, 0.7, 'dee'));
-  sql(S, "UPDATE results SET detail = json_set(detail, '$.ep', " + (curEp - 1) + ") WHERE id = '" + dd.body.id + "'");
+  await X.offline(() => sql(S, "UPDATE results SET detail = json_set(detail, '$.ep', " + (curEp - 1) + ") WHERE id = '" + dd.body.id + "'"));
   check(dd.status === 201, 'one that reached the server before it knew the epoch is set up for the verify job');
 
   section('the verify job against the local D1');
-  const v = node(['tools/online-verify.mjs', '--local', S.state, '--config', S.config]);
+  const v = await X.offline(() => node(['tools/online-verify.mjs', '--local', S.state, '--config', S.config]));
   check(v.status === 0 && /9 results re-scored: 6 ok, 2 flagged \(score 2\), 1 old-version \(epoch 1\)/.test(v.stdout), 'it re-scores the nine results: Cyan\'s Daily and challenge flagged, Dee\'s old-version', (v.stdout + v.stderr).slice(-400));
   check(![pc.body.id, dd.body.id, cyan.id, dee.id].some((x) => v.stdout.includes(x)), 'its log names no result or player (counts only)');
   const after = await call('GET', '/v1/boards/daily/' + day, { token: cyan.token });
@@ -189,10 +189,10 @@ export async function walk(X) {
   for (const st of D.rebuildStatements(rec)) lines.push(V.inline(st.sql, st.args) + ';');
   const file = path.join(path.dirname(S.config), 'seed.sql');
   fs.writeFileSync(file, lines.join('\n') + '\n');
-  const seeded = spawnSync('npx', ['--no-install', 'wrangler', 'd1', 'execute', 'parallax', '--local', '--persist-to', S.state, '--config', S.config, '--file', file, '--yes'], { cwd: ROOT, encoding: 'utf8', env: WENV, maxBuffer: 64 * 1024 * 1024 });
+  const seeded = await X.offline(() => spawnSync('npx', ['--no-install', 'wrangler', 'd1', 'execute', 'parallax', '--local', '--persist-to', S.state, '--config', S.config, '--file', file, '--yes'], { cwd: ROOT, encoding: 'utf8', env: WENV, maxBuffer: 64 * 1024 * 1024 }));
   const count = sql(S, "SELECT COUNT(*) AS n FROM players WHERE id LIKE 'sd%'; SELECT COUNT(*) AS n FROM results WHERE pid LIKE 'sd%'; SELECT COUNT(*) AS n FROM entries; SELECT players FROM weeks WHERE week = '" + week + "'");
   check(seeded.status === 0 && count[0][0].n === 300 && count[1][0].n === results.length, '300 players and ' + results.length + ' results seeded, the kept sums rebuilt (' + count[2][0].n + ' board entries; ' + (count[3][0] || {}).players + ' players this week)', (seeded.stderr || '').slice(-300));
-  const v2 = node(['tools/online-verify.mjs', '--local', S.state, '--config', S.config]);
+  const v2 = await X.offline(() => node(['tools/online-verify.mjs', '--local', S.state, '--config', S.config]));
   check(v2.status === 0 && /most improved lists [1-9]\d* players/.test(v2.stdout), 'the verify job writes most improved from the seeded verified Dailies', v2.stdout.slice(-300));
   const me150 = (await call('POST', '/v1/auth/dev', { body: { name: 'seed150' } })).body;
   check(me150 && me150.player && me150.player.id === 'sd0000000150', 'a seeded player signs in (dev login)');

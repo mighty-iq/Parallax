@@ -76,7 +76,7 @@ function sql(S, text) {
 }
 
 async function startWorker(S, port, inspector) {
-  const log = fs.openSync(path.join(path.dirname(S.config), 'wrangler.log'), 'w');
+  const log = fs.openSync(path.join(path.dirname(S.config), 'wrangler.log'), 'a');
   const child = spawn('npx', ['--no-install', 'wrangler', 'dev', '--config', S.config, '--persist-to', S.state, '--ip', '127.0.0.1', '--port', String(port),
     '--inspector-port', String(inspector), '--show-interactive-dev-session=false', '--env-file', S.envFile,
     '--var', 'DEV:1', '--var', 'DEV_LOGIN:1', '--var', 'DEV_METER:1', '--var', 'DISCORD_API_BASE:' + S.mockBase + '/api', '--var', 'DISCORD_AUTHORIZE_URL:' + S.mockBase + '/authorize',
@@ -89,6 +89,13 @@ async function startWorker(S, port, inspector) {
   }
   try { process.kill(-child.pid, 'SIGTERM'); } catch (e) { /* gone */ }
   throw new Error('wrangler dev did not start (see wrangler.log in the temporary folder; run with --keep)');
+}
+async function stopWorker(w) {
+  if (!w) return;
+  const gone = new Promise((r) => { if (w.child.exitCode !== null) r(); else w.child.once('exit', r); });
+  try { process.kill(-w.child.pid, 'SIGTERM'); } catch (e) { /* gone */ }
+  await Promise.race([gone, new Promise((r) => setTimeout(r, 10000))]);
+  for (let i = 0; i < 20; i++) { try { await fetch(w.base + '/v1/health'); } catch (e) { return; } await new Promise((r) => setTimeout(r, 250)); }
 }
 
 // A client for the Worker: { status, body, headers } for each call; JSON in and out; the app's Origin by default.
@@ -121,9 +128,13 @@ async function main() {
     const S = setup(dir, mock.base, secrets);
     console.log('Parallax Online, local integration (temporary folder ' + (KEEP ? dir : 'removed at the end') + ')');
     wrangler(['d1', 'migrations', 'apply', 'parallax', '--local', '--persist-to', S.state, '--config', S.config]);
-    worker = await startWorker(S, await freePort(), await freePort());
+    const ports = { port: await freePort(), inspector: await freePort() };
+    worker = await startWorker(S, ports.port, ports.inspector);
+    // Another process writing the local D1 (the verify job, the admin step, a seed) runs while the Worker is stopped:
+    // two workerd processes on one local database do not mix (the dev server stopped answering after such writes).
+    const offline = async (fn) => { await stopWorker(worker); worker = null; try { return await fn(); } finally { worker = await startWorker(S, ports.port, ports.inspector); } };
     const { walk } = await import('./walk.mjs');
-    await walk({ S, mock, call: client(worker.base), base: worker.base, PX: loadEngine(), simulateDaily, simulateClimb, simulateChallenge, check, section, sql, ROOT, APP, today, mondayOf, b32 });
+    await walk({ S, mock, call: client(worker.base), base: worker.base, PX: loadEngine(), simulateDaily, simulateClimb, simulateChallenge, check, section, sql, offline, ROOT, APP, today, mondayOf, b32 });
     ok = failed === 0;
   } catch (e) {
     failed++;
