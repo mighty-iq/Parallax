@@ -884,3 +884,38 @@
   turns; tubes 30 % and 39 %): copies turned about one axis by angles at most 40° apart look alike, and so do the
   mirrors. tests/node/rotate-kinds.test.mjs prints it per level beside the cube form's reading; requests.md 18 Dec RK
   item 5 asks for a format fix in a later version.
+- 2026-12-18 (FE): Form's elite ladder (R-items §9.3), six levels, each keeping the ones below: marks 3, 4, then 5
+  folds apart (+0.5 each), more faces and non-convex prisms (+0.5), compound solids (+0.5), pictures from below (+0.4).
+  R-items' "+0.5 per level" read as one elite level per step, as EL read Rotate's 14 and 16 cubes. Base: solid 3 (L-, T-
+  and U-prisms) and marks 6 (one shaded, two half-shaded), pictures and foils free, so every elite item sits past the
+  ordinary top (level 1 only upside down with close foils; from level 4 every picture and foil level).
+- 2026-12-18 (FE): "the faces that decide the answer" made checkable: a shaded and a half-shaded face that meet on the
+  solid lie exactly 3, 4 or 5 fold lines apart in the pattern, the path turning at least once (an inner piece's fold
+  lines in and out not parallel: a change of folding direction, Dahm & Draxler 2023), both in clear view on the right
+  solid; any other two marks that meet on the solid lie as far apart or more with a turn; no two marks on pieces joined
+  by a fold line. The "apart" level's lure carried over: exactly one wrong solid shows no shaded face meeting a
+  half-shaded one (at foil level 0 the solid in other proportions); the right solid and the other two show one, so
+  "a shaded face seen meeting a half-shaded one" finds the right solid in 1 of 3 (33.3 %, within chance + 10). The
+  marked area drawn joins the set's balance (the right solid's tended to be the largest: 40 % before).
+- 2026-12-18 (FE): F+2's solids, at most 10 faces each: hexagonal (8 faces) and octagonal (10) prisms, a staircase of
+  three risers (10), "notched box" read as a box notched along two opposite edges (a Z-shaped end, 10 faces; one notch
+  is today's L-prism); compound: a box capped by a pyramid and a box with a hipped roof (9 each, convex; "a box with a
+  wedge roof" built hipped, since a wedge along the box is today's house prism). Compound solids every other item from
+  level 5, the level-4 kinds the rest. All but the compound ones are prisms, so the mirror image keeps its meaning.
+- 2026-12-18 (FE): F+3 "pictures from below": three more cameras, the 35°, 60° and isometric views under the solid,
+  the picture kept upright; one camera per item as in version 4, isometric exactly at foil level 0. The visibility rule
+  is the existing one (a face counts at a cosine of 0.2 or more, wholly visible on non-convex solids), stricter than R3's
+  15 %.
+- 2026-12-18 (FE): phones: the pattern's shortest edge at least 22 px at 390 × 844 and 13 px at 360 × 640 (gen.js
+  LEGIBLE, the median of today's hardest ordinary patterns: 21.5 and 12.6 px over 900 items), instead of R3 §8.6's
+  30 px, which no pattern of 8 to 10 faces meets at 360 × 640 (a 136 px tall box). Elite patterns are laid compactly
+  and turned to the wide stage; 25–30 % reach 30 px at 390 × 844 on levels 1–3, 40 % on level 4, 64–65 % on 5–6.
+- 2026-12-18 (FE): no version bump for Form (as EL for Rotate and Spin): elite settings outside dims (extraParams), a
+  custom difficulty equal to the registry's default for every ordinary combination; ordinary items byte-identical (a
+  digest of 1,008 items before and after); shared validator code made faster without changing an answer (the rays in
+  scalars: identical shares on 1,008 pictures; the cut check skips far edges: identical on 20,000 synthetic patterns;
+  face keys sorted by hand). As for ordinary items, generate() trusts the elite builder; the node tests validate
+  10,000 items per elite level (none failed).
+- 2026-12-18 (FE): short desktop screens (min-width 720 px, height 501–820 px): Form's pattern stage at 30vh instead of
+  40vh, since the hardest items' option row ended 3 px below a 1366 × 768 screen at HEAD (25 px with a two-line tip; an
+  elite item's tip and the "new kind" line made it 46 px). Phones keep their layout (fit.py, phones.py dat).

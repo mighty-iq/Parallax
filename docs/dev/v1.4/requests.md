@@ -236,3 +236,29 @@ it. Items 1 to 3 are for the lead's texts and decisions, 4 to 6 are notes.
 7. **Observation, not changed:** a Rotate Watch ends on the solved state (the reference turned onto the compare figure,
    the differing arm highlighted), and "Your turn: answer the demo item yourself" then asks for that item with the
    answer still on screen; the same for the cube demo.
+
+## 2026-12-18 10:30 UTC, FE (Form's elite levels: requests and notes for the lead)
+1. **CI shards** (tests/node/run.mjs WEIGHTS, not mine): two new files, `'elite-form.test.mjs': 310,
+   'elite-form-b.test.mjs': 210` (10,000 items per elite level, three levels each; 307 s and 206 s of CPU here). With
+   them five shards expect about 845 s each, under shards.test's 900 s; without them the runner counts 2 s each and may
+   deal both to one shard.
+2. **Fixed in Form's own css, from before elite levels:** at 1366 × 768 the hardest ordinary Form items ended their
+   option row 3 px below the screen at HEAD (tests/e2e/fit.py --sizes 1366x768 --ex form failed), 25 px with a two-line
+   tip. css/ex/form.css lowers the pattern on short desktop screens (30vh); fit.py at 1366 × 768 now passes for Form and
+   phones are unchanged (fit.py --ex form 16/0, phones.py dat 33/0, harness_form 263/0). A guide figure of Form taken at
+   such a size would change when retaken.
+3. **tests/dev/harness.html** (not mine) lacks css/elite.css: there the Elite tag sits over the PATTERN label (Rotate's
+   and Spin's tags too); the app is right.
+4. **Texts** (T1 or the lead): Form's six elite levels in the guide (What's new in 1.4, Form's page), the CHANGELOG. The
+   exercise page's line reads "… one setting at a time: marks 3 folds apart, marks 4 folds apart, marks 5 folds apart,
+   more faces and non-convex prisms, compound solids and pictures from below." (js/ui/elite.js from the labels).
+5. **The Log and the CSV** (3177a2c) print a Form elite row's solids as the item showed them (e.g. "hexagonal,
+   octagonal, stepped and notched prisms") and elite=<level>; the fold chain and the camera are extras with text
+   ("marks 5 folds apart", "pictures from below"), which paramsText leaves out, as Rotate's "equal end arms".
+6. **`node tests/node/run.mjs form`** now also runs the elite files (about 9 minutes); substring filters cannot pick
+   form.test.mjs alone (`form.test` matches elite-form.test.mjs). An exact-name option in run.mjs would help.
+7. **Observations, not changed:** pictures from below of an upright compound solid hide its roof (the base and walls
+   show, the deciding marks among them); some pictures read flat with a face square on (at the rates of ordinary items:
+   the best corner's smallest face under 12 % of the picture in 12–25 % of elite pictures, 14 % of ordinary marked
+   ones). A stricter "looks solid" rule for elite items would cost retries; worth a line on the owner's phone check.
+8. **Not built** (not in ELITE.md): a first-elite-item achievement; elite items in Form's Watch or Try.
