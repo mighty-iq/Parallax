@@ -40,6 +40,7 @@
   <div class="content">
     <div class="chapter"><span class="no">Parallax 1.3.0</span><h1>Contents</h1></div>
     <ol class="toc">
+      <li><span class="no">1.4</span><a href="#new14">What's new in 1.4</a><span class="what">Parallax Online, elite levels past 100</span><span class="pg" data-for="new14"></span></li>
       <li><span class="no">1.3</span><a href="#new">What's new in 1.3</a><span class="what">four new exercises, Orient's board, check tasks to practise, fairer DAT-style items</span><span class="pg" data-for="new"></span></li>
       <li><span class="no">01</span><a href="#ch-what">What Parallax is</a><span class="what">what it trains, what it bets on, how it measures</span><span class="pg" data-for="ch-what"></span></li>
       <li><span class="no">02</span><a href="#ch-start">Quick start</a><span class="what">the first session, a first week, phones, settings</span><span class="pg" data-for="ch-start"></span></li>
@@ -49,7 +50,7 @@
       <li><span class="no">06</span><a href="#ch-motivation">Motivation and the game</a><span class="what">grades, Reach, the Atlas, the Daily, the Climb, and why</span><span class="pg" data-for="ch-motivation"></span></li>
       <li><span class="no">07</span><a href="#ch-research">The research in one table</a><span class="what">finding, numbers, design response</span><span class="pg" data-for="ch-research"></span></li>
       <li><span class="no">08</span><a href="#ch-limits">Playing fair</a><span class="what">test hygiene, the precision of every number, open questions</span><span class="pg" data-for="ch-limits"></span></li>
-      <li><span class="no">09</span><a href="#ch-data">Your data</a><span class="what">on your device; backups, exports, the community export</span><span class="pg" data-for="ch-data"></span></li>
+      <li><span class="no">09</span><a href="#ch-data">Your data</a><span class="what">on your device; backups, exports</span><span class="pg" data-for="ch-data"></span></li>
       <li><span class="no">10</span><a href="#ch-lab">The Lab</a><span class="what">the bets, the ladder, learning curves, Balance, a self-experiment</span><span class="pg" data-for="ch-lab"></span></li>
       <li><span class="no">11</span><a href="#ch-dev">For contributors</a><span class="what">code layout, building an exercise, tests, licences</span><span class="pg" data-for="ch-dev"></span></li>
       <li><span class="no">12</span><a href="#ch-chimera">Credits and the Chimera community</a><span class="what">come and say hi</span><span class="pg" data-for="ch-chimera"></span></li>
@@ -59,7 +60,7 @@
       <div class="panel">
         <span class="label">About this guide</span>
         <p>This guide explains what Parallax does, how to use it, and what the research behind it shows, including where that research is thin. Its claims come from the project's research notes: four for version 1.0, six for 1.1 and eight for 1.2 (the game layer, measurement, plateaus and progress, transfer, Central Point, the formats of an admissions test, teaching beginners, and dead reckoning). Each note records how much of every source was read; points the notes could not confirm against a primary source are left out or marked "reported".</p>
-        <p>Pictures of exercises come from the development harness; in the app the same views appear inside the player. Pictures of screens with history show a record built by about six weeks of simulated practice through the real engine: their numbers belong to no real person.</p>
+        <p>Pictures of screens with history show a record built by about six weeks of simulated practice through the real engine: their numbers belong to no real person.</p>
       </div>
       <div class="panel">
         <span class="label">Reading the numbers</span>
@@ -68,6 +69,49 @@
       </div>
     </div>
     <p class="meta push">Guide text © 2026 the Chimera community (https://discord.gg/chmr), licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Parallax code: MIT licence. Typefaces: IBM Plex Sans and Mono, SIL Open Font License 1.1. Source: the Parallax repository; questions and ideas: <a href="https://discord.gg/chmr">discord.gg/chmr</a>.</p>
+  </div>
+</section>
+
+<!-- ======================================================= 2a · what's new in 1.4 -->
+<section class="page" id="new14" data-chapter="What's new in 1.4">
+  <div class="content">
+    <div class="chapter"><span class="no">Version 1.4.0</span><h1>What's new in 1.4</h1></div>
+    <p class="lead">Version 1.4 adds two things you can switch on and leaves the rest as it was: Parallax Online, where you can post the Daily and the weekly Climb to boards, show a profile and challenge friends, and elite levels, a way past level 100 in Rotate, Spin and Form. Signed out and with elite levels off, Parallax plays as it did in 1.3, and a 1.3 record opens as it is.</p>
+    <div class="new-grid">
+      <div class="panel">
+        <h3>Parallax Online, optional</h3>
+        <p>Sign in with Discord (it asks for nothing but your account number, which Parallax turns into a keyed code and never keeps), pick a nickname, and your Daily and Climb results go to boards where everyone plays the same items. Come and play: everyone gets the same eight items, so your result means something beside theirs. <span class="see">Page <span class="pgref" data-for="online"></span></span></p>
+      </div>
+      <div class="panel">
+        <h3>Boards built to be read</h3>
+        <p>The top three and the players just above and below you, with the total. Equal scores share a rank, and speed is never ranked, because it cannot be checked. Beside them, a most-improved board that compares you with your own start, and a goal for the week that everyone's Climbs and Dailies add up to. <span class="see">Page <span class="pgref" data-for="online"></span></span></p>
+      </div>
+      <div class="panel">
+        <h3>Profiles and challenges</h3>
+        <p>A profile shows your nickname and, only if you switch it on, your levels with their ranges, achievements and Atlas tiles. A challenge code can become a link where everyone's results on the same items show side by side. Spatial Check results never go online. <span class="see">Page <span class="pgref" data-for="online-data"></span></span></p>
+      </div>
+      <div class="panel">
+        <h3>Your data, in plain words</h3>
+        <p>No IP address, browser, language or time zone is stored. Export everything the server holds about you as one file, or delete your online account at once, from Settings. Signed out, Parallax sends nothing about you. <span class="see">Page <span class="pgref" data-for="online-data"></span></span></p>
+      </div>
+      <div class="panel">
+        <h3>Elite levels</h3>
+        <p>An opt-in switch on the exercise page of Rotate, Spin and Form. Levels read "100 + n" with a range, elite items come only when your rating reaches them, and they mix with items from the top of 1 to 100. The Daily, the Climb and the Spatial Check never deal them. <span class="see">Page <span class="pgref" data-for="elite"></span></span></p>
+      </div>
+      <div class="panel">
+        <h3>What elite adds</h3>
+        <p><b>Rotate:</b> double-oblique turns, 14 and 16 cubes, equal end arms, the copies among five. <b>Spin:</b> 10 and 11 cells, the copies among five, and Speed mode named first. <b>Form:</b> marks three to five folds apart, more faces, compound solids, pictures from below. <span class="see">Page <span class="pgref" data-for="elite"></span></span></p>
+      </div>
+      <div class="panel">
+        <h3>Offers that ask once</h3>
+        <p>The first time your level reaches the top of the ladder, the summary after a block offers elite levels; Not now asks again after four weeks, Don't ask again is honoured. Parallax Online's few invitations (a card on Today, a line on Daily and Climb results) all stop with Don't ask again. <span class="see">Pages <span class="pgref" data-for="elite"></span> and <span class="pgref" data-for="online"></span></span></p>
+      </div>
+      <div class="panel">
+        <h3>Your record</h3>
+        <p>Two new fields: the elite switches, and your online session (kept out of backups and out of the community export). No version of an exercise changed, so every stored level, range and trial row reads as before.</p>
+      </div>
+    </div>
+    <p class="ada">DAT® and Dental Admission Test are marks of the American Dental Association. Parallax is not affiliated with or endorsed by the ADA. Every item is generated by the app; none is taken from the DAT.</p>
   </div>
 </section>
 
@@ -152,7 +196,7 @@
 <section class="page" id="ch-what" data-chapter="01 · What Parallax is">
   <div class="content">
     <div class="chapter"><span class="no">Chapter 01</span><h1>What Parallax is</h1></div>
-    <p class="lead">Parallax is a free, open-source web app for practising visuospatial skills: picturing objects as they turn, fold, are cut, or are seen from somewhere else. It works offline in your browser, on a computer or a phone, and everything you do stays on your device. It is also an experiment you can join: every exercise names how it hopes to carry over, and Parallax measures whether it does.</p>
+    <p class="lead">Parallax is a free, open-source web app for practising visuospatial skills: picturing objects as they turn, fold, are cut, or are seen from somewhere else. It works offline in your browser, on a computer or a phone, and everything you do stays on your device unless you choose to sign in to Parallax Online. It is also an experiment you can join: every exercise names how it hopes to carry over, and Parallax measures whether it does.</p>
 
     <div class="panel claims">
       <span class="label">Trains, bets, measures</span>
@@ -186,10 +230,10 @@
         <ul class="dash">
           <li><b>Your numbers compare you with yourself:</b> no IQ, index, percentile or "brain age"; not a medical or diagnostic tool.</li>
           <li><b>Its own items:</b> no clones of Wechsler Block Design or Visual Puzzles, no item from a published test.</li>
-          <li><b>No ranking, nothing for time:</b> no leaderboards, no points for minutes or logins.</li>
+          <li><b>Nothing for time, and comparison only by choice:</b> no points for minutes or logins; the only boards are the optional online ones, on the Daily and the Climb, where everyone plays the same items (page <span class="pgref" data-for="online"></span>).</li>
           <li><b>Each exercise says what it is.</b> Track is labelled attention practice, Angles perceptual-judgement practice; Homing, Reckon, Steer and Pen in mind are experimental.</li>
           <li><b>Where an ability's link to everyday tasks is still open, Progress says so.</b> Its row for spatial scanning (Routes) notes that whether the ability relates to finding your way in real places is not yet known, and the row for imagery says the same of carry-over from imagery practice.</li>
-          <li><b>Offline:</b> from a file, or from the Pages copy once visited; no account, ads or analytics.</li>
+          <li><b>Offline:</b> from a file, or from the Pages copy once visited; no account needed, no ads or analytics. Parallax Online is the one optional exception.</li>
         </ul>
       </div>
     </div>
@@ -1503,6 +1547,45 @@
   </div>
 </section>
 
+<!-- ======================================================= 15b · elite levels -->
+<section class="page" id="elite" data-chapter="04 · Progression modes">
+  <div class="content">
+    <h2>Elite levels <span class="spec">new in 1.4 · optional</span></h2>
+    <p class="lead">Levels 1 to 100 are the range of settings an exercise was built with. A player who reaches the top of an untimed ladder answers nearly everything right, the engine can no longer hold the success target, and the number stops saying anything. Elite levels continue the same ladder past 100, for Rotate, Spin and Form, for players who switch them on.</p>
+    <div class="cols">
+      <div>
+        <h3>How they work</h3>
+        <ul class="dash">
+          <li><b>One switch per exercise,</b> on its Library page beside Your Train mix. Off by default; off again at any time, and your rating is the same one either way, so nothing is lost.</li>
+          <li><b>Levels 1 to 100 keep their meaning,</b> and every ordinary item stays exactly as it was: no re-basing, no change to the Daily or the Climb. Elite settings sit beyond the hardest ordinary one, so every elite item is past level 100. Levels read "100 + n" with their range, up to level 140 in Rotate and 129 in Spin; Progress's ability rows keep the 1 to 100 levels of every exercise.</li>
+          <li><b>The success target holds.</b> Elite settings are dealt only when your rating reaches them, as ordinary ones are, and Train mixes them with items from the top of 1 to 100 (about one target item in three is an ordinary one). Holding success near a target keeps items at your edge at every level, <span class="cite">(Wilson et al., 2019)</span>.</li>
+          <li><b>One setting at a time.</b> Each elite level keeps those below it and adds one. Steps are hand-set (table) and logged, so pooled exports can refit them.</li>
+          <li><b>Never elite:</b> the Daily, the Climb, the Spatial Check, Section practice, Path and Speed. A challenge code carries the settings it was made with. An elite item wears a small Elite tag.</li>
+          <li><b>Nothing pays for choosing it.</b> Reach stays 0 to 1,800, because a best block past 100 counts as 100, and no badge says "mastered". Choice raises motivation <span class="cite">(Patall et al., 2008)</span>, hence a switch.</li>
+        </ul>
+        <h3>When Parallax offers it</h3>
+        <p>Once per exercise, on the summary after a block, the first time your shown level is 95 or more with the low end of its range at 90 or more. Not now asks again after four weeks at the earliest; Don't ask again is honoured; it never interrupts a block. At the top with the switch off, a stall in your log is a ceiling rather than a plateau, and the plateau card offers elite levels in place of a change of settings.</p>
+      </div>
+      <div>
+        <h3>What each exercise adds</h3>
+        <table class="small">
+          <thead><tr><th style="width:15mm">Exercise</th><th>Elite level: the setting it adds (step up, in logits)</th></tr></thead>
+          <tbody>
+            <tr><td><b>Rotate</b></td><td>1 double-oblique turns, the axis well away from the vertical, the line of sight, the horizontal and every arm (+0.40); 2 14 cubes (+0.25); 3 16 cubes, a fifth arm allowed (+0.25); 4 equal end arms (+0.30); 5 the copies among five options, one to three of them, right only when exactly the copies are picked (+0.50)</td></tr>
+            <tr><td><b>Spin</b></td><td>1 10 cells (+0.35); 2 11 cells (+0.35); 3 the copies among five (+0.50)</td></tr>
+            <tr><td><b>Form</b></td><td>1 to 3 a shaded and a half-shaded face that meet on the solid lie 3, 4, then 5 fold lines apart in the pattern, the path turning at least once (+0.5 each); 4 more faces and non-convex prisms: hexagonal and octagonal prisms, a staircase, a notched box (+0.5); 5 compound solids: a box with a pyramid or a hipped roof (+0.5); 6 pictures from below (+0.4)</td></tr>
+          </tbody>
+        </table>
+        <h3>Why these settings</h3>
+        <p>Difficulty comes from the transformation, not from seeing or remembering. Observers found the axis of a turning object much harder to judge when it was oblique to both the object and its surroundings <span class="cite">(Pani et al., 1995)</span>, and block figures whose two end arms were equally long were harder than ones whose end arms differed <span class="cite">(Caissie et al., 2009)</span>. Every item has a new figure or pattern: practice with a large set kept rotation itself improving, while practice with a small set turned into remembering <span class="cite">(Provost et al., 2013)</span>. Occlusion, bare drawings, shorter looks and tiny differences between options stay out: they make an item harder to see, not to turn. Each elite level passes its own validator and the shortcut solvers (within chance + 10 points) on 10,000 items.</p>
+        <h3>Spin: speed comes first</h3>
+        <p>Spin trains speeded rotation, so its natural next lever is speed. Speed mode already has no ceiling: deadlines on items you already solve, down to 0.3 seconds, with a timed rating of its own. Spin's offer says so first and has a Start Speed button, before the Switch on elite levels button.</p>
+              </div>
+    </div>
+    <p class="ada">DAT® and Dental Admission Test are marks of the American Dental Association. Parallax is not affiliated with or endorsed by the ADA. Every item is generated by the app; none is taken from the DAT.</p>
+  </div>
+</section>
+
 <!-- ======================================================= 16 · chapter 5, page 1 -->
 <section class="page" id="ch-transfer" data-chapter="05 · Transfer">
   <div class="content">
@@ -1759,7 +1842,7 @@
         <tr><td><b>The Atlas</b> and firsts</td><td>Each exercise's map of settings, two at a time. A cell counts as handled when guessing would explain its right answers less than one time in ten; handling it is a first.</td><td>Luck and farming: a run of guesses cannot make a first. Gaming a tutor's mechanics went with poorer learning than any other off-task behaviour <span class="cite">(Baker et al., 2004)</span>.</td></tr>
         <tr><td><b>Records</b></td><td>Your best block, your highest Climb and your best Daily; the summary says when a session came within 3 levels of a best.</td><td>Goals against your own best, not others'.</td></tr>
         <tr><td><b>The Daily</b></td><td>Eight items for everyone from easy to hard, item <i>k</i> worth <i>k</i> points (36 in all); one scored attempt, a calm history and an archive.</td><td>Points exist only where items are fixed, the same for everyone and scored once.</td></tr>
-        <tr><td><b>The weekly Climb</b></td><td>20 rungs from easy to hard, the same for everyone each week; a miss leaves a notch and the second ends the run; three seeded attempts a week, then practice runs that keep nothing. A rising tone per rung, a short reward sound when a run beats the week's best and a richer one for a personal best, while Sound is on. Clearing all 20 earns Summit. An item the device fails to show twice skips its rung: no height, no notch, and no Summit for that run; the end card and the share line name it. A skip or pause you choose brings the item back.</td><td>No leaderboard: comparison goes through codes and cards. Attempts left are stated plainly, with no countdown.</td></tr>
+        <tr><td><b>The weekly Climb</b></td><td>20 rungs from easy to hard, the same for everyone each week; a miss leaves a notch and the second ends the run; three seeded attempts a week, then practice runs that keep nothing. A rising tone per rung, a short reward sound when a run beats the week's best and a richer one for a personal best, while Sound is on. Clearing all 20 earns Summit. An item the device fails to show twice skips its rung: no height, no notch, and no Summit for that run; the end card and the share line name it. A skip or pause you choose brings the item back.</td><td>Comparison goes through codes and cards, and, only if you sign in, the opt-in online board on identical items (page <span class="pgref" data-for="online"></span>). Attempts left are stated plainly, with no countdown.</td></tr>
         <tr><td><b>Field notes</b></td><td>Each Monday, three notes about skill or good practice, such as "Beat your best block on any exercise"; keep up to two. On Sunday night they go, without a message.</td><td>No note counts minutes, sessions, days, logins or items.</td></tr>
         <tr><td><b>Reasons to return</b></td><td>The Climb's attempts left, this week's notes, a setting within reach, and after 7 days away a fresh-start note: your levels wait where they were.</td><td>No count of missed days anywhere, and no warning.</td></tr>
         <tr><td><b>Cards</b></td><td>A grade, a Climb printout, Reach, an Atlas sheet, your start against now (with a line that early gains include getting used to the task), each with the Discord link.</td><td>Sharing without ranking.</td></tr>
@@ -1772,7 +1855,7 @@
       <tbody>
         <tr><td>Daily streaks, streak freezes, "your streak is about to break"</td><td>They make practice anxious; broken streaks lower engagement, most when people blame themselves <span class="cite">(Silverman &amp; Barasch, 2023)</span>.</td></tr>
         <tr><td>Points, coins or cosmetics for time, logins or answers</td><td>Rewards for taking part lowered free-choice motivation (d = −0.40; <span class="cite">Deci et al., 1999</span>).</td></tr>
-        <tr><td>Global leaderboards, duels and rankings</td><td>Comparison pulls attention to the self <span class="cite">(Kluger &amp; DeNisi, 1996)</span>; learners report jealousy and anxiety <span class="cite">(Bai et al., 2020)</span>.</td></tr>
+        <tr><td>Global leaderboards of ability, duels and rankings by speed</td><td>Parallax Online's boards are the exception: opt-in, on identical items, a few rows beside you, equal scores sharing a rank, no speed ranking, next to a most-improved board and a shared goal (page <span class="pgref" data-for="online"></span>). Comparison pulls attention to the self <span class="cite">(Kluger &amp; DeNisi, 1996)</span>; learners report jealousy and anxiety <span class="cite">(Bai et al., 2020)</span>.</td></tr>
         <tr><td>Brain age, IQ, percentiles, fake head starts</td><td>They would claim more than the evidence supports, and percentiles of self-selected users mislead.</td></tr>
         <tr><td>Exercises locked behind grinding; autoplay; "are you sure you want to quit?"</td><td>Every exercise is open from day one; UK guidance for services children use asks for neutral "keep playing" choices and pausing without losing progress <span class="cite">(ICO, Age appropriate design code)</span>.</td></tr>
       </tbody>
@@ -1803,7 +1886,89 @@
         </ul>
         <div class="panel wash">
           <span class="label">Relatedness, the Chimera way</span>
-          <p>Parallax has no social network of its own. The community lives on Discord: share a Daily line, a Climb printout or a card, swap challenge codes, compare notes on strategies, suggest exercises, and pool your exports to test the bets. <a href="https://discord.gg/chmr">discord.gg/chmr</a></p>
+          <p>Parallax is not a social network: the community lives on Discord. Share a Daily line, a Climb printout or a card, swap challenge codes, compare notes on strategies, suggest exercises, and pool your exports to test the bets. <a href="https://discord.gg/chmr">discord.gg/chmr</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= 21c · chapter 6, page 4: Parallax Online -->
+<section class="page" id="online" data-chapter="06 · Motivation and the game">
+  <div class="content">
+    <h2>Parallax Online <span class="spec">new in 1.4 · optional</span></h2>
+    <p class="lead">Until 1.4, comparison went only through codes and cards. Parallax Online adds one more way for people who want it: sign in with Discord, and the Daily and the weekly Climb, where everyone plays the same items, can show where your result sits. Nothing in training needs it.</p>
+    <div class="cols">
+      <div>
+        <h3>What it is, and what it is not</h3>
+        <ul class="dash">
+          <li><b>It is optional.</b> Signed out, Parallax works exactly as before, and the Daily and the Climb deal the same items either way. Nothing pays for signing in.</li>
+          <li><b>It is not a ranking of ability.</b> A board compares one day's or one week's identical items. A board holds scores, not levels, and no Spatial Check result goes online at all.</li>
+          <li><b>It is not a social network.</b> The community lives on Discord; the boards give it something to talk about.</li>
+        </ul>
+        <h3>Signing in</h3>
+        <p>Settings → Parallax Online (or Online in the More sheet) has Sign in. It takes you to Discord, which is asked only for its <span class="mono">identify</span> permission, and back. Then you choose a nickname: 3 to 20 letters, digits, spaces and <span class="mono">_ - .</span>, not already taken and not one of a few reserved words. <b>Nothing is posted before you have one.</b> Parallax Online runs on the live site (https://mighty-iq.github.io/Parallax/) and the app installed from it; from a file, the single-file build or a preview, Settings shows that address instead.</p>
+        <h3>Posting</h3>
+        <p>A finished Daily posts its first scored attempt of the day (a replay is practice, as always). A Climb run posts when it ends, and the week's best counts. With no connection, results wait in a small queue and go out later while their Daily or week is still open. Nothing is sent during an item or a session. <b>Post my results</b> in Settings stops it, and takes your results off every board at once.</p>
+        <div class="panel wash">
+          <span class="label">Come and play</span>
+          <p>Sign-ups are how the boards come alive: a board of three people is a conversation, a board of thirty is a game. If you have enjoyed the Daily, sign in, pick a nickname, and see where today's eight items put you. Parallax invites you once on Today and on Daily and Climb results, and each invitation says what you would get; Don't ask again ends them for good.</p>
+        </div>
+      </div>
+      <div>
+        <h3>The boards, and why they look like this</h3>
+        <p>The <b>Daily</b> is ranked by points (item <i>k</i> is worth <i>k</i>, 36 in all) and the <b>Climb</b> by height, then fewer misses, on your best run of the week. A board shows the top three, then your neighbourhood (two above you, two below) and the total. <b>Equal scores share a rank</b>, and <b>speed is never ranked</b>, because a time cannot be checked the way an answer can. The Boards screen has the Daily, the Climb, Improved and Goal.</p>
+        <p>The design follows the game-layer research. A leaderboard worked like a difficult goal, but for people committed to it <span class="cite">(Landers et al., 2017)</span>; the bottom third of an absolute board had lower motivation <span class="cite">(Bai et al., 2021)</span>; and in a meta-analysis competition combined with collaboration beat no social element for behaviour <span class="cite">(Sailer &amp; Homner, 2020)</span>. Comparison also pulls attention to the self <span class="cite">(Kluger &amp; DeNisi, 1996)</span>. So the boards are opt-in, show a few rows beside you instead of a long list with you at the end, and sit next to two others:</p>
+        <ul class="dash">
+          <li><b>Most improved</b> compares you with your own start: the largest rise in your mean level over 28 days, between two profile snapshots at least 7 days apart (public profiles only; equal rises share a rank).</li>
+          <li><b>The community goal</b> adds up everyone's posted Climbs (one cleared rung is one metre) and Daily plays for the week, against a goal set 10 % above last week's total (rounded up, never below 300 metres and 50 plays).</li>
+        </ul>
+        <h3>Fair play</h3>
+        <p>Every posted result is re-scored automatically with the app's own engine, from your answers. A result whose score does not match is flagged and leaves the board, and its owner sees that. A result played on an older version of Parallax cannot join; reloading updates it. Players can report a nickname or a result, and an admin can hide it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= 21d · chapter 6, page 5: profiles, challenges, your data online -->
+<section class="page" id="online-data" data-chapter="06 · Motivation and the game">
+  <div class="content">
+    <div class="cols">
+      <div>
+        <h2>Profiles and challenges</h2>
+        <p>Tap a nickname to see its profile. A profile is private until you switch <b>Public profile</b> on: it then adds your levels by ability with their ranges, achievements, Atlas tiles handled, weeks at your goal, Daily days and your best Climb, sent once a day. Switching it off deletes those snapshots. A profile holds no Spatial Check result and no norm: it reads like Progress, with its ranges.</p>
+        <p>A <b>challenge</b> starts as the challenge code you already know: the same 4 to 20 items for everyone. Made into a link, it opens a page, for 14 days, where each player's result sits beside the others'. Anyone signed in can play it and post.</p>
+        <h2>Your data, in plain words</h2>
+        <p>Everything you train still stays on your device. If you sign in, the server holds only what the table says. It never stores your IP address, browser or device, language or time zone, or your Discord name, avatar or email, and request logging is off. Your session token is a private field on your device: never in a backup, the community export or the playtest report. The Discord account number is turned into a keyed code (HMAC-SHA256 with a secret only the server holds) and dropped; the one token Discord gives is used once. <b>Signed out, Parallax sends nothing about you</b>: it only reads the public boards, with a request that carries nothing about you, so that a result screen can say where your score would rank; Don't ask again stops that on result screens.</p>
+        <h3>Your choices</h3>
+        <ul class="dash">
+          <li><b>Export my data:</b> one file with everything stored about you.</li>
+          <li><b>Delete my online account:</b> everything above, at once, for good. Your progress on your device stays.</li>
+          <li><b>Share my training data</b> (off by default): once a week, your community export, without nickname or device details and at most 512 KB, to refit how hard each exercise's steps are. Switching it off deletes the copy.</li>
+          <li><b>Sign out</b> ends the session on that device; accounts unused for 24 months are deleted automatically.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What the server stores</h3>
+        <table class="small">
+          <thead><tr><th style="width:42mm">What</th><th>How long</th></tr></thead>
+          <tbody>
+            <tr><td>A random player id, the keyed code, your nickname, your switches, when you joined and last signed in</td><td>Until you delete the account, or 24 months unused</td></tr>
+            <tr><td>A scrambled form (SHA-256) of each sign-in token</td><td>180 days, renewed while you use it</td></tr>
+            <tr><td>The Daily, Climb and challenge results you post: the score, your answer to each item, the app version, the time</td><td>Until you delete the account; challenges and their results about a month after they close</td></tr>
+            <tr><td>Profile snapshots (levels with ranges, achievements, Atlas tiles, weeks at goal, Daily days, best Climb), one a day</td><td>Only while your profile is public</td></tr>
+            <tr><td>Challenges you make, reports you send</td><td>A month after a challenge closes; reports until you delete the account</td></tr>
+            <tr><td>A data donation, if you switch it on</td><td>The latest only</td></tr>
+            <tr><td>A count of today's requests, for the daily limits (30 results, 1 snapshot, 20 challenges, 10 reports)</td><td>Two days</td></tr>
+          </tbody>
+        </table>
+        <div class="panel">
+          <span class="label">Where it runs</span>
+          <p>On Cloudflare (a Worker and its D1 database), which handles the network traffic under its own privacy policy. Sign-in goes through Discord under Discord's policy, and Discord's own minimum age applies. The full notice, <span class="mono">docs/privacy.md</span> in the repository, is also shown in the app; questions go to the repository's issues page, which is public, so leave personal details out. The notice is plain words, not legal advice.</p>
+        </div>
+        <div class="panel signal">
+          <span class="label">Where the code is</span>
+          <p>The server is in <span class="mono">server/</span> (MIT, plain JavaScript), deployed by a GitHub Actions workflow, with a verify job that re-scores results. A local test runs it against a mock of Discord, so anyone can check the rules above against the code.</p>
         </div>
       </div>
     </div>
@@ -1867,7 +2032,7 @@
         <tr><td colspan="4" class="group">Motivation</td></tr>
         <tr><td>Game elements help modestly</td><td>learning g = 0.49; motivation 0.36, behaviour 0.25 (not significant in rigorous studies)</td><td>Only informational elements</td><td>Sailer &amp; Homner 2020</td></tr>
         <tr><td>Rewards for taking part backfire</td><td>expected tangible rewards d = −0.36; engagement-contingent −0.40</td><td>No points for time</td><td>Deci et al. 1999</td></tr>
-        <tr><td>Comparison can hurt</td><td>feedback worsened performance in over a third of cases</td><td>No leaderboards; self-referenced summaries</td><td>Kluger &amp; DeNisi 1996</td></tr>
+        <tr><td>Comparison can hurt</td><td>feedback worsened performance in over a third of cases</td><td>Self-referenced summaries; online boards only by choice, on identical items, with shared ranks and a cooperative goal beside them</td><td>Kluger &amp; DeNisi 1996</td></tr>
         <tr><td>Broken streaks demotivate</td><td>lower later engagement; less when repairable</td><td>Weekly streak with grace and free repair; no daily streak</td><td>Silverman &amp; Barasch 2023</td></tr>
       </tbody>
     </table>
@@ -2079,7 +2244,7 @@
 <section class="page" id="ch-data" data-chapter="09 · Your data">
   <div class="content">
     <div class="chapter"><span class="no">Chapter 09</span><h1>Your data</h1></div>
-    <p class="lead">Everything you do stays in this browser on this device. Nothing is sent anywhere: there are no accounts, no analytics and no ads. You decide what to copy, export or share, and what you share can help the community test the bets.</p>
+    <p class="lead">Everything you do stays in this browser on this device unless you sign in to Parallax Online (page <span class="pgref" data-for="online-data"></span>). There are no analytics and no ads. You decide what to copy, export or share, and what you share can help the community test the bets.</p>
     <div class="cols-60">
       <div>
         <h2>Where it lives</h2>
@@ -2136,7 +2301,7 @@
         <h2>Threshold protocols</h2>
         <p>Each protocol keeps one setting on a staircase (chapter 4) and lists its rules and your past runs: Track Standard (a staircase after Legault, Allard and Faubert, 2013, with the spheres, targets and tracking time of Faubert, 2013), Span length (near 71 % right) and Spin deadline. Stereo displays raised thresholds in adults and children <span class="cite">(Plourde et al., 2017)</span>, so thresholds from different display modes, Parallax's flat screens included, are not comparable.</p>
         <h2>Exports</h2>
-        <p>The research export (one row per trial, with each item's difficulty and guessing rate under the current model), the community export (chapter 9) and a backup of the whole record. Pooled from many people, these can refit the hand-set difficulty steps, measure how much people differ on each setting, and test the bets. Nothing is sent anywhere: you choose what to share and where.</p>
+        <p>The research export (one row per trial, with each item's difficulty and guessing rate under the current model), the community export (chapter 9) and a backup of the whole record. Pooled from many people, these can refit the hand-set difficulty steps, measure how much people differ on each setting, and test the bets. You choose what to share and where.</p>
         <h2>The self-experiment</h2>
         <p>Does training one group of exercises move the Spatial Check more than training the other? If you join, Parallax draws an order at random, and for six weeks Train sessions use one group at a time: group A (Rotate, Spin, Fold, Nets, Slice) and group B (Views, Orient, Span, Hidden, Track, Homing, Reckon), three weeks each, with two checks at the start, one at week 3 and one at week 6, and an analysis fixed in advance: for each probe, the change while training A minus the change while training B, with its standard error. One person's result is noisy, so expect "unclear"; the random order cancels the first phase's extra familiarity only across many people, and the second phase starts from a trained state. You can leave at any time; your record keeps everything.</p>
         <h2>How the engine works</h2>
@@ -2150,7 +2315,7 @@
 <section class="page" id="ch-dev" data-chapter="11 · For contributors">
   <div class="content">
     <div class="chapter"><span class="no">Chapter 11</span><h1>For contributors</h1></div>
-    <p class="lead">Parallax is a static web app in plain JavaScript: classic scripts on one global, <span class="mono">window.PX</span>, no build step to run it, no framework, and nothing sent anywhere. It has to work from a file, on GitHub Pages (offline too, through a service worker), in sandboxed previews and on phones.</p>
+    <p class="lead">Parallax is a static web app in plain JavaScript: classic scripts on one global, <span class="mono">window.PX</span>, no build step, no framework, and nothing sent anywhere (Parallax Online aside). It has to work from a file, on GitHub Pages (offline too, through a service worker), in sandboxed previews and on phones.</p>
     <div class="cols">
       <div>
         <h2>Code layout</h2>
@@ -2290,6 +2455,7 @@ tests/e2e/pwslot.sh python3 tools/build-pdf.py             # this guide, docs/Pa
       <li>Atkinson, R. K., Derry, S. J., Renkl, A., &amp; Wortham, D. (2000). Learning from examples: Instructional principles from the worked examples research. <i>Review of Educational Research, 70</i>(2), 181–214. <a href="https://doi.org/10.3102/00346543070002181">doi.org/10.3102/00346543070002181</a></li>
       <li>Baeck, A., Maes, K., Van Meel, C., &amp; Op de Beeck, H. P. (2016). The transfer of object learning after training with multiple exemplars. <i>Frontiers in Psychology, 7</i>, 1386. <a href="https://doi.org/10.3389/fpsyg.2016.01386">doi.org/10.3389/fpsyg.2016.01386</a></li>
       <li>Bai, S., Hew, K. F., &amp; Huang, B. (2020). Does gamification improve student learning outcome? Evidence from a meta-analysis and synthesis of qualitative data in educational contexts. <i>Educational Research Review, 30</i>, 100322. <a href="https://doi.org/10.1016/j.edurev.2020.100322">doi.org/10.1016/j.edurev.2020.100322</a></li>
+      <li>Bai, S., Hew, K. F., Sailer, M., &amp; Jia, C. (2021). From top to bottom: How positions on different types of leaderboard may affect fully online student learning performance, intrinsic motivation, and course engagement. <i>Computers &amp; Education</i>. <a href="https://opus.bibliothek.uni-augsburg.de/opus4/files/109038/109038.pdf">opus.bibliothek.uni-augsburg.de (PDF)</a></li>
       <li>Baker, R. S., Corbett, A. T., Koedinger, K. R., &amp; Wagner, A. Z. (2004). Off-task behavior in the cognitive tutor classroom: When students "game the system". <i>Proceedings of CHI 2004.</i> <a href="https://hci.rwth-aachen.de/materials/conferences/CHI2004/1p383.pdf">hci.rwth-aachen.de (PDF)</a></li>
       <li>Barnett, S. M., &amp; Ceci, S. J. (2002). When and where do we apply what we learn? A taxonomy for far transfer. <i>Psychological Bulletin, 128</i>(4), 612–637. <a href="https://doi.org/10.1037/0033-2909.128.4.612">doi.org/10.1037/0033-2909.128.4.612</a></li>
       <li>Bediou, B., Adams, D. M., Mayer, R. E., Tipton, E., Green, C. S., &amp; Bavelier, D. (2018). Meta-analysis of action video game impact on perceptual, attentional, and cognitive skills. <i>Psychological Bulletin, 144</i>(1), 77–110. <a href="https://doi.org/10.1037/bul0000130">doi.org/10.1037/bul0000130</a></li>
@@ -2299,6 +2465,7 @@ tests/e2e/pwslot.sh python3 tools/build-pdf.py             # this guide, docs/Pa
       <li>Brunmair, M., &amp; Richter, T. (2019). Similarity matters: A meta-analysis of interleaved learning and its moderators. <i>Psychological Bulletin, 145</i>(11), 1029–1052. <a href="https://doi.org/10.1037/bul0000209">doi.org/10.1037/bul0000209</a></li>
       <li>Burte, H., Gardony, A. L., Hutton, A., &amp; Taylor, H. A. (2018). Knowing when to fold 'em: Problem attributes and strategy differences in the Paper Folding test. <i>Personality and Individual Differences.</i> <a href="https://doi.org/10.1016/j.paid.2018.08.009">doi.org/10.1016/j.paid.2018.08.009</a></li>
       <li>Burton, L. J., &amp; Fogarty, G. J. (2003). The factor structure of visual imagery and spatial abilities. <i>Intelligence, 31</i>(3), 289–318.</li>
+      <li>Caissie, A. F., Vigneau, F., &amp; Bors, D. A. (2009). What does the Mental Rotation Test measure? An analysis of item difficulty and item characteristics. <i>The Open Psychology Journal, 2</i>, 94–102. <a href="https://doi.org/10.2174/1874350100902010094">doi.org/10.2174/1874350100902010094</a></li>
       <li>Canivez, G. L. (2010). Review of the WAIS-IV [test review; author's copy]. <a href="https://www.ux1.eiu.edu/~glcanivez/Adobe%20pdf/Publications-Papers/Canivez%20(2010)%20Buros%20MMY%20WAIS-IV%20Review.pdf">ux1.eiu.edu/~glcanivez (PDF)</a></li>
       <li>Clement, B., Roy, D., Oudeyer, P.-Y., &amp; Lopes, M. (2015). Multi-armed bandits for intelligent tutoring systems. <i>Journal of Educational Data Mining.</i> <a href="https://arxiv.org/abs/1310.3174">arxiv.org/abs/1310.3174</a></li>
       <li>Cohen, C. A., &amp; Hegarty, M. (2007). Sources of difficulty in imagining cross sections of 3D objects. <i>Proceedings of the 29th Annual Conference of the Cognitive Science Society.</i> <a href="https://escholarship.org/uc/item/98p7t49b">escholarship.org/uc/item/98p7t49b</a></li>
@@ -2364,6 +2531,7 @@ tests/e2e/pwslot.sh python3 tools/build-pdf.py             # this guide, docs/Pa
     <ol class="refs">
       <li>Lakshminarasimhan, K. J., Petsalis, M., Park, H., DeAngelis, G. C., Pitkow, X., &amp; Angelaki, D. E. (2018). A dynamic Bayesian observer model reveals origins of bias in visual path integration. <i>Neuron, 99</i>, 194–206. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6190923">PMC6190923</a></li>
       <li>Lampit, A., Hallock, H., &amp; Valenzuela, M. (2014). Computerized cognitive training in cognitively healthy older adults: A systematic review and meta-analysis of effect modifiers. <i>PLOS Medicine, 11</i>(11), e1001756. <a href="https://doi.org/10.1371/journal.pmed.1001756">doi.org/10.1371/journal.pmed.1001756</a></li>
+      <li>Landers, R. N., Bauer, K. N., &amp; Callan, R. C. (2017). Gamification of task performance with leaderboards: A goal setting experiment. <i>Computers in Human Behavior, 71</i>, 508–515. <a href="https://doi.org/10.1016/j.chb.2015.08.008">doi.org/10.1016/j.chb.2015.08.008</a></li>
       <li>Legault, I., Allard, R., &amp; Faubert, J. (2013). Healthy older observers show equivalent perceptual-cognitive training benefits to young adults for multiple object tracking. <i>Frontiers in Psychology, 4</i>, 323. <a href="https://doi.org/10.3389/fpsyg.2013.00323">doi.org/10.3389/fpsyg.2013.00323</a></li>
       <li>Levacher, J., Koch, M., Hissbach, J., Spinath, F. M., &amp; Becker, N. (2022). You can play the game without knowing the rules – but you're better off knowing them. <i>European Journal of Psychological Assessment.</i> <a href="https://doi.org/10.1027/1015-5759/a000637">doi.org/10.1027/1015-5759/a000637</a></li>
       <li>Levitt, H. (1971). Transformed up-down methods in psychoacoustics. <i>Journal of the Acoustical Society of America, 49</i>(2B), 467–477. <a href="https://doi.org/10.1121/1.1912375">doi.org/10.1121/1.1912375</a></li>
@@ -2383,20 +2551,20 @@ tests/e2e/pwslot.sh python3 tools/build-pdf.py             # this guide, docs/Pa
       <li>Newcombe, N. S., &amp; Shipley, T. F. (2015). Thinking about spatial thinking: New typology, new assessments. In J. S. Gero (Ed.), <i>Studying Visual and Spatial Reasoning for Design Creativity</i> (pp. 179–192). Springer. <a href="https://doi.org/10.1007/978-94-017-9297-4_10">doi.org/10.1007/978-94-017-9297-4_10</a></li>
       <li>Noel, J.-P., Lakshminarasimhan, K. J., Park, H., &amp; Angelaki, D. E. (2020). Increased variability but intact integration during visual navigation in Autism Spectrum Disorder. <i>PNAS, 117</i>(20), 11158–11166. <a href="https://doi.org/10.1073/pnas.2000216117">doi.org/10.1073/pnas.2000216117</a></li>
       <li>Oulasvirta, A., Estlander, S., &amp; Nurminen, A. (2009). Embodied interaction with a 3D versus 2D mobile map. <i>Personal and Ubiquitous Computing, 13</i>, 303–320. <a href="https://doi.org/10.1007/s00779-008-0209-0">doi.org/10.1007/s00779-008-0209-0</a></li>
+      <li>Pani, J. R., Williams, C. T., &amp; Shippey, G. T. (1995). Determinants of the perception of rotational motion: Orientation of the motion to the object and to the environment. <i>Journal of Experimental Psychology: Human Perception and Performance, 21</i>(6), 1441–1456. <a href="https://core.ac.uk/download/284245063.pdf">core.ac.uk (PDF)</a></li>
+      <li>Patall, E. A., Cooper, H., &amp; Robinson, J. C. (2008). The effects of choice on intrinsic motivation and related outcomes: A meta-analysis of research findings. <i>Psychological Bulletin, 134</i>(2), 270–300. <a href="https://selfdeterminationtheory.org/wp-content/uploads/2019/10/2008_PatallCooperRobinson_PsychBulletin.pdf">selfdeterminationtheory.org (PDF)</a></li>
       <li>Pelánek, R., &amp; Řihák, J. (2018). Analysis and design of mastery learning criteria. <i>New Review of Hypermedia and Multimedia.</i> <a href="http://www.fi.muni.cz/~xpelanek/publications/nrhm-mastery.pdf">fi.muni.cz/~xpelanek (PDF)</a></li>
       <li>Pelánek, R. (2016). Applications of the Elo rating system in adaptive educational systems. <i>Computers &amp; Education, 98.</i> <a href="https://doi.org/10.1016/j.compedu.2016.03.017">doi.org/10.1016/j.compedu.2016.03.017</a></li>
       <li>Pelánek, R., Papoušek, J., Řihák, J., Stanislav, V., &amp; Nižnan, J. (2017). Elo-based learner modeling for the adaptive practice of facts. <i>User Modeling and User-Adapted Interaction.</i> <a href="https://www.fi.muni.cz/~xpelanek/publications/umuai-adaptive-practice.pdf">fi.muni.cz/~xpelanek (PDF)</a></li>
       <li>Plourde, M., Corbeil, M.-E., &amp; Faubert, J. (2017). Effect of age and stereopsis on a multiple-object tracking task. <i>PLOS ONE, 12</i>(12), e0188373. <a href="https://doi.org/10.1371/journal.pone.0188373">doi.org/10.1371/journal.pone.0188373</a></li>
       <li>Porter, J. M., &amp; Magill, R. A. (2010). Systematically increasing contextual interference is beneficial for learning sport skills. <i>Journal of Sports Sciences.</i> <a href="https://doi.org/10.1080/02640414.2010.502946">doi.org/10.1080/02640414.2010.502946</a></li>
+      <li>Provost, A., Johnson, B., Karayanidis, F., Brown, S. D., &amp; Heathcote, A. (2013). Two routes to expertise in mental rotation. <i>Cognitive Science, 37</i>(7), 1321–1342. <a href="https://researchers.mq.edu.au/en/publications/two-routes-to-expertise-in-mental-rotation/">researchers.mq.edu.au</a></li>
       <li>Rajeb, M., Krist, A. T., Shi, Q., Oyeniran, D. O., Wind, S. A., &amp; Lakin, J. M. (2025). Mental rotation performance: Contribution of item features to difficulties and functional adaptation. <i>Journal of Intelligence, 13</i>(1), 2. <a href="https://doi.org/10.3390/jintelligence13010002">doi.org/10.3390/jintelligence13010002</a></li>
       <li>Poltrock, S. E., &amp; Brown, P. (1982). <i>Individual differences in mental imagery processes</i> (AFOSR-TR-82-0149, University of Denver). <a href="https://apps.dtic.mil/sti/pdfs/ADA112304.pdf">apps.dtic.mil (PDF)</a></li>
       <li>Rademaker, R. L., &amp; Pearson, J. (2012). Training visual imagery: Improvements of metacognition, but not imagery strength. <i>Frontiers in Psychology, 3</i>, 224. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3392841">PMC3392841</a></li>
       <li>Raviv, L., Lupyan, G., &amp; Green, S. C. (2022). How variability shapes learning and generalization. <i>Trends in Cognitive Sciences, 26</i>(6), 462–483. <a href="https://doi.org/10.1016/j.tics.2022.03.007">doi.org/10.1016/j.tics.2022.03.007</a></li>
       <li>Riecke, B. E., &amp; Wiener, J. M. (2007). Point-to-origin experiments in VR revealed novel qualitative errors in visual path integration. Max Planck Institute for Biological Cybernetics (short conference paper). <a href="https://core.ac.uk/download/210714985.pdf">core.ac.uk (PDF)</a></li>
       <li>Rijmen, F., &amp; De Boeck, P. (2002). The random weights linear logistic test model. <i>Applied Psychological Measurement, 26</i>(3), 271–285. <a href="https://doi.org/10.1177/0146621602026003003">doi.org/10.1177/0146621602026003003</a></li>
-      <li>Rodrigues, L., et al. (2022). Gamification suffers from the novelty effect but benefits from the familiarization effect: Findings from a longitudinal study. <i>International Journal of Educational Technology in Higher Education, 19.</i> <a href="https://doi.org/10.1186/s41239-021-00314-6">doi.org/10.1186/s41239-021-00314-6</a></li>
-      <li>Roelfsema, P. R., &amp; Houtkamp, R. (2011). Incremental grouping of image elements in vision. <i>Attention, Perception, &amp; Psychophysics, 73</i>(8), 2542–2572. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3222807">PMC3222807</a></li>
-      <li>Rohrer, D., &amp; Taylor, K. (2007). The shuffling of mathematics problems improves learning. <i>Instructional Science, 35</i>, 481–498. <a href="https://doi.org/10.1007/s11251-007-9015-8">doi.org/10.1007/s11251-007-9015-8</a></li>
     </ol>
   </div>
 </section>
@@ -2405,6 +2573,9 @@ tests/e2e/pwslot.sh python3 tools/build-pdf.py             # this guide, docs/Pa
 <section class="page" data-chapter="13 · References">
   <div class="content">
     <ol class="refs">
+      <li>Rodrigues, L., et al. (2022). Gamification suffers from the novelty effect but benefits from the familiarization effect: Findings from a longitudinal study. <i>International Journal of Educational Technology in Higher Education, 19.</i> <a href="https://doi.org/10.1186/s41239-021-00314-6">doi.org/10.1186/s41239-021-00314-6</a></li>
+      <li>Roelfsema, P. R., &amp; Houtkamp, R. (2011). Incremental grouping of image elements in vision. <i>Attention, Perception, &amp; Psychophysics, 73</i>(8), 2542–2572. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3222807">PMC3222807</a></li>
+      <li>Rohrer, D., &amp; Taylor, K. (2007). The shuffling of mathematics problems improves learning. <i>Instructional Science, 35</i>, 481–498. <a href="https://doi.org/10.1007/s11251-007-9015-8">doi.org/10.1007/s11251-007-9015-8</a></li>
       <li>Romeas, T., Goujat, M., Faubert, J., &amp; Labbé, D. (2025). No transfer of 3D-Multiple Object Tracking training on game performance in soccer: A follow-up study. <i>Psychology of Sport and Exercise, 76</i>, 102770. <a href="https://doi.org/10.1016/j.psychsport.2024.102770">doi.org/10.1016/j.psychsport.2024.102770</a></li>
       <li>Ryan, R. M., Rigby, C. S., &amp; Przybylski, A. (2006). The motivational pull of video games: A self-determination theory approach. <i>Motivation and Emotion, 30</i>(4), 344–360. <a href="https://doi.org/10.1007/s11031-006-9051-8">doi.org/10.1007/s11031-006-9051-8</a></li>
       <li>Sailer, M., &amp; Homner, L. (2020). The gamification of learning: A meta-analysis. <i>Educational Psychology Review, 32</i>(1), 77–112. <a href="https://doi.org/10.1007/s10648-019-09498-w">doi.org/10.1007/s10648-019-09498-w</a></li>
@@ -2440,7 +2611,8 @@ tests/e2e/pwslot.sh python3 tools/build-pdf.py             # this guide, docs/Pa
       <li>Wright, R., Thompson, W. L., Ganis, G., Newcombe, N. S., &amp; Kosslyn, S. M. (2008). Training generalized spatial skills. <i>Psychonomic Bulletin &amp; Review, 15</i>(4), 763–771. <a href="https://doi.org/10.3758/PBR.15.4.763">doi.org/10.3758/PBR.15.4.763</a></li>
       <li>Yang, W., Liu, H., Chen, N., Xu, P., &amp; Lin, X. (2020). Is early spatial skills training effective? A meta-analysis. <i>Frontiers in Psychology, 11</i>, 1938. <a href="https://doi.org/10.3389/fpsyg.2020.01938">doi.org/10.3389/fpsyg.2020.01938</a></li>
       <li>Zhao, M., &amp; Marquez, A. G. (2013). Understanding humans' strategies in maze solving. <i>arXiv</i>:1307.5713. <a href="https://arxiv.org/abs/1307.5713">arxiv.org/abs/1307.5713</a> (abstract)</li>
-    </ol>
+    
+</ol>
   </div>
 </section>
 

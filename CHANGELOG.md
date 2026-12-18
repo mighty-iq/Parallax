@@ -1,5 +1,74 @@
 # Changelog
 
+## 1.4.0 · unreleased
+
+The fourth update, built by the Chimera community on Discord (https://discord.gg/chmr). Two opt-in layers: Parallax
+Online, and elite levels past level 100. Without either, Parallax plays as it did in 1.3.
+
+- **Parallax Online (optional):** sign in with Discord (the `identify` permission only) to post your Daily and weekly
+  Climb results to boards, show a profile and challenge friends. It works on the live site
+  (https://mighty-iq.github.io/Parallax/) and the app installed from it; from a file, the single-file build or a
+  preview, Settings shows one line with that address instead. Signed out, Parallax sends nothing about you; the
+  Daily and Climb result screens and the Boards screen read the public boards (a request that carries nothing about
+  you), and Don't ask again on an invitation stops the reads on result screens. Training works the same either way.
+- **Nickname first:** after signing in you pick a nickname (3 to 20 letters, digits, spaces and `_ - .`); nothing is
+  posted before you do.
+- **Boards:** the Daily (ranked by points, item *k* worth *k*) and the weekly Climb (height, then fewer misses; your
+  best run of the week) show the top three and your neighbourhood (two above, two below) with the total. Equal
+  scores share a rank, and speed is never ranked, because it cannot be checked. Every posted result is re-scored
+  automatically with the app's own engine; a result that does not match its answers is flagged and leaves the
+  board. Spatial Check results never go online.
+- **Most improved and a community goal:** the largest rise in mean level over 28 days between two profile
+  snapshots at least 7 days apart (public profiles only), and a goal for the week that everyone's Climbs and Dailies
+  add up to (one cleared rung is one metre), set from last week's total. Both sit beside the boards so that
+  comparison comes with something cooperative.
+- **Profiles:** tap a nickname. Private by default (the nickname only); a public profile adds levels by ability with
+  their ranges, achievements, Atlas tiles, weeks at your goal, Daily days and your best Climb, sent once a day.
+- **Challenges:** a challenge code can be made into a link (`#/c/<id>`, open for 14 days) where everyone's results
+  on the same items show side by side. Playing and posting need a sign-in.
+- **Reports:** signed in, you can report a nickname (Report nickname on a profile) or a result (Report this result, from a board row's profile); an admin can hide either for everyone.
+- **Your data, online:** Settings → Parallax Online has Post my results, Public profile, Share my training data (an
+  opt-in weekly copy of the community export, without nickname or device details, at most 512 KB, to refit how hard
+  the exercises' steps are), the privacy notice, Export my data (everything the server stores about you, as one
+  file), Delete my online account (everything, at once) and Sign out. The server keeps a keyed code made from your
+  Discord account number, never the number, your Discord name, avatar or email, and no IP address, browser,
+  language or time zone. The session token stays out of backups and the community export. Accounts unused for 24
+  months are deleted. The notice is docs/privacy.md.
+- **Invitations:** a card on Today once after your first session, a board preview on Daily and Climb results (what
+  your score would rank), and a line at a personal best, at most one invitation to a screen and never during a
+  block. Settings has "Invitations to Parallax Online"; Don't ask again turns them off.
+- **Elite levels (opt-in, per exercise):** Rotate, Spin and Form continue past level 100 with harder settings,
+  switched on from the exercise page beside Your Train mix. Levels 1 to 100 keep their meaning and every ordinary
+  item stays as it was (no re-basing, same Daily and Climb items). Elite settings are dealt only when your rating
+  reaches them, so the success target holds there too, mixed with items from the top of 1 to 100 (about one target
+  item in three is an ordinary one). Levels read "100 + n" with a range, and elite items carry a small Elite tag.
+  The Daily, the Climb, the Spatial Check, Section practice, Path and Speed never deal them; a challenge code
+  carries the settings it was made with. Switching off returns to levels 1 to 100 at once, with nothing lost. Reach
+  stays 0 to 1,800 (a best block past 100 counts as 100), so there are no points for choosing elite.
+- **What elite adds:** Rotate: double-oblique turns, 14 cubes, 16 cubes (a fifth arm may join), equal end arms, and
+  picking the copies among five options (one to three of them; right only when exactly the copies are picked; up to
+  level 140). Spin: 10 cells, 11 cells and the copies among five (up to level 129); the deadline is Speed mode's
+  job, and Spin's offer names it first. Form: marks 3, 4 and 5 folds apart in the pattern, solids with more faces
+  and non-convex prisms (hexagonal and octagonal prisms, a staircase, a notched box), compound solids (a box with a
+  pyramid or a hipped roof), and pictures from below. Every elite item passes its own validator and the
+  shortcut solvers (10,000 items per elite level in the tests).
+- **The offer:** once per exercise, on the summary after a block, the first time your level is 95 or more with the
+  low end of its range at 90 or more; Not now asks again after four weeks at the earliest, Don't ask again is
+  honoured. At the top of the ladder with the switch off, a stall is called a ceiling, and the plateau card offers
+  elite levels instead of a settings change. You can switch elite on at any time.
+- **Elite in your logs:** trial rows of elite items use settings codes past the ordinary ones; the Log and the CSV
+  name the settings the item showed (for example "Elite 3: ..."), and the community export lists `rec.elite` and
+  says how to decode the codes. Stored levels, ranges and the Atlas of ordinary items are unchanged. Each exercise's
+  rows past 100 are their own series only in this way: no version changed.
+- **Record:** two new fields, `online` (your session, never in a backup or the community export) and `elite` (the
+  switches). A 1.3 record opens as it is.
+- **Behind it:** a Cloudflare Worker with a D1 database on the free plan (`server/`), deployed from GitHub Actions
+  (`tools/deploy-server.mjs`, `.github/workflows/server.yml`) and a verify job that re-scores results
+  (`tools/online-verify.mjs`); Node tests for the pure parts and a local integration test with a Discord mock
+  (`tests/online/`). CI runs the Node tests in five shards.
+
+<!-- 1.4 part C (Rotate's new figure kinds) is added here by its builder when it lands. -->
+
 ## 1.3.0 · 2026-12-16
 
 The third update, built by the Chimera community on Discord (https://discord.gg/chmr).

@@ -2,13 +2,13 @@ Built by the Chimera community on Discord: **[https://discord.gg/chmr](https://d
 
 # Parallax
 
-Parallax is a free, open-source web app that trains visuospatial ability: picturing objects as they turn, fold, are cut, or are seen from somewhere else. It runs offline in any modern browser and keeps everything on your device. Every exercise names the mechanism of transfer it bets on, and a built-in measure follows your own change on tasks kept out of training, so each player's record helps the community find out which bets pay.
+Parallax is a free, open-source web app that trains visuospatial ability: picturing objects as they turn, fold, are cut, or are seen from somewhere else. It runs offline in any modern browser and keeps everything on your device unless you choose to sign in to Parallax Online. Every exercise names the mechanism of transfer it bets on, and a built-in measure follows your own change on tasks kept out of training, so each player's record helps the community find out which bets pay.
 
 ![Parallax: the Today screen with today's session, the weekly goal and the Daily Challenge](docs/shots/app-today.png)
 
 Come and say hi in the [Chimera Discord](https://discord.gg/chmr): share your results and your pooled exports, and suggest exercises you would like to train.
 
-The full user guide, with the research behind every design choice, is [docs/Parallax-Guide.pdf](docs/Parallax-Guide.pdf). What changed in version 1.3 is in [CHANGELOG.md](CHANGELOG.md).
+The full user guide, with the research behind every design choice, is [docs/Parallax-Guide.pdf](docs/Parallax-Guide.pdf). What changed in version 1.4 is in [CHANGELOG.md](CHANGELOG.md).
 
 ## What it trains
 
@@ -44,16 +44,24 @@ Levels, probe points and meters compare you with yourself. Parallax shows no IQ,
 - **Five ways to practise on one record:** Train (mixed, adaptive sessions), Path (ten gated stages per exercise), Threshold (staircases; for 3D tracking, a protocol after Legault et al. (2013), in Parallax's own units), Speed (deadlines once accuracy is there) and Free play. Each says in the app when it is the right one, and Today suggests one at a time from your log.
 - **Feedback that explains:** after an answer, a slow, pausable "show me" built from the same model that graded it; two strategy cards per exercise, one picturing and one step by step, with advice on when to switch.
 
+## New in 1.4: Parallax Online and elite levels
+
+**Parallax Online (optional).** Sign in with Discord at https://mighty-iq.github.io/Parallax/ to post your Daily and weekly Climb results, see how you rank, show a profile and challenge friends. Everyone plays the same items on a board, so the comparison is fair, and every posted result is re-scored automatically with the app's own engine. A board shows the top three and your neighbourhood (two above, two below); equal scores share a rank, and speed is never ranked. Beside the boards: a most-improved board (the rise in your mean level between two profile snapshots, public profiles only) and a community goal that everyone's Climbs and Dailies add up to. Challenge codes can become a link where results sit side by side. Spatial Check results never go online. You pick a nickname, and nothing is posted before you do.
+
+Parallax stays offline and unchanged if you never sign in. Signed in, the server keeps a keyed code made from your Discord account number (never the number, your Discord name, avatar or email), your nickname, the results you post and, only if you switch them on, a public profile's stats and a weekly copy of your community export. It stores no IP address, browser, language or time zone. Settings → Parallax Online has Export my data, Delete my online account and Sign out; the plain-words notice is [docs/privacy.md](docs/privacy.md). The server is a Cloudflare Worker with a D1 database (`server/`), deployed from GitHub Actions; the app side is `js/core/net.js`, `js/engine/online.js`, `js/ui/online.js` and `js/ui/boards.js`.
+
+**Elite levels (opt-in, per exercise).** Rotate, Spin and Form can continue past level 100 with harder settings (double-oblique turns, 14 and 16 cubes and the copies among five in Rotate; 10 and 11 cells and the copies among five in Spin, with Speed mode named first; fold chains, solids with more faces and compound solids, and pictures from below in Form). Switch them on from the exercise page; the app offers them once when your level reaches the top of the ladder. Levels 1 to 100 keep their meaning, elite items come only when your rating reaches them, and the Daily, the Climb and the Spatial Check never deal them. Levels read "100 + n" with a range, and nothing pays points for choosing them.
+
 ## The game
 
-Goals you see at once and growth you can watch, without paying for time: grades 1 to 10 per exercise from your best block; Reach, the sum of your best levels, which never falls; an Atlas of the settings you have handled; the Daily Challenge, the same 8 items for everyone, from easy to hard, worth 1 to 8 points; the weekly Climb, 20 rungs and three seeded attempts a week, with a Summit for clearing them all; two field notes a week to aim at; and result cards to post. There are no daily streaks, no lifetime points for answers, no leaderboards, and a missed day costs nothing. Celebrations stay between items: nothing decorative runs while an item is on screen.
+Goals you see at once and growth you can watch, without paying for time: grades 1 to 10 per exercise from your best block; Reach, the sum of your best levels, which never falls; an Atlas of the settings you have handled; the Daily Challenge, the same 8 items for everyone, from easy to hard, worth 1 to 8 points; the weekly Climb, 20 rungs and three seeded attempts a week, with a Summit for clearing them all; two field notes a week to aim at; and result cards to post. There are no daily streaks, no lifetime points for answers, no leaderboards except the opt-in online ones below, and a missed day costs nothing. Celebrations stay between items: nothing decorative runs while an item is on screen.
 
 ## Runs everywhere, and your data stays yours
 
 - From a file, on GitHub Pages, in sandboxed previews and on phones. Every scored item fits a 360 × 640 screen; held sideways, items switch to two columns. Keyboard everywhere, 44-pixel touch targets, colour never the only cue, reduced motion respected.
 - On GitHub Pages, Parallax keeps a copy of itself after the first visit, so the app and its home-screen icon start without a connection. A change reaches you at the launch after the one that finds it, and a copy is kept only when all its files belong to one version. Where the browser offers it, Settings can install Parallax on the device.
 - One active-time clock: it stops for the pause sheet, any open sheet or dialog, a hidden tab and after 60 seconds without input, and every screen shows the same minutes. A session the phone closes in the background is saved as it stood and counted once at the next start.
-- No account, no analytics, no ads. Back up and restore as JSON, export trials as CSV, and share a community export from the Lab that carries no name unless you add your nickname, and no device details, screen sizes included, unless you tick them. A record from version 1.0 or 1.1 upgrades by itself, with nothing lost.
+- No account is needed, and there are no analytics and no ads; the optional Parallax Online (above) is the only thing that sends anything, and only once you sign in (signed out, the app only reads the public boards). Back up and restore as JSON, export trials as CSV, and share a community export from the Lab that carries no name unless you add your nickname, and no device details, screen sizes included, unless you tick them. A record from version 1.0 or 1.1 upgrades by itself, with nothing lost.
 
 ## Test hygiene
 
@@ -84,6 +92,7 @@ npm test                                  # every exercise, probe and the engine
 node tests/node/run.mjs rotate            # one exercise
 node tests/node/run.mjs --shard 2/4       # one of four balanced shards, as CI runs them
 node tests/node/sim.mjs --learners 200    # simulated learners over 60 days
+node tests/online/run.mjs                 # Parallax Online's server, locally (wrangler dev, a Discord mock)
 ```
 
 Browser (Python Playwright, headless Chromium). `tests/e2e/pwslot.sh` lets at most two browsers run at once on one machine:
@@ -119,16 +128,18 @@ tests/e2e/pwslot.sh python3 tools/build-pdf.py       # docs/Parallax-Guide.pdf f
 index.html            the app (classic scripts on window.PX, loaded in a fixed order)
 sw.js                 the service worker of the GitHub Pages copy (offline start; never from files or frames)
 js/core/              random numbers, the active-time clock, timing, keys, storage, routing, the shared 3D stage
-js/engine/            ratings, item choice, modes, dimensions, plateaus, bets, measurement, the game layer (pure, runs in Node)
+js/engine/            ratings, item choice, modes, dimensions, plateaus, bets, measurement, the game layer, online results and elite levels (pure, runs in Node)
 js/ex/<id>/           one folder per exercise or probe: gen.js, learn.js, view.js (and layers.js for add-ons)
-js/ui/                screens: Today, player, Section practice, Library, Progress, Log, Lab, Settings, About, the Climb, the Atlas
+js/ui/                screens: Today, player, Section practice, Library, Progress, Log, Lab, Settings, About, the Climb, the Atlas, Parallax Online (online.js, boards.js), the elite switch and offer (elite.js)
+server/               Parallax Online's Cloudflare Worker (src/), D1 migrations, wrangler template (MIT; not loaded by the app)
 css/                  design tokens, app, screens, player, one stylesheet per exercise
 tests/node/           generator, engine and simulation tests
 tests/e2e/            browser tests (Python Playwright)
+tests/online/         local integration test of the server (wrangler dev with a Discord mock)
 tests/dev/            the development harness (harness.html?ex=<id>)
 tests/run_all.sh      the whole suite: Node, then every browser test
-.github/workflows/    GitHub Actions: the Node tests in five shards on every push
-tools/                single-file build, guide figures and PDF, three.js vendoring, the privacy check
+.github/workflows/    GitHub Actions: the Node tests in five shards on every push, and the server's deploy and verify jobs
+tools/                single-file build, guide figures and PDF, three.js vendoring, the privacy check, deploy-server.mjs (the Worker's deploy) and online-verify.mjs (the re-scoring job)
 docs/                 the user guide (guide/, Parallax-Guide.pdf, shots/), developer notes (dev/) and research notes (research/)
 icons/                app icons for the home screen; manifest.webmanifest lists them
 dist/                 Parallax.html, the single-file build
