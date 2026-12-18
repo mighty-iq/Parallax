@@ -12,7 +12,7 @@ export const ROWS_BOUND = 100;
 export async function walk(X) {
   const { S, mock, call, check, section, sql, PX, ROOT, APP, today, mondayOf, b32 } = X;
   const WENV = { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1', CI: '1' };
-  const node = (args) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', env: WENV });
+  const node = (args, env = {}) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', env: { ...WENV, ...env } });
   const imp = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
   const D = await imp('server/src/db.js'), V = await imp('tools/online-verify.mjs'), { fold } = await imp('server/src/validate.js');
   const { PLAYER_COLUMNS } = D;
@@ -97,6 +97,8 @@ export async function walk(X) {
   check(pb.status === 201 && pc.status === 201, 'Bob and Cyan post theirs (Cyan\'s points raised by hand)');
   const cm = await post(mira, X.simulateClimb(PX, week, 'A', 0.85, 'mira')), cb = await post(bob, X.simulateClimb(PX, week, 'A', 0.6, 'bob'));
   check(cm.status === 201 && cb.status === 201 && cb.body.board.total === 2, 'Mira and Bob post a Climb run each', [cm.body, cb.body.board && cb.body.board.total]);
+  const bobB = X.simulateClimb(PX, week, 'B', 0.9, 'bobB', { skip: [2] }), cbB = await post(bob, bobB);
+  check(cbB.status === 201, 'Bob posts a second run with a rung his device skipped (M3)', cbB.body);
 
   section('boards, signed out and signed in');
   const out = await call('GET', '/v1/boards/daily/' + day, { origin: null });
@@ -129,11 +131,15 @@ export async function walk(X) {
   const seen = await call('GET', '/v1/challenges/' + ch.body.id, { origin: null });
   check(seen.body.by.nickname === 'Mira' && seen.body.spec.code === spec.code && seen.body.me === null, 'anyone can read it; signed out there is no me');
 
-  section('a report, the admin flag (tools/deploy-server.mjs --admin, by uid) and a hide');
+  section('a report, the admin flag (the workflow\'s step: tools/deploy-server.mjs --admin-event, by uid) and a hide');
   check((await call('POST', '/v1/reports', { token: bob.token, body: { kind: 'result', id: pc.body.id, reason: 'that score cannot be right' } })).status === 201, 'Bob reports Cyan\'s Daily');
   check((await call('GET', '/v1/admin/reports', { token: mira.token })).body.error === 'admin-only', 'the report list needs the admin flag');
-  const adm = await X.offline(() => node(['tools/deploy-server.mjs', '--admin', 'Mira', '--local', S.state, '--config', S.config]));
-  check(adm.status === 0 && adm.stdout.includes('Set the admin flag of player ' + mira.id) && !/Mira/.test(adm.stdout), 'the workflow\'s admin step sets it by uid, and its log names the player id, not the nickname', (adm.stdout + adm.stderr).slice(-300));
+  const evFile = path.join(path.dirname(S.config), 'event.json');
+  fs.writeFileSync(evFile, JSON.stringify({ inputs: { task: 'admin', player: 'Mira' } }));
+  const adm = await X.offline(() => node(['tools/deploy-server.mjs', '--admin-event', '--local', S.state, '--config', S.config], { GITHUB_ACTIONS: 'true', GITHUB_EVENT_PATH: evFile }));
+  const admShown = adm.stdout.split('\n').filter((l) => !l.startsWith('::add-mask::')).join('\n');
+  check(adm.status === 0 && adm.stdout.startsWith('::add-mask::Mira\n::add-mask::mira\n') && admShown.includes('Set the admin flag of player ' + mira.id) && !/mira/i.test(admShown + adm.stderr),
+    'the workflow\'s admin step reads the name from the event file and masks it before any output (L3); it sets the flag by uid, and its log names the player id, not the nickname', (adm.stdout + adm.stderr).slice(-300));
   const rl = await call('GET', '/v1/admin/reports', { token: mira.token });
   check(rl.status === 200 && rl.body.reports.length === 1 && rl.body.reports[0].about.player.nickname === 'Cyan' && rl.body.next === null, 'the admin sees the report and what it is about (one page)', rl.body);
   await call('POST', '/v1/admin/hide', { token: mira.token, body: { kind: 'player', id: cyan.id, hidden: true } });
@@ -159,7 +165,11 @@ export async function walk(X) {
 
   section('the verify job against the local D1');
   const v = await X.offline(() => node(['tools/online-verify.mjs', '--local', S.state, '--config', S.config]));
-  check(v.status === 0 && /9 results re-scored: 6 ok, 2 flagged \(score 2\), 1 old-version \(epoch 1\)/.test(v.stdout), 'it re-scores the nine results: Cyan\'s Daily and challenge flagged, Dee\'s old-version', (v.stdout + v.stderr).slice(-400));
+  check(v.status === 0 && /10 results re-scored: 7 ok \(1 with device skips counted as misses\), 2 flagged \(score 2\), 1 old-version \(epoch 1\)/.test(v.stdout), 'it re-scores the ten results: Cyan\'s Daily and challenge flagged, Dee\'s old-version, Bob\'s skip counted as a miss', (v.stdout + v.stderr).slice(-400));
+  const wantB = V.verifyClimb(PX, { ...bobB, detail: JSON.stringify(bobB.detail) }).rescore;
+  const rowB = sql(S, "SELECT score, misses, json_extract(extra, '$.misses') AS em, status, reason FROM results WHERE id = '" + cbB.body.id + "'")[0][0];
+  check(!!wantB && rowB && rowB.status === 'ok' && rowB.score === wantB.score && rowB.misses === wantB.misses && rowB.em === wantB.misses && /counts as a miss on the board/.test(rowB.reason || ''),
+    'Bob\'s run stays ok at its board height and misses, with a note (posted ' + bobB.score + '/' + bobB.misses + ', kept ' + (wantB && wantB.score) + '/' + (wantB && wantB.misses) + ')', rowB);
   check(![pc.body.id, dd.body.id, cyan.id, dee.id].some((x) => v.stdout.includes(x)), 'its log names no result or player (counts only)');
   const after = await call('GET', '/v1/boards/daily/' + day, { token: cyan.token });
   check(after.body.total === 2 && after.body.me && after.body.me.status === 'flagged', 'the flagged result leaves the board; Cyan sees why', after.body.me);
@@ -216,6 +226,20 @@ export async function walk(X) {
   const newbie = await dev('newbie', 'Newbie'), nd = X.simulateDaily(PX, day, 0.5, 'newbie');
   const posted = await call('POST', '/v1/results', { token: newbie.token, body: { kind: nd.kind, key: nd.key, score: nd.score, detail: nd.detail, appVersion: '1.4.0' } });
   check(posted.status === 201 && posted.body.of >= 301 && rows(posted) <= 2 * ROWS_BOUND, 'a Daily posted beside 300 others: ' + rows(posted) + ' rows read, ' + posted.headers.get('x-parallax-d1-calls') + ' D1 queries');
+
+  section('a snapshot clamped, not refused (N2); a deleted player leaves most improved at once (N1)');
+  const topId = im.body.top[0].id, topNick = im.body.top[0].nickname;
+  const tp = (await call('POST', '/v1/auth/dev', { body: { name: 'seed' + topId.slice(-3) } })).body;
+  check(tp && tp.player && tp.player.id === topId, 'the first of most improved signs in (dev login)', tp && tp.player);
+  const sn = await call('POST', '/v1/me/snapshot', { token: tp.token, body: { data: { dailyDays: 100000, climbBest: 12 } } });
+  check(sn.status === 201 && sn.body.data.climbBest === 12 && sn.body.clamped.length === 1 && sn.body.clamped[0].field === 'dailyDays' && sn.body.clamped[0].why === 'limit' &&
+    sn.body.data.dailyDays === sn.body.clamped[0].shown, 'a snapshot with more Daily days than days since the Daily began: stored at the most, the rest kept, the clamp named', sn.body);
+  check((await call('DELETE', '/v1/me', { token: tp.token })).body.deleted === true, 'they delete their account');
+  const copy = (sql(S, "SELECT data FROM cache WHERE key = 'improved'")[0][0] || { data: '' }).data;
+  check(!!copy && !copy.includes(topId) && !copy.includes('"' + topNick + '"') && JSON.parse(copy).total === im.body.total - 1, 'the stored most-improved copy loses them at once, its total one less', copy.slice(0, 160));
+  const im2 = await call('GET', '/v1/boards/improved', { origin: null });
+  check(im2.headers.get('x-parallax-cache') === 'miss' && im2.body.top.length === 9 && !im2.body.top.some((e) => e.id === topId) && im2.body.top[0].rank === 1,
+    'this data centre\'s edge copy went with it: the next read is fresh, nine ranked again until the verify job rewrites the copy', [im2.headers.get('x-parallax-cache'), im2.body.top.length]);
 
   section('export and delete');
   const exp = await call('GET', '/v1/me/export', { token: mira.token });

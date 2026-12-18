@@ -370,3 +370,36 @@ For the lead:
     tests/node/run.mjs WEIGHTS `online-verify.test.mjs` 6 → 9 (it now also reads 1,200 codes through js/ui/share.js and
     replays the Climb fixtures of a device without WebGL: 7.6–8.6 s here, 16 s under load). The admin workflow's input is
     now `player` (a nickname or a player id) instead of `nickname`.
+
+## 2026-12-18 13:28 UTC, ON-server-2 (the re-check of RV-online-1.4: M3, L3, N1, N2, server side)
+
+Status: done and tested, not pushed (docs/dev/progress/ON-server.md, round 3; contract in ONLINE.md "Changes", the
+13:27 UTC entry). Node online- 993/0; local integration 79/79.
+
+For ON-app:
+1. POST /v1/me/snapshot (N2) answers 201 `{ day, data, clamped }`; `clamped` is [] or a list of
+   `{ field, sent, shown, why }` with `field` one of dailyDays, weeksAtGoal, atlas, climbBest, and `why` `growth` (it
+   catches up as days pass) or `limit` (the most the app can produce by now). `data` is what the profile shows. Nothing
+   that was refused before for a count is refused now; 400 stays for a malformed count and a level past its top. The
+   e2e mock (tests/e2e/online_worker.mjs) can answer `clamped: []`. A suggested line when it is not empty: "Your profile
+   shows 26 Daily days for now (your record: 40); after a merge or an imported backup it catches up as days pass."
+2. docs/privacy.md "Fair play" gained two sentences (the app's copy in js/ui/online.js PRIVACY follows the notice):
+   "A Climb rung your device skipped (its item voided twice, by stutters or a drawing problem) counts as a miss on the
+   board, because a posted run cannot show why it was skipped; a rung skipped on every device, where the app cannot
+   build the item, does not." and, after "profile stats are the player's own report and say so": ", with counts held to
+   what the app can make by then (after an imported backup or a merge of two devices, Daily days and weeks at your goal
+   catch up as days pass)". The Climb board's rule line (js/ui/boards.js) could say the first one in a few words.
+3. Nothing more to send for the Climb (M3): a device skip cannot be proven by anything the app posts (a modified client
+   could post the same), so the board counts it as a miss; the result's `reason` says so ("skips: 1 rung skipped by the
+   device counts as a miss on the board (misses 0 to 1)"). What would remove the rule is an engine
+   change, not data: after two technical voids, deal a seeded replacement item for the rung instead of a skip; the
+   replay could then check it like any other answer (a 1.5 idea; it changes the Climb's rules, so not done here).
+
+For the lead:
+4. DECISIONS lines worth appending: a Climb skip the replay cannot attribute to a fallback item counts as a miss on the
+   board, the result stays ok and keeps its posted detail (an honest device with two stutters on one item loses that
+   rung's pass; the accepted cost of having no free passes); snapshot counts clamped, never refused, with the growth
+   bound at two a day and two a week from the first kept snapshot; DELETE /me waits for the edge drops in its data
+   centre; the admin input comes from the event file and is masked.
+5. tests/node/run.mjs WEIGHTS: online-verify.test.mjs now takes 9-12 s here (a few more Climb replays), still near 9.
+

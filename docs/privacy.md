@@ -69,8 +69,12 @@ Accounts not used signed in for 24 months are deleted automatically, with everyt
 Every posted Daily, Climb and challenge result is re-scored automatically with the app's own engine, within about an
 hour. A result whose score does not match its answers is flagged and leaves the boards and challenge pages; its owner
 sees that it was flagged. A result played on an older version of Parallax is left off the boards the same way, without
-a flag. The most-improved board counts re-scored Dailies only; profile stats are the player's own report and say so.
-Players can report a nickname or a result; an admin decides whether to hide it.
+a flag. A Climb rung your device skipped (its item voided twice, by stutters or a drawing problem) counts as a miss on
+the board, because a posted run cannot show why it was skipped; a rung skipped on every device, where the app cannot
+build the item, does not. The most-improved board counts re-scored Dailies only; profile stats are the player's own
+report and say so, with counts held to what the app can make by then (after an imported backup or a merge of two
+devices, Daily days and weeks at your goal catch up as days pass). Players can report a nickname or a result; an admin
+decides whether to hide it.
 
 ## Where it runs
 

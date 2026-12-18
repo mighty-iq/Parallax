@@ -76,6 +76,22 @@ Times are UTC.
   (ab618f9). Node online- 950/0 (9 files, online-ui included after ab4608d); D1 queries per request at most 18 in the
   Node tests (POST /v1/results, each batch statement counted).
 
+## Round 3: the re-check's server items (ON-server-2; RV-online-1.4 "Re-check, 2026-12-18")
+- 2026-12-18 13:28 UTC: done (not pushed). M3: the verify job's replay keeps the run's events; a skip passes as posted
+  only where the engine builds that rung's item as a fallback or cannot build it (fallbackAt, every device skips it);
+  any other skip counts as a miss on the board: the result stays ok with `score`, `misses`, `extra.misses` rewritten
+  and a note in `reason` (planGroups, then the board and the week's sums refreshed); fixture c12 (three skips, 17/0
+  posted, 8/2 kept); a stand-in engine with a fallback item at a skipped rung passes as posted. L3: the admin step runs
+  `--admin-event` (the input read from GITHUB_EVENT_PATH and masked, as typed and folded, before any output); no job
+  holds `inputs.player`. N1: deleteAllStatements drops the player from the stored most-improved copy (json_remove,
+  total one less), and DELETE /me waits for this data centre's edge copies (improved, the goal of this and last week,
+  the player's boards of the last eight days) to be dropped. N2 (sent by the lead during the round): snapshot counts
+  are clamped, never refused; 201 { day, data, clamped: [{ field, sent, shown, why: growth | limit }] }; the growth
+  bound is two a day and two a week from the first kept snapshot, so a merged jump catches up while the player plays.
+  Node online- 993/0; local integration 79/79: on the real local D1, Bob's run with a device skip is kept at 3/2 (posted
+  5/2), the admin step runs as the workflow runs it (event file, masks first), a clamped snapshot, and a deleted top
+  player leaves the stored most-improved copy and the edge copy.
+
 ## How to run
 - Node tests (no packages, no wrangler; part of `npm test` and CI): `node tests/node/run.mjs online-`.
 - The read bound: the local integration prints rows read and D1 queries per public request (the Worker's DEV-only

@@ -192,3 +192,25 @@ entries (PENDING blocks + tools/sync-index.py), hook registrations (js/ui/hooks.
   - **Export (L12):** `reportsMade` in full (with `target_pid`), `weekTotals` (the tally rows), reports about the player
     still a count; the `about` text says so.
   - **Verify log (L6):** counts by status and reason word only, never an id.
+- 2026-12-18 (ON-server-2, the re-check of docs/dev/reviews/RV-online-1.4.md: M3 and L3 finished, N1, N2; 13:27 UTC):
+  - **The Climb (M3):** the verify job accepts a skipped rung as posted only where the app's engine skips it on every
+    device: the rung's item is a fallback (built by the exercise's last resort) or cannot be built. Any other skip (an
+    item voided twice by stutters, a lost 3D view or a drawing error) cannot be shown by anything the app posts, so it
+    counts as a miss on the board: the result stays `ok`, its `score` and `misses` (and `extra.misses`) are rewritten
+    as if each such skip had been a miss, the run ending where those misses pass the spare (three skips at rungs 5, 10
+    and 15 of a perfect run: 17/0 posted, 8/2 kept), and its `reason` says what was posted and what counts. The posted
+    detail is kept as sent. The app needs to send nothing more; more than 3 skips is still flagged.
+  - **Profiles (N2; app):** POST /me/snapshot never refuses a count over its bound: it stores the count at the bound and
+    answers 201 `{ day, data, clamped }`, `clamped` = [{ field, sent, shown, why }] ([] when nothing was clamped;
+    `data` is what the profile shows). `why` is `growth` (faster than the profile's first kept snapshot allows: it
+    catches up as days pass) or `limit` (past the most the app can produce: Atlas cells, Climb rungs, days since Daily
+    #1, weeks since the first goal week). The growth bound is now two days a day and two weeks a week (+1 and +2 of
+    room) from the first kept snapshot, so a jump from an imported backup or a merge of two devices catches up a day a
+    day while the player keeps playing (a first snapshot of 10 Daily days, 15 more merged the next day: shown in full
+    after 14 days). 400 stays for a count that is not a whole number from 0 up and for a level past its ability's top.
+  - **Deleting an account (N1):** the stored most-improved copy drops the player in the same transaction (their row
+    leaves `top`, `total` one less; reads rank the rest again), and DELETE /me waits until this data centre's edge copies
+    of most improved, this and last week's community goal and the player's boards of the last eight days are dropped.
+  - **Admin (L3):** the admin step runs `node tools/deploy-server.mjs --admin-event`: the script reads `inputs.player`
+    and `inputs.task` from the event file (GITHUB_EVENT_PATH) and masks the name, as typed and folded, before it prints
+    anything; no step's env or command line holds the input.
