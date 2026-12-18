@@ -62,7 +62,7 @@
       scoreCell(kind, e));
   }
   function anyChecking(list) { return (list || []).some(function (e) { return e && e.checked === false; }); }
-  var CHECKING_LINE = 'A result marked “checking” has not been re-scored yet.';
+  var CHECKING_LINE = 'A result marked “checking” has not been re-scored yet (that runs within about an hour).';
   function entriesList(board, kind) {
     var me = OL().player(), meId = me ? me.id : null;
     var top = board.top || [], near = board.near || [], seen = {}, rows = [];

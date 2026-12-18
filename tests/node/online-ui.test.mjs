@@ -210,11 +210,15 @@ function testClimb(t, V, VAL) {
   t.ok(q.score === res.climb.height && q.misses === res.climb.misses && q.detail.steps.length === q.score + q.misses, 'height, misses and every answered step');
   t.ok(VAL.resultBody({ kind: 'climb', key: q.key, score: q.score, detail: q.detail, appVersion: '1.4.0' }, T0).ok, 'the server’s validation takes it');
   t.eq(V.verifyClimb(PX, { key: q.key, attempt: q.attempt, score: q.score, misses: q.misses, detail: q.detail }).status, 'ok', 'the verify job replays it rung by rung');
-  const gone = E.daily.poolFor(wk)[0].id, r2 = record(PX);
-  playClimb(PX, r2, T0, 0.8, { V, can: (d) => d.id !== gone });
+  // a device without WebGL cannot show any of the pool's 3D exercises (js/ui/play.js canRun): it says so, all of them
+  // (RV-online-1.4 M3: the verify job takes no other list), and the replay deals the same rungs
+  const gl = V.climbCannot(PX, wk), r2 = record(PX);
+  playClimb(PX, r2, T0, 0.8, { V, can: (d) => !gl.includes(d.id) });
   const q2 = r2.online.queue[0];
-  t.ok(q2 && q2.detail.cannot.length === 1 && q2.detail.cannot[0] === gone && V.verifyClimb(PX, { key: q2.key, attempt: q2.attempt, score: q2.score, misses: q2.misses, detail: q2.detail }).status === 'ok',
-    'a device that cannot show one exercise says so (cannot), and the replay takes the same rungs: ok');
+  t.ok(gl.length > 0 && q2 && JSON.stringify(q2.detail.cannot) === JSON.stringify(gl) && V.verifyClimb(PX, { key: q2.key, attempt: q2.attempt, score: q2.score, misses: q2.misses, detail: q2.detail }).status === 'ok',
+    'a device without WebGL lists every 3D exercise of the pool (cannot: ' + gl.join(', ') + '), and the replay takes the same rungs: ok');
+  const pick = { ...copy(q2.detail), cannot: [gl[0]] };
+  t.eq(V.verifyClimb(PX, { key: q2.key, attempt: q2.attempt, score: q2.score, misses: q2.misses, detail: pick }).status, 'flagged', 'a hand-picked cannot list is flagged (the check is real)');
   const r3 = record(PX);
   playClimb(PX, r3, T0, 0.9, { V, stopAfter: 4 });
   t.ok(r3.online.queue.length === 0 && r3.online.climb[wk].A.length === 4, 'a run left part-way: kept, not queued');
@@ -235,7 +239,8 @@ function testChallenge(t, V) {
   const params = {};
   def.dims.forEach((d) => { params[d.key] = Math.min(1, d.levels.length - 1); });
   if (def.variants) params.variant = def.variants[0];
-  const spec = { code: 'PXC-02' + ((def.version || 1) > 1 ? 'V' + def.version : '') + '-1-2-8X', exId: 'rotate', params, seed: 123456789, n: 8 };
+  const spec = { exId: 'rotate', params, seed: 123456789, n: 8 };
+  spec.code = V.encodeChallenge(PX, spec); // a real code (the verify job deals the items the code says: RV-online-1.4 M2)
   rec.online.play = { id: 'chal123', seed: spec.seed, n: spec.n, at: T0 };
   const seeds = O.challengeSeeds(spec.seed, spec.n), plan = E.modes.start(rec, 'free', { now: T0, exId: 'rotate', params, trials: 8 });
   let answered = 0;

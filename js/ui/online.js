@@ -414,7 +414,7 @@
   /* ---------- the privacy notice (docs/privacy.md, in the app: reachable before signing in) ---------- */
 
   // "Post my results" off, as docs/privacy.md says it (the Settings line and the notice below use it word for word)
-  var POST_OFF = 'your results leave every board at once, and nothing new is posted.';
+  var POST_OFF = 'your results leave every board and challenge page at once, and nothing new is posted, challenge results included.';
   var POST_HINT = 'Your Daily, Climb and challenge results go to the boards and the challenge pages when you finish them. Off: ' + POST_OFF + ' A result you finish meanwhile stays on this device.';
   var ELSEWHERE = 'It is on for your account from another device; this device sends nothing until you switch it on here.';
 
@@ -422,23 +422,26 @@
   var PRIVACY = [
     ['', ['Parallax works offline, and everything you train stays on your device. Parallax Online is an extra you can switch on: sign in with Discord to see how you rank on the Daily and the weekly Climb, show a profile, and challenge friends. If you never sign in, Parallax sends nothing about you: it only reads the public boards, to show where a result would rank and when you open them (Don’t ask again on an invitation stops even that on result screens).']],
     ['What signing in shares', ['You sign in with Discord, asking only for Discord’s identify permission. Discord tells Parallax your Discord account number; Parallax keeps only a keyed code made from it (an HMAC-SHA256 with a secret only the server holds), never the number itself.',
-      'Parallax does not keep your Discord name, avatar or email, and keeps no Discord token: the one Discord gives at sign-in is used once and dropped.']],
+      'Parallax does not keep your Discord name, avatar or email, and keeps no Discord token: the one Discord gives at sign-in is used once, to read your account number, and then revoked, so it stops working at once (Parallax also leaves your Discord list of authorised apps). A sign-in works only on the device that started it: a sign-in link someone else sends you signs nobody in.']],
     ['What the server stores', ['A random player id, the keyed code, the nickname you pick, your switches, when your account was made and last used: until you delete it, or 24 months without signed-in use.',
-      'A scrambled form (SHA-256) of each sign-in token, for 180 days, renewed while you use it.',
-      'The Daily, Climb and challenge results you post: the score, your answer to each item, the app version and the time, to re-score them automatically with the app’s own engine.',
+      'A scrambled form (SHA-256) of each sign-in token, for 180 days, renewed while you use it; during a sign-in, for two minutes, a scrambled one-time code and a scrambled check from the device that started it.',
+      'The Daily, Climb and challenge results you post: the score, your answer to each item, the app version and the time, to re-score them automatically with the app’s own engine; weekly totals made from them (Daily plays and points, Climb metres), for the community goal and most improved.',
       'Stat snapshots (levels by ability with their ranges, achievements, Atlas tiles, weeks at your goal, Daily days, your best Climb; at most one a day), only while your profile is public.',
-      'Challenges you make and reports you send; a data donation if you switch on “Share my training data” (the latest one only); a count of today’s requests, for the daily limits (two days).',
+      'Challenges you make and reports you send (reports other players made about you are their words: your export gives them as a count); a data donation if you switch on “Share my training data” (the latest one only); a count of today’s requests, for the daily limits (two days).',
       'Never stored: your IP address, your browser or device, your language, your time zone, your Discord profile. Spatial Check results never go online.']],
-    ['Who sees what', ['Boards show your nickname, score and rank on the Daily and the weekly Climb, with the top three and the players just above and below you. Equal scores share a rank; speed is never ranked.',
-      'Your profile shows only your nickname until you switch the public profile on. Challenges show the nicknames and scores of everyone who played them. An admin sees reports and can hide a nickname or a result.']],
+    ['Who sees what', ['Boards show your nickname, score and rank on the Daily and the weekly Climb, with the top three and the players just above and below you. Equal scores share a rank; speed is never ranked. A new result shows at once, marked as being checked until the automatic re-scoring has run (within about an hour).',
+      'Most improved lists the largest rises in Daily points among players whose results are on the boards: the mean points of your re-scored Dailies in the last two weeks against the two weeks before, with at least three in each.',
+      'Your profile shows only your nickname until you switch the public profile on; then also your latest snapshot (your own report of your levels and counts, marked as such), your recent Daily results and your best Climb. Challenges show the nicknames and scores of the players who posted results there. An admin sees reports and can hide a nickname or a result.',
+      'The public part of the boards, most improved and the community goal is a copy up to a minute old, so a change can take a minute to show to others; your own place on a board is always fresh.']],
     // word for word as docs/privacy.md's "Your choices" (tests/node/online-ui.test.mjs checks every line)
     ['Your choices', ['Post my results off: ' + POST_OFF,
+      'Public profile and Share my training data send only from a device where you switched them on.',
       'Public profile off: your snapshots are deleted and your profile shows your nickname only.',
       'Export my data: one file with everything the server stores about you.',
       'Delete my online account: everything above is deleted at once and cannot be brought back. Results other players posted on a challenge you made stay theirs; the challenge itself goes.',
       'Sign out ends the session on that device.',
       'Accounts not used signed in for 24 months are deleted automatically, with everything in them.']],
-    ['Fair play', ['Every posted result is re-scored automatically; a result whose score does not match its answers is flagged and leaves the boards. Players can report a nickname or a result; an admin decides.']],
+    ['Fair play', ['Every posted result is re-scored automatically with the app’s own engine, within about an hour; a result whose score does not match its answers is flagged and leaves the boards and challenge pages. A result played on an older version of Parallax is left off the boards the same way, without a flag. Most improved counts re-scored Dailies only; profile stats are the player’s own report and say so. Players can report a nickname or a result; an admin decides.']],
     ['Where it runs', ['Parallax Online runs on Cloudflare (Workers and the D1 database), under Cloudflare’s own privacy policy for network traffic. Sign-in goes through Discord under Discord’s policy, and Discord’s own minimum age applies.']],
     ['Contact', ['The issues page of the Parallax repository on GitHub: https://github.com/mighty-iq/Parallax/issues. Please post no personal details there: an issue is public. This is a plain-words notice, not legal advice.']],
   ];
