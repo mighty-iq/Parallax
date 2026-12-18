@@ -133,3 +133,61 @@ entries (PENDING blocks + tools/sync-index.py), hook registrations (js/ui/hooks.
   older Daily epoch is marked `old-version` (off the board, not counted as flagged), and the app asks the player to
   reload for the update. Item 13: the app sends donations of at most 512 KB; the server keeps its 1 MB cap. Until the
   release both branches deploy; at the release only `main` will (DECISIONS then).
+- 2026-12-18 (ON-server-2, the review round of docs/dev/reviews/RV-online-1.4.md; contract items marked for the app):
+  - **Sign-in (H1, L1, L11; app):** `GET /v1/auth/discord/start?ret=<path>&nh=<64 lower-case hex>` replaces `return=`
+    (ignored now). `nh` = SHA-256 hex of the app's nonce (32 random bytes as 64 lower-case hex); missing or malformed:
+    400 page. `ret` must be the app's own path or one below it (`/Parallax/…` on the live origin; plain path characters,
+    no `.`/`..` segments, no `//`, no query); missing: the app's own path; else 400 page. The OAuth state is signed by the
+    Worker (HMAC with ID_HASH_KEY, 10 minutes) and never stored, so a start writes nothing. No `prompt=none`: Discord's
+    consent screen shows on every sign-in. The callback copies nh beside the one-time login code; `POST /auth/exchange
+    { code, nonce }` takes the code once (whatever follows) and only when SHA-256(nonce) = nh, else 400 `device`. New
+    return `#/online?error=server` (the key check failed). The Discord access token is revoked after the one users call.
+  - **The key (H2):** table `meta`, row `key-check` = HMAC-SHA256(ID_HASH_KEY, 'parallax:key-check'), written by the
+    deploy that makes the key (or by the first health check of a database without one); `/v1/health` answers 503
+    `{ ok: false, error: 'key' }` and the callback refuses sign-ins when the Worker's key does not match. The deploy
+    stops before any secret is set when `wrangler secret list` fails or cannot be read, makes ID_HASH_KEY only when it is
+    missing AND the players table is empty (the first deploy), never replaces it, and refuses DEV/DEV_LOGIN secrets first.
+  - **Reads (M1):** migration 0002 adds `hist` (a board's count per score and misses), `tally` (a player's totals per
+    week: metres, runs, Daily plays, and the points and count of Dailies found ok) and `weeks` (a week's sums), kept in
+    step in the same transaction as every change (post, hide, switch, deletion, verify job) and rebuilt for last week and
+    this week every sixth hour by the verify job. A board's public part (total, scores, top) comes from D1's 60-second
+    copy (`cache` row `board:<kind>:<key>`, dropped on change) whoever asks; a signed-in player's own part (`near`, `me`)
+    is read by keyset queries. Most improved is the copy the verify job writes each run (the Worker computes it only when
+    that copy is missing, of another week or over 12 hours old) minus players who left the boards since. The edge cache
+    (cache.js) now serves most improved and the community goal whatever the Authorization header, and a board to any
+    caller answered signed out (a token that maps to no session included); a post or a hide drops that board's edge copy
+    in its data centre. Measured locally with 300 players: every public read at most 77 rows (bound 100), a post 92.
+  - **Limits (M1, L2; app):** PATCH /me at most 40 a day; a nickname may change once a day after the first pick (429
+    `limit` with `limit: 1`; a refused rename is not counted). Nicknames are unique on a folded form: case, 0/o, 1/l/i,
+    5/s ("M1RA" is taken when "Mira" exists: 409 `nickname-taken`).
+  - **Challenges (M2, M5, L9; app):** a challenge page lists visible results only (not flagged, old-version or hidden,
+    not from a player with posting off); `me` is the caller's own result whatever its state: `{ rank, id, rid, nickname,
+    score, extra, checked, shown: true }` when listed, else `{ rank: null, …, shown: false, status }` with the board
+    statuses. POST /challenges/:id/results answers 403 `posting-off` when "Post my results" is off, and returns the page's
+    view with `id` = the result's id and `challenge` = the challenge's id. The verify job decodes the code as
+    js/ui/share.js does and scores the items the code deals (the stored exId and params play no part); a code of another
+    exercise version is `old-version`; a code that does not decode, or whose seed or item count differ from the spec, is
+    flagged.
+  - **The Climb (M3):** `cannot` must be [] or exactly the week's pool exercises whose view needs WebGL (rotate, slice,
+    views in every epoch so far; read from js/ex/<id>/view.js `needs: 'webgl'`), else flagged; skipped rungs as before
+    (only where the replay passes them; more than 3 flagged).
+  - **Most improved (M4; app):** from verified Dailies only: the mean points of a player's Dailies found ok in the last
+    two weeks (by Mondays: this week and last) minus the mean in the two weeks before, at least 3 in each half; players
+    on the boards (posting on, not hidden), public profile no longer needed; snapshots play no part. Answer `{ rule:
+    'daily-points-2w', unit: 'points', week, since, windowDays: 28, minPlays: 3, total, top: [{ rank, id, nickname,
+    rise, before, after, plays }], at }`. Provisional, as before; the lead may change the rule.
+  - **Profiles (M4; app):** `snapshot: { day, data, selfReported: true }`; snapshots are refused (400 `snapshot-<field>`)
+    past what the app can produce: ability levels and ranges up to the top of the exercises that train the ability, elite
+    levels included (the Worker variable BOUNDS from the engine: Vz 148, SR 140, others 100 in 1.4), Atlas tiles up to the
+    Atlas's cells, Daily days and weeks at the goal up to the calendar since Daily #1 and, from the profile's first kept
+    snapshot on, growing at most a day a day and a week a week (+1 and +2 of room); an ability no exercise trains and an
+    achievement id the app never awards are dropped. The lead's "counts bounded by days since sign-up" is read as this
+    growth bound: history before the first snapshot is the player's own report (it can predate the account). The
+    profile's Dailies carry `checked`; `climbBest` is `{ rid, week, height, misses, checked }`.
+  - **Boards (L8; app):** entries carry `checked` (re-scored ok); the verify job runs every hour (cron at :23).
+  - **Admin (L3, L10):** the workflow input is `player` (a nickname or a player id): found once, logged by id, account day
+    and the start of its uid (no nickname), set by uid. GET /admin/reports?page=n: 50 groups a page, `{ reports, page,
+    next }`.
+  - **Export (L12):** `reportsMade` in full (with `target_pid`), `weekTotals` (the tally rows), reports about the player
+    still a count; the `about` text says so.
+  - **Verify log (L6):** counts by status and reason word only, never an id.

@@ -43,8 +43,38 @@ Times are UTC.
   job marks older-epoch Dailies, and replay failures from older app versions, old-version. requests.md items 14–17.
   Node: 8 online test files, 657 checks with the load check. Integration: 55/55 (the cache hit seen in local mode).
 
+## Round 2: the review fixes (ON-server-2; docs/dev/reviews/RV-online-1.4.md)
+- 2026-12-18 11:38 UTC: started (the first server builder's session was gone). Baseline: Node online- 728/0,
+  local integration 55/55. Read the review, ONLINE.md, requests.md, docs/privacy.md and every server file.
+- 2026-12-18 12:15 UTC: server and Node tests done (db5a906). H1: signed OAuth state carrying `ret` (a path under the
+  app's own) and `nh`; nh beside the login code (migration 0002: `logins.nh`); exchange needs the nonce (400 device);
+  no prompt=none; the start writes nothing. H2 (Worker part): `meta` key-check, /v1/health 503 `key`, callback
+  refuses sign-ins on a mismatch. M1: `hist`, `tally`, `weeks` kept in step in each change's transaction
+  (db.js refreshEntries, tallyStatements, deleteAllStatements; rebuildStatements for the migration, tests and the
+  verify job's resync); boards: public part from D1's 60 s copy whoever asks, own part by keyset queries; most improved
+  as a stored copy; edge cache for improved and the goal whatever the header, boards for anyone answered signed out;
+  PATCH limits (40 a day, one rename after the first pick). M2: challenge pages list visible results, `me` whatever its
+  state; verify decodes codes as share.js (encodeChallenge/decodeChallenge, tested against share.js loaded in Node);
+  another version old-version. M3: `cannot` all or none of the pool's WebGL exercises (from the views' source). M4:
+  most improved from verified Dailies (rank.js improvedBoard/improvedView); snapshot bounds (validate.js parseBounds,
+  snapshot) from the BOUNDS variable; profiles mark snapshots selfReported, Dailies and the Climb best `checked`. M5:
+  posting off refuses challenge results. Lows: L1 (retPath), L2 (fold), L6 (summary), L9, L10 (pages of 50), L11
+  (revoke), L12 (reportsMade with target_pid, weekTotals). Tests: keptSumsDiffer (the kept sums against a rebuild,
+  after every step of online-handlers and online-social).
+- 2026-12-18 12:28 UTC: deploy, workflow, integration done (255d54e). H2: secretNames fatal on failure or junk; the key
+  only when missing and the players table is empty, fingerprint into meta, never replaced; deploy(io) takes a stand-in
+  wrangler in tests. L3: --admin by nickname or id, found once, logged by id/day/uid start, set by uid. L4: secrets in
+  step env only (a check step decides), actions pinned by commit (checkout and setup-node v4.4.0, looked up with
+  git ls-remote: the gh API was not enabled for those repositories); L8: hourly verify. Integration: 300 seeded players,
+  every public read at most 77 rows (bound 100), a post 92 rows and 18 queries (DEV-only meter in index.js).
+- 2026-12-18 12:30 UTC: docs/privacy.md rewritten (headings unchanged; "Your choices" changed in two lines the app copies:
+  requests.md 18 Dec ON-server-2 item 3), ONLINE.md "Changes" 2026-12-18, requests.md items for ON-app and the lead.
+  Node online-: every file passes but online-ui (3 checks need the app test's update: requests.md items 1-3).
+
 ## How to run
 - Node tests (no packages, no wrangler; part of `npm test` and CI): `node tests/node/run.mjs online-`.
+- The read bound: the local integration prints rows read and D1 queries per public request (the Worker's DEV-only
+  meter: DEV=1 and DEV_METER=1 add X-Parallax-Rows-Read and X-Parallax-D1-Calls).
 - Local integration (needs `npm install` for the pinned wrangler): `node tests/online/run.mjs` (`--keep` keeps the
   temporary folder with the local D1 and wrangler.log). Nothing is written into the repository.
 - Verify job on fixtures: `node tools/online-verify.mjs --make-fixtures DIR` then `--fixtures DIR`.
@@ -63,16 +93,18 @@ Times are UTC.
 - Challenge results live in `results` with kind 'challenge' and key = the challenge id (reports, hides, export
   and delete work the same); they need no board entry. They count against the 30 result posts a day.
 - "Post my results" off removes the player's entries from every board at once (and on brings them back);
-  posting is then refused (403 posting-off). Challenge results are not blocked by it.
+  posting is then refused (403 posting-off). Since round 2 challenge results too (M5): refused, and off the pages.
 - Nicknames: ASCII letters only (no look-alike letters from other scripts); reserved words checked on a
   "skeleton" (lower case, digit stand-ins read as letters, separators dropped): exact for short words (mod, root,
   owner, ...), contained for brand words (admin, moderator, parallax, chimera, discord, anthropic, official).
 - A private profile keeps no snapshots: switching it off deletes them. Switching donations off deletes the kept
   donation. Donations drop `device` and `nickname` before storage; one is kept per player (replaced).
 - Inactivity = no signed-in activity (any authenticated call, written at most once a day) for 730 days.
-- Admin flag: set by `node tools/deploy-server.mjs --admin <nickname>` from a workflow run (never an endpoint).
+- Admin flag: set by `node tools/deploy-server.mjs --admin <nickname or player id>` from a workflow run (never an
+  endpoint); since round 2 found once and set by uid (L3).
 - The verify job also flags a Climb run with more than 3 skipped rungs (MAX_SKIPS), and runs that cannot be
-  replayed. Challenge results made with another exercise version are marked ok with a note "unchecked".
+  replayed. Since round 2 a challenge code of another exercise version is old-version (M2), and a Climb's `cannot`
+  list must be all or none of the pool's WebGL exercises (M3).
 - Old data: limit counters older than two days, expired logins and sessions, challenges closed for 30 days and
   challenge results older than 44 days are removed by the verify job.
 - uid = HMAC-SHA256(ID_HASH_KEY, 'discord:' + id): the prefix keeps dev logins ('dev:' + name) in their own space.

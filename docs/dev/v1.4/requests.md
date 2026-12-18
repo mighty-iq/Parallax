@@ -324,3 +324,45 @@ For the lead:
 10. tests/e2e/online.py ran 114/0 against the Worker as it stands in the working tree (ON-server's uncommitted round);
     `PX_ONLINE_SERVER_ROOT=<a copy of the repository>` runs it against another copy of the server (for example HEAD)
     while the server files change.
+
+## 2026-12-18 12:30 UTC, ON-server-2 (the review round of RV-online-1.4: server side)
+
+Status: every finding the lead routed to the server is fixed and tested (docs/dev/progress/ON-server.md, round 2;
+contract changes in ONLINE.md "Changes" 2026-12-18). Commits db5a906, 255d54e and the docs commit after them.
+Node online files except online-ui pass; local integration 72/72.
+
+For ON-app (tests/node/online-ui.test.mjs fails 3 checks until these lines change; nothing in the app's behaviour):
+1. testClimb, "a device that cannot show one exercise": a device lacks only WebGL views, so `cannot` must be all or none
+   of the pool's 3D exercises (M3). Use `const gl = V.climbCannot(PX, wk)` and `can: (d) => !gl.includes(d.id)`, and
+   expect `q2.detail.cannot` to equal `gl` (rotate, slice, views).
+2. testChallenge: the spec's code is hand-made ('PXC-02-1-2-8X': its seed is 2, not 123456789, and its check letter is
+   wrong), and the verify job now scores the code itself (M2). Build it with
+   `V.encodeChallenge(PX, { exId: 'rotate', params, seed: spec.seed, n: spec.n })` (tools/online-verify.mjs; the same
+   text as js/ui/share.js encode, tested against it).
+3. testPrivacy, "every choice ... word for word": docs/privacy.md's "Your choices" now has (M5 and your item 9)
+   `POST_OFF = 'your results leave every board and challenge page at once, and nothing new is posted, challenge results included.'`
+   and a new line, your own suggestion word for word:
+   `'Public profile and Share my training data send only from a device where you switched them on.'` (after the Post
+   line). The section headings did not change.
+4. The answers the app reads changed as ONLINE.md "Changes" 2026-12-18 says (you followed the tree already): challenge
+   `me` has `shown`/`status`; POST challenge result → `id` is the result's, `challenge` the challenge's; PATCH /me may
+   answer 429 `limit` (a second rename in a UTC day, or the 41st change); `#/online?error=server`.
+
+For the lead:
+5. DECISIONS lines worth appending (mine, in ONLINE.md "Changes"): ID_HASH_KEY only on a first deploy with an empty
+   players table (not a workflow input: nothing for the owner to remember, and a lost key with accounts in D1 stops the
+   deploy instead of orphaning them); no prompt=none (sign-ins are rare; nothing to prove); most improved = mean points of
+   verified Dailies, two weeks against two, at least 3 each, no public-profile requirement (it uses board data only);
+   "counts bounded by days since sign-up" read as a growth bound from the first kept snapshot (history before it is
+   self-reported and can predate the account); the verify job hourly; a DEV-only rows meter (DEV=1 and DEV_METER=1:
+   X-Parallax-Rows-Read and X-Parallax-D1-Calls headers) for the local integration's read bound.
+6. The Climb's WebGL exercises are read from the views' source (`needs: 'webgl'` in js/ex/<id>/view.js), because Node
+   loads no views; tests/node/online-verify.test.mjs pins the pool's set (rotate, slice, views). An engine-side flag
+   (for example `webgl: true` in the three gen.js definitions) would be cleaner; not needed, so not asked.
+7. Lows left: L5 and L7 are the app's (ON-app has them). `npm ci --ignore-scripts` is not used: the secrets are no longer
+   in the install step's environment, and wrangler's dependencies (workerd, esbuild) need their install scripts.
+8. docs/privacy.md is rewritten for this round (the lead edits the wording); the in-app copy follows "Your choices" word
+   for word (item 3).
+9. Not testable here: the Discord revoke endpoint and the consent screen on discord.com, D1's real rows-read accounting
+   (the local meter approximates it), the Cache API on workers.dev (item 17 above). First deploy: the job log should
+   say "Made ID_HASH_KEY (first deploy: no accounts yet)"; a later push says "ID_HASH_KEY is set already: kept".
