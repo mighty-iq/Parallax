@@ -69,8 +69,9 @@ def check_enlarge(page, C, tag, name):
     if not btn.count():
         return
     cover = page.evaluate(COVER_JS)
-    if cover:  # the button's place is the player's (requests.md, 18 Dec FE item 9): reported, not failed here
-        print(f'  note {tag}: {name}: the Enlarge button covers part of option ' + '; '.join(cover))
+    # since EL's fix of FE's note (requests.md 18 Dec): the button has a place of its own (a free cell, the confirm row, a
+    # strip under the grid or the title row), so it never covers an option
+    C.ok(not cover, f'{tag}: {name}: the Enlarge button covers no option (it sits in: {btn.get_attribute("data-enlarge-at")}) {cover}')
     btn.click()
     page.wait_for_selector('.pl-enlarge', timeout=5000)
     page.wait_for_timeout(250)

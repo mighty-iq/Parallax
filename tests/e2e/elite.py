@@ -17,7 +17,7 @@ Elite items in Train at 360 x 640 and 390 x 844 (touch) and 1366 x 768: the Elit
   control on the screen (phones: no page scroll; option tiles at least 44 px); the five-option pick by keyboard (the
   digits, Enter; Confirm held until a pick, "Pick 1 to 3"); the summary prints levels past 100 as "100 + n".
 No console errors. Screenshots: tests/e2e/out/elite/ (looked at). Run: tests/e2e/pwslot.sh python3 tests/e2e/elite.py
-[page] [offer] [items] [fixes] [watch] (default: all)
+[page] [offer] [items] [fixes] [watch] [places] (default: all)
 """
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -478,8 +478,9 @@ def run_fixes(b, C, w, hgt):
         btn = page.locator('[data-enlarge]')
         bb = btn.bounding_box() if btn.count() else None
         f = page.evaluate(FIT_JS)
-        C.ok(bb is not None and bb['height'] >= 43.5 and bb['y'] >= 0 and bb['y'] + bb['height'] <= hgt and not f['scrolls'],
-             f'{tag}: {ex}: Enlarge in the grid\'s corner, on the screen, {round(bb["height"]) if bb else None} px tall; the page does not scroll')
+        pl = page.evaluate(PLACE_JS)
+        C.ok(bb is not None and bb['height'] >= 43.5 and bb['y'] >= 0 and bb['y'] + bb['height'] <= hgt and not f['scrolls'] and pl['at'] == 'cell' and pl['over'] == 0,
+             f'{tag}: {ex}: Enlarge in the free cell of the last row, over no option, on the screen, {round(bb["height"]) if bb else None} px tall; the page does not scroll')
         page.screenshot(path=str(OUT / f'enlarge_item_{ex}_{w}.png'))
         page.keyboard.press('1')
         btn.tap()
@@ -582,6 +583,69 @@ def run_watch(b, C):
     ctx.close()
 
 
+# Enlarge's place (the lead's note after FE's check: over the last tile it covered part of option D): a place of its own
+# on Rotate, Spin and Form at both phone sizes and sideways, never over an option, on the screen, the page unscrolled
+PLACE_JS = r"""() => { const b = document.querySelector('[data-enlarge]'); if (!b) return null; const r = b.getBoundingClientRect();
+  const over = [...document.querySelectorAll('.pl-grid .px-choice')].filter((t) => { const q = t.getBoundingClientRect();
+    return Math.min(r.right, q.right) - Math.max(r.left, q.left) > 0.5 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 0.5; }).length;
+  const se = document.scrollingElement;
+  return { at: b.getAttribute('data-enlarge-at'), w: Math.round(r.width), h: Math.round(r.height), over, scrolls: se.scrollHeight > innerHeight + 1,
+    inView: r.top >= -0.5 && r.bottom <= innerHeight + 0.5 && r.left >= -0.5 && r.right <= innerWidth + 0.5 }; }"""
+SEEN_KINDS_JS = r"""(ex) => { const r = PX.core.store.state, d = PX.ex.get(ex), t = Date.now(); r.ui = r.ui || {}; r.ui.seen = r.ui.seen || {};
+  (Array.isArray(d.variants) && d.variants.length ? d.variants : ['']).forEach((v) => { r.ui.seen['kind:' + ex + ':' + v] = t; r.ui.seen['kind:' + ex + ':' + v + ':5'] = t; });
+  PX.core.store.save(); }"""
+# how far the page would scroll past the screen with the button's place, against without it (strip and cell boxes
+# hidden, a confirm-row or title-row button taken out for the measure)
+ADDS_JS = r"""() => { const se = document.scrollingElement, H = innerHeight, b = document.querySelector('[data-enlarge]'); if (!b) return 0;
+  const over = () => Math.max(0, se.scrollHeight - H), with1 = over(), box = b.closest('.pl-enlarge-cell, .pl-enlarge-strip') || b, d = box.style.display;
+  box.style.display = 'none'; const without = over(); box.style.display = d; return with1 - without; }"""
+PLACE_CASES = [
+    ('rotate five', 'rotate', 139, True, None, '__play.item.elite === 5', 'cell'),
+    ('rotate four', 'rotate', 60, False, {'angle': 8, 'axis': 3, 'cubes': 3, 'variant': 'pick'}, '__play.item.answer === "multi" && __play.item.nOptions === 4', 'confirm'),
+    ('spin five', 'spin', 128, True, None, '__play.item.elite === 3', 'cell'),
+    ('spin four', 'spin', 60, False, {'angle': 8, 'cells': 4, 'variant': 'pick'}, '__play.item.answer === "multi" && __play.item.nOptions === 4', 'confirm'),
+    ('form', 'form', 125, True, None, '__play.item.elite >= 1', ('strip', 'hud')),
+]
+
+
+def run_places(b, C):
+    for (w, hgt) in [(360, 640), (390, 844), (640, 360)]:
+        tag = f'enlarge place {w}x{hgt}'
+        ctx = b.new_context(viewport={'width': w, 'height': hgt}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        page = ctx.new_page()
+        con = Console(page)
+        boot(page)
+        long_sessions(page)
+        for name, ex, lv, on, params, pred, want in PLACE_CASES:
+            seed(page, ex, lv, on, 0.25)
+            page.evaluate(SEEN_KINDS_JS, ex)  # the steady screen, without the first meeting's new-kind line
+            route = {'mode': 'free', 'exId': ex, 'run': '1', 'trials': 40}
+            if params:
+                route['params'] = params
+            go(page, route)
+            if not find_item(page, f'__play.exId === "{ex}" && !!__play.item && {pred}'):
+                C.ok(False, f'{tag}: {name}: an item to check')
+                page.evaluate('__play.end()')
+                continue
+            page.wait_for_timeout(250)
+            x = page.evaluate(PLACE_JS)
+            ok_at = bool(x) and (x['at'] in want if isinstance(want, tuple) else x['at'] == want)
+            adds = page.evaluate(ADDS_JS)
+            C.ok(adds <= 0, f'{tag}: {name}: Enlarge adds no height that makes the page scroll ({adds} px)')
+            C.ok(ok_at and x['over'] == 0 and x['inView'] and x['h'] >= 43.5 and x['w'] >= 43.5 and not x['scrolls'],
+                 f'{tag}: {name}: Enlarge in a place of its own ({x and x["at"]}), over no option, on the screen, at least 44 px, the page unscrolled ({x})')
+            page.screenshot(path=str(OUT / f'place_{name.replace(" ", "_")}_{w}x{hgt}.png'))
+            page.locator('[data-enlarge]').click()
+            page.wait_for_timeout(250)
+            C.ok(page.locator('.px-modal.pl-enlarge').count() == 1 and state(page) == 'paused', f'{tag}: {name}: its button opens the sheet')
+            page.keyboard.press('Escape')
+            page.wait_for_timeout(200)
+            page.evaluate('__play.end()')
+            page.wait_for_function('!!document.querySelector(".pl-summary")', timeout=15000)
+        C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
+        ctx.close()
+
+
 def main(parts):
     C = Checks('elite')
     want = lambda k: not parts or k in parts
@@ -600,9 +664,11 @@ def main(parts):
                 run_fixes(b, C, w, hgt)
         if want('watch'):
             run_watch(b, C)
+        if want('places'):
+            run_places(b, C)
         b.close()
     return C.summary()
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))  # parts: page, offer, items, fixes, watch (default: all)
+    sys.exit(main(sys.argv[1:]))  # parts: page, offer, items, fixes, watch, places (default: all)

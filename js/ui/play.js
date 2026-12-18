@@ -844,6 +844,7 @@
     function destroyGrid() {
       if (P.offGrid) { P.offGrid(); P.offGrid = null; }
       if (P.grid) { P.grid.destroy(); P.grid = null; }
+      dropEnlarge(); // its button may sit in the confirm row or the title row (fix round 2)
       ui.clear(el.grid);
     }
 
@@ -990,7 +991,6 @@
             for (var i = 0; i < n; i++) view.drawOption(P.grid.cells[i], item, i, P.ctx);
             P.offGrid = P.grid.onPick(onPick);
             P.armed = -1; // O22: nothing marked by a first tap yet
-            addEnlarge(); // fix round 2: the options large, one at a time
           }
         } catch (e) { log('drawing the options failed (' + P.exId + ')', e); el.trial.style.visibility = ''; failTrial(token); return; }
         // round 9 (fresh-player batch: Fold's draw-the-answer item came as scored item 4 with no word): practice items
@@ -1002,6 +1002,7 @@
         el.confirm.disabled = true;
         el.confirmText.textContent = type === 'multi' ? pickWords(def, item) : '';
         el.confirmText.classList.remove('is-note');
+        if (P.grid) { try { addEnlarge(type === 'multi'); } catch (e) { log('Enlarge failed (' + P.exId + ')', e); dropEnlarge(); } } // fix round 2
         // Never under a modal (the Chimera pop-up after a reload, the keys sheet): the item
         // waits, hidden, until the last one closes (the 'modal:close' handler below).
         el.trial.setAttribute('data-item-layout', P.layout || ''); // css: a draw-the-answer item has no grid
@@ -1015,6 +1016,7 @@
           setState('present');
           var mon = P.mon = timing.monitor(), t0 = timing.now(), p;
           try { p = Promise.resolve(view.present(item, P.ctx)); } catch (e) { p = Promise.reject(e); }
+          fitEnlarge(); // the stem is drawn now, its first frame not yet painted
           motionNotice(view, token);
           p.then(function (paint) {
             var frames = mon.stop(); // also when the trial was skipped or left: the monitor holds a rAF loop
@@ -1130,10 +1132,14 @@
 
     /* ---------- Enlarge: one option at a time, large (fix round 2) ---------- */
     // A fresh player at 390 x 844 could hardly tell copy from mirror in elite options 70–110 px wide (cubes of 4–6 px).
-    // Enlarge (the button at the grid's corner, or Z) opens a sheet with the reference and one option as large as the
-    // screen allows; ← → or the digits show another option. Like any sheet it pauses the item (modal:open). Never with a
-    // time limit or a timed stimulus (cfg.limitMs, cfg.timed), in Speed or Threshold, or without feedback (the Spatial
-    // Check, Section practice, measurement blocks), which keep their conditions; only where every option is a picture.
+    // Enlarge (its button, or Z) opens a sheet with the reference and one option as large as the screen allows; ← → or
+    // the digits show another option. Like any sheet it pauses the item (modal:open). Never with a time limit or a timed
+    // stimulus (cfg.limitMs, cfg.timed), in Speed or Threshold, or without feedback (the Spatial Check, Section practice,
+    // measurement blocks), which keep their conditions; only where every option is a picture.
+    // The button has a place of its own and never covers an option (FE's check on Form: over the corner of the last tile
+    // it hid part of option D's picture): the free cell of a last row that is not full (five options in three columns),
+    // else the start of the confirm row (items with Confirm), else a strip under the grid; where that strip would make
+    // the page scroll (a full screen), the title row's tools beside Help.
     var ENLARGE_OFF = { speed: 1, threshold: 1 };
     function enlargeCfgOk() {
       var c = P.cfg || {};
@@ -1149,28 +1155,80 @@
       });
       return best;
     }
-    function pictureOptions() {
-      if (!P.grid) return false;
-      for (var i = 0; i < P.grid.cells.length; i++) {
-        var c = P.grid.cells[i], x = mainPic(c), cw = c.getBoundingClientRect().width || 0, r = x ? x.getBoundingClientRect() : null;
-        if (!r || r.width < 0.4 * cw || r.height < 24) return false; // a word, or an icon beside a word (Same, Mirror)
+    // words a node shows outside its drawings (an option of words: Same, Mirror)
+    function wordsIn(node) {
+      var w = doc.createTreeWalker(node, 4), t, out = ''; // 4: text nodes
+      while ((t = w.nextNode())) {
+        var pn = t.parentNode;
+        if (!pn || !/\S/.test(t.nodeValue) || (pn.closest && pn.closest('svg')) || !(pn.getClientRects && pn.getClientRects().length)) continue;
+        out += t.nodeValue;
       }
-      return P.grid.cells.length > 1;
+      return out.trim();
     }
-    function addEnlarge() {
-      el.enlarge = null;
+    function pictureOptions() {
+      if (!P.grid || P.grid.cells.length < 2) return false;
+      for (var i = 0; i < P.grid.cells.length; i++) {
+        var c = P.grid.cells[i], x = mainPic(c), r = x ? x.getBoundingClientRect() : null;
+        if (!r || r.width < 24 || r.height < 24 || wordsIn(c)) return false; // every option a picture, without words
+      }
+      return true;
+    }
+    function dropEnlarge() {
+      if (el.enlarge && el.enlarge.parentNode) el.enlarge.parentNode.removeChild(el.enlarge);
+      if (el.enlargeBox && el.enlargeBox.parentNode) el.enlargeBox.parentNode.removeChild(el.enlargeBox);
+      el.enlarge = null; el.enlargeBox = null;
+      el.root.removeAttribute('data-enlarge-at');
+    }
+    function gridColumns(root) {
+      try { return win.getComputedStyle(root).gridTemplateColumns.split(' ').filter(function (x) { return /px$/.test(x); }).length; } catch (e) { return 0; }
+    }
+    function pageScrolls() { var se = doc.scrollingElement || doc.documentElement; return se.scrollHeight > (win.innerHeight || 0) + 1; }
+    function addEnlarge(multi) {
+      dropEnlarge();
       if (!enlargeCfgOk() || !pictureOptions()) return;
-      var b = ui.button('Enlarge', { kind: 'secondary', small: true, key: 'z', className: 'pl-enlarge-btn', ariaLabel: 'Enlarge: the options large, one at a time', onClick: function () { enlarge(startIx()); } });
+      var b = ui.button(h('span.pl-enl-word', 'Enlarge'), { kind: 'secondary', small: true, key: 'z', className: 'pl-enlarge-btn', ariaLabel: 'Enlarge: the options large, one at a time', onClick: function () { enlarge(startIx()); } });
       var ns = 'http://www.w3.org/2000/svg', ic = doc.createElementNS(ns, 'svg'), pth = doc.createElementNS(ns, 'path');
       ic.setAttribute('viewBox', '0 0 24 24'); ic.setAttribute('class', 'px-icon'); ic.setAttribute('aria-hidden', 'true'); ic.setAttribute('focusable', 'false');
       pth.setAttribute('d', 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3 20 20M10.5 7.5v6M7.5 10.5h6');
       ic.appendChild(pth);
       b.insertBefore(ic, b.firstChild);
       b.setAttribute('data-enlarge', '');
-      el.grid.appendChild(b);
       el.enlarge = b;
+      var root = P.grid.el, cols = gridColumns(root), n = P.grid.cells.length, at;
+      if (cols > 1 && n % cols !== 0) { // a free cell in the last row: the button takes it (and the rest of the row)
+        el.enlargeBox = h('div.pl-enlarge-cell', b);
+        root.appendChild(el.enlargeBox);
+        at = 'cell';
+      } else if (multi) { // the confirm row's start: no height of its own
+        el.confirmRow.insertBefore(b, el.confirmRow.firstChild);
+        at = 'confirm';
+      } else { // a strip under the grid (fitEnlarge moves it to the title row where it does not fit)
+        el.enlargeBox = h('div.pl-enlarge-strip', b);
+        el.grid.appendChild(el.enlargeBox);
+        at = 'strip';
+      }
+      b.setAttribute('data-enlarge-at', at);
+      el.root.setAttribute('data-enlarge-at', at);
     }
-    function enlargeable() { return P.state === 'respond' && !P.demoing && !!el.enlarge && el.grid.contains(el.enlarge) && enlargeCfgOk(); }
+    // Called as the item is drawn, before its first frame paints (presentNow, right after view.present): a strip that
+    // would make the page scroll, or end below the screen, gives the button to the title row instead.
+    function fitEnlarge() {
+      if (!el.enlarge || !el.enlargeBox || el.enlarge.getAttribute('data-enlarge-at') !== 'strip') return;
+      try {
+        var box = el.enlargeBox, vh = win.innerHeight || 0;
+        box.style.display = 'none';
+        var was = pageScrolls();
+        box.style.display = '';
+        var below = box.getBoundingClientRect().bottom > vh + 1;
+        if (!below && !(pageScrolls() && !was)) return; // it fits: the strip stays
+        box.parentNode.removeChild(box); el.enlargeBox = null;
+        el.guideBtn.parentNode.insertBefore(el.enlarge, el.guideBtn);
+        el.enlarge.setAttribute('data-enlarge-at', 'hud');
+        el.root.setAttribute('data-enlarge-at', 'hud');
+        fitHud();
+      } catch (e) { /* the strip stays */ }
+    }
+    function enlargeable() { return P.state === 'respond' && !P.demoing && !!el.enlarge && doc.contains(el.enlarge) && enlargeCfgOk(); }
     // the option with the focus, else the first picked, else the first
     function startIx() {
       var a = doc.activeElement, t = a && a.closest ? a.closest('.px-choice') : null;
