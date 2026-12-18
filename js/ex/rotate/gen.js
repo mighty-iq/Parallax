@@ -793,7 +793,9 @@
   // Never throws. 50 forked attempts; then a fixed-seed search that the node tests run for
   // every params combination (a construction known to be valid).
   function generate(rng, params) {
-    var p = norm(params), item, i;
+    var p = norm(params), item, i, V = KIND_OF[p.variant];
+    // a kind's drawn side (K.signed, buildK): from the seed itself, so that retries cannot favour the easier side
+    if (V && !p.elite && KIND_IMPL[V.kind].signed) p.sign = rng.fork('kind-side').chance(0.5) ? 1 : -1;
     for (i = 0; i < 50; i++) {
       item = make(i === 0 ? rng : rng.fork('retry' + i), p);
       if (item && validate(item) === true) { item.seed = rng.seed; return item; }
@@ -1199,10 +1201,22 @@
        tubes  the cube figures' skeleton (makeShape: four arms, 6–12 cells) drawn as one shaded tube through the cell
               centres, rounded at the bends: no cubes to count, the global shape kept (Hegarty 2018 via R-items §2.4;
               thick and shaded because thin wires are strongly view-dependent, Bülthoff & Edelman 1992)
-     A kind item has the cube item's fields and `kind`; its shapes are the cells of the figure and of its mirror image
-     (a tube's in path order: the mirror's cells keep the index of the cells they mirror). */
+       branched  a cube figure with one straight side branch (6–12 cubes: a trunk of two or three arms and a branch of
+              two or more cubes from one of its inner cubes, a T or a corner junction): three ends, so "are the end arms
+              parallel?" no longer sums the figure up, and no chain to walk from end to end (Caissie et al. 2009; Sims &
+              Mayer 2002 via R-items §2.3)
+       balls  equal balls joined by equal sticks, a tree with a ball where three sticks meet: 5 and 6 balls at right
+              angles (the cubic lattice), 7 and 8 balls at the tetrahedral angle, about 109.5° (the diamond lattice:
+              sticks along (±1, ±1, ±1), integer points, so the 24 cube rotations still decide congruence exactly); one
+              colour and size, no lattice of cubes to lean on (Moen et al. 2020; Stieff 2007 via R-items §2.3)
+     A kind item has the cube item's fields and `kind` (balls: also `lat`, 'cubic' or 'diamond', and `bond2`, a stick's
+     squared length); its shapes are the cells of the figure and of its mirror image (a tube's in path order; a
+     branched block's trunk first, then the branch outwards; balls in the order they grew: the mirror's cells keep the
+     index of the cells they mirror). */
   var KINDS = [
     { id: 'tubes', label: 'bent tubes' },
+    { id: 'branched', label: 'branched blocks' },
+    { id: 'balls', label: 'balls and sticks' },
   ];
   var KIND_VARIANTS = [], KIND_OF = {};
   KINDS.forEach(function (K) {
@@ -1364,6 +1378,339 @@
     return true;
   }
 
+  /* trees: branched blocks (and balls and sticks) */
+
+  // The straight runs of a tree whose edges are index pairs: arms [{ a, b, n (steps), via: [cells from a to b] }] between
+  // nodes where the tree ends, branches or bends (a node of degree 2 whose two edges point the same way lies inside an
+  // arm), and for each such node the arms that meet there (joints: node → arm indices).
+  function treeArms(cells, edges) {
+    var n = cells.length, adj = [], i;
+    for (i = 0; i < n; i++) adj.push([]);
+    edges.forEach(function (e) { adj[e[0]].push(e[1]); adj[e[1]].push(e[0]); });
+    function dir(a, b) { return [cells[b][0] - cells[a][0], cells[b][1] - cells[a][1], cells[b][2] - cells[a][2]]; }
+    function same(u, v) { return u[0] === v[0] && u[1] === v[1] && u[2] === v[2]; }
+    function inner(x) { return adj[x].length === 2 && same(dir(adj[x][0], x), dir(x, adj[x][1])); }
+    var arms = [], joints = {}, seen = {};
+    for (i = 0; i < n; i++) {
+      if (inner(i)) continue;
+      for (var k = 0; k < adj[i].length; k++) {
+        var prev = i, cur = adj[i][k], via = [i, cur], d = dir(i, cur);
+        while (inner(cur)) { var nx = adj[cur][0] === prev ? adj[cur][1] : adj[cur][0]; if (!same(dir(cur, nx), d)) break; prev = cur; cur = nx; via.push(cur); }
+        var key = Math.min(i, cur) + ':' + Math.max(i, cur) + ':' + Math.min(via[1], via[via.length - 2]);
+        if (seen[key]) continue;
+        seen[key] = true;
+        arms.push({ a: i, b: cur, n: via.length - 1, via: via });
+        (joints[i] = joints[i] || []).push(arms.length - 1);
+        (joints[cur] = joints[cur] || []).push(arms.length - 1);
+      }
+    }
+    return { arms: arms, joints: joints, adj: adj };
+  }
+  // Edges of a cell set joined face to face (cubes) or at a given squared distance (balls).
+  function edgesAt(cells, d2) {
+    var out = [];
+    for (var i = 0; i < cells.length; i++) {
+      for (var j = i + 1; j < cells.length; j++) {
+        var dx = cells[i][0] - cells[j][0], dy = cells[i][1] - cells[j][1], dz = cells[i][2] - cells[j][2];
+        if (dx * dx + dy * dy + dz * dz === d2) out.push([i, j]);
+      }
+    }
+    return out;
+  }
+  // true, or why a tree at rotation m is not readable: every arm keeps ≥ 50 % of its length on screen (ARM_MIN, measured
+  // as armShares does) and at every joint each two arms that are not one straight line are ≥ 40° from parallel on screen
+  // (BEND_COS): a bend or a junction seen edge-on hides which way the figure goes.
+  function treeReadable(cells, m, radius, T, lim) {
+    var armMin = lim ? lim.arm : ARM_MIN, bendCos = lim ? lim.cos : BEND_COS;
+    var cen = centroid(cells), D = distance(radius), sc = [], i;
+    for (i = 0; i < cells.length; i++) {
+      var p = mulv(m, [cells[i][0] - cen[0], cells[i][1] - cen[1], cells[i][2] - cen[2]]), d = D - p[2];
+      sc.push([p[0] / d, p[1] / d, d]);
+    }
+    for (i = 0; i < T.arms.length; i++) {
+      var A = T.arms[i], pa = sc[A.a], pb = sc[A.b], ca = cells[A.a], cb = cells[A.b];
+      var len3 = Math.sqrt((cb[0] - ca[0]) * (cb[0] - ca[0]) + (cb[1] - ca[1]) * (cb[1] - ca[1]) + (cb[2] - ca[2]) * (cb[2] - ca[2]));
+      var dx = pb[0] - pa[0], dy = pb[1] - pa[1], dm = (pa[2] + pb[2]) / 2;
+      var share = Math.sqrt(dx * dx + dy * dy) * dm / len3;
+      if (share < armMin) return 'arm ' + i + ' is foreshortened to ' + Math.round(100 * share) + ' % of its length';
+    }
+    for (var node in T.joints) {
+      if (!Object.prototype.hasOwnProperty.call(T.joints, node)) continue;
+      var js = T.joints[node], x = +node, out = [], lc = lim && lim.cos2 && js.length === 2 ? lim.cos2 : bendCos;
+      for (i = 0; i < js.length; i++) {
+        var B = T.arms[js[i]], far = B.a === x ? B.via[1] : B.via[B.via.length - 2];
+        var d3 = [cells[far][0] - cells[x][0], cells[far][1] - cells[x][1], cells[far][2] - cells[x][2]];
+        out.push({ d3: d3, d2: [sc[far][0] - sc[x][0], sc[far][1] - sc[x][1]] });
+      }
+      for (var u = 0; u < out.length; u++) {
+        for (var w = u + 1; w < out.length; w++) {
+          var a3 = out[u].d3, b3 = out[w].d3;
+          if (a3[0] === -b3[0] && a3[1] === -b3[1] && a3[2] === -b3[2]) continue; // one straight line through the joint
+          var a2 = out[u].d2, b2 = out[w].d2, la = Math.sqrt(a2[0] * a2[0] + a2[1] * a2[1]), lb = Math.sqrt(b2[0] * b2[0] + b2[1] * b2[1]);
+          if (!(la > 0 && lb > 0) || Math.abs(a2[0] * b2[0] + a2[1] * b2[1]) / (la * lb) > lc) return 'the arms at ' + x + ' are seen edge-on (they look parallel)';
+        }
+      }
+    }
+    return true;
+  }
+
+  var BR_CACHE = [];
+  function branchTree(cells) {
+    for (var q = 0; q < BR_CACHE.length; q++) if (BR_CACHE[q][0] === cells) return BR_CACHE[q][1];
+    var T = treeArms(cells, edgesAt(cells, 1));
+    BR_CACHE.unshift([cells, T]);
+    if (BR_CACHE.length > 6) BR_CACHE.length = 6;
+    return T;
+  }
+  // Structure rules of a branched block, from the cells alone: n distinct lattice cells joined face to face as a tree
+  // (so no cube touches a non-neighbour face to face), one cube with three neighbours and the rest with at most two,
+  // three ends, every arm 1 … (n − 1)/2 steps, one of the three ways out of the junction a straight branch of ≥ 2 cubes,
+  // all three dimensions spanned.
+  function checkBranch(cells, n) {
+    if (!Array.isArray(cells) || cells.length !== n) return 'figure has ' + (cells && cells.length) + ' cubes, expected ' + n;
+    var seen = {}, i;
+    for (i = 0; i < n; i++) {
+      var c = cells[i];
+      if (!Array.isArray(c) || c.length !== 3 || !c.every(function (x) { return Number.isInteger(x) && Math.abs(x) < 60; })) return 'cube ' + i + ' is not an integer lattice cell';
+      if (seen[code(c)]) return 'cube ' + i + ' repeats a cell';
+      seen[code(c)] = true;
+    }
+    var E = edgesAt(cells, 1);
+    if (E.length !== n - 1) return 'the cubes do not join as a tree (' + E.length + ' face contacts for ' + n + ' cubes)';
+    var T = treeArms(cells, E), deg3 = [], ends = 0, reach = [0], seenN = { 0: true };
+    for (i = 0; i < reach.length; i++) T.adj[reach[i]].forEach(function (y) { if (!seenN[y]) { seenN[y] = true; reach.push(y); } });
+    if (reach.length !== n) return 'the cubes are not all joined';
+    for (i = 0; i < n; i++) {
+      var dg = T.adj[i].length;
+      if (dg > 3) return 'cube ' + i + ' has ' + dg + ' neighbours';
+      if (dg === 3) deg3.push(i);
+      if (dg === 1) ends++;
+    }
+    if (deg3.length !== 1 || ends !== 3) return 'the figure needs one junction and three ends';
+    var used = [0, 0, 0], hi = maxArm(n), straight = 0;
+    for (i = 0; i < T.arms.length; i++) {
+      var A = T.arms[i], ca = cells[A.a], cb = cells[A.b];
+      if (A.n < 1 || A.n > hi) return 'arm ' + i + ' has ' + A.n + ' steps (1 … ' + hi + ')';
+      used[ca[0] !== cb[0] ? 0 : ca[1] !== cb[1] ? 1 : 2] = 1;
+      var ends2 = [A.a, A.b];
+      if (ends2.indexOf(deg3[0]) >= 0 && T.adj[ends2[0] === deg3[0] ? A.b : A.a].length === 1 && A.n >= 2) straight++;
+    }
+    if (used[0] + used[1] + used[2] !== 3) return 'figure is flat (does not span three dimensions)';
+    if (!straight) return 'no straight branch of two or more cubes from the junction';
+    return true;
+  }
+  // Compositions of `steps` into k parts of 1 … hi.
+  var COMPS_HI = {};
+  function compositionsHi(steps, k, hi) {
+    var key = steps + ':' + k + ':' + hi;
+    if (COMPS_HI[key]) return COMPS_HI[key];
+    var out = [];
+    (function rec(prefix, left, parts) {
+      if (parts === 1) { if (left >= 1 && left <= hi) out.push(prefix.concat([left])); return; }
+      for (var a = 1; a <= hi && a <= left - (parts - 1); a++) rec(prefix.concat([a]), left - a, parts - 1);
+    })([], steps, k);
+    return (COMPS_HI[key] = out);
+  }
+  // A random branched block of n cubes: a trunk walk of two or three arms, then a straight branch of b ≥ 2 cubes from
+  // one of its inner cubes, at right angles to the trunk there; null after 80 tries.
+  function makeBranched(rng, n) {
+    var hi = maxArm(n);
+    for (var attempt = 0; attempt < 80; attempt++) {
+      var b = rng.int(2, Math.max(2, Math.min(hi, n - 4))), m = n - b, k = m - 1 >= 3 && rng.chance(0.5) ? 3 : 2;
+      var comps = compositionsHi(m - 1, k, hi);
+      if (!comps.length) { STATS.shapeRule++; continue; }
+      var lens = rng.pick(comps), dirs = [rng.int(0, 5)], j, d;
+      for (j = 1; j < k; j++) {
+        var prevAxis = dirs[j - 1] >> 1, choices = [];
+        for (d = 0; d < 6; d++) if ((d >> 1) !== prevAxis) choices.push(d);
+        dirs.push(rng.pick(choices));
+      }
+      var cells = [[0, 0, 0]], p = [0, 0, 0], armAt = [-1];
+      for (j = 0; j < k; j++) {
+        for (var s2 = 0; s2 < lens[j]; s2++) {
+          p = [p[0] + DIRS[dirs[j]][0], p[1] + DIRS[dirs[j]][1], p[2] + DIRS[dirs[j]][2]];
+          cells.push(p);
+          armAt.push(s2 === lens[j] - 1 && j < k - 1 ? -2 : j); // -2: a bend cell
+        }
+      }
+      var at = rng.int(1, m - 2), axesUsed = {};
+      if (armAt[at] === -2) {
+        var jb = 0, acc = 0;
+        while (acc + lens[jb] < at) { acc += lens[jb]; jb++; }
+        axesUsed[dirs[jb] >> 1] = 1; axesUsed[dirs[jb + 1] >> 1] = 1;
+      } else axesUsed[dirs[armAt[at]] >> 1] = 1;
+      var bdirs = [];
+      for (d = 0; d < 6; d++) if (!axesUsed[d >> 1]) bdirs.push(d);
+      var bd = DIRS[rng.pick(bdirs)], q = cells[at];
+      for (var t = 1; t <= b; t++) cells.push([q[0] + t * bd[0], q[1] + t * bd[1], q[2] + t * bd[2]]);
+      if (checkBranch(cells, n) !== true) { STATS.shapeRule++; continue; }
+      var lat = lattice(cells);
+      if (lat.canon === lat.mirror || lat.sym !== 1) { STATS.shapeSym++; continue; }
+      return cells;
+    }
+    return null;
+  }
+  // true, or why a branched block at rotation m is not fully readable: its arms and joints (treeReadable), every cube
+  // ≥ 12 px and ≥ 10 % of its own picture (as the cube figures'), and the three ends and the junction ≥ 30 % (they carry
+  // the handedness, as a cube figure's ends do).
+  function visBranched(cells, m, radius) {
+    var T = branchTree(cells), ok = treeReadable(cells, m, radius, T);
+    if (ok !== true) return ok;
+    var r = raster(cells, m, radius, RASTER), n = cells.length, i;
+    for (i = 0; i < n; i++) {
+      if (r.counts[i] < MIN_PX || r.counts[i] < MIN_FRAC * r.solo[i]) return 'cube ' + i + ' is hidden (' + r.counts[i] + ' px)';
+      if (T.adj[i].length !== 2 && r.counts[i] < END_FRAC * r.solo[i]) return 'an end or the junction is mostly hidden';
+    }
+    return true;
+  }
+
+  /* balls and sticks */
+  var BALL_R = 0.27, STICK_R = 0.085, STICK_STEP = 0.06; // per stick length: ball radius, stick radius, sample spacing
+  var BALL_FRAC = 0.5, BALL_KEY = 0.6, STICK_FRAC = 0.4;  // visible: each ball, ends and the junction (share of its own picture); each stick's free length
+  var BALLS = [5, 6, 7, 8];                                 // balls per cubes level
+  // Readability of sticks: a ball marks every joint, so a stick may lie a little more in depth than a cube arm, and two
+  // sticks at a ball nearer one line on screen: each stick ≥ 40 % of its length, two sticks at a junction ≥ 20° from
+  // parallel and the two sticks of a ball inside a chain ≥ 10° (cube arms: 50 % and 40°; at the tetrahedral angle the
+  // cube limits refused nine poses in ten). A stick hidden behind another is caught by the visibility rule; shading,
+  // the rim and depth cueing show which way a near-straight chain bends.
+  var BALL_LIM = { arm: 0.4, cos: 0.9396926207859084, cos2: 0.984807753012208 };
+  function ballLat(cubesLevel) { return cubesLevel >= 2 ? 'diamond' : 'cubic'; }
+  var DIA = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]; // a diamond site's sticks; the other sites' are their negatives
+  var BT_CACHE = [];
+  function ballTree(cells, bond2) {
+    for (var q = 0; q < BT_CACHE.length; q++) if (BT_CACHE[q][0] === cells) return BT_CACHE[q][1];
+    var T = treeArms(cells, edgesAt(cells, bond2));
+    BT_CACHE.unshift([cells, T]);
+    if (BT_CACHE.length > 6) BT_CACHE.length = 6;
+    return T;
+  }
+  function bondOf(item) { return item && item.bond2 === 3 ? 3 : 1; }
+  // Structure rules of a ball-and-stick figure, from the points alone: n distinct integer points; the sticks are the
+  // pairs exactly one stick apart (squared length bond2) and form a tree (no ball a stick's length from a ball it is not
+  // joined to); at most three sticks at a ball and at least one ball with three; sticks along the axes (cubic: two
+  // sticks at a ball at right angles or in one line) or along (±1, ±1, ±1) at the tetrahedral angle (diamond: every two
+  // sticks at a ball have dot product −1); straight runs of at most (n − 1) / 2 sticks; all three dimensions spanned.
+  function checkBalls(cells, n, bond2) {
+    if (!Array.isArray(cells) || cells.length !== n) return 'figure has ' + (cells && cells.length) + ' balls, expected ' + n;
+    if (bond2 !== 1 && bond2 !== 3) return 'unknown stick length';
+    var seen = {}, i, j;
+    for (i = 0; i < n; i++) {
+      var c = cells[i];
+      if (!Array.isArray(c) || c.length !== 3 || !c.every(function (x) { return Number.isInteger(x) && Math.abs(x) < 24; })) return 'ball ' + i + ' is not an integer point';
+      if (seen[code(c)]) return 'ball ' + i + ' repeats a point';
+      seen[code(c)] = true;
+    }
+    var E = edgesAt(cells, bond2);
+    if (E.length !== n - 1) return 'the sticks do not form a tree (' + E.length + ' sticks for ' + n + ' balls)';
+    var T = treeArms(cells, E), reach = [0], got = { 0: true }, three = 0;
+    for (i = 0; i < reach.length; i++) T.adj[reach[i]].forEach(function (y) { if (!got[y]) { got[y] = true; reach.push(y); } });
+    if (reach.length !== n) return 'the balls are not all joined';
+    for (i = 0; i < n; i++) {
+      var a = T.adj[i];
+      if (a.length > 3) return 'ball ' + i + ' has ' + a.length + ' sticks';
+      if (a.length === 3) three++;
+      for (j = 0; j < a.length; j++) {
+        var v = [cells[a[j]][0] - cells[i][0], cells[a[j]][1] - cells[i][1], cells[a[j]][2] - cells[i][2]];
+        if (bond2 === 3 && (Math.abs(v[0]) !== 1 || Math.abs(v[1]) !== 1 || Math.abs(v[2]) !== 1)) return 'a stick is not along (±1, ±1, ±1)';
+        for (var k = j + 1; k < a.length; k++) {
+          var w = [cells[a[k]][0] - cells[i][0], cells[a[k]][1] - cells[i][1], cells[a[k]][2] - cells[i][2]], dot = v[0] * w[0] + v[1] * w[1] + v[2] * w[2];
+          if (bond2 === 3 ? dot !== -1 : dot !== 0 && dot !== -1) return 'the sticks at ball ' + i + ' do not meet at the lattice\'s angle';
+        }
+      }
+    }
+    if (!three) return 'no ball where three sticks meet';
+    var hi = maxArm(n);
+    for (i = 0; i < T.arms.length; i++) if (T.arms[i].n > hi) return 'a straight run of ' + T.arms[i].n + ' sticks is longer than half the figure';
+    // not flat: some four balls are not in one plane
+    var flat = true, p0 = cells[0];
+    for (i = 1; i < n && flat; i++) for (j = i + 1; j < n && flat; j++) for (var l = j + 1; l < n && flat; l++) {
+      var u1 = [cells[i][0] - p0[0], cells[i][1] - p0[1], cells[i][2] - p0[2]], u2 = [cells[j][0] - p0[0], cells[j][1] - p0[1], cells[j][2] - p0[2]], u3 = [cells[l][0] - p0[0], cells[l][1] - p0[1], cells[l][2] - p0[2]];
+      if (det([u1[0], u1[1], u1[2], u2[0], u2[1], u2[2], u3[0], u3[1], u3[2]]) !== 0) flat = false;
+    }
+    if (flat) return 'figure is flat (all balls in one plane)';
+    return true;
+  }
+  // The base pose of a figure at the tetrahedral angle: the body diagonal (1, 1, 1) stood upright (onto +y: about
+  // (−1, 0, 1)/√2 by acos(1/√3), its sine and cosine from square roots only, bit-identical everywhere), then leant 20°
+  // about the scene's x axis. Upright, a stick would lie along every vertical turn's axis (the lattice's three-fold
+  // axis), and in 16 % of 8-ball figures' same-or-mirror items at 20° a role-blind turn was found; leant, 67 %.
+  var DIA_UP = (function () {
+    var c = 1 / Math.sqrt(3), sn = Math.sqrt(2 / 3), k = 1 - c, x = -Math.SQRT1_2, y = 0, z = Math.SQRT1_2;
+    return mul(rotAxis([1, 0, 0], 20), [c + k * x * x, k * x * y - sn * z, k * x * z + sn * y,
+      k * x * y + sn * z, c + k * y * y, k * y * z - sn * x,
+      k * x * z - sn * y, k * y * z + sn * x, c + k * z * z]);
+  })();
+  // A random ball-and-stick tree of n balls on the lattice: balls added one at a time by a stick from a ball with fewer
+  // than three, never onto a point a stick's length from another ball; null after 120 tries.
+  function makeBalls(rng, n, lat) {
+    var bond2 = lat === 'diamond' ? 3 : 1;
+    for (var attempt = 0; attempt < 120; attempt++) {
+      var cells = [[0, 0, 0]], side = [0], deg = [0], occ = {}, ok = true;
+      occ[code(cells[0])] = true;
+      for (var b = 1; b < n && ok; b++) {
+        var opts = [];
+        for (var i = 0; i < cells.length; i++) {
+          if (deg[i] >= 3) continue;
+          var dirs = lat === 'diamond' ? DIA.map(function (d) { return side[i] ? [-d[0], -d[1], -d[2]] : d; }) : DIRS;
+          for (var k = 0; k < dirs.length; k++) {
+            var q = [cells[i][0] + dirs[k][0], cells[i][1] + dirs[k][1], cells[i][2] + dirs[k][2]];
+            if (occ[code(q)] || Math.abs(q[0]) > 9 || Math.abs(q[1]) > 9 || Math.abs(q[2]) > 9) continue;
+            var clash = false;
+            for (var j = 0; j < cells.length && !clash; j++) {
+              if (j === i) continue;
+              var dx = q[0] - cells[j][0], dy = q[1] - cells[j][1], dz = q[2] - cells[j][2];
+              if (dx * dx + dy * dy + dz * dz <= bond2) clash = true;
+            }
+            if (!clash) opts.push([i, q]);
+          }
+        }
+        if (!opts.length) { ok = false; break; }
+        var pk = rng.pick(opts);
+        cells.push(pk[1]); side.push(1 - side[pk[0]]); deg.push(1); deg[pk[0]]++;
+        occ[code(pk[1])] = true;
+      }
+      if (!ok || checkBalls(cells, n, bond2) !== true) { STATS.shapeRule++; continue; }
+      var lt = lattice(cells);
+      if (lt.canon === lt.mirror || lt.sym !== 1) { STATS.shapeSym++; continue; }
+      return cells;
+    }
+    return null;
+  }
+  // The spheres of a ball-and-stick figure (figure coordinates): a ball of BALL_R sticks at each point (groups 0 … n − 1),
+  // then each stick as spheres of STICK_R every STICK_STEP along it between the balls' surfaces (groups n …).
+  var BS_CACHE = [];
+  function ballSpheres(cells, bond2) {
+    for (var q = 0; q < BS_CACHE.length; q++) if (BS_CACHE[q][0] === cells) return BS_CACHE[q][1];
+    var L = Math.sqrt(bond2), rb = BALL_R * L, rs = STICK_R * L, out = [], E = edgesAt(cells, bond2), n = cells.length, i;
+    for (i = 0; i < n; i++) out.push({ p: cells[i], r: rb, g: i });
+    for (i = 0; i < E.length; i++) {
+      var a = cells[E[i][0]], b = cells[E[i][1]], steps = Math.ceil(1 / STICK_STEP);
+      for (var k = 0; k <= steps; k++) {
+        var t = k / steps;
+        if (t * L < rb * 0.8 || (1 - t) * L < rb * 0.8) continue; // inside a ball
+        out.push({ p: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])], r: rs, g: n + i, stick: true });
+      }
+    }
+    BS_CACHE.unshift([cells, out]);
+    if (BS_CACHE.length > 6) BS_CACHE.length = 6;
+    return out;
+  }
+  // true, or why the figure at rotation m is not fully readable: its sticks and joints (treeReadable: no stick end-on, no
+  // two sticks at a ball in one line on screen unless they are in space), every ball ≥ MIN_PX and ≥ half of its own
+  // picture, ends and junctions ≥ 60 %, and ≥ 40 % of each stick's free length in view (only that stick counts as its own).
+  function visBalls(cells, m, radius, item) {
+    var bond2 = item && item.bond2 ? item.bond2 : edgesAt(cells, 1).length ? 1 : 3, T = ballTree(cells, bond2);
+    var ok = treeReadable(cells, m, radius, T, BALL_LIM);
+    if (ok !== true) return ok;
+    var n = cells.length, sph = ballSpheres(cells, bond2), r = rasterSpheres(sph, 2 * n - 1, centroid(cells), m, radius, RASTER, { solo: true, adj: function () { return false; } }), i;
+    for (i = 0; i < n; i++) {
+      var need = T.adj[i].length !== 2 ? BALL_KEY : BALL_FRAC;
+      if (r.counts[i] < MIN_PX || r.counts[i] < need * r.solo[i]) return 'ball ' + i + ' is hidden (' + r.counts[i] + ' of ' + r.solo[i] + ' px)';
+    }
+    for (i = n; i < 2 * n - 1; i++) if (r.vis[i] < STICK_FRAC * r.tot[i]) return 'stick ' + (i - n) + ' is hidden (' + r.vis[i] + ' of ' + r.tot[i] + ')';
+    return true;
+  }
+
   var KIND_IMPL = {
     tubes: {
       make: function (rng, p) { var c = makeShape(rng, CUBES[p.cubes]); return c ? { cells: c } : null; },
@@ -1375,12 +1722,53 @@
       readable: armsReadable,
       visible: visTube,
     },
+    branched: {
+      make: function (rng, p) { var c = makeBranched(rng, CUBES[p.cubes]); return c ? { cells: c } : null; },
+      check: function (cells, item) { return checkBranch(cells, CUBES[item.params.cubes]); },
+      radius: function (cells) { return radiusOf(cells); },
+      similar: function () { return SIMILAR; },
+      // the cube raster draws a branched block; spheres (featuresK, outlineOf) stand in for its cubes: a sphere of the
+      // cube's half-diagonal at each centre covers the cube
+      spheres: function (cells) { return cells.map(function (c, i) { return { p: c, r: 0.8660254037844386, g: i }; }); },
+      groups: function (cells) { return cells.length; },
+      readable: function (cells, m, radius) { return treeReadable(cells, m, radius, branchTree(cells)); },
+      visible: visBranched,
+      features: function (item, s, m) { return features(item.shapes[s], m, item.radius); },
+      outline: function (item, s, q) { return outline(item.shapes[s], q, item.radius); },
+    },
+    balls: {
+      make: function (rng, p) {
+        var lat = ballLat(p.cubes), c = makeBalls(rng, BALLS[p.cubes], lat);
+        return c ? { cells: c, bond2: lat === 'diamond' ? 3 : 1, extra: { lat: lat, bond2: lat === 'diamond' ? 3 : 1 } } : null;
+      },
+      check: function (cells, item) {
+        var lat = ballLat(item.params.cubes), b2 = lat === 'diamond' ? 3 : 1;
+        if (item.lat !== lat || item.bond2 !== b2) return 'the lattice does not match the level';
+        return checkBalls(cells, BALLS[item.params.cubes], b2);
+      },
+      radius: function (cells, fig) { return span(cells) + BALL_R * Math.sqrt(bondOf(fig)); },
+      similar: function (fig) { return SIMILAR * Math.sqrt(bondOf(fig)); },
+      spheres: function (cells, item) { return ballSpheres(cells, bondOf(item)); },
+      groups: function (cells) { return 2 * cells.length - 1; },
+      readable: function (cells, m, radius, item) { return treeReadable(cells, m, radius, ballTree(cells, item && item.bond2 ? item.bond2 : edgesAt(cells, 1).length ? 1 : 3), BALL_LIM); },
+      visible: visBalls,
+      base: function (cells) { return edgesAt(cells, 1).length ? null : DIA_UP; },
+      pool: 3, // three times the candidate turns: a pose where every stick reads is rarer than for cube arms
+      // [candidates, poses] for the same-or-mirror form and the pick form: at small turns a compact figure of 7 or 8
+      // balls rarely has a pose whose turned copy and mirror differ equally from the reference (role-blind rule)
+      budget: [[288, 24], [96, 8]],
+      turns: 20, // candidate turns per pose in the same-or-mirror form (cube figures: 40)
+      early: true,
+      lazy: true, // the reference pose's visibility (the costly raster) only once its turns fit
+      signed: true,
+    },
   };
 
   // Cheap picture features of a kind figure (the shortcut solvers' inputs): silhouette area, clearly visible parts (≥
   // half of their own picture), bounding-box aspect ratio; the kind's raster.
   function featuresK(item, s, m) {
     var K = KIND_IMPL[item.kind], cells = item.shapes[s];
+    if (K.features) return K.features(item, s, m); // branched blocks: the cube raster's own features
     var r = rasterSpheres(K.spheres(cells, item), K.groups(cells, item), centroid(cells), m, item.radius, RASTER, { solo: true }), vis = 0;
     for (var i = 0; i < r.counts.length; i++) if (r.counts[i] >= 0.5 * r.solo[i]) vis++;
     var b = r.bbox;
@@ -1390,7 +1778,9 @@
   // A kind figure's outline at rotation q, as lib.outline's (units of the model camera's half field of view): the box
   // around its spheres.
   function outlineOf(item, s, q) {
-    var K = KIND_IMPL[item.kind], cells = item.shapes[s], sph = K.spheres(cells, item), m = fromQuat(q), D = distance(item.radius);
+    var K0 = KIND_IMPL[item.kind];
+    if (K0.outline) return K0.outline(item, s, q); // branched blocks: lib.outline, every cube corner
+    var K = K0, cells = item.shapes[s], sph = K.spheres(cells, item), m = fromQuat(q), D = distance(item.radius);
     var cen = centroid(cells), b = [Infinity, Infinity, -Infinity, -Infinity];
     for (var i = 0; i < sph.length; i++) {
       var x0 = sph[i].p[0] - cen[0], y0 = sph[i].p[1] - cen[1], z0 = sph[i].p[2] - cen[2];
@@ -1401,14 +1791,17 @@
     return b;
   }
 
-  // Reference poses of a kind figure: refPoses' candidates, the kind's own rules.
+  // Reference poses of a kind figure: refPoses' candidates, the kind's own rules; a kind may stand its figure on a
+  // base rotation first (K.base(cells): balls and sticks at the tetrahedral angle stand on a stick, so that no stick
+  // points along a body diagonal at the camera, as the cube poses would aim it).
   function refPosesK(rng, cells, radius, tries, K) {
-    var order = rng.shuffle(range(0, 24 * 12 - 1)), i = 0;
+    var order = rng.shuffle(range(0, 24 * 12 - 1)), i = 0, B = K.base ? K.base(cells) : null;
     return function next() {
       while (i < tries) {
-        var k = order[i++], L = ROT24[k % 24], v = (k / 24) | 0;
+        var k = order[i++], L = B ? mul(B, ROT24[k % 24]) : ROT24[k % 24], v = (k / 24) | 0;
         var m = mul(rx(ELS[v % 3]), mul(ry(AZS[(v / 3) | 0]), L));
         if (K.readable(cells, m, radius) !== true) continue;
+        if (K.lazy) return { M: m, r: project(cells, m, radius), el: ELS[v % 3], lazy: true }; // visibility checked once a turn fits
         if (K.visible(cells, m, radius) === true) return { M: m, r: project(cells, m, radius), el: ELS[v % 3] };
       }
       return null;
@@ -1422,6 +1815,8 @@
   // items "most like the reference in 2D" finds copies in about half of the 20–40° pick items and 63–81 % of the
   // same-or-mirror ones). true or false.
   var KIND_BAL = 0.3, KIND_BAL_SD = 0.15;
+  // (sim and bal in the figure's units: a kind's SIMILAR, and the tolerance scaled with it: balls at the tetrahedral angle
+  // have sticks √3 long)
   function blindTurn(refPic, pr, sim, bal) {
     var dc = picDistance(refPic, pr), df = picDistance(refPic, flipped(pr));
     return dc >= sim && df >= sim && Math.abs(dc - df) <= (bal || KIND_BAL);
@@ -1429,24 +1824,38 @@
 
   // Candidate turns for a kind's pick item: turnPool's magnitudes and axes, with more of them (28 oblique axes; two
   // tilted copies of each vertical or horizontal turn), since the role-blind rule (blindTurn) refuses many turns.
-  function turnPoolK(rng, A, axisName, el) {
+  function turnPoolK(rng, A, axisName, el, mult) {
+    var x = mult || 1;
     var mags = [A - 20, A - 10, A, A + 10, A + 20].filter(inRange), first = [], rest = [], i;
     if (A === 20) mags.push(50, 60);
     if (A === 180) mags.unshift(140, 150);
     var others = mags.filter(function (m) { return m !== A; });
     if (axisName === 'oblique') {
-      for (i = 0; i < 28; i++) (i < 2 ? first : rest).push({ deg: i < 2 ? A : rng.pick(others), u: axisVec(rng, 'oblique') });
+      for (i = 0; i < 28 * x; i++) (i < 2 ? first : rest).push({ deg: i < 2 ? A : rng.pick(others), u: axisVec(rng, 'oblique') });
     } else {
       var u = axisVec(rng, axisName, el), tilt = axisName !== 'picture';
       mags.forEach(function (m) {
         (m === 180 ? [1] : [1, -1]).forEach(function (sg) {
           var us = [sg * u[0], sg * u[1], sg * u[2]];
           (m === A ? first : rest).push({ deg: m, u: us });
-          if (tilt) rest.push({ deg: m, u: wobble(rng, us) }, { deg: m, u: wobble(rng, us) });
+          if (tilt) for (var w = 0; w < 2 * x; w++) rest.push({ deg: m, u: wobble(rng, us) });
         });
       });
     }
     return rng.shuffle(first).concat(rng.shuffle(rest));
+  }
+
+  // A kind's mirror option: the reflected figure (bestReflection: P, an improper signed permutation, with a shift) at the
+  // rotation that shows the left–right flip of the copy at M. P's inverse is its transpose; on the cubic lattice the
+  // best reflection is always a plane reflection (its own inverse, as mirrorOf assumes), on the tetrahedral lattice
+  // about one figure in 80 is best matched by a rotoreflection.
+  function mirrorK(M, refl) { return mul(mul(S_FLIP, M), transpose(refl.P)); }
+  // The validator's bounds on a turn axis (camera space), checked before a turn is tried: a vertical axis wobbled at the
+  // highest elevation can lean past them.
+  function axisFits(u, axisName) {
+    var a0 = Math.abs(u[0]), a1 = Math.abs(u[1]), a2 = Math.abs(u[2]);
+    return axisName === 'vertical' ? a0 <= 0.18 && a1 >= 0.72 && a2 >= 0.24 : axisName === 'horizontal' ? a0 >= 0.98
+      : axisName === 'picture' ? a2 >= 1 - 1e-9 : a0 >= 0.3 && a1 >= 0.3 && a2 >= 0.3;
   }
 
   // One attempt at a kind item (build's steps with the kind's figure and rules); null when a rule fails. The kind's
@@ -1457,41 +1866,56 @@
     var fig = K.make(rng, p);
     if (!fig) { STATS.noShape++; return null; }
     var cells = fig.cells, radius = K.radius(cells, fig), sim = K.similar(fig);
-    var nextPose = refPosesK(rng, cells, radius, 20, K), refl = null, pose = null, figs = null, key, i, t, Q0;
-    for (var pi = 0; pi < 3 && !figs; pi++) {
+    var bud = K.budget ? K.budget[pick ? 1 : 0] : pick ? [48, 4] : [96, 8]; // reference-pose candidates, poses tried
+    var nextPose = refPosesK(rng, cells, radius, bud[0], K), refl = null, pose = null, figs = null, key, i, t, Q0;
+    for (var pi = 0; pi < bud[1] && !figs; pi++) { // a same-or-mirror item has one turn to fit: more poses
       pose = nextPose();
       if (!pose) { if (!pi) { STATS.noPose++; return null; } break; }
       if (!refl) refl = bestReflection(cells);
       Q0 = pose.M;
       if (pick) {
-        var roles = rng.shuffle([0, 0, 1, 1]), pool = turnPoolK(rng, A, axisName, pose.el), chosen = [];
+        var roles = rng.shuffle([0, 0, 1, 1]), pool = turnPoolK(rng, A, axisName, pose.el, K.pool || 1), chosen = [];
         for (i = 0; i < pool.length && chosen.length < 4; i++) {
+          if (!axisFits(pool[i].u, axisName)) continue;
           var M = mul(rotAxis(pool[i].u, pool[i].deg), Q0);
           if (K.readable(cells, M, radius) !== true) continue;
           var role = roles[chosen.length], pr = project(cells, M, radius), pic = role === 0 ? pr : flipped(pr);
-          if (!blindTurn(pose.r, pr, sim)) { STATS.similar++; continue; }
+          if (!blindTurn(pose.r, pr, sim, KIND_BAL * sim / SIMILAR)) { STATS.similar++; continue; }
           if (chosen.some(function (c) { return picDistance(c.r, pic) < sim; })) { STATS.similar++; continue; }
           if (K.visible(cells, M, radius) !== true) continue;
-          chosen.push({ s: role, M: role === 0 ? M : mirrorOf(M, refl), deg: pool[i].deg, ax: pool[i].u, r: pic });
+          chosen.push({ s: role, M: role === 0 ? M : mirrorK(M, refl), deg: pool[i].deg, ax: pool[i].u, r: pic });
         }
-        if (chosen.length < 4) continue;
+        if (chosen.length < 4 || (pose.lazy && K.visible(cells, Q0, radius) !== true)) continue;
         figs = rng.shuffle(chosen);
         key = [];
         for (i = 0; i < 4; i++) if (figs[i].s === 0) key.push(i);
       } else {
-        var same = rng.chance(0.5), one = null;
-        for (t = 0; t < 16 && !one; t++) {
+        var same = rng.chance(0.5), one = null, seen = 0, gap = Infinity, balSD = KIND_BAL_SD * sim / SIMILAR;
+        // K.signed: which of the turned copy and its flip sits nearer the reference is drawn from the seed (p.sign, set by
+        // generate) apart from the role: at small turns the copy is nearer in four items of five, so "nearer the reference
+        // than its own mirror image" would say "same" (and the 2D distance itself would lean that way)
+        var sgn = K.signed && (p.sign === 1 || p.sign === -1) ? p.sign : 0;
+        for (t = 0; t < (K.turns || 40) && !one; t++) {
           var u = axisVec(rng, axisName, pose.el), sg = rng.chance(0.5) ? 1 : -1;
           u = [sg * u[0], sg * u[1], sg * u[2]];
           if (t >= 2 && axisName !== 'picture' && axisName !== 'oblique') u = wobble(rng, u);
+          if (!axisFits(u, axisName)) continue;
           var M2 = mul(rotAxis(u, A), Q0);
           if (K.readable(cells, M2, radius) !== true) continue;
           var pr2 = project(cells, M2, radius);
-          if (!blindTurn(pose.r, pr2, sim, KIND_BAL_SD)) { STATS.similar++; continue; }
+          if (!blindTurn(pose.r, pr2, sim, balSD)) {
+            STATS.similar++;
+            // K.early: a pose whose readable turns all leave the copy's and the mirror's pictures far apart in their
+            // distance from the reference (a small turn of a lopsided picture) is given up after three of them (measured
+            // on 454 poses of 8 balls at 20°: none of the 45 that had a balanced turn was lost, 87 % of the rest were cut)
+            if (K.early) { gap = Math.min(gap, Math.abs(picDistance(pose.r, pr2) - picDistance(pose.r, flipped(pr2)))); if (++seen >= 3 && gap > 2 * balSD) break; }
+            continue;
+          }
+          if (sgn && sgn * (picDistance(pose.r, pr2) - picDistance(pose.r, flipped(pr2))) < 0) { STATS.similar++; continue; }
           if (K.visible(cells, M2, radius) !== true) continue;
-          one = { s: same ? 0 : 1, M: same ? M2 : mirrorOf(M2, refl), deg: A, ax: u, r: same ? pr2 : flipped(pr2) };
+          one = { s: same ? 0 : 1, M: same ? M2 : mirrorK(M2, refl), deg: A, ax: u, r: same ? pr2 : flipped(pr2) };
         }
-        if (!one) continue;
+        if (!one || (pose.lazy && K.visible(cells, Q0, radius) !== true)) continue;
         figs = [one];
         key = same;
       }
@@ -1582,7 +2006,7 @@
     if (pick && (Math.max.apply(null, degs) - Math.min.apply(null, degs) > 40 || degs.some(function (d) { return Math.abs(d - A) > 40; }))) return 'option angles differ by more than 40°';
     var sim = K.similar(item), refPic = project(shapes[0], Mref, radius);
     for (i = 0; i < figs.length; i++) {
-      if (!blindTurn(refPic, project(shapes[0], mul(rotAxis(figs[i].ax, figs[i].deg), Mref), radius), sim - 1e-9, (pick ? KIND_BAL : KIND_BAL_SD) + 1e-9)) return 'figure ' + i + ': its turned copy or mirror would look like the reference, or one would move further than the other';
+      if (!blindTurn(refPic, project(shapes[0], mul(rotAxis(figs[i].ax, figs[i].deg), Mref), radius), sim - 1e-9, (pick ? KIND_BAL : KIND_BAL_SD) * sim / SIMILAR + 1e-9)) return 'figure ' + i + ': its turned copy or mirror would look like the reference, or one would move further than the other';
     }
     var shown = [{ s: 0, M: Mref }].concat(figs.map(function (h) { return { s: h.s, M: fromQuat(h.q) }; })), pics = [];
     for (i = 0; i < shown.length; i++) {
@@ -1699,8 +2123,10 @@
       buildElite: buildElite, checkElite: checkElite, copiesFive: copiesFive, make: make, PIC_BAL: PIC_BAL, picBalance: picBalance,
       // 1.4 figure kinds (docs/dev/v1.4/VARIETY.md): the table, the models the view draws and the tests check
       KINDS: KINDS, KIND_OF: KIND_OF, KIND_IMPL: KIND_IMPL, ALL_VARIANTS: ALL_VARIANTS, isPickV: isPickV, baseOf: baseOf, kindOf: kindOf,
-      buildK: buildK, checkK: checkK, refPosesK: refPosesK, rasterSpheres: rasterSpheres, featuresK: featuresK, outlineOf: outlineOf, span: span,
+      buildK: buildK, checkK: checkK, refPosesK: refPosesK, turnPoolK: turnPoolK, blindTurn: blindTurn, axisFits: axisFits, mirrorK: mirrorK, rasterSpheres: rasterSpheres, featuresK: featuresK, outlineOf: outlineOf, span: span,
       tubeSamples: tubeSamples, tubeSpheres: tubeSpheres, visTube: visTube,
+      treeArms: treeArms, edgesAt: edgesAt, treeReadable: treeReadable, branchTree: branchTree, checkBranch: checkBranch, makeBranched: makeBranched, visBranched: visBranched,
+      BALL_R: BALL_R, STICK_R: STICK_R, BALL_LIM: BALL_LIM, BALLS: BALLS, ballLat: ballLat, ballTree: ballTree, checkBalls: checkBalls, makeBalls: makeBalls, ballSpheres: ballSpheres, visBalls: visBalls,
       TUBE_R: TUBE_R, TUBE_BEND: TUBE_BEND, TUBE_EXT: TUBE_EXT, TUBE_FRAC: TUBE_FRAC, TUBE_JOINT: TUBE_JOINT, TUBE_ENDF: TUBE_ENDF,
     },
   });

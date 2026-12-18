@@ -1,5 +1,6 @@
 /* Rotate's figure kinds (1.4 part C; docs/dev/v1.4/VARIETY.md; research docs/research/v1.4/R-items.md §2, §9.4, §9.7).
-   Run: node tests/node/run.mjs rotate-kinds        (PX_KIND_ITEMS=n items per kind and variant; default 10 000)
+   Run: node tests/node/run.mjs rotate-kinds        (PX_KIND_ITEMS=n items per kind and variant, default 10 000;
+        PX_KINDS=balls,tubes runs only those kinds' item, solver, fallback and timing sections)
    1. definition: each kind's two variants come after the cube forms (the cube forms' codes and every ordinary
       difficulty unchanged), out of trainVariants; a kind item's difficulty and guessing rate are its cube twin's; the
       formats name the kind; def.kinds for js/engine/trainmix.js
@@ -9,23 +10,34 @@
       permutations, the copies found again from the cells, the mirror shape a mirror image of the figure, every arm
       readable, every option's picture apart from the others at a phone's option size, the role-blind picture rule
       (a turn's copy and mirror pictures equally far from the reference); per kind its own structure (tubes: the
-      centreline samples, ≤ 0.1 apart, through every cell in order)
+      centreline samples, ≤ 0.1 apart, through every cell in order; branched blocks: one junction, three ends; balls
+      and sticks: a tree of sticks of one length on the level's lattice)
    3. balance: same and mirror equally often, copies spread over the four positions, copies and mirrors turned alike
    4. shortcut solvers per kind, variant and level (every level of every dim; cells of ≥ 200 items; yes/no cues by the
       best threshold, two-fold cross-validated): stem-based (the options most like the reference by silhouette area,
       clearly visible parts, box aspect, and by the 2D picture itself), stem-blind (odd ones out, the options most like
       the others, the most alike pair) and each kind's own cues (tubes: the end arms' angle on screen, the sharp bends
-      on screen): each ≤ chance + 10 points; a cell over by less than two standard errors is printed as sampling noise
+      on screen; branched blocks and balls: the longest and the shortest arm or stick on screen): each ≤ chance + 10
+      points; a cell over by less than two standard errors is printed as sampling noise
    5. the fallback construction for every params combination; generation time (CPU, p95 < 20 ms at the hardest level)
    6. learn data: each kind's goals, parts, demo seeds, its own Try (practice entries with forVariant), tips */
 import { MANIFEST, deepDiff } from './run.mjs';
 
 const FILES = [...MANIFEST, 'js/ex/rotate/gen.js', 'js/ex/rotate/learn.js'];
 const N_ITEMS = +(process.env.PX_KIND_ITEMS || 10000);
+const ONLY = process.env.PX_KINDS ? process.env.PX_KINDS.split(',') : null;
 const MIN_CELL = 200;
 const BOUND = 0.10;
 const OPT_PX = 150; // an option's picture on a 360-px phone (two columns)
 const MALFORMED = [null, undefined, 1, '1', 'same', [], [0], [0, 0], [0, 1, 2], [-1, 2], [0, 9], { 0: 1 }];
+// Readability rules as DECISIONS states them: cube arms and tube arms ≥ 50 % of their length on screen and every two
+// arms at a joint ≥ 40° from parallel; balls and sticks ≥ 40 %, two sticks at a junction ≥ 20°, the two sticks of a
+// chain ball ≥ 10° (a ball marks every joint).
+const READ = { arms: { share: 0.5, junction: 40, chain: 40 }, balls: { share: 0.4, junction: 20, chain: 10 } };
+const cosDeg = (d) => Math.cos(d * Math.PI / 180);
+// A kind's picture units: cube units, or the stick's length for balls and sticks (tetrahedral sticks are √3 long);
+// "looks the same" (SIMILAR) and the role-blind tolerances scale with it.
+const unitOf = (item) => (item.kind === 'balls' && item.bond2 === 3 ? Math.sqrt(3) : 1);
 
 export async function run(t) {
   const PX = t.context({ files: FILES }).PX;
@@ -34,6 +46,7 @@ export async function run(t) {
   if (!def) return;
   definition(t, PX, def);
   for (const K of def.kinds) {
+    if (ONLY && !ONLY.includes(K.id)) continue;
     for (const base of ['samediff', 'pick']) {
       const v = K.of[base], pool = items(t, PX, def, K, v);
       balance(t, v, pool);
@@ -144,10 +157,11 @@ function items(t, PX, def, K, v) {
         const key = item.figs.map((g, i) => (congruent(item.shapes[g.s], item.shapes[0]) ? i : -1)).filter((i) => i >= 0);
         if (item.answer === 'yesno' ? item.key !== (key.length === 1) : deepDiff(key, item.key) !== null) tally.keyAgain++;
         const shown = [item.ref].concat(item.figs), M = shown.map((g) => L.fromQuat(g.q));
+        const R = READ[item.kind === 'balls' ? 'balls' : 'arms'];
         shown.forEach((g, i) => {
-          const dirs = [], sh = L.armShares(item.shapes[g.s], M[i], item.radius, dirs), b = Math.max(...L.bendCos(dirs));
-          minShare = Math.min(minShare, ...sh); maxBend = Math.max(maxBend, b);
-          if (Math.min(...sh) < 0.5 || b > L.BEND_COS) tally.arms++;
+          const rd = readOf(L, item, item.shapes[g.s], M[i]);
+          minShare = Math.min(minShare, rd.share); maxBend = Math.max(maxBend, rd.cosJ, rd.cosC);
+          if (rd.share < R.share || rd.cosJ > cosDeg(R.junction) + 1e-12 || rd.cosC > cosDeg(R.chain) + 1e-12) tally.arms++;
         });
         // pictures at a phone's option size: the options share one scale (lib.frameTan over their outlines)
         const pics = shown.map((g, i) => L.project(item.shapes[g.s], M[i], item.radius));
@@ -157,17 +171,17 @@ function items(t, PX, def, K, v) {
           for (let b = a + 1; b < shown.length; b++) {
             if (a === 0 && shown[b].s === 0) continue;
             const d = hausdorff(pics[a].c2, pics[b].c2) / pics[a].unit;
-            if (d < L.SIMILAR - 1e-9) tally.apart++;
+            if (d < L.SIMILAR * unitOf(item) - 1e-9) tally.apart++;
             pxApart.push(d * pxPerUnit); // a mirror and the reference, or two options
           }
         }
         // the role-blind rule: each shown turn's copy and mirror pictures equally far from the reference (within 0.3,
-        // same-or-mirror 0.15), neither within SIMILAR of it
-        const bal = item.answer === 'yesno' ? 0.15 : 0.3;
+        // same-or-mirror 0.15), neither within SIMILAR of it (both in the kind's units)
+        const u = unitOf(item), bal = (item.answer === 'yesno' ? 0.15 : 0.3) * u, sim = L.SIMILAR * u;
         for (const g of item.figs) {
           const pr = L.project(item.shapes[0], L.mul(L.rotAxis(g.ax, g.deg), M[0]), item.radius), fl = pr.c2.map((q) => [L.RASTER - q[0], q[1]]);
           const dc = hausdorff(pics[0].c2, pr.c2) / pr.unit, df = hausdorff(pics[0].c2, fl) / pr.unit;
-          if (dc < L.SIMILAR - 1e-9 || df < L.SIMILAR - 1e-9 || Math.abs(dc - df) > bal + 1e-9) tally.blind++;
+          if (dc < sim - 1e-9 || df < sim - 1e-9 || Math.abs(dc - df) > bal + 1e-9) tally.blind++;
         }
         if (!ownStructure(L, K.id, item)) tally.own++;
       }
@@ -188,8 +202,9 @@ function items(t, PX, def, K, v) {
   t.eq(tally.chiral, 0, `${v}: every figure is chiral and has no rotational symmetry (brute force over the 48 signed permutations)`);
   t.eq(tally.mirror, 0, `${v}: the second shape is the mirror image of the figure`);
   t.eq(tally.keyAgain, 0, `${v}: the key found again from the cells alone`);
-  t.eq(tally.arms, 0, `${v}: every arm keeps ≥ 50 % of its length and every bend ≥ 40° from parallel on screen (smallest share ${(100 * minShare).toFixed(1)} %, closest bend ${(Math.acos(maxBend) * 180 / Math.PI).toFixed(1)}°)`);
-  t.eq(tally.apart, 0, `${v}: options and the reference look different (Hausdorff ≥ ${def.lib.SIMILAR} cube units; a copy may resemble the reference)`);
+  const Rk = READ[K.id === 'balls' ? 'balls' : 'arms'];
+  t.eq(tally.arms, 0, `${v}: every ${K.id === 'balls' ? 'stick' : 'arm'} keeps ≥ ${100 * Rk.share} % of its length and every two at a joint ≥ ${Rk.junction}°${Rk.chain !== Rk.junction ? ' (at a chain ball ≥ ' + Rk.chain + '°)' : ''} from parallel on screen (smallest share ${(100 * minShare).toFixed(1)} %, closest ${(Math.acos(Math.min(1, maxBend)) * 180 / Math.PI).toFixed(1)}°)`);
+  t.eq(tally.apart, 0, `${v}: options and the reference look different (Hausdorff ≥ ${def.lib.SIMILAR} ${K.id === 'balls' ? 'stick lengths' : 'cube units'}; a copy may resemble the reference)`);
   const q = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))];
   t.ok(pxApart.length > 0 && q(pxApart, 0) >= 4, `${v}: pictures apart at a phone's option size (${OPT_PX} px; options pairwise, mirrors and the reference): smallest ${pxApart.length ? q(pxApart, 0).toFixed(1) : '–'} px, 1st percentile ${pxApart.length ? q(pxApart, 0.01).toFixed(1) : '–'} px, median ${pxApart.length ? q(pxApart, 0.5).toFixed(1) : '–'} px`);
   t.eq(tally.blind, 0, `${v}: every shown turn's copy and mirror pictures sit about equally far from the reference (role-blind)`);
@@ -198,7 +213,39 @@ function items(t, PX, def, K, v) {
   return pool;
 }
 
-const OWN_TEXT = { tubes: 'the tube\'s centreline runs through every cell in order, samples ≤ 0.1 apart, four arms' };
+// Readability of one picture, computed here: the smallest share of an arm's length on screen and the largest |cos| between
+// two arms meeting at a junction (cosJ, three arms) or at a bend (cosC, two arms) that are not one straight line
+// (paths: lib.armShares and bendCos, the cube figures' own measures; trees: the arms of lib.treeArms measured here from
+// the perspective projection).
+function readOf(L, item, cells, M) {
+  if (item.kind === 'tubes') {
+    const dirs = [], sh = L.armShares(cells, M, item.radius, dirs), c = Math.max(...L.bendCos(dirs));
+    return { share: Math.min(...sh), cosJ: c, cosC: c };
+  }
+  const d2 = item.kind === 'balls' ? item.bond2 : 1, T = L.treeArms(cells, L.edgesAt(cells, d2)), cen = L.centroid(cells), D = L.distance(item.radius);
+  const pr = cells.map((c) => { const w = L.mulv(M, [c[0] - cen[0], c[1] - cen[1], c[2] - cen[2]]), z = D - w[2]; return [w[0] / z, w[1] / z, z]; });
+  let share = Infinity, cosJ = 0, cosC = 0;
+  for (const a of T.arms) {
+    const A = cells[a.a], B = cells[a.b], len = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+    share = Math.min(share, Math.hypot(pr[a.b][0] - pr[a.a][0], pr[a.b][1] - pr[a.a][1]) * (pr[a.a][2] + pr[a.b][2]) / 2 / len);
+  }
+  for (const [node, list] of Object.entries(T.joints)) {
+    const x = +node, outs = list.map((k) => { const a = T.arms[k], far = a.a === x ? a.via[1] : a.via[a.via.length - 2]; return { d3: [0, 1, 2].map((q) => cells[far][q] - cells[x][q]), d2: [pr[far][0] - pr[x][0], pr[far][1] - pr[x][1]] }; });
+    for (let u = 0; u < outs.length; u++) for (let w = u + 1; w < outs.length; w++) {
+      const a3 = outs[u].d3, b3 = outs[w].d3;
+      if (a3.every((v, q) => v === -b3[q])) continue;
+      const a2 = outs[u].d2, b2 = outs[w].d2, c = Math.abs(a2[0] * b2[0] + a2[1] * b2[1]) / (Math.hypot(...a2) * Math.hypot(...b2));
+      if (outs.length === 2) cosC = Math.max(cosC, c); else cosJ = Math.max(cosJ, c);
+    }
+  }
+  return { share, cosJ, cosC };
+}
+
+const OWN_TEXT = {
+  tubes: 'the tube\'s centreline runs through every cell in order, samples ≤ 0.1 apart, four arms',
+  branched: 'a tree of cubes joined face to face, one junction and three ends, a straight branch of ≥ 2 cubes at right angles from an inner cube',
+  balls: 'a tree of 5–8 balls and sticks of one length, ≤ 3 sticks at a ball and ≥ 1 ball with 3; 5 and 6 balls: sticks along the axes at right angles; 7 and 8: along the body diagonals at the tetrahedral angle',
+};
 // Each kind's own structure, from the item (not the generator's bookkeeping).
 function ownStructure(L, kind, item) {
   if (kind === 'tubes') {
@@ -215,6 +262,50 @@ function ownStructure(L, kind, item) {
       for (let i = 0; i < cells.length; i++) {
         if (bends.has(i)) continue;
         if (!sm.some((x) => x.c === i && Math.hypot(x.p[0] - cells[i][0], x.p[1] - cells[i][1], x.p[2] - cells[i][2]) < 1e-9)) return false;
+      }
+    }
+    return true;
+  }
+  if (kind === 'branched') {
+    for (const cells of item.shapes) {
+      if (L.checkBranch(cells, L.CUBES[item.params.cubes]) !== true) return false;
+      // independently: face contacts form a tree with one node of degree 3 and three leaves
+      const n = cells.length, deg = new Array(n).fill(0);
+      let edges = 0;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const d = Math.abs(cells[i][0] - cells[j][0]) + Math.abs(cells[i][1] - cells[j][1]) + Math.abs(cells[i][2] - cells[j][2]);
+        if (d === 1) { edges++; deg[i]++; deg[j]++; }
+      }
+      if (edges !== n - 1 || deg.filter((x) => x === 3).length !== 1 || deg.filter((x) => x === 1).length !== 3 || deg.some((x) => x > 3 || x === 0)) return false;
+      // the junction's three ways out: two may be one straight line (a T) or all three at right angles (a corner), never back
+      const jn = deg.indexOf(3), nb = cells.filter((c, i) => i !== jn && Math.abs(c[0] - cells[jn][0]) + Math.abs(c[1] - cells[jn][1]) + Math.abs(c[2] - cells[jn][2]) === 1);
+      const dirs = nb.map((c) => [c[0] - cells[jn][0], c[1] - cells[jn][1], c[2] - cells[jn][2]]);
+      for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) { const dot = dirs[a][0] * dirs[b][0] + dirs[a][1] * dirs[b][1] + dirs[a][2] * dirs[b][2]; if (dot !== 0 && dot !== -1) return false; }
+    }
+    return true;
+  }
+  if (kind === 'balls') {
+    const tetra = item.params.cubes >= 2, b2 = tetra ? 3 : 1, n = [5, 6, 7, 8][item.params.cubes];
+    if (item.bond2 !== b2 || item.lat !== (tetra ? 'diamond' : 'cubic')) return false;
+    for (const cells of item.shapes) {
+      if (cells.length !== n || L.checkBalls(cells, n, b2) !== true) return false;
+      if (new Set(cells.map((c) => c.join(','))).size !== n || cells.some((c) => c.some((x) => !Number.isInteger(x)))) return false;
+      // independently: the sticks (pairs at the stick's squared length) form a tree; ≤ 3 at a ball, ≥ 1 ball with 3;
+      // no two balls closer than a stick; stick directions and the angles between sticks at a ball fit the lattice
+      const adj = cells.map(() => []);
+      let edges = 0;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const d = [0, 1, 2].map((k) => cells[j][k] - cells[i][k]), d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if (d2 < b2) return false;
+        if (d2 === b2) { edges++; adj[i].push(d); adj[j].push(d.map((x) => -x)); }
+      }
+      if (edges !== n - 1 || adj.some((a) => a.length === 0 || a.length > 3) || !adj.some((a) => a.length === 3)) return false;
+      for (const a of adj) {
+        for (const d of a) if (tetra ? d.some((x) => Math.abs(x) !== 1) : d.filter((x) => x !== 0).length !== 1) return false;
+        for (let x = 0; x < a.length; x++) for (let y = x + 1; y < a.length; y++) {
+          const dot = a[x][0] * a[y][0] + a[x][1] * a[y][1] + a[x][2] * a[y][2];
+          if (tetra ? dot !== -1 : dot !== 0 && dot !== -1) return false;
+        }
       }
     }
     return true;
@@ -287,9 +378,17 @@ function pictureOf(L, item, g) {
     out.ends = Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / (la * lb))));
     out.sharp = L.bendCos(dirs).filter((c) => c < 0.5).length;
   }
+  if (item.kind === 'branched' || item.kind === 'balls') {
+    // the arms' lengths on screen (cube units at the figure's centre): the longest and the shortest (branched blocks:
+    // often the branch; balls and sticks: a stick seen nearly end-on)
+    const T = L.treeArms(item.shapes[g.s], L.edgesAt(item.shapes[g.s], item.kind === 'balls' ? item.bond2 : 1)), c2 = pic.c2, u = pic.unit;
+    const lens = T.arms.map((a) => Math.hypot(c2[a.b][0] - c2[a.a][0], c2[a.b][1] - c2[a.a][1]) / u);
+    out.longest = Math.max(...lens);
+    out.shortest = Math.min(...lens);
+  }
   return out;
 }
-const CUES = { tubes: ['ends', 'sharp'] };
+const CUES = { tubes: ['ends', 'sharp'], branched: ['longest', 'shortest'], balls: ['longest', 'shortest'] };
 function dist(f, a, b) { return f === 'aspect' ? Math.abs(Math.log(a[f] / b[f])) : Math.abs(a[f] - b[f]); }
 
 // Per item: { solver: { hit, chance } } for pick items (the pair each names) or { solver: { score, label } } for
@@ -385,6 +484,7 @@ function solvers(t, PX, def, K, v, pool) {
     t.ok(broke.length === 0, `${v}: the scoped cue (${Object.keys(SCOPED).join(', ')}, inherited from the cube form's pick format) stays within its cap at every level` + (broke.length ? '; over: ' + broke.join(', ') : ''));
   }
   if (near.length) console.log(`       ${v}: over chance + 10 by less than two standard errors (sampling noise, not failed): ` + near.join(', '));
+  if (worst) console.log(`       ${v}: closest cell ${worst.key} ${(100 * worst.acc).toFixed(1)} % over ${worst.n} items (bound ${(100 * (chance + BOUND)).toFixed(1)} %)`);
   t.ok(over.length === 0, `${v}: every solver within chance + 10 points (${(100 * (chance + BOUND)).toFixed(1)} %) on the pool and at every level of every dim (${nCells} cells; closest ${worst ? worst.key + ' ' + (100 * worst.acc).toFixed(1) + ' % over ' + worst.n : '–'})` + (over.length ? '; over: ' + over.slice(0, 6).join(', ') : ''));
 }
 

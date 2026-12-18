@@ -61,7 +61,8 @@
   // kind: a figure kind (1.4): the token's variant is the kind's id and its same-or-mirror variant; the form is both
   // of the kind's variants (def.kinds).
   var FORMS = [{ ex: 'orient', variant: 'scene', bet: 'look' }, { ex: 'knots', variant: 'ring', bet: null },
-    { ex: 'rotate', variant: 'tubes', bet: null, kind: true }];
+    { ex: 'rotate', variant: 'tubes', bet: null, kind: true }, { ex: 'rotate', variant: 'branched', bet: null, kind: true },
+    { ex: 'rotate', variant: 'balls', bet: null, kind: true }];
   var FORM_TOKENS = FORMS.map(function (f) { return f.ex + ':' + f.variant; });
 
   function isObj(x) { return !!x && typeof x === 'object' && !isArray(x); }
