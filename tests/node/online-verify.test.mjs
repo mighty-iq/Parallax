@@ -41,8 +41,12 @@ export async function run(t) {
   t.ok(rep.decisions.filter((d) => d.status !== 'ok').every((d) => typeof d.reason === 'string' && d.reason.length > 3), 'every flag and old-version says why');
   t.eq(rep.inactive, ['p00000000099'], 'only the account unseen for more than 24 months is deleted');
   t.ok(f.rows.some((r) => r.kind === 'daily') && f.rows.some((r) => r.kind === 'climb') && f.rows.some((r) => r.kind === 'challenge'), 'both kinds (and challenges) are in the fixtures');
+  const resc = Object.fromEntries(rep.decisions.filter((d) => d.rescore).map((d) => [d.id, d.rescore]));
+  t.eq(resc, { c00000000003: { score: 19, misses: 1 }, c00000000012: { score: 8, misses: 2 } },
+    'skips the engine cannot tell apart count as misses on the board: one skip, one miss; three skips end the run at the second (M3)');
+  t.ok(rep.decisions.filter((d) => d.rescore).every((d) => d.status === 'ok' && /skipped by the device counts? as (a miss|misses) on the board/.test(d.reason)), 'such a run stays ok, with a note saying why');
   const line = V.summary(rep);
-  t.ok(/\d+ results re-scored: \d+ ok, \d+ flagged \(.*cannot \d.*\), \d+ old-version/.test(line), 'the log line counts statuses and reasons: ' + line);
+  t.ok(/\d+ results re-scored: \d+ ok \(2 with device skips counted as misses\), \d+ flagged \(.*cannot \d.*\), \d+ old-version/.test(line), 'the log line counts statuses and reasons: ' + line);
   t.ok(!f.rows.some((r) => line.includes(r.id) || line.includes(r.pid)), 'and names no result or player (ids are public on boards: L6)');
 
   t.section('challenge codes read exactly as js/ui/share.js reads them (M2)');
@@ -90,6 +94,40 @@ export async function run(t) {
     }
   }
   t.eq(bad, [], 'a device without WebGL climbs ok on every attempt; a cannot list it did not make is flagged');
+
+  t.section('the Climb: skips as the app\'s engine makes them (M3)');
+  {
+    // A rung is skipped after its item is voided twice for a technical reason (js/engine/climb.js voidHook). Only a
+    // fallback item (or one that cannot be built) is voided on every device, and only that the replay can tell.
+    const week = PX.engine.streak.weekKey('2026-12-17');
+    const run7 = V.simulateClimb(PX, week, 'B', 1, 'skip7', { skip: [7] }), row7 = { ...run7, detail: JSON.stringify(run7.detail) };
+    const it = PX.engine.climb.item(week, 'B', 7, 0, null), def = PX.ex.get(it.exId);
+    // a stand-in engine whose generator builds rung 7's item by the exercise's last resort (a fallback item)
+    const realRng = PX.rng, tagged = Object.assign((s) => { const r = realRng(s); r.seedTag = s; return r; }, realRng);
+    const patched = { ...def, generate: (rng, params) => { const x = def.generate(rng, params); return x && rng.seedTag === (it.seed >>> 0) ? { ...x, fallback: true } : x; } };
+    const PXf = { ...PX, rng: tagged, ex: { ...PX.ex, get: (id) => (id === def.id ? patched : PX.ex.get(id)) } };
+    t.ok(V.fallbackAt(PXf, week, 'B', 7, 0, null) && !V.fallbackAt(PX, week, 'B', 7, 0, null), 'the stand-in builds rung 7\'s item as a fallback; the real engine builds it whole');
+    const vf = V.verifyClimb(PXf, row7), vd = V.verifyClimb(PX, row7);
+    t.eq([vf.status, vf.reason, vf.rescore], ['ok', null, undefined], 'a skip where the item is a fallback (skipped on every device): ok as posted, height ' + run7.score);
+    t.eq([vd.status, vd.rescore, vd.reason], ['ok', { score: run7.score, misses: 1 }, 'skips: 1 rung skipped by the device counts as a miss on the board (misses 0 to 1)'], 'the same skip where the item builds: the device\'s own, a miss on the board (height kept, misses 0 to 1)');
+    const two = V.simulateClimb(PX, week, 'B', 1, 'skip2', { skip: [3, 4] });
+    t.eq(V.verifyClimb(PX, { ...two, detail: JSON.stringify(two.detail) }).rescore, { score: 2, misses: 2 }, 'two such skips end the run at the second (the spare is one miss)');
+    const late = V.simulateClimb(PX, week, 'C', 1, 'late', { skip: [20] });
+    t.eq(V.verifyClimb(PX, { ...late, detail: JSON.stringify(late.detail) }).rescore, { score: 19, misses: 1 }, 'a skip on the last rung: the height stays, one miss more');
+    let bad = [];
+    for (const wk of ['2026-12-14', '2026-12-21']) {
+      for (const att of ['A', 'B', 'C']) {
+        for (const p of [0.6, 0.9]) {
+          const rng = PX.rng(PX.rng.hash('m3', wk, att, p)), skips = [1 + Math.floor(rng.next() * 19)];
+          if (rng.next() < 0.5) skips.push(Math.min(20, skips[0] + 1 + Math.floor(rng.next() * 5)));
+          const r = V.simulateClimb(PX, wk, att, p, 'm3' + p, { skip: skips }), v = V.verifyClimb(PX, { ...r, detail: JSON.stringify(r.detail) });
+          if (v.status !== 'ok') { bad.push(wk + att + p + ': ' + v.reason); continue; }
+          if (v.rescore && !(v.rescore.score <= r.score && v.rescore.misses >= r.misses && v.rescore.misses <= 2)) bad.push(wk + att + p + ': ' + JSON.stringify([r.score, r.misses, v.rescore]));
+        }
+      }
+    }
+    t.eq(bad, [], 'on 12 runs with one or two device skips: always ok, never a higher height or fewer misses than posted');
+  }
 
   t.section('honest players on many dates and weeks');
   bad = [];
@@ -152,6 +190,11 @@ export async function run(t) {
       const flaggedIn = db.raw.prepare("SELECT COUNT(*) AS n FROM entries e JOIN results r ON r.id = e.rid WHERE r.status IN ('flagged', 'old-version')").get().n;
       t.eq(flaggedIn, 0, 'no flagged or old-version result is left on a board');
       t.eq(keptSumsDiffer(db), [], 'the histograms and weekly totals agree with a rebuild' + (resync ? ' (resync)' : ' (kept step by step)'));
+      const c12 = db.raw.prepare("SELECT score, misses, json_extract(extra, '$.misses') AS em, status, reason FROM results WHERE id = 'c00000000012'").get();
+      const e12 = db.raw.prepare("SELECT score, misses FROM entries WHERE rid = 'c00000000012'").get();
+      t.eq([c12.score, c12.misses, c12.em, c12.status, e12 && e12.score, e12 && e12.misses], [8, 2, 2, 'ok', 8, 2],
+        'the run with device skips is kept at its board height and misses, on its board too (M3)' + (resync ? ' (resync)' : ''));
+      t.ok(/height 17 to 8, misses 0 to 2/.test(c12.reason || ''), 'its note says what was posted and what counts');
       t.ok(db.raw.prepare('SELECT SUM(vplays) AS n FROM tally').get().n > 0, 'ok Dailies count as verified for most improved');
       t.eq(db.raw.prepare("SELECT COUNT(*) AS n FROM players WHERE id = 'p00000000099'").get().n + db.raw.prepare("SELECT COUNT(*) AS n FROM results WHERE pid = 'p00000000099'").get().n, 0,
         'the inactive account and its results are gone');

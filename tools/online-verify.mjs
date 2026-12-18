@@ -120,20 +120,47 @@ export function verifyClimb(PX, row) {
   const skipped = new Set(Array.isArray(d.skipped) ? d.skipped : []), cleared = new Set();
   if (skipped.size > MAX_SKIPS) return flag('skips: ' + skipped.size + ' rungs skipped');
   let rung = 1, height = 0, misses = 0;
+  const events = []; // the run in order: { ok } for an answer, { skip: rung, m: misses then } for a skipped rung
   for (const st of d.steps) {
     if (rung > R || misses > S) return mismatch('steps: answers after the run ended');
-    while (st.rung > rung && skipped.has(rung)) rung += 1; // a rung skipped after its voids (v1.3): passed with no height
+    while (st.rung > rung && skipped.has(rung)) { events.push({ skip: rung, m: misses }); rung += 1; } // a rung skipped after its voids (v1.3): no height
     if (st.rung !== rung || st.m !== misses) return mismatch('steps: expected rung ' + rung + ' after ' + misses + ' misses');
     const it = E.climb.item(row.key, d.attempt, rung, misses, can), def = it && PX.ex.get(it.exId);
     if (!def) return mismatch('item: rung ' + rung);
-    if (right(def, gen(PX, def, it.seed, it.params), st.r)) { cleared.add(rung); height += 1; rung += 1; } else misses += 1;
+    const good = right(def, gen(PX, def, it.seed, it.params), st.r);
+    events.push({ ok: good });
+    if (good) { cleared.add(rung); height += 1; rung += 1; } else misses += 1;
   }
-  while (rung <= R && skipped.has(rung)) rung += 1;
+  while (rung <= R && skipped.has(rung)) { events.push({ skip: rung, m: misses }); rung += 1; }
   for (const s of skipped) if (s >= rung || cleared.has(s)) return mismatch('skips: rung ' + s + ' was not passed by a skip');
   if (height !== row.score) return mismatch('height: posted ' + row.score + ', re-scored ' + height, { expected: height });
   if (misses !== d.misses || misses !== row.misses) return mismatch('misses: posted ' + d.misses + ', re-scored ' + misses, { expected: height });
   if (!(rung > R || height >= R || misses > S)) return mismatch('unfinished: the run had not ended', { expected: height });
-  return ok(null, { expected: height });
+  // Skips as the app's engine makes them (js/engine/climb.js voidHook: an item voided twice for a technical reason, its
+  // rung passed with no height and no miss): on every device only where the rung's item is a fallback (built by the
+  // exercise's last resort) or cannot be built at all, and that the engine can tell here. Any other skip came from the
+  // device (two stutters, a lost 3D context, a drawing error on one item), which nothing posted can show, so on the
+  // board it counts as a miss (RV-online-1.4 M3): the run's height and misses as if each such skip had been a miss,
+  // ending where such misses pass the spare. The result stays ok; its detail keeps what was posted.
+  const device = events.filter((e) => e.skip && !fallbackAt(PX, row.key, d.attempt, e.skip, e.m, can));
+  if (!device.length) return ok(null, { expected: height });
+  let h = 0, m = 0;
+  for (const e of events) {
+    if (m > S) break;
+    if (e.skip) { if (device.includes(e)) m += 1; } else if (e.ok) h += 1; else m += 1;
+  }
+  const rescore = { score: h, misses: Math.min(m, S + 1) };
+  if (rescore.score === height && rescore.misses === misses) return ok(null, { expected: height });
+  const moved = [rescore.score !== height ? 'height ' + height + ' to ' + rescore.score : '', rescore.misses !== misses ? 'misses ' + misses + ' to ' + rescore.misses : ''].filter(Boolean).join(', ');
+  return ok('skips: ' + (device.length === 1 ? '1 rung skipped by the device counts as a miss' : device.length + ' rungs skipped by the device count as misses') +
+    ' on the board (' + moved + ')', { expected: height, rescore });
+}
+// true when the climb skips this rung's item on every device: a fallback item, or one that cannot be built
+export function fallbackAt(PX, week, attempt, rung, m, can) {
+  const it = PX.engine.climb.item(week, attempt, rung, m, can), def = it && PX.ex.get(it.exId);
+  if (!def) return true;
+  const item = gen(PX, def, it.seed, it.params);
+  return !item || item.fallback === true;
 }
 
 /* ---------- online challenges ---------- */
@@ -203,7 +230,7 @@ export function verifyRow(PX, row) {
   // An app older than this engine may have dealt other items (a release changed an exercise of the pool): its result is
   // left off the boards as old-version, not flagged. Nothing is gained by posting an old version: old-version never shows.
   if (v.replay && (row.kind === 'daily' || row.kind === 'climb') && compareVersions(row.app, PX.version) === -1) v = oldVersion('app ' + row.app + ': ' + v.reason);
-  return { id: row.id, kind: row.kind, key: row.key, pid: row.pid, status: v.status, reason: v.reason ? String(v.reason).slice(0, 200) : null };
+  return { id: row.id, kind: row.kind, key: row.key, pid: row.pid, status: v.status, reason: v.reason ? String(v.reason).slice(0, 200) : null, rescore: v.status === 'ok' && v.rescore ? v.rescore : null };
 }
 
 /* ---------- SQL for D1 (the server's own statements, with their values written in) ---------- */
@@ -241,6 +268,12 @@ export function planGroups(decisions, inactive, now, opts = {}) {
   for (const x of decisions.filter((x) => (x.status === 'flagged' || x.status === 'old-version') && ID_RE.test(x.id))) {
     one(inline('UPDATE results SET status = ?3, reason = ?2 WHERE id = ?1', [x.id, x.reason || x.status, x.status]));
     if (onBoard(x)) boards.set(x.pid + '|' + x.kind + '|' + x.key, x);
+  }
+  // a Climb run whose device skips count as misses (verifyClimb): its board height and misses
+  for (const x of decisions.filter((x) => x.status === 'ok' && x.rescore && ID_RE.test(x.id) && onBoard(x) && Number.isInteger(x.rescore.score) && Number.isInteger(x.rescore.misses))) {
+    one(inline("UPDATE results SET score = ?2, misses = ?3, extra = CASE WHEN json_valid(extra) THEN json_set(extra, '$.misses', ?3) ELSE json_object('misses', ?3) END WHERE id = ?1",
+      [x.id, x.rescore.score, x.rescore.misses]));
+    boards.set(x.pid + '|' + x.kind + '|' + x.key, x);
   }
   for (const x of decisions.filter((x) => ID_RE.test(x.id) && onBoard(x))) { const w = mondayOf(x.key); weeks.set(x.pid + '|' + w, { pid: x.pid, week: w }); }
   for (const b of boards.values()) out.push(render(DB.refreshEntries(recorder, b.pid, b.kind, b.key)));
@@ -286,7 +319,8 @@ export function summary(rep) {
     const keys = Object.keys(by).sort();
     return keys.length ? ' (' + keys.map((k) => k + ' ' + by[k]).join(', ') + ')' : '';
   };
-  return 'online-verify: ' + rep.checked + ' results re-scored: ' + rep.ok + ' ok, ' + rep.flagged + ' flagged' + why('flagged') + ', ' + rep.oldVersion + ' old-version' + why('old-version') +
+  return 'online-verify: ' + rep.checked + ' results re-scored: ' + rep.ok + ' ok' + (rep.rescored ? ' (' + rep.rescored + ' with device skips counted as misses)' : '') +
+    ', ' + rep.flagged + ' flagged' + why('flagged') + ', ' + rep.oldVersion + ' old-version' + why('old-version') +
     '; ' + rep.inactive.length + ' inactive accounts to delete' + (rep.resync ? '; the recent kept sums rebuilt' : '') + '.';
 }
 
@@ -305,7 +339,7 @@ export function verifyAll(PX, rows, players, now, opts = {}) {
   const inactive = inactiveIds(players, now);
   return {
     checked: decisions.length, ok: decisions.filter((x) => x.status === 'ok').length, flagged: decisions.filter((x) => x.status === 'flagged').length,
-    oldVersion: decisions.filter((x) => x.status === 'old-version').length, resync: !!opts.resync,
+    oldVersion: decisions.filter((x) => x.status === 'old-version').length, rescored: decisions.filter((x) => x.rescore).length, resync: !!opts.resync,
     decisions, inactive, groups: planGroups(decisions, inactive, now, opts),
     get sql() { return this.groups.flat(); },
   };
@@ -421,7 +455,7 @@ export function makeFixtures(PX, opts = {}) {
   add('c00000000001', 'p00000000001', c1, 'ok', 'an honest Climb run');
   add('c00000000002', 'p00000000002', c2, 'ok', 'an honest Climb run (attempt B)');
   const c3 = simulateClimb(PX, week, 'C', 0.97, 'p3', { skip: [6] });
-  add('c00000000003', 'p00000000003', c3, 'ok', 'a run with a rung skipped after its voids');
+  add('c00000000003', 'p00000000003', c3, 'ok', 'a run with a rung skipped after its voids (on the board the skip counts as a miss)');
   const gl = climbCannot(PX, week), c4 = simulateClimb(PX, week, 'A', 0.8, 'p4', { cannot: gl });
   add('c00000000004', 'p00000000004', c4, 'ok', 'a device without WebGL: ' + gl.join(', ') + ' swapped for the next ones');
   const c5 = clone(c1); c5.score += 2; add('c00000000005', 'p00000000005', c5, 'flagged', 'height raised by hand');
@@ -429,6 +463,8 @@ export function makeFixtures(PX, opts = {}) {
   const c6 = clone(c4); c6.detail.cannot = []; add('c00000000006', 'p00000000006', c6, 'flagged', 'the cannot list dropped (other items)');
   const c7 = clone(c2); c7.attempt = c7.detail.attempt = 'C'; add('c00000000007', 'p00000000007', c7, 'flagged', 'answers of attempt B posted as C');
   const c8 = clone(c3); c8.detail.skipped = [6, 7, 8, 9]; add('c00000000008', 'p00000000008', c8, 'flagged', 'too many skips');
+  const c12 = simulateClimb(PX, week, 'A', 1, 'p12', { skip: [5, 10, 15] });
+  add('c00000000012', 'p00000000012', c12, 'ok', 'three hard rungs skipped by a modified client: ok, but each skip counts as a miss on the board (the run ends at the second)');
   const best = PX.engine.climb.order(week, 'B', null)[0].id, pick = PX.engine.daily.poolFor(week).map((d) => d.id).filter((id) => id !== best).sort();
   const c10 = simulateClimb(PX, week, 'B', 0.9, 'p10', { cannot: pick });
   add('c00000000010', 'p00000000010', c10, 'flagged', 'a cannot list of every exercise but one (every rung from ' + best + '): not one the app makes');
