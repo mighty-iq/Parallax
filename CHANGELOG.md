@@ -18,8 +18,8 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
   scores share a rank, and speed is never ranked, because it cannot be checked. Every posted result is re-scored
   automatically with the app's own engine; a result that does not match its answers is flagged and leaves the
   board. Spatial Check results never go online.
-- **Most improved and a community goal:** the largest rise in mean level over 28 days between two profile
-  snapshots at least 7 days apart (public profiles only), and a goal for the week that everyone's Climbs and Dailies
+- **Most improved and a community goal:** the largest rise in the mean points of verified Dailies, the last
+  two weeks against the two before (at least three in each), and a goal for the week that everyone's Climbs and Dailies
   add up to (one cleared rung is one metre), set from last week's total. Both sit beside the boards so that
   comparison comes with something cooperative.
 - **Profiles:** tap a nickname. Private by default (the nickname only); a public profile adds levels by ability with
@@ -67,6 +67,13 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
   (`tools/online-verify.mjs`); Node tests for the pure parts and a local integration test with a Discord mock
   (`tests/online/`). CI runs the Node tests in five shards.
 
+- **Online, after the security review:** a sign-in finishes only on the device that started it; the public profile and
+  "Share my training data" send only from a device where their switch is on; "Post my results" off also takes
+  challenge results off; most improved compares verified Dailies, the last two weeks against the two before (at least
+  three in each); boards mark new results as not yet checked; a Climb rung your device skipped counts as a miss, one
+  the app itself skipped does not; profile numbers after a merge or an import catch up over days.
+- **Form version 5:** at the lowest foil level the odd-sized solid no longer always carries the right solid's
+  marking, so marking alone no longer finds the key.
 - **Rotate's figure kinds:** besides cube figures, Rotate deals three new kinds: bent tubes, blocks with one side
   branch (6 to 12 cubes, three ends) and balls joined by sticks (5 to 8 balls; the larger ones meet at the
   tetrahedral angle). Each has its own Watch and Try, a switch in Your Train mix and a place in Free play's form

@@ -84,7 +84,7 @@
       </div>
       <div class="panel">
         <h3>Boards built to be read</h3>
-        <p>The top three and the players just above and below you, with the total. Equal scores share a rank, and speed is never ranked, because it cannot be checked. Beside them, a most-improved board that compares you with your own start, and a goal for the week that everyone's Climbs and Dailies add up to. <span class="see">Page <span class="pgref" data-for="online"></span></span></p>
+        <p>The top three and the players just above and below you, with the total. Equal scores share a rank, and speed is never ranked, because it cannot be checked. Beside them, a most-improved board that compares your last two weeks with the two before, and a goal for the week that everyone's Climbs and Dailies add up to. <span class="see">Page <span class="pgref" data-for="online"></span></span></p>
       </div>
       <div class="panel">
         <h3>Profiles and challenges</h3>
@@ -1909,7 +1909,7 @@
         <h3>Signing in</h3>
         <p>Settings → Parallax Online (or Online in the More sheet) has Sign in. It takes you to Discord, which is asked only for its <span class="mono">identify</span> permission, and back. Then you choose a nickname: 3 to 20 letters, digits, spaces and <span class="mono">_ - .</span>, not already taken and not one of a few reserved words. <b>Nothing is posted before you have one.</b> Parallax Online runs on the live site (https://mighty-iq.github.io/Parallax/) and the app installed from it; from a file, the single-file build or a preview, Settings shows that address instead.</p>
         <h3>Posting</h3>
-        <p>A finished Daily posts its first scored attempt of the day (a replay is practice, as always). A Climb run posts when it ends, and the week's best counts. With no connection, results wait in a small queue and go out later while their Daily or week is still open. Nothing is sent during an item or a session. <b>Post my results</b> in Settings stops it, and takes your results off every board at once.</p>
+        <p>A finished Daily posts its first scored attempt of the day (a replay is practice, as always). A Climb run posts when it ends, and the week's best counts. With no connection, results wait in a small queue and go out later while their Daily or week is still open. Nothing is sent during an item or a session. <b>Post my results</b> in Settings stops it, challenge results included, and takes your results off every board at once.</p>
         <div class="panel wash">
           <span class="label">Come and play</span>
           <p>Sign-ups are how the boards come alive: a board of three people is a conversation, a board of thirty is a game. If you have enjoyed the Daily, sign in, pick a nickname, and see where today's eight items put you. Parallax invites you once on Today and on Daily and Climb results, and each invitation says what you would get; Don't ask again ends them for good.</p>
@@ -1917,14 +1917,14 @@
       </div>
       <div>
         <h3>The boards, and why they look like this</h3>
-        <p>The <b>Daily</b> is ranked by points (item <i>k</i> is worth <i>k</i>, 36 in all) and the <b>Climb</b> by height, then fewer misses, on your best run of the week. A board shows the top three, then your neighbourhood (two above you, two below) and the total. <b>Equal scores share a rank</b>, and <b>speed is never ranked</b>, because a time cannot be checked the way an answer can. The Boards screen has the Daily, the Climb, Improved and Goal.</p>
+        <p>The <b>Daily</b> is ranked by points (item <i>k</i> is worth <i>k</i>, 36 in all) and the <b>Climb</b> by height, then fewer misses, on your best run of the week. A board shows the top three, then your neighbourhood (two above you, two below) and the total; a new result shows at once, marked as not yet checked. <b>Equal scores share a rank</b>, and <b>speed is never ranked</b>, because a time cannot be checked the way an answer can. The Boards screen has the Daily, the Climb, Improved and Goal.</p>
         <p>The design follows the game-layer research. A leaderboard worked like a difficult goal, but for people committed to it <span class="cite">(Landers et al., 2017)</span>; the bottom third of an absolute board had lower motivation <span class="cite">(Bai et al., 2021)</span>; and in a meta-analysis competition combined with collaboration beat no social element for behaviour <span class="cite">(Sailer &amp; Homner, 2020)</span>. Comparison also pulls attention to the self <span class="cite">(Kluger &amp; DeNisi, 1996)</span>. So the boards are opt-in, show a few rows beside you instead of a long list with you at the end, and sit next to two others:</p>
         <ul class="dash">
-          <li><b>Most improved</b> compares you with your own start: the largest rise in your mean level over 28 days, between two profile snapshots at least 7 days apart (public profiles only; equal rises share a rank).</li>
+          <li><b>Most improved</b> compares you with yourself: the mean points of your verified Dailies in the last two weeks against the two weeks before, at least three in each (equal rises share a rank).</li>
           <li><b>The community goal</b> adds up everyone's posted Climbs (one cleared rung is one metre) and Daily plays for the week, against a goal set 10 % above last week's total (rounded up, never below 300 metres and 50 plays).</li>
         </ul>
         <h3>Fair play</h3>
-        <p>Every posted result is re-scored automatically with the app's own engine, from your answers. A result whose score does not match is flagged and leaves the board, and its owner sees that. A result played on an older version of Parallax cannot join; reloading updates it. Players can report a nickname or a result, and an admin can hide it.</p>
+        <p>Every posted result is re-scored automatically with the app's own engine, from your answers. A result whose score does not match is flagged and leaves the board, and its owner sees that. A result played on an older version of Parallax cannot join; reloading updates it. A Climb rung your device skipped counts as a miss, because a posted run cannot show why; one the app itself skipped does not. Players can report a nickname or a result, and an admin can hide it.</p>
       </div>
     </div>
   </div>
@@ -1936,15 +1936,15 @@
     <div class="cols">
       <div>
         <h2>Profiles and challenges</h2>
-        <p>Tap a nickname to see its profile. A profile is private until you switch <b>Public profile</b> on: it then adds your levels by ability with their ranges, achievements, Atlas tiles handled, weeks at your goal, Daily days and your best Climb, sent once a day. Switching it off deletes those snapshots. A profile holds no Spatial Check result and no norm: it reads like Progress, with its ranges.</p>
+        <p>Tap a nickname to see its profile. A profile is private until you switch <b>Public profile</b> on, on the device you send from: it then adds your levels by ability with their ranges, achievements, Atlas tiles handled, weeks at your goal, Daily days and your best Climb, sent once a day. Switching it off deletes those snapshots. These are your own report, marked so; after an imported backup or a merge of two devices, Daily days and weeks at goal catch up over days. A profile holds no Spatial Check result and no norm.</p>
         <p>A <b>challenge</b> starts as the challenge code you already know: the same 4 to 20 items for everyone. Made into a link, it opens a page, for 14 days, where each player's result sits beside the others'. Anyone signed in can play it and post.</p>
         <h2>Your data, in plain words</h2>
-        <p>Everything you train still stays on your device. If you sign in, the server holds only what the table says. It never stores your IP address, browser or device, language or time zone, or your Discord name, avatar or email, and request logging is off. Your session token is a private field on your device: never in a backup, the community export or the playtest report. The Discord account number is turned into a keyed code (HMAC-SHA256 with a secret only the server holds) and dropped; the one token Discord gives is used once. <b>Signed out, Parallax sends nothing about you</b>: it only reads the public boards, with a request that carries nothing about you, so that a result screen can say where your score would rank; Don't ask again stops that on result screens.</p>
+        <p>Everything you train still stays on your device. If you sign in, the server holds only what the table says. It never stores your IP address, browser or device, language or time zone, or your Discord name, avatar or email, and request logging is off. Your session token is a private field on your device: never in a backup, the community export or the playtest report. The Discord account number is turned into a keyed code (HMAC-SHA256 with a secret only the server holds) and dropped; the one token Discord gives is used once, and a sign-in works only on the device that started it. <b>Signed out, Parallax sends nothing about you</b>: it only reads the public boards, with a request that carries nothing about you, so that a result screen can say where your score would rank; Don't ask again stops that on result screens.</p>
         <h3>Your choices</h3>
         <ul class="dash">
           <li><b>Export my data:</b> one file with everything stored about you.</li>
           <li><b>Delete my online account:</b> everything above, at once, for good. Your progress on your device stays.</li>
-          <li><b>Share my training data</b> (off by default): once a week, your community export, without nickname or device details and at most 512 KB, to refit how hard each exercise's steps are. Switching it off deletes the copy.</li>
+          <li><b>Share my training data</b> (off by default, and sent only from a device where you switched it on): once a week, your community export, without nickname or device details and at most 512 KB, to refit how hard each exercise's steps are. Switching it off deletes the copy.</li>
           <li><b>Sign out</b> ends the session on that device; accounts unused for 24 months are deleted automatically.</li>
         </ul>
       </div>
