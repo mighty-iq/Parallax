@@ -1,5 +1,5 @@
 """E2E: Rotate's figure kinds (1.4 part C; docs/dev/v1.4/VARIETY.md).
-Run:  tests/e2e/pwslot.sh python3 tests/e2e/rotate_kinds.py [--kinds tubes,branched]
+Run:  tests/e2e/pwslot.sh python3 tests/e2e/rotate_kinds.py [--kinds tubes,branched,balls] [--skip-harness]
 
 1. The dev harness, each kind's two variants, at 1366 x 768 and 360 x 640 (DPR 2, touch), light (dark at 360 for the
    same-or-mirror form): the stage and every thumbnail show a figure; a right answer by keyboard and a wrong one by
@@ -7,7 +7,8 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/rotate_kinds.py [--kinds tubes,branc
 2. The app at 360 x 640: the exercise page's Practise list and How to play offer the kind's own Watch, Try, Go; its
    Watch plays the kind's demo and its Try items are the kind's (keyboard answers right), up to Go.
 3. Free play, fixed settings, the kind's pick form: a scored item by keyboard; its trial row's code decodes to the kind's
-   variant (the per-trial log of the kind); the item fits the screen (no scroll; stage and options in view).
+   variant (the per-trial log of the kind); the item fits the screen (no scroll; stage and options in view), at
+   360 x 640 and, at the hardest settings with the first-time lines above the figures, at 1366 x 768.
 4. Your Train mix: the kind's switch under Rotate in Settings, and on Rotate's page; off keeps the kind out of Train
    (a pinned session on a record that knows Rotate well: no item of the kind), on again lets it in (at least one).
 Screenshots: tests/e2e/out/rotate_kinds/. Look at them. """
@@ -15,7 +16,7 @@ import argparse, json, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
 from common import OUT as OUT_ROOT, Checks, Console, file_url, launch, non_blank
-from play import boot, go, wait_state, key_presses, wrong_click, past_cards
+from play import boot, go, wait_state, key_presses, wrong_click, past_cards, seen_all
 
 OUT = OUT_ROOT / 'rotate_kinds'
 OUT.mkdir(parents=True, exist_ok=True)
@@ -42,7 +43,7 @@ def harness(b, kinds):
                     page = ctx.new_page()
                     con = Console(page)
                     name = f'{v} {tag} {theme}'
-                    page.goto(file_url('tests/dev/harness.html', ex='rotate', seed=19, p=PARAMS, v=v, theme=theme))
+                    page.goto(file_url('tests/dev/harness.html', ex="rotate", seed=34, p=PARAMS, v=v, theme=theme))
                     page.wait_for_function(READY, timeout=30000)
                     page.wait_for_timeout(300)
                     it = page.evaluate('() => ({ kind: __harness.item.kind, variant: __harness.item.variant, answer: __harness.item.answer, key: __harness.key })')
@@ -63,7 +64,7 @@ def harness(b, kinds):
                             page.keyboard.press(str(k + 1))
                         page.keyboard.press('Enter')
                     page.wait_for_function("() => __harness.state === 'reveal' || __harness.state === 'showme'", timeout=10000)
-                    C.ok(page.evaluate('__harness.last && __harness.last.correct === true'), f'{name}: a right answer by keyboard scores right')
+                    C.ok(page.evaluate('__harness.last && __harness.last.result && __harness.last.result.correct === true'), f'{name}: a right answer by keyboard scores right')
                     page.evaluate('__harness.showMe()')
                     page.wait_for_function('() => __harness.played && __harness.played.finished >= 1', timeout=30000)
                     page.wait_for_timeout(250)
@@ -82,7 +83,7 @@ def harness(b, kinds):
                         tap(opts.nth(it2['key'][0])); tap(opts.nth(wrong[0]))
                         tap(page.locator('.hx-actions button').first)  # the harness's Confirm
                     page.wait_for_function("() => __harness.state === 'reveal' || __harness.state === 'showme'", timeout=10000)
-                    C.ok(page.evaluate('__harness.last && __harness.last.correct === false'), f'{name}: a wrong answer by {"tap" if tag == "phone" else "pointer"} scores wrong')
+                    C.ok(page.evaluate('__harness.last && __harness.last.result && __harness.last.result.correct === false'), f'{name}: a wrong answer by {"tap" if tag == "phone" else "pointer"} scores wrong')
                     errs = con.errors()
                     C.ok(not errs, f'{name}: no console errors {errs[:2]}')
                     ctx.close()
@@ -231,9 +232,30 @@ def app(b, kinds):
     page.close()
 
 
+def desk_fit(b, kinds):
+    """3b. The pick form at its hardest settings on a 1366 x 768 desktop, the first time (the new-kind line and the
+    kind's tip above the figures): the stage, the options and Confirm in view without scrolling."""
+    page = b.new_page(viewport={'width': 1366, 'height': 768})
+    con = Console(page)
+    boot(page)
+    seen_all(page)  # Rotate's own tutorial is not what this measures
+    for kind in kinds:
+        go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': 2, 'params': {'angle': 8, 'axis': 3, 'cubes': 3, 'variant': kind + '-pick'}})
+        past_cards(page, 30000)
+        wait_state(page, 'respond', 30000)
+        page.wait_for_timeout(300)
+        C.ok(variant_now(page) == kind + '-pick', f'{kind} 1366: Free play shows the kind\'s pick item ({variant_now(page)})')
+        f = fits(page)
+        C.ok(f['scroll'] <= 1 and not f['off'], f'{kind} 1366: the pick item at its hardest settings fits 1366 x 768 ({f})')
+        page.screenshot(path=str(OUT / f'free_{kind}-pick_1366.png'))
+    errs = con.errors()
+    C.ok(not errs, f'desktop: no console errors {errs[:3]}')
+    page.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--kinds', default='tubes')
+    ap.add_argument('--kinds', default='tubes,branched,balls')
     ap.add_argument('--skip-harness', action='store_true')
     a = ap.parse_args()
     kinds = [k for k in a.kinds.split(',') if k]
@@ -242,6 +264,7 @@ def main():
         if not a.skip_harness:
             harness(b, kinds)
         app(b, kinds)
+        desk_fit(b, kinds)
         b.close()
     sys.exit(C.summary())
 

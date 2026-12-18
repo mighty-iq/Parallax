@@ -184,9 +184,51 @@
     g.userData = { kind: 'tubes', n: cells.length, center: cen, highlight: [] };
     return g;
   }
-  // The figure group of an item's shape s: cubes (stage3d), or the item's kind.
+  /* ---------- 1.4 figure kinds: balls and sticks ---------- */
+
+  // Balls and sticks in the validator's own sizes (lib.BALL_R and lib.STICK_R per stick length), centred on the balls'
+  // centroid: a ball at each point, a stick for each two points one stick apart, a dark rim behind both (the back faces
+  // of slightly larger ones). group.setHighlight(balls, { fade }): those balls and every stick that touches one.
+  function ballGroup(cells, bond2) {
+    var m = kindMats(), cen = lib.centroid(cells), L = Math.sqrt(bond2), rb = lib.BALL_R * L, rs = lib.STICK_R * L, rim = RIM * L;
+    var g = new T.Group(), balls = [], sticks = [], up = new T.Vector3(0, 1, 0), i;
+    var gb = new T.SphereGeometry(rb, 24, 16), gbr = new T.SphereGeometry(rb + rim, 24, 16);
+    // a stick's rim stops where it meets the balls' surface (inside a ball it would show as a dark collar)
+    var inBall = Math.sqrt(rb * rb - (rs + rim) * (rs + rim));
+    var gs = new T.CylinderGeometry(rs, rs, L, 12, 1, true), gsr = new T.CylinderGeometry(rs + rim, rs + rim, L - 2 * inBall, 12, 1, true);
+    function at(c) { return new T.Vector3(c[0] - cen[0], c[1] - cen[1], c[2] - cen[2]); }
+    for (i = 0; i < cells.length; i++) {
+      var b = new T.Mesh(gb, m.face), br = new T.Mesh(gbr, m.rim);
+      b.position.copy(at(cells[i])); br.position.copy(b.position);
+      b.userData.cell = i;
+      balls.push(b); g.add(b); g.add(br);
+    }
+    lib.edgesAt(cells, bond2).forEach(function (e) {
+      var a = at(cells[e[0]]), c = at(cells[e[1]]), mid = a.clone().add(c).multiplyScalar(0.5);
+      var q = new T.Quaternion().setFromUnitVectors(up, c.clone().sub(a).normalize());
+      var sk = new T.Mesh(gs, m.face), sr = new T.Mesh(gsr, m.rim);
+      sk.position.copy(mid); sk.quaternion.copy(q); sr.position.copy(mid); sr.quaternion.copy(q);
+      sk.userData.ends = e;
+      sticks.push(sk); g.add(sk); g.add(sr);
+    });
+    g.setHighlight = function (indices, hopts) {
+      var on = {};
+      (indices || []).forEach(function (ix) { on[ix] = true; });
+      var fade = hopts && hopts.fade && indices && indices.length;
+      function mat(hit) { return hit ? m.highlight : fade ? m.faded : m.face; }
+      balls.forEach(function (b) { b.material = mat(on[b.userData.cell]); });
+      sticks.forEach(function (sk) { sk.material = mat(on[sk.userData.ends[0]] || on[sk.userData.ends[1]]); });
+      g.userData.highlight = (indices || []).slice();
+      return g;
+    };
+    g.userData = { kind: 'balls', n: cells.length, center: cen, highlight: [] };
+    return g;
+  }
+
+  // The figure group of an item's shape s: cubes (stage3d; branched blocks too), or the item's kind.
   function figGroup(item, s) {
     if (item.kind === 'tubes') return tubeGroup(item.shapes[s]);
+    if (item.kind === 'balls') return ballGroup(item.shapes[s], item.bond2 === 3 ? 3 : 1);
     return S3.cubeGroup(item.shapes[s]);
   }
   // A kind group's geometry is its own; its materials are the view's (kindMats), so they stay.
@@ -198,10 +240,11 @@
     if (g.parent) g.parent.remove(g);
   }
 
-  // Depth cueing for the figure kinds: a tube has no faces whose tones show which way they turn, so its far parts fade
-  // a little towards the ground (a third of the way at the figure's far side); cube figures keep their flat tones.
+  // Depth cueing for tubes and balls: they have no faces whose tones show which way they turn, so their far parts fade
+  // a little towards the ground (a third of the way at the figure's far side); cube figures (branched blocks too) keep
+  // their flat tones.
   function setFog(t, item) {
-    if (!item.kind) { t.scene.fog = null; return; }
+    if (!item.kind || item.kind === 'branched') { t.scene.fog = null; return; }
     var D = lib.distance(item.radius), r = item.radius, g = S3.colors().ground;
     if (!t.scene.fog) t.scene.fog = new T.Fog(g.clone(), 1, 2);
     t.scene.fog.color.copy(g);
@@ -294,8 +337,12 @@
 
   function describe(item) {
     var tag = item.elite ? 'Elite item, turned about a tilted axis. ' : '';
-    var what = item.kind === 'tubes' ? 'bent tube' : 'figure of ' + item.n + ' cubes'; // 1.4: a figure kind says what it shows
-    if (sd(item)) return tag + 'Two ' + (item.kind === 'tubes' ? 'bent tubes, one each side.' : 'figures of ' + item.n + ' cubes each.') + ' Is the right one the left one turned, or its mirror image?';
+    // 1.4: a figure kind says what it shows
+    var what = item.kind === 'tubes' ? 'bent tube' : item.kind === 'branched' ? 'branched block of ' + item.n + ' cubes'
+      : item.kind === 'balls' ? 'figure of ' + item.n + ' balls joined by sticks' : 'figure of ' + item.n + ' cubes';
+    var two = item.kind === 'tubes' ? 'bent tubes, one each side.' : item.kind === 'branched' ? 'branched blocks of ' + item.n + ' cubes each, three ends each.'
+      : item.kind === 'balls' ? 'figures of ' + item.n + ' balls joined by sticks.' : 'figures of ' + item.n + ' cubes each.';
+    if (sd(item)) return tag + 'Two ' + two + ' Is the right one the left one turned, or its mirror image?';
     if (item.nOptions === 5) return tag + 'A reference ' + what + ' and five options. One to three options are the reference turned; the others are its mirror image. Pick every turned copy.';
     return tag + 'A reference ' + what + ' and four options. Two options are the reference turned; two are its mirror image.';
   }

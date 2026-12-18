@@ -191,9 +191,10 @@ def run(b, C, w, hgt, touch):
     to_route(page, 'exercise/rotate')
     page.wait_for_selector('[data-section="practise"] [data-mix-page="rotate"]', timeout=8000)
     blk = page.locator('[data-section="practise"] [data-mix="page"]')
-    C.ok(not blk.locator('input').is_checked() and 'not in your Train mix' in page.locator('.px-ex-tags').inner_text(), f'{tag}: Rotate\'s page: the switch off, the tag says so')
+    own = blk.locator('[data-mix-page="rotate"]')  # 1.4: the block also holds Rotate's figure kinds' switches
+    C.ok(not own.locator('input').is_checked() and 'not in your Train mix' in page.locator('.px-ex-tags').inner_text(), f'{tag}: Rotate\'s page: the switch off, the tag says so')
     blk.screenshot(path=str(OUT / f'page_off_{w}.png'))
-    blk.locator('.px-switch').click()
+    own.locator('.px-switch').click()
     page.wait_for_timeout(250)
     st = mix_state(page)
     C.ok('rotate' in st['on'] and 'not in your Train mix' not in page.locator('.px-ex-tags').inner_text() and page.locator('[data-mix-page="rotate"] input').is_checked(), f'{tag}: switched on from the page: stored, the tag gone')
