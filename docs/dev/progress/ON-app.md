@@ -58,6 +58,14 @@ Times are UTC.
   d438b01 and 40d0cf5 in this workspace (328/0 before the workspace was replaced), so it comes from the browser build,
   not this round; privacy `--tree HEAD` clean. ab4608d copies docs/privacy.md's choices as ON-server rewrote them
   (that file was uncommitted at the time): push the two together, or online-ui fails until both are in.
+- 2026-12-18 13:48 UTC: follow-up to ON-server-2's re-check round (requests.md 13:28 UTC). Commits 6303935 2f1d075: POST
+  /me/snapshot's `clamped` kept in `online.clamp` and said in one line under the Public profile switch (E.online.clampLine,
+  the Worker's suggested words; 'limit': "…that is the most Parallax can count by now."), cleared when the profile goes
+  private; Fair play copied word for word (the Node check now compares it too); the Climb board's rule line says a
+  skipped rung counts as a miss. tests/e2e/online_worker.mjs runs the real Worker, which already answers `clamped: []`
+  (no mock to change); online.py checks that no line shows then, and a real clamped answer (a record counting 400
+  Dailies). The lead's router.forget call and assertion kept. Results: online-ui 118/0, online- 1,000/0; online.py
+  120/0 from an export of build (`git archive HEAD`, PX_ONLINE_SERVER_ROOT set to it).
 
 ## How to run
 - Node: `node tests/node/run.mjs online-ui` (pure part; re-scores the app's results with tools/online-verify.mjs).
