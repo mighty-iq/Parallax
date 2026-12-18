@@ -76,7 +76,9 @@
     penmind: 'Pen in mind is experimental: it asks for something no other exercise here does, building a figure from moves you never see drawn and looking at it in your mind. No study has yet shown that practising imagery tasks changes imagery itself or carries over, so the pooled exports are how its learning curve gets tested. Some people see no pictures in the mind\'s eye and keep a count instead; that works here too, and the four drawings always share their end, their size and their length, so a count of where the pen went never picks one alone. Finding where the pen stops takes three moves fewer than the setting; the tutorial starts there, on four moves.',
     steer: 'Steer is experimental: a flag shows for one second, then you steer to where it stood across a plain of short-lived dots, under one fixed steering law whose top speed changes from item to item, so only the ground\'s flow tells you how far you have come. It has a rating of its own, apart from Reckon\'s: steering to a place you saw is a different task from finding your way back, and its errors tend to run the other way (past the target rather than short). The rings after each stop show your habit.',
   };
-  var CARD_NOTE = { reckon: 'Hard at first? Practise Homing, where landmarks help, then come back.', steer: 'New: Reckon\'s steering, with a rating of its own.' };
+  var CARD_NOTE = { reckon: 'Hard at first? Practise Homing, where landmarks help, then come back.', steer: 'New: Reckon\'s steering, with a rating of its own.',
+    // 1.4 (fresh-player run f1: the kinds were findable only inside How to play and Practise)
+    rotate: 'New figures: bent tubes, branched blocks, balls and sticks. How to play has a tutorial for each.' };
   var MODES = { train: 'Train', path: 'Path', speed: 'Speed', threshold: 'Threshold', free: 'Free play', daily: 'Daily Challenge', check: 'Spatial Check', section: 'Section practice',
     probe: 'Check-task practice' }; // v1.3: practice on a Spatial Check task (mode probe)
   // Which situations each mode suits (gap M3; docs/research/v1.2/P1-plateaus-progress.md §5): the

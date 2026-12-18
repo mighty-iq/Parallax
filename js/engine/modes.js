@@ -985,9 +985,12 @@
     if (isObj(ps) && isObj(ps.passed) && Object.keys(ps.passed).length) return { ok: true, why: 'A Path stage is passed.' };
     var st = E.est.get(rec, def, opts);
     if (st.n >= C.speed.unlockTrials && st.sd <= C.speed.unlockSd) return { ok: true, why: C.speed.unlockTrials + ' trials with a settled level.' };
+    // 1.4 (fresh-player run f1): past the trial count the reason is the level still settling, so say that
     return {
       ok: false,
-      why: 'Speed opens once a Path stage is passed, or after ' + C.speed.unlockTrials + ' trials with a settled level (' + st.n + ' so far).',
+      why: st.n >= C.speed.unlockTrials
+        ? 'Speed opens once a Path stage is passed, or once your level settles (' + st.n + ' trials so far; the range is still wide).'
+        : 'Speed opens once a Path stage is passed, or after ' + C.speed.unlockTrials + ' trials with a settled level (' + st.n + ' so far).',
     };
   }
 

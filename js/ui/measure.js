@@ -65,11 +65,27 @@
   }
   var OFF_TOAST = 'Sessions won’t ask for the Spatial Check again. It waits on its page under Progress; Settings brings the asking back.';
   // v1.3 (fresh-player run g12): the tutorial's Go screen and the first-run card offer "Don't ask again" too
+  // 1.4 (fresh-player run f1): both callers start a session at once, and a toast then sat over the first item's
+  // buttons; the line waits for the session's notice slot (session:start below), a toast only if none comes soon
+  var pendingNote = null;
+  function noteInSession(ctx) {
+    if (!ctx || !ctx.P || typeof ctx.P.notice !== 'function') return false;
+    try {
+      var hide = ui.button('Hide', { kind: 'ghost', small: true, onClick: function () { ctx.P.notice(null); } });
+      ctx.P.notice(h('div.px-notice.pl-notice', { role: 'status' }, h('span', OFF_TOAST), hide));
+      return true;
+    } catch (e) { return false; }
+  }
   function askNoMore(kind) {
     var r = rec();
     if (!r || !isObj(r.settings)) return false;
     offersOff(r, kind || 'B1');
-    try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+    var mine = pendingNote = { t: Date.now() };
+    win.setTimeout(function () {
+      if (pendingNote !== mine) return;
+      pendingNote = null;
+      try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+    }, 4000);
     return true;
   }
   try {
@@ -538,7 +554,9 @@
       if (v === 'closed') return null;
       if (v === 'off') {
         offersOff(rec(), nm.kind);
-        try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ }
+        // 1.4 (fresh-player run f1): a toast here sat over the first item's buttons for 8 s; the session's
+        // notice slot says it above the item instead, until the first answer or Hide
+        if (!noteInSession(ctx)) { try { ui.toast(OFF_TOAST, { kind: 'info' }); } catch (e) { /* the setting is saved */ } }
         return null;
       }
       if (v !== 'start') {
@@ -663,6 +681,7 @@
   // the next one opens with it (W2-core, 19 Nov: the owner's first-session choice A; requests.md).
   function tourChoice(ctx, nm) { var b = ctx.params && ctx.params.baseline; return nm && nm.kind === 'B1' && (b === 'now' || b === 'later') ? b : null; }
   PX.ui.hooks.on('session:start', function (ctx) {
+    if (pendingNote && ctx && ctx.P && noteInSession(ctx)) pendingNote = null;
     if (!SESSION_MODES[ctx.mode] || !ctx.P || quiet()) return null;
     var nm = next(rec(), now()), tour = tourChoice(ctx, nm);
     if (!nm || !nm.due || tour === 'later') return null;

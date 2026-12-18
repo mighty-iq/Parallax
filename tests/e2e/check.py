@@ -473,6 +473,10 @@ def offers_go(b, C, w, hgt):
     ok = to_item(page)
     st = page.evaluate("(() => { const r = PX.core.store.state; return { off: r.settings.measureOffers === false, n: (r.assess || []).length, ex: window.__play ? __play.exId : null }; })()")
     C.ok(ok and st['off'] and st['n'] == 0, f'{tag}: the setting is off, no check taken, the session reaches its first item ({st})')
+    # 1.4 (fresh-player run f1): the confirmation is a line in the session's notice slot, never a toast over the item
+    note = page.locator('.pl-notice-slot .pl-notice')
+    C.ok(note.count() == 1 and 'Spatial Check' in note.inner_text() and page.locator('.px-toast').count() == 0,
+         f'{tag}: the confirmation sits above the item, no toast ({note.count()} notice, {page.locator(".px-toast").count()} toast)')
     C.ok(not con.errors(), f'{tag}: no console errors ({con.errors()[:2]})')
     ctx.close()
 
@@ -498,6 +502,9 @@ def offers_off(b, C, w, hgt):
     ok = to_item(page)
     st = page.evaluate("(() => { const r = PX.core.store.state; return { off: r.settings.measureOffers === false, n: (r.assess || []).length }; })()")
     C.ok(ok and st['off'] and st['n'] == 0, f'{tag}: the session goes on to its first item, no check taken, the setting saved ({st})')
+    note = page.locator('.pl-notice-slot .pl-notice')
+    C.ok(note.count() == 1 and 'Spatial Check' in note.inner_text() and page.locator('.px-toast').count() == 0,
+         f'{tag}: the confirmation sits above the item, no toast ({note.count()} notice, {page.locator(".px-toast").count()} toast)')
     # the next session opens without the card
     go(page, {'mode': 'train'})
     cards, reached = [], False

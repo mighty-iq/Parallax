@@ -2685,8 +2685,12 @@
       else if (g) t = g.charAt(0).toLowerCase() + g.slice(1);
       else t = answerType(def, item) === 'multi' ? lowFirst(pickWords(def, item)) : 'answer on the item itself.';
       // v1.3 (fresh-player run g11, Knots' ring): a form with a Watch and Try of its own says where they are
-      var Lk = PX.ex.learn(def.id), vk = variantOf(item, def);
-      if (typeof vk === 'string' && Lk && Array.isArray(Lk.practice) && Lk.practice.some(function (x) { return isObj(x) && x.forVariant === vk; })) {
+      // 1.4 (fresh-player run f1): a figure kind's pick form points to the kind's tutorial too (def.kinds: id, of)
+      var Lk = PX.ex.learn(def.id), vk = variantOf(item, def), fam = vk;
+      (Array.isArray(def.kinds) ? def.kinds : []).forEach(function (k) {
+        if (isObj(k) && isObj(k.of)) Object.keys(k.of).forEach(function (f) { if (k.of[f] === vk) fam = k.id; });
+      });
+      if (typeof vk === 'string' && Lk && Array.isArray(Lk.practice) && Lk.practice.some(function (x) { return isObj(x) && (x.forVariant === vk || x.forVariant === fam); })) {
         t += ' Its own Watch and Try: How to play on ' + (def.short || def.name) + '’s page in the Library.';
       }
       return 'New kind of item: ' + t;
@@ -3752,7 +3756,7 @@
         ? screenHead('Watch, Try, Go · step 3', 'Go: ' + name + ' for real', 'That was the tutorial; nothing was logged. In Go the items count: ' +
           (b1 ? 'first comes your starting point, ' + b1Words + ' of short tasks without feedback, measured once before training changes it; then a session starts with easier ' + name + ' items.'
             : 'a session starts with easier ' + name + ' items, then follows your level.'))
-        : screenHead('Watch, Try, Go', name + ': ready', 'Skipped. How to play stays in the Library.' + (b1 ? ' Your first session opens with your starting point, ' + b1Words + ' without feedback.' : '')));
+        : screenHead('Watch, Try, Go', name + ': ready', 'Skipped. How to play stays in the Library.' + (b1 ? ' Your next session opens with your starting point, ' + b1Words + ' without feedback.' : '')));
       emit('play:screen', { screen: 'watch-end', mode: 'watch', exId: exId });
       var start = ui.button(b1 ? (done ? 'Go: the starting-point check first, then ' + name : 'The starting-point check first, then ' + name)
         : done ? 'Go: start a session with ' + name : 'Start a session with ' + name, { kind: 'primary', onClick: function () { goTo(b1 ? 'now' : null); } });
