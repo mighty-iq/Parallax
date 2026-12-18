@@ -207,7 +207,8 @@
     if (X.clock && tr.outcome !== 'skipped') X.clock.touch();
     var v2 = tr.result && isNum(tr.result.value2) ? tr.result.value2 : tr.meta && isNum(tr.meta.value2) ? tr.meta.value2 : undefined;
     var result = { correct: !!(tr.result && tr.result.correct), rt: tr.rtMs, value: tr.result ? tr.result.value : undefined, value2: v2, timeout: !!tr.timeout,
-      input: tr.input || null, display: tr.display || undefined, amode: tr.amode || null, orient: tr.orient || null };
+      input: tr.input || null, display: tr.display || undefined, amode: tr.amode || null, orient: tr.orient || null,
+      response: tr.response }; // v1.4: the raw response, kept for posting by Parallax Online (js/engine/online.js capture)
     // v1.3 (review RV-part1-1.3 M1): the void's reason goes with it, so the engine counts toward a skipped rung only the
     // device's voids (a stutter, an item that could not be drawn), never a pause the player made (E.daily.technical)
     if (tr.outcome === 'stutter') { result.outcome = 'stutter'; result.voided = true; result.voidReason = tr.voidReason || null; }
@@ -328,6 +329,9 @@
     acts.appendChild(ui.button('Back to Today', { kind: st.next || kept ? 'ghost' : 'primary', go: 'home' }));
     acts.appendChild(ui.button('Climb overview', { kind: 'ghost', onClick: function () { intro(X); } }));
     X.wrap.appendChild(acts);
+    // v1.4: Parallax Online's panel under the printout: posted, or where the run would rank (js/ui/online.js)
+    var OL = PX.ui.online;
+    if (OL && typeof OL.result === 'function') { try { OL.result({ kind: 'climb', res: res, plan: X.plan, host: X.wrap, after: p.el }); } catch (e) { log('online panel failed', e); } }
   }
 
   function leave(X) {

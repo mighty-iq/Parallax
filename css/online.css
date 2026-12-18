@@ -1,0 +1,101 @@
+/* Parallax Online (v1.4; js/ui/online.js, js/ui/boards.js): the Settings section, the Today cards, the result panels,
+   the Boards screen, profiles, challenge links. The lab-instrument look: hairline rules, numbers in Plex Mono, the one
+   accent for the current place (your row), celebrations in ink and green (CLAUDE.md rule 11). */
+
+/* ---------- shared ---------- */
+.on-msg { min-height: 1.2em; margin: var(--s2) 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.on-msg:empty { display: none; }
+.on-msg.is-error { color: var(--wrong); }
+.on-sheet .px-setting-label { display: block; margin-top: var(--s3); }
+.on-sheet .px-input { width: 100%; }
+.on-nick-input { font-size: var(--fs-lg); }
+.on-privacy-h { margin: var(--s4) 0 var(--s1); font-size: var(--fs-md); }
+.on-privacy p { max-width: var(--measure); }
+.on-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3); border-left: 3px solid var(--warn); background: var(--warn-wash); }
+.on-error p { margin: 0; flex: 1 1 16rem; }
+.on-actions { flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.on-website p { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
+.on-website a { color: var(--signal); }
+.on-site-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.on-site { font-family: var(--font-mono); font-size: var(--fs-sm); padding: var(--s2) var(--s3); border: 1px solid var(--rule); border-radius: var(--r-control); background: var(--surface-2); overflow-wrap: anywhere; }
+.on-site-status:empty { display: none; }
+.on-site-status { flex-basis: 100%; font-size: var(--fs-sm); color: var(--ink-3); }
+
+/* ---------- Settings ---------- */
+.on-who-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-bottom: var(--s3); }
+.on-who { margin: 0; }
+.on-settings-box > .px-setting { margin-top: var(--s3); }
+.on-settings-box > .px-data-row { margin-top: var(--s4); }
+
+/* ---------- Today ---------- */
+.on-home-lead { font-weight: 600; margin: 0 0 var(--s2); max-width: var(--measure); }
+.on-slot .px-slot-foot .px-btn { min-height: var(--tap); }
+@media (min-width: 1024px) {
+  /* a row of its own under the Climb and the field notes (css/game.css rows 5 and 6), before the data strip */
+  .px-today > .on-slot { grid-column: 1 / -1; grid-row: 6; }
+  .px-today > .on-slot ~ .px-slot--data { grid-row: 7; }
+  .px-today.has-suggest > .on-slot { grid-row: 7; }
+  .px-today.has-suggest > .on-slot ~ .px-slot--data { grid-row: 8; }
+}
+
+/* ---------- result panels (the Daily, the Climb, an online challenge) ---------- */
+.on-result-line { margin: 0; max-width: var(--measure); }
+.on-mini { list-style: none; margin: var(--s3) 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.on-mini li { display: grid; grid-template-columns: 2.25rem minmax(6rem, 1fr) auto; align-items: baseline; gap: var(--s2); padding: 0.3rem 0; border-bottom: 1px solid var(--rule); font-size: var(--fs-sm); }
+.on-mini .on-nick { overflow-wrap: break-word; }
+.on-invite { display: grid; gap: var(--s2); margin: var(--s4) 0 0; padding: var(--s3) var(--s4); border: 1px solid var(--rule-strong); border-radius: var(--r-panel); background: var(--signal-wash); }
+.on-invite-text { margin: 0; max-width: var(--measure); }
+.on-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+
+/* ---------- the Boards screen ---------- */
+.on-acct { margin: 0 0 var(--s4); }
+.on-acct-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--rule); border-radius: var(--r-panel); background: var(--surface); }
+.on-acct-text { margin: 0; flex: 1 1 18rem; }
+.on-acct-note { margin: var(--s2) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.on-signin-msg:empty { display: none; }
+.on-signin-msg { margin: 0 0 var(--s4); padding: var(--s3); border-left: 3px solid var(--signal); background: var(--signal-wash); }
+.on-board { margin: var(--s4) 0 0; }
+.on-board-title { font-size: var(--fs-lg); margin: 0 0 var(--s2); }
+.on-total { margin: 0 0 var(--s3); color: var(--ink-2); }
+.on-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.on-row { display: grid; grid-template-columns: 2.75rem minmax(6rem, 1fr) auto; align-items: center; gap: var(--s2) var(--s3); min-height: var(--tap); padding: 0.15rem 0; border-bottom: 1px solid var(--rule); }
+.on-row.is-me { background: var(--signal-wash); box-shadow: inset 3px 0 0 var(--signal); }
+.on-rank { text-align: right; padding-right: var(--s1); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.on-row.is-me .on-rank { color: var(--signal-strong); font-weight: 600; }
+.on-who-cell { min-width: 0; overflow-wrap: break-word; }
+.on-nick-btn { min-height: var(--tap); padding: 0 var(--s1); border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; cursor: pointer; }
+.on-nick-btn:hover { text-decoration-color: var(--signal); }
+.on-nick-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.on-you { font-size: var(--fs-sm); color: var(--signal-strong); }
+.on-score { display: grid; justify-items: end; text-align: right; padding-right: var(--s2); white-space: nowrap; }
+.on-extra { font-size: var(--fs-xs); }
+.on-gap { text-align: center; color: var(--ink-3); padding: 0.1rem 0; border-bottom: 1px solid var(--rule); letter-spacing: 0.2em; }
+.on-me-line { margin: var(--s3) 0 0; font-weight: 600; }
+.on-rules { margin: var(--s3) 0 0; max-width: var(--measure); }
+.on-goal { margin: var(--s3) 0; }
+.on-goal-label { margin: 0 0 var(--s1); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); }
+.on-goal-done { margin: var(--s3) 0 0; color: var(--ink-2); }
+.on-admin-box:empty { display: none; }
+.on-admin { margin-top: var(--s6); }
+.on-admin-row { display: grid; gap: var(--s1); padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
+.on-admin-row p { margin: 0; overflow-wrap: anywhere; }
+.on-admin-row .px-btn { justify-self: start; }
+
+/* ---------- profiles ---------- */
+.on-abilities { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.on-abilities li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 2.5rem 4.5rem; align-items: baseline; gap: var(--s2); padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+.on-ab-code { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--ink-2); }
+.on-ab-level { font-weight: 600; text-align: right; }
+.on-stats { margin: var(--s3) 0 0; }
+.on-recent { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
+.on-recent li { padding: 0.2rem 0; border-bottom: 1px solid var(--rule); }
+
+/* ---------- challenges ---------- */
+.on-challenge .px-lead { margin-bottom: var(--s2); }
+.on-panel { margin: var(--s4) 0 0; }
+.on-chlink { margin: var(--s5) 0 0; padding: var(--s4) 0 0; border-top: 1px solid var(--rule); }
+.on-chlink p { margin: 0 0 var(--s2); }
+.on-chlink-done .px-data-row { margin-top: var(--s2); }
+
+/* nothing of this layer runs or shows during an item (rule 7, CLAUDE.md rule 11) */
+body.px-stim .on-result, body.px-stim .on-slot { visibility: hidden; }

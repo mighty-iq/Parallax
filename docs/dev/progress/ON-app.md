@@ -9,6 +9,14 @@ Times are UTC.
   Daily end, the summary), share.js (PXC codes), settings.js, welcome.js (invite), measure.js (offers), server/src
   (every handler), tools/online-verify.mjs (how a detail is re-scored), tests/online/. The server's local integration
   runs here (2 of 49 checks failed at 22:47: the signed-out board cache while ON-server is still changing it; not mine).
+- 2026-12-17 23:00 UTC (approx.): js/ui/online.js, js/ui/boards.js, css/online.css, index.html entries, call sites
+  (play.js, climb.js, share.js, app.js), tests/e2e/online_worker.mjs and tests/e2e/online.py written; e2e phone run
+  26/0 up to the sign-in, then the signed-in flows up to the challenge passed; the challenge summary panel did not show.
+  The session server stopped (about 8.5 h).
+- 2026-12-18 08:03 UTC: resumed. Cause of the missing challenge panel: play.js replaces a challenge's route params with the code's own
+  (`p = CH.route(ch)`, on purpose: params can be stale or crafted), so `online` never reached the summary. Fix: the
+  record says which link was opened last (`online.play`, with `done` once its result is taken); the summary's call
+  site passes the code and js/ui/boards.js matches its seed. play.js call sites tidied into one helper (`onlinePanel`).
 
 ## Design (decided before coding)
 - **Files.** `js/core/net.js` (PX.core.net: where online can run, requests with timeouts, plain-word errors, the rule-7

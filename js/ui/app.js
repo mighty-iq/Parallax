@@ -332,12 +332,15 @@
     { route: 'library', label: 'Library', icon: 'library', main: true },
     { route: 'progress', label: 'Progress', icon: 'progress', main: true },
     { route: 'log', label: 'Log', icon: 'log', main: true },
+    // v1.4: Parallax Online, only where it can run (js/ui/online.js; PX.core.net.where)
+    { route: 'online', label: 'Online', icon: 'progress', desc: 'Boards, profiles and challenges (optional)', when: function () { return !!(PX.ui.online && PX.ui.online.on); } },
     { route: 'lab', label: 'Lab', icon: 'lab', desc: 'Protocols, data and how the engine works' },
     { route: 'settings', label: 'Settings', icon: 'settings', desc: 'Theme, text size, sessions and backups' },
     { route: 'about', label: 'About', icon: 'about', desc: 'Credits, licences, and what training can and cannot do' },
   ];
   // Which nav item a route belongs to.
-  var NAV_OF = { home: 'home', play: 'home', library: 'library', exercise: 'library', section: 'library', progress: 'progress', log: 'log', lab: 'lab', settings: 'settings', about: 'about' };
+  var NAV_OF = { home: 'home', play: 'home', library: 'library', exercise: 'library', section: 'library', progress: 'progress', log: 'log', lab: 'lab', settings: 'settings', about: 'about', online: 'online', c: 'online' };
+  function shown(n) { try { return typeof n.when !== 'function' || !!n.when(); } catch (e) { return false; } }
 
   var shell = {};
 
@@ -372,6 +375,7 @@
   function buildHeader() {
     var nav = h('nav.px-nav', { 'aria-label': 'Main' });
     NAV.forEach(function (n) {
+      if (!shown(n)) return;
       nav.appendChild(h('button', {
         type: 'button', 'data-go': n.route, 'data-nav': n.route,
         class: ['px-nav-item', n.main ? null : 'is-more', n.route === 'settings' ? 'px-nav-item--push' : null],
@@ -404,7 +408,7 @@
     var close = null;
     var list = h('ul.px-more-list');
     NAV.forEach(function (n) {
-      if (n.main) return;
+      if (n.main || !shown(n)) return;
       var b = h('button.px-more-item', { type: 'button', 'data-more-go': n.route, 'aria-current': curNav === n.route ? 'page' : null },
         h('b', n.label), h('span', n.desc));
       b.addEventListener('click', function () { if (close) close(); router.go(n.route); });
@@ -482,7 +486,7 @@
     if (name !== 'play' && cur) navFrom = cur;
     var els = shell.root.querySelectorAll('[data-nav]');
     for (var i = 0; i < els.length; i++) attr(els[i], 'aria-current', els[i].getAttribute('data-nav') === cur ? 'page' : null);
-    var inMore = cur === 'lab' || cur === 'settings' || cur === 'about';
+    var inMore = cur === 'lab' || cur === 'settings' || cur === 'about' || cur === 'online';
     var mores = shell.root.querySelectorAll('[data-more]');
     for (var j = 0; j < mores.length; j++) mores[j].classList.toggle('is-active', inMore);
   }

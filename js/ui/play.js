@@ -2723,7 +2723,8 @@
       // value2 (trial column 13): the exercise's score() result, else the view's respond meta
       var v2 = tr.result && isNum(tr.result.value2) ? tr.result.value2 : tr.meta && isNum(tr.meta.value2) ? tr.meta.value2 : undefined;
       var result = { correct: !!(tr.result && tr.result.correct), rt: tr.rtMs, value: tr.result ? tr.result.value : undefined, value2: v2, timeout: !!tr.timeout,
-        input: tr.input || null, display: tr.display || undefined, amode: tr.amode || null, orient: tr.orient || null }; // v1.2 wave 2: columns 16-17
+        input: tr.input || null, display: tr.display || undefined, amode: tr.amode || null, orient: tr.orient || null, // v1.2 wave 2: columns 16-17
+        response: tr.response }; // v1.4: the raw response, kept for posting by Parallax Online (js/engine/online.js capture)
       if (tr.result && isNum(tr.result.round) && tr.outcome !== 'stutter' && tr.outcome !== 'skipped') { // Quick round scores (v1.2)
         result.round = tr.result.round;
         var rr = S.rounds[def.id] || (S.rounds[def.id] = [0, 0]);
@@ -3208,6 +3209,13 @@
     wrap.appendChild(h('div.pl-summary-actions', ui.button('Back to Today', { kind: 'primary', go: 'home' }), ui.button('Open the Library', { kind: 'secondary', go: 'library' })));
   }
 
+  // v1.4: Parallax Online's panel on a result screen (js/ui/online.js; nothing when online cannot run here)
+  function onlinePanel(o) {
+    var O = PX.ui.online;
+    if (!O || typeof O.result !== 'function') return null;
+    try { return O.result(o); } catch (e) { log('online panel failed', e); return null; }
+  }
+
   function openShare(opts) {
     if (PX.ui.share && typeof PX.ui.share.open === 'function') {
       try { return PX.ui.share.open(opts); } catch (e) { log('share failed', e); }
@@ -3311,6 +3319,8 @@
     }
     var extra = modeExtras(mode, res);
     if (extra) out.appendChild(extra);
+    // v1.4: a challenge opened from an online link posts its result and shows everyone's (js/ui/online.js decides)
+    if (S.params && typeof S.params.challenge === 'string') onlinePanel({ kind: 'challenge', code: S.params.challenge, res: res, plan: pl, host: out });
     // v1.2 wave 2 (CONTRACT-v1.2 R): panels other modules add (the plateau card, the measurement
     // meter): order below 50 before Personal bests, 50 or more after Achievements.
     // A summary brought back after a reload asks again, with restored: true.
@@ -3539,6 +3549,7 @@
       p.body.appendChild(h('p.px-meta', 'A practice round: today’s scored result stays ' + (prev ? prev.right + '/' + prev.n : 'as it was') + '.'));
     }
     out.appendChild(p.el);
+    onlinePanel({ kind: 'daily', res: res, plan: S.plan, host: out, after: p.el }); // v1.4: posted, or where it would rank
     var prevR = rec().daily && rec().daily[d.day], ED = E().daily;
     var line = d.scored ? d.share : (prevR ? (typeof ED.shareOf === 'function' ? ED.shareOf(d.day, prevR) : ED.share(d.number, prevR.right, prevR.n)) : d.share);
     var ps = K.panel({ title: 'Share', className: 'pl-panel' });

@@ -7,8 +7,9 @@
      { v: 1, at (the account's last change, for the two-tab merge), token, player: { id, nickname, publicProfile,
        postResults, donate, admin } | null, ret (a route to open after sign-in) | null, home (the Home card's answer:
        null | 'later' | 'signin'), daily: { <day>: { ep, r: { <seed>: response }, ok: { <seed>: 0 | 1 } } },
-       climb: { <Monday>: { <A|B|C>: [[rung, misses before, response, ok], …] } }, play (the online challenge being
-       played: { id, seed, n, at }) | null, chal: { <id>: { r, ok, at } }, queue: [result], sent: { <name>: mark },
+       climb: { <Monday>: { <A|B|C>: [[rung, misses before, response, ok], …] } }, play (the online challenge opened
+       last: { id, seed, n, at, done (its result is taken) }) | null, chal: { <id>: { r, ok, at } }, queue: [result],
+       sent: { <name>: mark },
        snap (UTC day of the last profile snapshot) | null, gift (UTC Monday of the last data donation) | null }
    A result in the queue: { kind: 'daily' | 'climb' | 'challenge', key (the date, the Monday or the challenge id),
    attempt ('' or A–C), score, misses, detail (requests.md item 1), app (PX.version), at }. Its name: kind:key[:attempt].
@@ -94,7 +95,7 @@
           .slice(0, 40).map(function (s) { return [s[0], s[1], clean(s[2]), s[3]]; });
       });
     });
-    o.play = isObj(x.play) && typeof x.play.id === 'string' && ID_RE.test(x.play.id) && isNum(x.play.seed) && isNum(x.play.n) ? { id: x.play.id, seed: x.play.seed >>> 0, n: x.play.n, at: isNum(x.play.at) ? x.play.at : 0 } : null;
+    o.play = isObj(x.play) && typeof x.play.id === 'string' && ID_RE.test(x.play.id) && isNum(x.play.seed) && isNum(x.play.n) ? { id: x.play.id, seed: x.play.seed >>> 0, n: x.play.n, at: isNum(x.play.at) ? x.play.at : 0, done: x.play.done === true } : null;
     o.chal = fixMap(x.chal, ID_RE, function (c) { var a = fixAnswers(c); if (a) a.at = isNum(c.at) ? c.at : 0; return a; });
     o.queue = (isArray(x.queue) ? x.queue : []).map(fixResult).filter(Boolean).slice(-MAX_QUEUE);
     o.sent = fixMap(x.sent, /^[a-z]+:[0-9a-z-]{1,40}(?::[ABC])?$/, function (m) { return isObj(m) ? cp(m) : undefined; });
@@ -209,7 +210,7 @@
       if (E.climb.over(plan) && (K.answered || (K.skipped && K.skipped.length))) settle(O, climbResult(O, K, plan.can, version(), now), 'climb:' + K.week + ':' + K.attempt, now);
       return;
     }
-    if (plan.mode === 'free' && isObj(O.play) && counted) {
+    if (plan.mode === 'free' && isObj(O.play) && !O.play.done && counted) { // the online challenge being played, until its result is taken
       var P = O.play, k = String(step.seed);
       if (challengeSeeds(P.seed, P.n).indexOf(step.seed) < 0) return;
       var ch = O.chal[P.id] || (O.chal[P.id] = { r: {}, ok: {}, at: now });
@@ -255,6 +256,13 @@
     if (kind === 'climb') return 'height ' + score;
     if (kind === 'daily') return plural(score, 'point', 'points') + (isObj(extra) && isNum(extra.right) && isNum(extra.n) ? ' (' + extra.right + ' of ' + extra.n + ' right)' : '');
     return score + (isObj(extra) && isNum(extra.n) ? ' of ' + extra.n : '');
+  }
+  // A board row's score in two short parts (a 360 px phone keeps room for the nickname): [main, detail].
+  function scoreParts(kind, score, extra) {
+    var x = isObj(extra) ? extra : {};
+    if (kind === 'climb') return ['height ' + score, (x.attempt ? 'attempt ' + x.attempt : '') + (isNum(x.misses) ? (x.attempt ? ' · ' : '') + plural(x.misses, 'miss', 'misses') : '')];
+    if (kind === 'daily') return [plural(score, 'point', 'points'), isNum(x.right) && isNum(x.n) ? x.right + ' of ' + x.n + ' right' : ''];
+    return [score + (isNum(x.n) ? ' of ' + x.n : ''), ''];
   }
   // What a score not posted yet would rank on a board ({ total, scores }): "34 played today; your 28 points (6 of 8
   // right) would share 12th." The total counts the others; the new score would be one more.
@@ -375,7 +383,7 @@
     blank: blank, fix: fix, responseOk: responseOk, capture: capture, prune: prune,
     dailyResult: dailyResult, climbResult: climbResult, challengeResult: challengeResult, challengeSeeds: challengeSeeds,
     enqueue: enqueue, nameOf: nameOf, markSent: markSent,
-    rankOf: rankOf, ordinal: ordinal, boardLine: boardLine, placeLine: placeLine, scoreWords: scoreWords,
+    rankOf: rankOf, ordinal: ordinal, boardLine: boardLine, placeLine: placeLine, scoreWords: scoreWords, scoreParts: scoreParts,
     snapshot: snapshot, trim: trim, bytes: bytes, homeDue: homeDue, merge: merge,
     dates: { utcDay: utcDay, mondayOf: mondayOf, dailyOpen: dailyOpen, climbOpen: climbOpen },
   };

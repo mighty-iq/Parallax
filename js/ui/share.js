@@ -609,13 +609,16 @@
 
   function shareChallenge(o) {
     var ch = create(o), def = PX.ex.get(ch.exId);
-    return open({
+    var close = open({
       kind: 'challenge', label: 'Challenge', sheetTitle: 'Challenge a friend',
       title: 'Same ' + ch.n + ' ' + def.short + ' items, your turn',
       lines: [settingsLine(def, ch.params), 'Code: ' + ch.code, 'Paste it into “Play a challenge” in the Parallax Library.'],
       text: challengeText(ch),
       filename: 'parallax-challenge-' + def.id + '.png',
     });
+    // v1.4: signed in to Parallax Online, the code can become a link where results show side by side (js/ui/boards.js)
+    if (PX.ui.boards && typeof PX.ui.boards.challengeSheet === 'function') { try { PX.ui.boards.challengeSheet(close, ch); } catch (e) { /* the code works without it */ } }
+    return close;
   }
 
   function box(opts) {
