@@ -181,7 +181,24 @@
   }
   function build(kind, dims) { return BUILD[kind](dims); }
   // One size changed by at least a quarter (the proportion foil): a new solid of the same kind.
-  function stretched(rng, s) {
+  // minExt (elite items, 1.4: a fresh player read an elite staircase's wrong size as the same solid drawn smaller; a part's size
+  // half a unit off, such as a step's width, can change the whole solid's extents by a sixth only): the solid's extent along some
+  // axis changes by at least that ratio, so the wrong size reads as other proportions; every size and factor is tried, in random
+  // order.
+  function stretched(rng, s, minExt) {
+    if (minExt) {
+      var E0 = extentsOf(s), cand = [];
+      for (var i0 = 0; i0 < (s.kind === 'frus' ? 3 : s.dims.length); i0++) [0.6, 0.7, 1.4, 1.5].forEach(function (f0) { cand.push([i0, f0]); });
+      cand = rshuffle(rng, cand);
+      for (var c0 = 0; c0 < cand.length; c0++) {
+        var d0 = s.dims.slice(), ii = cand[c0][0];
+        d0[ii] = Mth.round(d0[ii] * cand[c0][1] * 2) / 2;
+        if (d0[ii] < 1 || Mth.abs(d0[ii] - s.dims[ii]) < Mth.max(0.5, 0.25 * s.dims[ii]) || !okDims(s.kind, d0)) continue;
+        var t0 = build(s.kind, d0);
+        if (extentRatio(s, t0) >= minExt - 1e-9) return t0;
+      }
+      return null;
+    }
     for (var t = 0; t < 12; t++) {
       var d = s.dims.slice(), i = rint(rng, 0, s.kind === 'frus' ? 2 : d.length - 1), f = rpick(rng, [0.6, 0.7, 1.4, 1.5]);
       d[i] = Mth.round(d[i] * f * 2) / 2;
@@ -740,6 +757,9 @@
     return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
   }
   function centred(l) { var a = (l[0] + l[1] + l[2]) / 3; return [l[0] - a, l[1] - a, l[2] - a]; }
+  // the largest change of the solid's extent along one axis, as a ratio (1.4: elite wrong sizes change one by at least ELITE_EXT)
+  function extentRatio(a, b) { var A = extentsOf(a), B = extentsOf(b), r = 1; for (var i = 0; i < 3; i++) r = Mth.max(r, A[i] / B[i], B[i] / A[i]); return r; }
+  var ELITE_EXT = 1.4;
   function trueLogs(s) { return centred(extentsOf(s).map(function (x) { return Mth.log(x); })); }
   function drawnOff(s, v, T) {
     var M = viewMatrix(v), V = VIEWS[v.el || 0], R = RIGHTS[v.el || 0], U = cross(V, R), E = extentsOf(s), l = [];
@@ -1200,7 +1220,7 @@
       elig.filter(function (o) { return o.kind === 'mirror'; }).concat(rshuffle(rng, elig.filter(function (o) { return o.kind !== 'mirror'; }))).forEach(function (o) { var kk = mkey(o.marks); if (!tk[kk] && srcs.length < 4) { tk[kk] = 1; srcs.push(o.marks); } });
       srcs = srcs.map(function () { return M; }).concat(srcs);
       for (var s = 0; s < 3; s++) {
-        var st = stretched(rng, S);
+        var st = stretched(rng, S, chain ? ELITE_EXT : 0); // elite: an extent changes by at least 40 % (stretched)
         if (!st) continue;
         srcs.forEach(function (sm, si) {
           var sv = null;
@@ -2020,6 +2040,7 @@
     if (item.elite !== e) return 'item.elite does not match its params';
     if (!S || eliteKinds(e).indexOf(S.kind) < 0) return 'elite: the solid is not of the level\'s kinds';
     if (p.kind !== undefined && p.kind !== S.kind) return 'elite: params name another kind of solid';
+    if (item.task !== undefined && item.task !== eliteTask(item)) return 'elite: the item names another kind of elite item';
     if (!okSolid(S) || S.mirror) return 'the solid is not a closed solid';
     function sameVerts(A, B) { return A.verts.length === B.verts.length && A.verts.every(function (v, i) { return len(sub(v, B.verts[i])) < 1e-9; }); }
     if (!okDims(S.kind, S.dims) || !sameVerts(BUILD[S.kind](S.dims), S)) return 'elite: the solid is not its stated sizes';
@@ -2146,7 +2167,14 @@
     // an elite item names its solid's kind, so a tip can describe the item itself (RV-items-1.4 L7: a compound or a many-faced solid,
     // not every item of the level)
     if (e) item.params.kind = item.solid.kind;
+    // and its kind of elite item (item.task: the player's goal line reads learn.goals[task], js/ui/play.js goalOf), so every elite
+    // item says what is new about it; from below first, the camera being what a picture alone cannot tell (a fresh player, 18 Dec)
+    if (e) item.task = eliteTask(item);
     return item;
+  }
+  function eliteTask(item) {
+    var e = eliteOf(item.params);
+    return belowOf(e) ? 'elite-below' : COMPOUND.indexOf(item.solid.kind) >= 0 ? 'elite-compound' : e >= 4 ? 'elite-faces' : 'elite-chain';
   }
   function fallback(p) {
     stats.fallbacks++;
@@ -2271,7 +2299,7 @@
       buildBand: buildBand, validBand: validBand, classCount: classCount, shapeClasses: shapeClasses, BAND_KINDS: BAND_KINDS,
       // 1.4 elite levels: the ladder, its builders and checks, for the view and tests/node/elite-form.test.mjs
       ELITE: ELITE, ELITE_CUM: ELITE_CUM, eliteOf: eliteOf, chainOf: chainOf, belowOf: belowOf, eliteKinds: eliteKinds, eliteParams: eliteParams,
-      F2_KINDS: F2_KINDS, COMPOUND: COMPOUND, ELITE_DIMS: ELITE_DIMS, ISO_B: ISO_B, isIso: isIso, STAGES: STAGES, LEGIBLE: LEGIBLE, netPx: netPx, legible: legible,
+      F2_KINDS: F2_KINDS, COMPOUND: COMPOUND, ELITE_DIMS: ELITE_DIMS, ELITE_EXT: ELITE_EXT, extentRatio: extentRatio, eliteTask: eliteTask, ISO_B: ISO_B, isIso: isIso, STAGES: STAGES, LEGIBLE: LEGIBLE, netPx: netPx, legible: legible,
       netDist: netDist, netPath: netPath, hingeDir: hingeDir, pathTurns: pathTurns, layChain: layChain, chainNet: chainNet,
       eliteView: eliteView, buildElite: buildElite, checkElite: checkElite, fallbackElite: fallbackElite, eliteShow: eliteShow, marksFoils: marksFoils,
       checkOptions: checkOptions, MARK_AT: MARK_AT, DIMS_FOR_B: DIMS_FOR_B,

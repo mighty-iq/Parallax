@@ -98,7 +98,14 @@ def check_form_item(page, C, tag, phone, name, w):
     if phone:
         C.ok(not f['scrolls'] and not f['sideways'], f'{tag}: {name}: the page does not scroll')
     C.ok(not f['small'] and f['minTile'] >= 44, f'{tag}: {name}: tiles at least 44 px (smallest {f["minTile"]} px) {f["small"][:2]}')
-    C.ok(f['tag'] is not None and f['tag'].lower() == 'elite' and f['tagIn'], f'{tag}: {name}: the Elite tag, a word inside the stage ({f["tag"]!r})')
+    # level 6 (a fresh player read a picture from below as one from above): the tag says "from below", a word, the same for every option
+    want = 'elite · from below' if page.evaluate('__play.item.elite') == 6 else 'elite'
+    C.ok(f['tag'] is not None and f['tag'].lower() == want and f['tagIn'], f'{tag}: {name}: the Elite tag, words inside the stage ({f["tag"]!r})')
+    # the goal line names the kind of elite item (item.task → learn.goals; 1.4, a fresh player found no introduction)
+    g = page.evaluate('''() => { const it = __play.item, L = PX.ex.learn('form'), el = document.querySelector('.pl-trial .pl-goal, .pl-goal');
+      return { task: it.task, want: (L.goals || {})[it.task] || null, text: el ? el.textContent.trim() : null, shown: !!el && !el.hidden && el.getClientRects().length > 0 }; }''')
+    # (on phones the goal line waits behind Help during items, css/play.css)
+    C.ok(g['want'] is not None and g['text'] == g['want'] and (g['shown'] or phone), f'{tag}: {name}: the goal line names the elite kind ({g})')
     # the promise holds for the stage's usual box (gen.js STAGES); a tip line above the stage can take some height for an item
     j = 1 if w == 360 else 0
     usual = w in (360, 390) and abs(e['W'] - e['stages'][j][0]) <= 2 and abs(e['H'] - e['stages'][j][1]) <= 2
@@ -173,6 +180,14 @@ def run_page(b, C):
     cap = page.locator('[data-section="level"]').inner_text()
     C.ok('100 +' in lvl and 'folds apart' in cap, f'with elite answers in: the level past 100 and the caption names the elite settings ({lvl!r}; {cap[:200]!r})')
     page.locator('[data-elite="page"][data-elite-ex="form"]').screenshot(path=str(OUT / 'page_switch_390.png'))
+    # How to play stays short (a fresh player read about 470 words from it to the first right answer, 18 Dec): the words on the
+    # sheet as shown, the format note, the bet and the ADA line included (the key line shows only with a keyboard)
+    page.locator('button', has_text='How to play').first.click()
+    page.wait_for_selector('.px-modal.pl-howto', timeout=8000)
+    n = page.evaluate(r'''() => [...document.querySelectorAll('.px-modal.pl-howto .px-modal-body > *')].filter((x) => x.getClientRects().length > 0 && !x.classList.contains('pl-howto-keys'))
+      .map((x) => (x.innerText.match(/[A-Za-zÀ-ÿ0-9®’'–-]+/g) || []).length).reduce((a, b) => a + b, 0)''')
+    C.ok(n <= 260, f'How to play: {n} words without the key line (at most 260; 353 before 18 Dec)')
+    page.keyboard.press('Escape')
     C.ok(not con.errors(), f'the page: no console errors {con.errors()[:3]}')
     ctx.close()
 

@@ -199,6 +199,8 @@
     st.verdict.hidden = true;
     st.caption.textContent = '';
     st.eliteTag.hidden = !item.elite;
+    // 1.4 (a fresh player read a picture from below as one from above): the tag says so on level 6, the same for every option
+    st.eliteTag.textContent = item.elite && lib.belowOf(item.elite) ? 'Elite · from below' : 'Elite';
     st.desc.textContent = describe(item);
     drawNet(item);
     showFold(false);

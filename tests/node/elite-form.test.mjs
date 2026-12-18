@@ -212,7 +212,16 @@ function featureCheck(PX, L, item, e, bal) {
   if (lures.length !== 1 || (other.length && lures[0] !== other[0]) || meetCount(L, K) < 1) return 'the lure';
   // version 5 (RV-items-1.4 H2): the solid in other proportions carries the marking of exactly one other option, the right solid's in a
   // third of items
+  // the item names its kind of elite item for the goal line (from below first), and the goal exists (1.4, a fresh player)
+  const task = e >= 6 ? 'elite-below' : COMPOUND.includes(S.kind) ? 'elite-compound' : e >= 4 ? 'elite-faces' : 'elite-chain';
+  if (item.task !== task || !(PX.ex.learn('form').goals || {})[task]) return 'the kind of elite item and its goal line';
   if (other.length) {
+    // a wrong size changes the solid's extent along an axis by at least 40 %, so it reads as other proportions (a fresh player
+    // read an elite staircase's wrong size as the same solid drawn smaller)
+    const ext = (s) => [0, 1, 2].map((i) => Math.max(...s.verts.map((v) => v[i])) - Math.min(...s.verts.map((v) => v[i])));
+    const ea = ext(S), eb = ext(item.options[other[0]].solid), far = Math.max(...ea.map((x, i) => Math.max(x / eb[i], eb[i] / x)));
+    if (far < 1.4 - 1e-9) return 'the wrong size changes no extent of the solid by 40 %';
+    bal.far.push(far);
     const om = JSON.stringify(item.options[other[0]].marks), tw = item.options.map((o, i) => (i !== other[0] && JSON.stringify(o.marks) === om ? i : -1)).filter((i) => i >= 0);
     if (tw.length !== 1) return 'the solid in other proportions marked like exactly one other option';
     bal.twinKey += tw[0] === item.key ? 1 : 0; bal.twinN++;
@@ -228,7 +237,7 @@ function items(t, PX, def, levels) {
     t.section(`form: elite level ${e} (${I.levels[e - 1].label}), items`);
     const cs = EL.candidates(def).filter((c) => c.e === e), per = Math.ceil(PER_LEVEL / cs.length);
     const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, feat: 0 };
-    const bal = { pos: [0, 0, 0, 0], kinds: {}, el: {}, px30: 0, pxN: 0, twinKey: 0, twinN: 0 }, firstBad = [];
+    const bal = { pos: [0, 0, 0, 0], kinds: {}, el: {}, px30: 0, pxN: 0, twinKey: 0, twinN: 0, far: [] }, firstBad = [];
     for (const c of cs) {
       const cell = cells[c.key] = { e, params: c.params, items: [] };
       for (let s = 0; s < per; s++) {
@@ -264,7 +273,9 @@ function items(t, PX, def, levels) {
     t.ok(kn.every((x) => x / tot >= floor), `every kind of the level comes up (${kinds.map((k, i) => k + ' ' + (100 * kn[i] / tot).toFixed(0) + '%').join(', ')})`);
     if (e >= 5) { const cmp = COMPOUND.reduce((a, k) => a + (bal.kinds[k] || 0), 0) / tot; t.ok(cmp > 0.4 && cmp < 0.6, `compound solids about every other item (${(100 * cmp).toFixed(0)} %)`); }
     if (bal.twinN) { const q = bal.twinKey / bal.twinN, se = Math.sqrt(q * (1 - q) / bal.twinN); t.ok(Math.abs(q - 1 / 3) <= 3 * se, `foil level 0: the solid in other proportions is marked like the right solid in a third of items (${(100 * q).toFixed(1)} % of ${bal.twinN}), like a wrong one in the rest`); }
-    console.log(`       form elite level ${e}: cameras ${JSON.stringify(bal.el)}; shortest pattern edge at 390 × 844 ≥ 30 px (R3 §8.6) in ${(100 * bal.px30 / bal.pxN).toFixed(0)} % of items`);
+    const fs = bal.far.slice().sort((a, b) => a - b), med = fs.length ? fs[fs.length >> 1] : 0;
+    console.log(`       form elite level ${e}: cameras ${JSON.stringify(bal.el)}; shortest pattern edge at 390 × 844 ≥ 30 px (R3 §8.6) in ${(100 * bal.px30 / bal.pxN).toFixed(0)} % of items` +
+      (fs.length ? `; wrong sizes change an extent by ${fs[0].toFixed(2)}–${fs[fs.length - 1].toFixed(2)} times (median ${med.toFixed(2)})` : ''));
   }
   return cells;
 }

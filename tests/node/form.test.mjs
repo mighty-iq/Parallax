@@ -596,6 +596,17 @@ function testLearn(t, PX, def) {
   // the teaching template (CONTRACT-v1.2 D; note D2 §3.0 C, §3.5, §3.9 item 1)
   t.ok(Array.isArray(L.rules) && L.rules.length >= 2 && L.rules.length <= 4 && L.rules.every((r) => typeof r === 'string' && r.length > 20 && r.length <= 140), 'a rules card of 2–4 short rules');
   t.ok((L.strategies || []).some((x) => x.id === L.strategyFirst) && L.strategies.find((x) => x.id === L.strategyFirst).steps.length === 3, `the strategy card before Try 1 exists, with three steps (${L.strategyFirst})`);
+  // 1.4 (a fresh player read about 470 words from How to play to the first right answer, about two minutes): what How to play and
+  // the rules card take from learn.js stays short, so the path to the first answer reads well under two minutes at 230 words a
+  // minute (How to play adds its own lines: the format note, the bet, the keys)
+  const words = (s) => (String(s || '').match(/[A-Za-zÀ-ÿ0-9®’'–-]+/g) || []).length;
+  const wParts = L.parts.reduce((a, p) => a + words(p.label) + words(p.text), 0), wStrat = (L.strategies || []).reduce((a, s) => a + words(s.title) + words(s.text), 0);
+  const wHow = words(L.goal) + wParts + wStrat + words(L.bridge), wRules = L.rules.reduce((a, r) => a + words(r), 0);
+  t.ok(words(L.goal) <= 12 && wParts <= 70 && wRules <= 32 && wHow <= 185, `How to play's own words ${wHow} (goal ${words(L.goal)}, parts ${wParts}, ways to solve it ${wStrat}, the bridge with the ADA line ${words(L.bridge)}; at most 185) and the rules card's ${wRules} (at most 32)`);
+  // 1.4 elite levels: every elite kind (item.task, gen.js eliteTask) has its goal line, one short line that says what is new
+  const ET = ['elite-chain', 'elite-faces', 'elite-compound', 'elite-below'];
+  t.ok(L.goals && ET.every((k) => typeof L.goals[k] === 'string' && /^Elite: /.test(L.goals[k]) && L.goals[k].length <= 80) && /from below/.test(L.goals['elite-below']) && Object.keys(L.goals).every((k) => ET.includes(k)),
+    'each elite kind has a goal line of its own (from below named), and no other goal replaces the ordinary one');
   t.eq(L.minutes, 3, 'the offer card says about three minutes (the worked example included)');
   const valid = (p) => PX.ex.validParams(def, p) === true;
   t.ok(Array.isArray(L.demo) && L.demo.length === 1 && valid(L.demo[0].params) && Number.isInteger(L.demo[0].seed), 'one demo item with valid params');
