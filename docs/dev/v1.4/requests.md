@@ -102,6 +102,65 @@ contract the app builder needs.
     true` in the template; it skips requests with an Authorization header by itself); the stored copies would then
     need `Cache-Control: public, s-maxage=60` and `Vary: Origin` on those answers. Not switched on: your call.
 
+## 2026-12-18 08:28 UTC, ON-app (part A2, the app)
+
+Status: the app side is built and tested against the local Worker (docs/dev/progress/ON-app.md); nothing below blocks
+it. Items 1 to 3 are for the lead's texts and decisions, 4 to 6 are notes.
+
+1. **The Worker's address** is one constant: `ADDRESS` at the top of js/core/net.js (`''` now; with no address nothing
+   of Parallax Online shows anywhere, the website line included). Fill it with `https://parallax.<subdomain>.workers.dev`
+   (no trailing slash) once the owner's setup is done; js/core/net.js `APP_ORIGIN`/`SITE` already name the live site.
+2. **Texts that are no longer true for a signed-in player** (not my files): js/ui/app.js footer "Everything you do
+   stays on this device." and js/ui/settings.js foot "Your data stays in this browser; nothing is sent anywhere."
+   Suggested: "… stays on this device unless you sign in to Parallax Online." Also docs/privacy.md's first paragraph
+   ("If you never sign in, … the app sends nothing anywhere"): signed out, a Daily or Climb result screen reads the
+   public board once to say where the score would rank (the request carries nothing about the player; Cloudflare
+   sees its address as for any page), and the Boards screen reads it when opened. With "Don't ask again" (setting
+   `onlineOffers` off) a signed-out player's result screens make no request at all. Suggested: "Signed out, Parallax
+   only reads the public boards (to show where a result would rank, or when you open them); nothing about you is
+   sent." The app's own notice (`PRIVACY` in js/ui/online.js, a condensed copy) leaves that sentence out until you
+   decide; tests/node/online-ui.test.mjs checks that its sections follow docs/privacy.md's.
+3. **Decisions I took (logged in my progress note; please confirm and append to DECISIONS):**
+   - Online runs only on https://mighty-iq.github.io from the multi-file app (the installed app is the same); a file,
+     the single file, a frame or another origin show one line with the website's address, in Settings only (no
+     other screen gets a line: that would be one more invitation).
+   - The record field `online` exists only where online can run (elsewhere the record is exactly 1.3's); it is a
+     `secret` field (a store.js addition: never in a backup whatever device details say, nor in the community
+     export; an import keeps this device's session).
+   - Raw responses come from `result.response` (play.js and climb.js hand it to `E.modes.answer`) through an engine
+     answer hook; an attempt answered partly on another device is marked `other-device` and never posted (its kept
+     answers do not add up, and the verify job would flag it).
+   - "A line at personal bests" (ONLINE.md) is the result screen's own invitation leading with "Your best Daily yet."
+     or "Your highest Climb yet."; a training summary's personal best keeps its Chimera invite alone (the Chimera
+     invite wins, so an online line there would never show).
+   - The Home card comes after a first session that is not a Spatial Check (a Daily counts), never before: the first
+     screens stay the two-minute start. Later ends the card for good; Don't ask again turns every invitation off.
+   - The Boards screen's tabs read Daily, Climb, Improved, Goal (four fit one row at 360 px; each board's heading says
+     "Most improved" and "Community goal" in full).
+   - An admin (flag set by the workflow) gets "Reports (admin)" at the foot of the Boards screen: the open reports
+     with Hide and Show again. ONLINE.md's App list has no admin screen, but without one the owner would need curl.
+   - The profile snapshot goes once a UTC day, on menus, while the profile is public; the donation once a UTC week,
+     the community export without nickname or device facts, cut to 512 KB keeping the newest trials (`donated:
+     { trials, of }` notes the cut).
+   - An online challenge's summary panel finds its link through the record (`online.play`): play.js replaces a
+     challenge's route params with the code's own on purpose, so the link id cannot ride on the route.
+   - Settings switches show no toast on success (as every Settings switch); errors do.
+4. **Call sites in files not mine (few lines each, all committed in e90ae01):** js/ui/play.js (`response` in
+   afterTrial's result; the `onlinePanel` helper; the Daily's end; a challenge's summary), js/ui/climb.js (`response`;
+   the end screen), js/ui/share.js (the challenge sheet's online link), js/ui/app.js (the Online entry in the header
+   and the More sheet, shown only where online runs), js/core/store.js (`exportRule(..., { secret })`, 105fdcf),
+   tests/node/run.mjs (js/engine/online.js in the MANIFEST, 105fdcf).
+5. **For the server (no change needed for the app):** a signed-out board read returns the edge's copy for up to 60 s
+   after a change, as designed. In every full run of tests/e2e/online.py one copy was wrong, not just old: right after
+   the phone signs in a second time (the app reads the board signed out while the boards screen draws, then exchanges
+   the login code), the stored copy held 0 entries while signed-in reads just before and after showed 7 and 6; it then
+   lived its 60 s (the run's log: signed in 6, signed out 0 at 0, 5 and 10 s, both 6 at 15 s). Shorter replays of the
+   same server calls (posts, verify job, admin flag, hide, logout, concurrent reads) gave right copies, so I could not
+   pin it down; the test now waits for the copy to match before it checks a preview, and prints what it saw. Worth a
+   look (cache.js, or miniflare's local cache) before the live deploy.
+6. **Not testable here (the owner's phone check):** the installed app (home-screen icon) going to Discord and back;
+   the Chimera one-tap card shows after the return from Discord (it is a later launch), above the boards.
+
 ## 2026-12-18 08:30 UTC, EL (elite levels: requests and notes for the lead)
 
 18. **CI shards (blocking a green suite):** tests/node/elite-items.test.mjs weighs 150 s (10,000 items per elite level,

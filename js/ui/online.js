@@ -116,7 +116,8 @@
       return Promise.resolve({ ok: false, message: params.error === 'denied' ? 'Sign-in was cancelled at Discord. Nothing changed.' : 'Discord did not finish the sign-in. Try again in a moment.' });
     }
     var code = typeof params.login === 'string' ? params.login : '';
-    if (!/^[A-Za-z0-9_-]{20,200}$/.test(code) || usedLogins[code]) return Promise.resolve({ ok: false, message: '' });
+    // a used code (back to the old address, a reload): nothing to do, and no "expired" line for a signed-in player
+    if (!/^[A-Za-z0-9_-]{20,200}$/.test(code) || usedLogins[code] || signedIn()) return Promise.resolve({ ok: false, message: '' });
     usedLogins[code] = 1;
     return api('POST', '/auth/exchange', { code: code }, { auth: false, quiet: true }).then(function (res) {
       if (!res.ok) return { ok: false, message: res.message };
@@ -383,7 +384,7 @@
     Object.keys(o.sent).forEach(function (n) { var m = o.sent[n]; if (/^(daily|climb):/.test(n) && m.status === 'posted' && isNum(m.rank) && (!last || m.at > last.m.at)) last = { n: n, m: m }; });
     var txt;
     if (!p.nickname) txt = 'Pick a nickname to post your results.';
-    else if (o.queue.length) txt = (o.queue.length === 1 ? 'One result waits' : o.queue.length + ' results wait') + ' to be posted; it goes out when you are online.';
+    else if (o.queue.length) txt = o.queue.length === 1 ? 'One result waits to be posted; it goes out when you are online.' : o.queue.length + ' results wait to be posted; they go out when you are online.';
     else if (last) txt = (/^daily:/.test(last.n) ? 'Daily of ' + last.n.split(':')[1] : 'Climb, week of ' + last.n.split(':')[1]) + ': ' + (last.m.shared ? 'you shared ' : 'you were ') + EO().ordinal(last.m.rank) + (isNum(last.m.of) ? ' of ' + last.m.of : '') + ' when you posted.';
     else txt = p.postResults ? 'Your Daily and Climb results go to the boards when you finish them.' : 'Posting your results is off (Settings).';
     panel.body.appendChild(h('p.px-slot-text', txt));
@@ -410,7 +411,7 @@
     }));
   }
   function boardsButton(kind) { return ui.button('Boards', { kind: 'secondary', small: true, go: 'online?tab=' + kind }); }
-  function readBoard(kind, key) { return api('GET', '/boards/' + kind + '/' + key, undefined, { quiet: true }); }
+  function readBoard(kind, key) { return api('GET', '/boards/' + kind + '/' + key); }
 
   // A personal best on this result screen (the "line at personal bests"): the Daily's best points, the Climb's best.
   function dailyBest(d) {
@@ -595,7 +596,8 @@
     if (!p) {
       box.appendChild(h('p', 'An extra you can switch on: sign in with Discord to post your Daily and Climb results to the boards, show a profile and challenge friends with a link. Parallax works the same without it, and nothing about you is sent while you are signed out.'));
       box.appendChild(h('div.px-data-row.on-actions', signInButton('Sign in with Discord', 'settings', 'primary'), ui.button('See the boards', { kind: 'secondary', go: 'online' }), privacyBtn));
-      if (o.queue.length) box.appendChild(h('p.px-meta', (o.queue.length === 1 ? 'One result waits' : o.queue.length + ' results wait') + ' on this device: signed in, it goes to the board while it is open.'));
+      if (o.queue.length) box.appendChild(h('p.px-meta', o.queue.length === 1 ? 'One result waits on this device; signed in, it is posted while its Daily or Climb is still open.' :
+        o.queue.length + ' results wait on this device; signed in, they are posted while their Daily or Climb is still open.'));
       box.appendChild(K().toggle({ key: 'onlineOffers', label: 'Invitations to Parallax Online', checked: offers(),
         hint: 'A card on Today once and a line on Daily and Climb results. Off: they never ask; this section stays.',
         onChange: function (on) { rec().settings.onlineOffers = !!on; save(); try { bus.emit('settings', { key: 'onlineOffers', value: !!on }); } catch (e) { /* ignore */ } } }));

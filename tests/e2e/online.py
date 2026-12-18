@@ -42,7 +42,7 @@ FETCH_LOG = '''(() => {
     window.__onFetch.push({ url: String(url), method: (init && init.method) || 'GET', t: Date.now(),
       stim: !!(b && b.classList.contains('px-stim')), item: !!(b && b.classList.contains('px-item')),
       play: P && P.state ? P.state() : 'none', route: window.PX && PX.core && PX.core.router ? PX.core.router.current().name : '',
-      auth: !!(init && init.headers && init.headers.Authorization), stack: String(url).indexOf('/boards/') >= 0 ? String(new Error().stack).split(String.fromCharCode(10)).slice(2, 7).join(' | ') : '' });
+      auth: !!(init && init.headers && init.headers.Authorization) });
     return f.apply(this, arguments);
   };
 })();'''
@@ -495,6 +495,7 @@ def admin_and_account(page, wk, P, site):
     tok = online_state(page)['token']
     page.locator(sec + ' [data-online="delete"]').click()
     page.wait_for_selector('.px-modal .px-btn--danger', timeout=5000)
+    page.wait_for_timeout(400)  # the dialog's fade
     shot(page, 'phone-delete-confirm')
     page.locator('.px-modal .px-btn--danger').click()
     page.wait_for_selector(sec + ' [data-online="signin"]', timeout=10000)
@@ -646,7 +647,6 @@ def main():
             challenge(page, wk, P)
             admin_and_account(page, wk, P, site)
             no_busy_requests(page, wk.base, 'phone: the whole run')
-            print('  phone: signed-out board reads at', [(x['url'].split('/v1')[-1], round(x['t'] / 1000, 1), x['route'], x['stack']) for x in worker_calls(page, wk.base) if not x['auth'] and '/boards/' in x['url']], 'end', round(time.time(), 1))
             C.ok(not errors(con), f'phone: no console errors ({errors(con)[:3]})')
             b.close()
             desktop(p, site, wk, P)

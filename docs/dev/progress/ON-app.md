@@ -17,6 +17,22 @@ Times are UTC.
   (`p = CH.route(ch)`, on purpose: params can be stale or crafted), so `online` never reached the summary. Fix: the
   record says which link was opened last (`online.play`, with `done` once its result is taken); the summary's call
   site passes the code and js/ui/boards.js matches its seed. play.js call sites tidied into one helper (`onlinePanel`).
+- 2026-12-18 08:43 UTC: DONE. Committed e90ae01 (screens, call sites, browser test) and this round's fixes. Board rows keep the
+  nickname's width at 360 px (scores in two short parts); switches show no toast; the Today card has a row of its own
+  on wide screens (before the data strip); the website line is the address as text with Copy; the privacy notice opens
+  at its top. Results: tests/e2e/online.py 82/0 (phone 360 x 640 with touch, desktop 1366 x 768, file, single file,
+  srcdoc, no address); Node online-ui 67/0 and the related files (online-*, chimera, core, hooks, playtest, pooled)
+  1,357/0; online off unchanged: play.py 328/0, flows.py 72/0, longrun phone train + daily 15/0 (0 voided). Requests
+  and open questions: docs/dev/v1.4/requests.md (2026-12-18 08:28 UTC section).
+
+## How to run
+- Node: `node tests/node/run.mjs online-ui` (pure part; re-scores the app's results with tools/online-verify.mjs).
+- Browser (needs `npm install` for the pinned wrangler): `tests/e2e/pwslot.sh python3 tests/e2e/online.py` (about 6
+  minutes; screenshots in tests/e2e/out/online/). It starts tests/e2e/online_worker.mjs (a local Worker, the Discord
+  mock, a local D1 in a temporary folder) and serves the repository at http://127.0.0.1:<port>/Parallax/.
+- A local Worker by hand: `node tests/e2e/online_worker.mjs --app http://127.0.0.1:<port>/Parallax/` (prints its
+  address; stops when its stdin closes), then open the app with `window.PX_ONLINE_TEST = { base: '<address>' }` set
+  before the scripts (Playwright's add_init_script does this).
 
 ## Design (decided before coding)
 - **Files.** `js/core/net.js` (PX.core.net: where online can run, requests with timeouts, plain-word errors, the rule-7
