@@ -43,3 +43,8 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
 7. **Deferred from 1.4 (DECISIONS 17 Dec):** "turn it the same way" and Form's reverse question, which train what the
    near probe Other Way Round tests; if built later, with strand-level exposure marks (R-items §8, option A). Also to
    review: Rotate's pick variant shares the Vandenberg–Kuse answer format (2 of 4) that B-tasks §0 kept out of training.
+8. **Found while building 1.4 (to fix or check before the release):** Spin's pick item at 360 × 640 (angle 8, 9 cells)
+   puts Confirm 4 px off screen (seen before the elite work); ordinary Rotate pick items show a picture-distance cue at
+   25.8–27.3 % against a bound of 26.7 % (a later Rotate version); Form's elite patterns have edges of about 13 px at
+   360 × 640 (22 px at 390 × 844): consider an Enlarge sheet as in Openings; the owner's phone check: 16-cube figures,
+   five-option tiles of 105–115 px, Form's elite pictures from below (a compound solid hides its roof).
