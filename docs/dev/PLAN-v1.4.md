@@ -63,3 +63,6 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
     panel is built (latent); focus after answering the offer; a best of "100 + n" kept after the switch is off; the
     kinds' tube and ball materials disposed on unmount; a release-notes line that a 1.4 backup opened in 1.3 shows the
     new Rotate forms as "older version" rows in its Log.
+13. **Spin 2 (after 1.4; DECISIONS 18 Dec):** a pick format whose pair cues stay within bound (EL's notes in
+    requests.md); Spin's ordinary four-option pick overflows 12 px at 360 × 640 while the first "New kind of item" line
+    shows (Free play only in 1.4).
