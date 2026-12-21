@@ -129,7 +129,9 @@
     var sh = shownOf(def, p), x = X();
     var parts = def.dims.map(function (d) { return x.dimText(def, d, dimValue(def, d, p, sh), p); });
     (Array.isArray(sh.extra) ? sh.extra : []).forEach(function (e) { if (e && typeof e.text === 'string' && e.text) parts.push(e.text); });
-    if (def.variants && p.variant !== undefined) parts.push(x.variantName(def, p.variant));
+    // the five-option question says its own form ("one to three turned copies among five"); "pick two" beside it was wrong
+    var five = Array.isArray(sh.extra) && sh.extra.some(function (e) { return !!e && e.key === 'five'; });
+    if (def.variants && p.variant !== undefined && !five) parts.push(x.variantName(def, p.variant));
     return 'Elite ' + p.elite + ': ' + parts.join(', ');
   }
 

@@ -438,6 +438,14 @@ def run_items(b, C, w, hgt, touch):
         ov = page.evaluate(TAGS_JS, '.ex-spin-svg--opt')
         C.ok(len(ov) == 5 and all(x and x['gap'] >= 0 and x['inside'] for x in ov), f'{tag}: spin five: each tag sits under its figure, inside its option ({ov})')
     page.evaluate('__play.end()')
+    # the Log's words for the five-option question ("pick two" stood beside "among five" until 21 Dec)
+    page.wait_for_function('!!document.querySelector(".pl-summary")', timeout=15000)
+    to_route(page, 'log')
+    page.wait_for_selector('details.px-sess', timeout=8000)
+    page.evaluate('document.querySelectorAll("details.px-sess").forEach((d) => { d.open = true; })')
+    page.wait_for_timeout(400)
+    five = [c for c in page.locator('details.px-sess[open] .px-log-set').all_inner_texts() if c.startswith('Elite ') and 'five' in c]
+    C.ok(len(five) >= 1 and not any('pick two' in c for c in five), f'{tag}: the Log names the five-option question, not "pick two" ({five[:2]})')
     C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
     ctx.close()
 
