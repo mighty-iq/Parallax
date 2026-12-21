@@ -168,3 +168,39 @@ on Form's narrow faces at elite 3 are the tightest reading in the sample.
 - Single cells of the large tables hold 200 to 300 items; readings within a few points of a bound can be sampling spread.
 
 Re-check counts: 0 HIGH, 0 MEDIUM open in dealt cells; 1 new LOW (N1); L8 unchanged.
+
+## Never-dealt settings, 2026-12-21
+
+Tree: an export of `build` at d743a8b, compared with 98683b7 and, for the pick form's share, with 1.3.0 (6a0bfb1). My own scripted players and my own reading of
+the left-out settings (DECISIONS 18 Dec); the builder's tests and `lib.excluded` were not used to judge a dealt item.
+
+**Result: no finding.** About 201,000 Rotate and Spin items dealt, none in a left-out setting.
+
+Players: new, and at levels 15, 55 and 99 without elite levels, 55, 99 and 118 with them; each also with Your Train mix narrowed (Rotate's kinds all off, only
+branched blocks, only bent tubes, with Spin, Rotate and Fold the only exercises left in). Rotate and Spin items counted:
+
+| mode | items | left-out |
+|---|---|---|
+| Train (also Today's plan), mixed and pinned | 53,341 | 0 |
+| Path | 62,280 | 0 |
+| Speed, default and by form | 56,790 | 0 |
+| Threshold (spin-deadline), default and by form | 3,360 | 0 |
+| Free play adaptive, default and by form | 9,520 | 0 |
+| Free play fixed: every angle x axis of every form, elite switch on and off | 3,024 | 0 |
+| Daily, epochs 1 to 3 (2,000 days and 120 played) and epoch 4 with a date set (3,000 days and 120 played) | 7,713 | 0 |
+| Climb, 600 weeks x 3 attempts x 8 rungs x 2 | 5,296 | 0 |
+
+- Challenge codes (js/ui/share.js): all 225 left-out ordinary Rotate and Spin settings are refused with a plain sentence when written by hand; `create` never
+  makes one; all 1,017 allowed settings come back exactly as asked. A 1.3 code for Spin's pick form is now refused too (Spin keeps version 1).
+- Free play fixed: all 288 allowed requests (one cube level) were served as asked; left-out requests were served another setting. Speed, Free play and Threshold asked for Spin's
+  pick form with the switch off serve same-or-mirror.
+- Elite Spin's five-option picks are still dealt with the switch on: 714 in the mixed Train runs, 705 pinned, 264 in adaptive Free play.
+- Rotate's pick form, same scripted players on each tree: Train 28.3 % of Rotate items (1.3: 32.1), Path 22.3 % (24.5), adaptive Free play 26.1 % (30.9).
+- Ratings: difficulty, guess rate and code of all 1,281 ordinary and elite cells are unchanged from 98683b7; shown level, range and named settings agree at 1,288
+  rating points; 12,000 answers replayed through `est.rate` on both trees (left-out cells included) give identical records in all 80 runs. The settings named for a
+  level are never left-out ones (1,280 readings).
+- Nothing hung or fell back: slowest `next()` 20 ms, 15,437 modes-run items plus 1,333 others generated with 0 fallbacks (slowest 149 ms, on this shared machine); no session
+  failed to end and no hook error. The only "unavailable" answer was Speed for a new player, as intended.
+
+Not checked: the screens (the Free play grid's "not offered" marks, Library words, the plateau and share screens), since I drove the engine and share.js only.
+Note: a result from an elite five-option Spin item shared as a challenge becomes a same-or-mirror code, as codes hold no elite level.
