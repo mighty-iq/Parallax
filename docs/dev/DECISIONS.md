@@ -1186,3 +1186,8 @@
   cells to `SCOPED` in js/engine/dims.js would take a beginner's easiest angle items away as measurement items, so it
   needs a simulation first (backlog, PLAN-v1.4.md item 14). The 1.4 announcement no longer names the DAT, so the
   trademark paragraph is gone from it.
+- 2026-12-21 (lead, on fresh-player run F3 and RK's measurements): on upright phones Rotate's same-or-mirror items stand in two
+  rows, the reference above and the other figure below, wherever that draws the figures at least 10 % larger (36–48 % on
+  a tall phone; side by side, half the width limits them and a taller stage gives 4–9 %). The layout is settled when an
+  item is drawn, from the small viewport height, and never changes during it: a phone's address bar collapses on a
+  scroll. The question no longer says left and right. Players answer the same items; only the pictures' size changes.
