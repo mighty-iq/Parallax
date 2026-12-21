@@ -113,8 +113,9 @@
       sizes: '1/3 · Sizes first: a solid whose faces differ from the pattern\'s is out (the marked edge).',
       landmark: '2/3 · Pick the shaded face, face 1. Once folded, faces {list} share its edges.',
       landmarkAlone: '2/3 · Pick the shaded face, face 1, and the faces that share its edges once folded.',
-      match: '3/3 · Check each solid left: only solid {n} has faces {list} beside face 1. Folded up, the pattern is solid {n}.',
-      matchAlone: '3/3 · Check each solid left: only solid {n} has the same faces beside face 1. Folded up, the pattern is solid {n}.',
+      match: '3/3 · Check each solid left: only solid {n} has faces {list} beside face 1{out}. Folded up, the pattern is solid {n}.',
+      matchAlone: '3/3 · Check each solid left: only solid {n} has the same faces beside face 1{out}. Folded up, the pattern is solid {n}.',
+      matchOut: ' (✗: a face that cannot be there)',
       halfCorner: '2/3 · A half-shaded face also shows which way it is turned: its shaded corner (dotted) touches the same faces once folded.',
       matchHalf: '3/3 · Only solid {n} has the half mark turned that way. Folded up, the pattern is solid {n}.',
       // the worked example of a half mark, numbered on its own

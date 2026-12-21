@@ -114,17 +114,24 @@ def library(page, C):
     meta = page.locator('.px-screen-head .px-screen-meta').first.inner_text()
     n_train = page.evaluate("PX.ex.list('train').length")
     C.ok(meta.startswith(f'{n_train} training exercises') and 'check task' not in meta, f'{tag}: the header line names no check task before any is practised ({meta!r})')
-    # v1.3: this version's new exercises, one tap away beside Jump to; a tap brings the card into view
+    # v1.3: what is new in this version, one tap away beside Jump to. 1.4 adds no exercise: Rotate's new figures bring its
+    # card into view, Elite levels opens Rotate's page with the switch, and no Boards from a file (online cannot run there)
     new_ids = page.evaluate('[...document.querySelectorAll(".px-lib-new [data-lib^=new-]")].map((b) => b.dataset.lib.slice(4))')
-    C.ok(all(x in new_ids for x in ['steer', 'glimpse', 'routes']), f'{tag}: the new-in row lists the new exercises ({new_ids})')
-    if new_ids:
-        last = new_ids[-1]
-        page.locator(f'.px-lib-new [data-lib="new-{last}"]').click()
-        page.wait_for_timeout(300)
-        top = page.evaluate(f'document.querySelector(\'.px-excard[data-ex="{last}"]\').getBoundingClientRect().top')
-        C.ok(-5 <= top <= 400, f'{tag}: a tap on {last} brings its card into view (top {top:.0f} px)')
-        page.evaluate('window.scrollTo(0, 0)')
+    label = page.evaluate('(document.querySelector(".px-lib-new-label") || {}).textContent')
+    C.ok(new_ids == ['figures', 'elite'] and label == 'New in ' + '.'.join(page.evaluate('PX.version').split('.')[:2]) + ':', f'{tag}: the new-in row lists what 1.4 adds ({label!r}; {new_ids})')
+    page.locator('.px-lib-new [data-lib="new-figures"]').click()
+    page.wait_for_timeout(300)
+    top = page.evaluate('document.querySelector(\'.px-excard[data-ex="rotate"]\').getBoundingClientRect().top')
+    C.ok(-5 <= top <= 400, f'{tag}: a tap on the new figures brings Rotate\'s card into view (top {top:.0f} px)')
+    rows = page.evaluate('''[...document.querySelectorAll('.px-excard')].map((c) => [c.dataset.ex, [...c.querySelectorAll('.px-facts > div')].filter((r) => r.querySelector('dt').textContent === 'Elite levels').map((r) => r.querySelector('dd').textContent)]).filter((x) => x[1].length)''')
+    C.ok(sorted(x[0] for x in rows) == ['form', 'rotate', 'spin'] and all(x[1] == ['off; switch in Details'] for x in rows), f'{tag}: the three cards with elite levels say so and where the switch is ({rows})')
     shot(page, 'library_tasks.png', full=True)
+    page.evaluate('window.scrollTo(0, 0)')
+    page.locator('.px-lib-new [data-lib="new-elite"]').click()
+    page.wait_for_timeout(300)
+    at = page.evaluate('({ r: PX.core.router.current(), sw: !!document.querySelector(".px-elite-page input[role=switch]") })')
+    C.ok(at['r']['route'] == 'exercise/rotate' and at['sw'], f'{tag}: Elite levels opens Rotate\'s page with its switch ({at})')
+    to_route(page, 'library')
 
 
 def level_caption(page, C):

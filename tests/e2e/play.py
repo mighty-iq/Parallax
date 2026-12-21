@@ -1540,14 +1540,17 @@ def run_round5(b, C):
     # a stretch tag says what it is, once
     sl = page.evaluate("""(() => { const seen = PX.core.store.state.ui.seen || (PX.core.store.state.ui.seen = {}); delete seen.stretchNote;
       const notes = [], mk = () => { const v = document.createElement('div'), i = document.createElement('span'); i.className = 'pl-verdict-icon'; v.appendChild(i); return v; };
-      const P = { note: (n) => { notes.push(n.textContent); return n; } }, v1 = mk(), v2 = mk();
+      const P = { note: (n) => { notes.push(n.textContent); return n; } }, v1 = mk(), v2 = mk(), v3 = mk(), v4 = mk();
       PX.ui.hooks.collect('item:reveal', { step: { kind: 'stretch' }, tr: { result: { correct: true } }, verdict: v1, P: P });
       PX.ui.hooks.collect('item:reveal', { step: { kind: 'stretch1' }, tr: { result: { correct: true } }, verdict: v2, P: P });
-      const t = v1.querySelector('.gm-stretch-tag'), w = v1.querySelector('.gm-stretch-why');
-      return { tag: t && t.textContent, why: w && w.textContent, title: t && t.getAttribute('title'), tag2: !!v2.querySelector('.gm-stretch-tag'), notes: notes, seen: seen.stretchNote }; })()""")
-    # round 10 (a desktop fresh run: "STRETCH" read as unexplained): its meaning beside it each time, the line the first three times
-    C.ok(sl['tag'] == 'stretch' and sl['why'] == 'above your level' and (sl['title'] or '').startswith('Stretch: an item set above your level') and sl['tag2'] and sl['notes'] == [sl['title'], sl['title']] and sl['seen'] == 2,
-         f'{tag}: a stretch tag says what it means beside it, and the first ones add the full line under the verdict ({sl})')
+      PX.ui.hooks.collect('item:reveal', { step: { kind: 'stretch' }, tr: { result: { correct: true } }, verdict: v3, P: P });
+      PX.ui.hooks.collect('item:reveal', { step: { kind: 'stretch' }, tr: { result: { correct: true } }, verdict: v4, P: P });
+      const t = v1.querySelector('.gm-stretch-tag'), w = (v) => { const x = v.querySelector('.gm-stretch-why'); return x && x.textContent; };
+      return { tag: t && t.textContent, why: [v1, v2, v3, v4].map(w), title: t && t.getAttribute('title'), tag2: !!v2.querySelector('.gm-stretch-tag'), notes: notes, seen: seen.stretchNote }; })()""")
+    # round 10 (a desktop fresh run: "STRETCH" read as unexplained): the full line the first three times, then its meaning
+    # beside the tag; never both at once (1.4, fresh-player run f3)
+    C.ok(sl['tag'] == 'stretch' and sl['why'] == [None, None, None, 'above your level'] and (sl['title'] or '').startswith('Stretch: an item set above your level') and sl['tag2'] and sl['notes'] == [sl['title']] * 3 and sl['seen'] == 3,
+         f'{tag}: a stretch tag is explained in full the first three times, then beside it, never twice at once ({sl})')
     C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
     ctx.close()
 

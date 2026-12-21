@@ -88,6 +88,11 @@ Online, and elite levels past level 100. It also brings Rotate version 2 and new
   shorter.
 - **Elite answers:** the summary and the exercise page show how many of the ten rated elite answers have counted; a
   level without a range reads "about 100".
+- **The Library:** the row beside Jump to now leads to Rotate's new figures, the elite switch and, on the live site, the
+  Boards; the cards of Rotate, Spin and Form say whether elite levels are on.
+- **Small fixes from new-player runs:** the first starting-point card shows all its buttons above the tab bar on a phone,
+  Form's demo says what its crosses mean, "Stretch" is explained once at a time, and options show their numbers wherever
+  Enlarge names them.
 - **Enlarge:** a sheet with the reference and one option as large as the screen allows, where every option is a
   picture; never with a time limit or in Speed, Threshold or measurement. Watch's "Your turn" is now a new item.
 - **Rotate's figure kinds:** besides cube figures, Rotate deals three new kinds: bent tubes, blocks with one side

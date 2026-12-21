@@ -516,18 +516,23 @@
       var of = halfSeen !== undefined && st.opts[key] ? st.opts[key].faces[halfSeen] : null;
       if (of) of.g.classList.add('is-pointed');
     }
-    // every wrong solid of the right size, with the face that cannot look like that crossed out
+    // every wrong solid of the right size, with the face that cannot look like that crossed out; the caption says what
+    // the crosses are (fresh-player run f3: nothing said why the last wrong solid was out)
+    var crosses = item.options.map(function (o, i) {
+      if (i === key || o.kind === 'shape') return null;
+      var pm = bestMap(item, i), g = pm && pm.bad.length ? pm.bad[0] : -1;
+      return g >= 0 && st.opts[i].faces[g] ? { i: i, g: g } : null;
+    }).filter(Boolean);
     function crossOthers() {
-      item.options.forEach(function (o, i) {
-        if (i === key || o.kind === 'shape') return;
-        var pm = bestMap(item, i), g = pm && pm.bad.length ? pm.bad[0] : -1, of = g >= 0 ? st.opts[i].faces[g] : null;
-        if (of) { label(st.opts[i].labels, of.pts, '✗', optLetter(i), 'bad', true); of.g.classList.add('is-pointed'); }
+      crosses.forEach(function (x) {
+        var of = st.opts[x.i].faces[x.g];
+        label(st.opts[x.i].labels, of.pts, '✗', optLetter(x.i), 'bad', true); of.g.classList.add('is-pointed');
       });
     }
     var sizes = { ms: 2600, caption: cap('sizes'), enter: function () { clearMarks(); markSizes(item); } };
     var landmark = { ms: 2600, caption: cap(names ? 'landmark' : 'landmarkAlone', { list: names }), enter: function () { clearMarks(); if (km) tagFaces(item, key, km, tags); } };
     var halfStep = half < 0 ? null : { ms: 2800, caption: cap('halfCorner'), enter: function () { clearMarks(); focusOption(key); pointHalf(); } };
-    var match = { ms: 2600, caption: cap(names ? 'match' : 'matchAlone', { n: nm(key), list: names }), enter: function () { clearMarks(); focusOption(key); if (km) tagFaces(item, key, km, tags); crossOthers(); } };
+    var match = { ms: 2600, caption: cap(names ? 'match' : 'matchAlone', { n: nm(key), list: names, out: crosses.length ? cap('matchOut') : '' }), enter: function () { clearMarks(); focusOption(key); if (km) tagFaces(item, key, km, tags); crossOthers(); } };
     var matchHalf = { ms: 2600, caption: cap('matchHalf', { n: nm(key) }), enter: function () { clearMarks(); focusOption(key); pointHalf(); } };
     // the end of a Watch or worked example: the pattern back, the answer in focus (no wrong solid marked)
     var rest = { ms: 700, enter: function () { clearMarks(); focusOption(key); if (mode === 'example') pointHalf(); else if (km) tagFaces(item, key, km, tags); } };

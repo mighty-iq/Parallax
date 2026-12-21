@@ -14,6 +14,11 @@
   pointer-events: none;
 }
 .ex-elite-tag[hidden] { display: none; }
+/* on a phone scrolled past the title row, the copy of Pause floats over the stage's top right corner (play.css): the tag
+   sits left of it (fresh-player run f3) */
+@media (max-width: 719px) {
+  .pl-player[data-hud-off] .ex-elite-tag { right: 5.25rem; }
+}
 
 /* ---------- the exercise page (in the Your level panel, under the level) ---------- */
 .px-elite-page { display: grid; gap: var(--s2, 0.5rem); margin-top: var(--s3, 0.75rem); padding-top: var(--s3, 0.75rem); border-top: 1px solid var(--rule, #D3D8D5); }

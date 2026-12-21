@@ -3,7 +3,7 @@
 (function (win) {
   'use strict';
   var PX = win.PX || {};
-  PX.version = '1.3.0'; // v1.3 (parts 1 to 3); test builds add -test.N
+  PX.version = '1.4.0'; // test builds add -test.N
   PX.core = PX.core || {};
   PX.engine = PX.engine || {};
   PX.ex = PX.ex || {};

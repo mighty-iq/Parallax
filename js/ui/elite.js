@@ -5,6 +5,7 @@
                        level: fix round 2, a fresh player found it nowhere at the foot of Practise), or null for an
                        exercise without elite levels: a switch, one line on what it adds and that nothing changes until
                        the level gets there; Spin's names Speed mode first (R-items §9.2 S+0)
+     cardRow(def) → the Library card's row [ 'Elite levels', 'off; switch in Details' ], or null
      bar(def, value, opts) → a level bar on the player's own scale: 1–100, or with the exercise's level shown past 100
                        (E.elite.shows: the switch on and elite answers in) up to its hardest elite item's, marked at 100
      shown(def, x, rec) → a level row ({ level, lo, hi, settings, … }, as stats.overview or the Library give it) with the
@@ -96,6 +97,13 @@
     var E = EL(), m = minAnswers();
     if (!E || !on(def) || shows(def) || !(m > 0)) return null;
     return 'Elite answers: ' + Math.min(E.state(rec(), def.id).n, m) + ' of the ' + m + ' that let your level go past 100.';
+  }
+  // The Library card's row for the exercises with elite levels (fresh-player run f3: nothing on the card said that they
+  // are there): off, and where the switch is; on, and from which level they come
+  function cardRow(def) {
+    var E = EL();
+    if (!def || def.role !== 'train' || !E || !E.available(def)) return null;
+    return ['Elite levels', !on(def) ? 'off; switch in Details' : shows(def) ? 'on' : 'on, from about level ' + gate()];
   }
   function pageSwitch(def) {
     var E = EL();
@@ -250,5 +258,5 @@
     try { return countPanel(ctx); } catch (e) { log('count', e); return null; }
   }, { id: 'elite.count', order: 31 });
 
-  PX.ui.elite = { pageSwitch: pageSwitch, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, countPanel: countPanel, countWords: countWords, ladderWords: ladderWords, pageText: pageText } };
+  PX.ui.elite = { pageSwitch: pageSwitch, cardRow: cardRow, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, countPanel: countPanel, countWords: countWords, ladderWords: ladderWords, pageText: pageText } };
 })(window.PX);

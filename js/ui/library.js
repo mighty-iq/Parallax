@@ -63,6 +63,13 @@
   // A tag for exercises new in this version, shown until the player has rated answers on it (the
   // Library lists them by code, so a new one can sit away from where a player looks).
   var NEW_IN = { centralpoint: '1.2', steer: '1.3', glimpse: '1.3', routes: '1.3', penmind: '1.3' };
+  // 1.4 adds no exercise: the "New in" row names what is new inside them (to: an exercise's card; go: a route), and the
+  // Boards where Parallax Online can run
+  var NEW_PARTS = { '1.4': [
+    { id: 'figures', label: 'Rotate’s new figures', say: 'go to Rotate’s card', to: 'rotate' },
+    { id: 'elite', label: 'Elite levels', say: 'open Rotate’s page, where the switch is under Your level', go: 'exercise/rotate' },
+    { id: 'boards', label: 'Boards', say: 'open the Boards', go: 'online', when: function () { return !!(PX.core.net && PX.core.net.where().on); } },
+  ] };
   // Notes under an experimental exercise's lead (B3's wording for Homing and Reckon).
   var EXPERIMENTAL = {
     // the middle sentence follows the per-cell tables in tests/node/{homing,reckon}.test.mjs: turns alone are right
@@ -641,6 +648,7 @@
       factsList([
         ['Path', 'stage ' + pi.stage + ' of 10' + (pi.passed ? ', ' + pi.passed + ' passed' : '')],
         lv.n ? ['Answers', String(lv.n) + ', last ' + ago(lv.last, now)] : null,
+        PX.ui.elite && PX.ui.elite.cardRow ? PX.ui.elite.cardRow(def) : null, // 1.4
       ]),
       h('div.px-excard-actions', practise, how, more));
   }
@@ -700,16 +708,15 @@
       } });
       toPat.setAttribute('data-lib', 'to-pat');
     }
-    // v1.3 (fresh-player run: Steer and Routes sat 21st and 23rd of 23 cards): this version's new exercises, one tap
-    // away; the row lists NEW_IN entries of the running version only, so it empties itself in the next one
+    // v1.3 (fresh-player run: Steer and Routes sat 21st and 23rd of 23 cards): what is new in this version, one tap
+    // away; the row lists the running version's NEW_IN and NEW_PARTS only, so it empties itself in the next one
     var ver = String(PX.version || '').split('.').slice(0, 2).join('.');
-    var fresh = main.filter(function (d) { return NEW_IN[d.id] === ver; });
-    var newRow = fresh.length ? h('div.px-lib-new', h('span.px-lib-new-label', 'New in ' + ver + ':'), fresh.map(function (d) {
-      var b = ui.button(entry(d.id).name, { kind: 'ghost', small: true, ariaLabel: entry(d.id).name + ', new in ' + ver + ': go to its card', onClick: function () {
-        var el = host.querySelector('.px-excard[data-ex="' + d.id + '"]');
-        goTo(el, el && el.querySelector('.px-excard-name'));
-      } });
-      b.setAttribute('data-lib', 'new-' + d.id);
+    var toCard = function (id) { return function () { var el = host.querySelector('.px-excard[data-ex="' + id + '"]'); goTo(el, el && el.querySelector('.px-excard-name')); }; };
+    var fresh = main.filter(function (d) { return NEW_IN[d.id] === ver; }).map(function (d) { return { id: d.id, label: entry(d.id).name, say: 'go to its card', to: d.id }; })
+      .concat((NEW_PARTS[ver] || []).filter(function (x) { return (!x.to || PX.ex.get(x.to)) && (!x.when || x.when()); }));
+    var newRow = fresh.length ? h('div.px-lib-new', h('span.px-lib-new-label', 'New in ' + ver + ':'), fresh.map(function (x) {
+      var b = ui.button(x.label, { kind: 'ghost', small: true, ariaLabel: x.label + ', new in ' + ver + ': ' + x.say, go: x.go, onClick: x.to ? toCard(x.to) : null });
+      b.setAttribute('data-lib', 'new-' + x.id);
       return b;
     })) : null;
     return h('div.px-lib-jump', h('label', { for: 'px-lib-jump' }, 'Jump to'), sel, toPat, newRow);
