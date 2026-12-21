@@ -68,3 +68,7 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
 14. **Rotate's scoped cells and the measurement items (from RV-guide-1.4 H2):** simulate leading and fluency items that
     keep off Rotate's same-or-mirror cells at 20° and 40° (js/engine/dims.js `SCOPED`) before adding them: for a beginner
     these are most of the angle items in range.
+15. **From def.excludes (RK, 21 Dec, requests.md):** a player on Spin's elite levels who trains only in Path can still be told at
+    a plateau to try "pick every copy", which Path never deals (plateau.js knows the mode); a comparison round after an
+    elite five-option Spin item shows an ordinary pick item as its second solved example; at 1280 × 720 the pick form's
+    first meeting needs a scroll of about 40 px to show Confirm whole.
