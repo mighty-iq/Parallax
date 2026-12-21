@@ -315,12 +315,20 @@
 
   // Option i of a pick item as a 2D canvas (w × h CSS px); highlight = cell indices. The four
   // options share one scale (the largest fills its picture), each centred on its outline.
-  function snapshotFig(item, i, w, hgt, highlight, canvas) {
+  function snapshotFig(item, i, w, hgt, highlight, canvas, pr) {
     var o = st.opt, f = item.figs[i], b = boxes(item);
     show(o, f.s, f.q, highlight);
     place(o, item.radius, w / hgt, lib.frameTan(b.figs, w / hgt), b.figs[i]);
     // transparent: the choice cell's own background (and its right/wrong wash) shows through
-    return S3.snapshot(o.scene, o.cam, w, hgt, { fluid: true, canvas: canvas, transparent: true });
+    return S3.snapshot(o.scene, o.cam, w, hgt, { fluid: true, canvas: canvas, transparent: true, pixelRatio: pr });
+  }
+
+  // 1.4: option i drawn again at w CSS px for the player's Enlarge sheet: its tile's framing, sharp instead of a small
+  // picture stretched (at most BIG_PX device px a side: the render target is four samples deep)
+  var BIG_PX = 1000;
+  function optionPicture(i, w) {
+    if (!st || !st.v3 || !st.item || sd(st.item) || !st.opts[i] || !(w > 0)) return null;
+    return snapshotFig(st.item, i, w, w, [], null, Math.min(window.devicePixelRatio || 1, BIG_PX / w));
   }
 
   function themeChanged() {
@@ -623,6 +631,7 @@
     mount: mount,
     present: present,
     drawOption: drawOption,
+    optionPicture: optionPicture,
     optionLabel: optionLabel,
     gridCols: gridCols,
     reveal: reveal,

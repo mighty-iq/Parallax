@@ -598,6 +598,9 @@ def run_fixes(b, C, w, hgt):
         C.ok(ok_pics and sh['inView'] and min(sh['btns']) >= 43.5 and state(page) == 'paused' and sh['cap'].startswith('Option 1 of 5 · picked'),
              f'{tag}: {ex}: the sheet shows the reference and option 1 large, on the screen, and the item waits, paused ({sh and sh["pics"]}, {sh and sh["cap"]!r})')
         page.screenshot(path=str(OUT / f'enlarge_sheet_{ex}_{w}.png'))
+        if ex == 'rotate':  # fresh-player run f3: the option looked jagged, a 113 px snapshot stretched to 305
+            src = page.evaluate("(document.querySelector('.pl-enlarge .pl-enl-fig.is-option') || { getAttribute: () => null }).getAttribute('data-from')")
+            C.ok(src == 'view', f'{tag}: {ex}: the sheet draws the option again at its size, not from its small tile ({src})')
         page.keyboard.press('ArrowRight')
         c2 = page.evaluate(SHEET_JS)['cap']
         page.keyboard.press('5')

@@ -1351,6 +1351,7 @@
         at = ((i % n) + n) % n;
         ui.clear(optBox);
         optBox.appendChild(bigPic(source(at), part, size));
+        optFig.setAttribute('data-from', bigs[at] ? 'view' : 'tile');
         var sel = P.grid.selected(), picked = Array.isArray(sel) ? sel.indexOf(at) >= 0 : sel === at;
         optCap.textContent = 'Option ' + name(at) + ' of ' + n + (picked ? ' · picked' : '');
         status.textContent = 'Option ' + name(at) + ' of ' + n + (picked ? ', picked' : '') + '. Pick on the item itself.';
