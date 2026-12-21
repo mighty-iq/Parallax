@@ -1216,3 +1216,8 @@
   distance (1,500 items a form), under its 33 % cap.
 - 2026-12-21 (RK): on a laptop (1366 × 768) the pick form's reference gives up 27 px while a tip or the new-kind line is up, so
   Confirm is on screen at a first meeting too; the options keep their size.
+- 2026-12-21 (RK, on a fresh player's run at the top of Rotate): an elite Rotate item says what is new about it, as Form's do.
+  Its `task` names the newest setting of its level that shows (the axis tilted two ways; 14 or 16 cubes; equal end arms), and
+  learn.goals has one line for each and for each answer format, shown as the goal and once as the new-kind line. Five
+  options keep the line of their own question. The items are the same: shapes, turns and keys of 1,152 ordinary and 360
+  elite items are identical with the new field set aside.

@@ -29,6 +29,14 @@
       'branched-pick': 'Branched blocks: pick the two turned copies.',
       balls: 'Balls and sticks: is the right figure the left one turned around, or its mirror image?',
       'balls-pick': 'Balls and sticks: pick the two turned copies.',
+      // 1.4 elite levels: what is new about the item, then its question (gen.js eliteTask names the line; the five options
+      // keep pick5). One short line each: on phones it shows once, above or under the figures
+      'elite-axis': 'Elite: turned about an axis tilted two ways. Same figure, or its mirror image?',
+      'elite-axis-pick': 'Elite: turned about axes tilted two ways. Pick the two turned copies.',
+      'elite-cubes': 'Elite: longer figures, 14 or 16 cubes. Same figure, or its mirror image?',
+      'elite-cubes-pick': 'Elite: longer figures, 14 or 16 cubes. Pick the two turned copies.',
+      'elite-ends': 'Elite: both end arms are equally long. Same figure, or its mirror image?',
+      'elite-ends-pick': 'Elite: both end arms are equally long. Pick the two turned copies.',
     },
     parts: [
       { id: 'reference', label: 'Reference', text: 'The figure to compare with. It stays as it is.' },

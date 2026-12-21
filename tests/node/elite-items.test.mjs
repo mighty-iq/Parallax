@@ -171,6 +171,8 @@ function items(t, PX, def) {
 function featureCheck(def, L, item, e, bal) {
   const five = item.nOptions === 5, pick = item.variant === 'pick';
   if (item.elite !== e || (five && !(pick && item.key.length >= 1 && item.key.length <= 3 && item.nCorrect === item.key.length))) return false;
+  // Rotate: the item names what is new about its level (item.task: the goal line, and once the new-kind line)
+  if (def.id === 'rotate' && (five ? 'task' in item : item.task !== ['elite-axis', 'elite-cubes', 'elite-cubes', 'elite-ends'][e - 1] + (pick ? '-pick' : ''))) return false;
   if (pick) {
     const pos = item.key;
     pos.forEach((k) => { bal.pos[k]++; });

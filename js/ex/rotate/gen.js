@@ -56,8 +56,9 @@
      4 equal end arms (Caissie et al. 2009: figures whose end arms match are harder)
      5 the pick form with five options: 1 to 3 turned copies, the rest mirror images, right only for exactly the
        copies; the number of copies is drawn so that every set of 1 to 3 options is equally likely (chance 1/25)
-   Elite items carry elite, arms (4 or 5), ends (equal end arms), and with five options nPick [1, 3]: the player may
-   pick one to three before confirming. They are built and validated by their own functions (buildElite,
+   Elite items carry elite, arms (4 or 5), ends (equal end arms), task (what is new about them, the key of their goal
+   line in learn.js; none with five options), and with five options nPick [1, 3]: the player may pick one to three
+   before confirming. They are built and validated by their own functions (buildElite,
    checkElite), so every ordinary item is drawn exactly as before. */
 (function (PX) {
   'use strict';
@@ -990,6 +991,15 @@
   function eliteArms(e) { return e >= 3 ? [4, 5] : [4]; }
   function eliteEnds(e) { return e >= 4; }
   function eliteFive(e) { return e >= 5; }
+  // What is new about an elite item, for its goal line and the one-time "New kind of item" line (item.task, read by
+  // js/ui/play.js goalOf and kindKey as learn.goals[task], as Form's; a fresh player, 21 Dec, met the first tilted turn with
+  // the Elite tag alone): the newest setting of its level that shows, one line per answer format. Five options have none:
+  // their own question's line (goals.pick5) says how they work.
+  var ELITE_TASKS = ['elite-axis', 'elite-axis-pick', 'elite-cubes', 'elite-cubes-pick', 'elite-ends', 'elite-ends-pick'];
+  function eliteTask(e, v) {
+    if (!e || eliteFive(e)) return undefined;
+    return (eliteEnds(e) ? 'elite-ends' : eliteCubes(e) > 12 ? 'elite-cubes' : 'elite-axis') + (v === 'pick' ? '-pick' : '');
+  }
 
   // Compositions of n − 1 steps into k arms of 1 … (n − 1)/2 steps.
   var COMPS_K = {};
@@ -1140,6 +1150,8 @@
     };
     if (pick) item.nCorrect = key.length;
     if (five) item.nPick = [1, 3];
+    var task = eliteTask(e, p.variant);
+    if (task) item.task = task;
     STATS.built++;
     return item;
   }
@@ -1152,6 +1164,7 @@
     if (five && !pick) return 'five options belong to the pick form';
     if (item.elite !== e || item.angle !== A || item.axis !== 'double-oblique' || item.variant !== p.variant || item.n !== n || item.ends !== eliteEnds(e)) return 'item fields do not match its elite params';
     if (item.answer !== (pick ? 'multi' : 'yesno') || item.nOptions !== (pick ? nOpt : 2)) return 'answer format does not match the variant';
+    if (item.task !== eliteTask(e, p.variant)) return 'the item does not name what is new about its elite level';
     if (five ? !(Array.isArray(item.nPick) && item.nPick.length === 2 && item.nPick[0] === 1 && item.nPick[1] === 3) : item.nPick !== undefined) return 'the number of picks allowed does not match';
     var shapes = item.shapes, counts = eliteArms(e);
     if (!Array.isArray(shapes) || shapes.length !== 2) return 'item needs the figure and its mirror image';
@@ -2333,7 +2346,7 @@
       armShares: armShares, bendCos: bendCos, BEND_COS: BEND_COS, outline: outline, unionOutline: unionOutline, frameTan: frameTan, turnOutlines: turnOutlines, ZOOM_MAX: ZOOM_MAX, compositions: compositions, maxArm: maxArm,
       lattice: lattice, makeShape: makeShape, build: build, fallback: fallback, norm: norm, STATS: STATS,
       // 1.4 elite levels: the ladder and its builders, for the view and tests/node/elite.test.mjs
-      ELITE: ELITE, ELITE_CUM: ELITE_CUM, eliteOf: eliteOf, eliteCubes: eliteCubes, eliteArms: eliteArms, eliteEnds: eliteEnds, eliteFive: eliteFive,
+      ELITE: ELITE, ELITE_CUM: ELITE_CUM, eliteOf: eliteOf, eliteCubes: eliteCubes, eliteArms: eliteArms, eliteEnds: eliteEnds, eliteFive: eliteFive, eliteTask: eliteTask, ELITE_TASKS: ELITE_TASKS,
       compositionsK: compositionsK, makeShapeElite: makeShapeElite, endsEqual: endsEqual, axisOk2: axisOk2, axisDouble: axisDouble, COS30: COS30,
       buildElite: buildElite, checkElite: checkElite, copiesFive: copiesFive, make: make, PIC_BAL: PIC_BAL, picBalance: picBalance,
       // 1.4 figure kinds (docs/dev/v1.4/VARIETY.md): the table, the models the view draws and the tests check

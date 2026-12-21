@@ -395,6 +395,14 @@ function testLearn(t, PX, def) {
   if (!L) return;
   t.ok(typeof L.goal === 'string' && L.goal.length > 10 && L.goal.length <= 120, 'a one-line goal');
   t.ok(L.goals && typeof L.goals.samediff === 'string' && typeof L.goals.pick === 'string', 'a goal per variant');
+  // 1.4 elite levels: what is new about an elite item (item.task, gen.js eliteTask) has one short line per answer format,
+  // shown as its goal and, the first time, as the new-kind line; the validator holds an item to its own
+  const ET = def.lib.ELITE_TASKS;
+  t.ok(ET.length === 6 && ET.every((k) => typeof L.goals[k] === 'string' && /^Elite: /.test(L.goals[k]) && L.goals[k].length <= 80 && /-pick$/.test(k) === / Pick the two turned copies\.$/.test(L.goals[k])) &&
+    Object.keys(L.goals).filter((k) => /^elite/.test(k)).every((k) => ET.includes(k)), 'each elite setting that shows has a goal line of its own, for same or mirror and for the pick form');
+  const el = def.generate(PX.rng(77), { angle: 4, axis: 3, cubes: 3, variant: 'samediff', elite: 1 });
+  t.eq([el.task, def.validate(el)], ['elite-axis', true], 'an elite item names what is new about it');
+  t.ok(def.validate({ ...el, task: 'elite-ends' }) !== true && def.validate({ ...el, task: undefined }) !== true, 'and is refused with another name or none');
   t.ok(Array.isArray(L.parts) && L.parts.length >= 2 && L.parts.every((p) => p.id && p.label && p.text), 'labelled parts');
   const valid = (p) => PX.ex.validParams(def, p) === true;
   t.ok(Array.isArray(L.demo) && L.demo.length >= 1 && L.demo.every((d) => valid(d.params) && Number.isInteger(d.seed)), 'demo items with valid params');

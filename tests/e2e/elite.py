@@ -16,8 +16,11 @@ Elite items in Train at 360 x 640 and 390 x 844 (touch) and 1366 x 768: the Elit
   elite items only; Rotate's 16-cube five-option picks and Spin's 11-cell five-option picks with the stem and every
   control on the screen (phones: no page scroll; option tiles at least 44 px); the five-option pick by keyboard (the
   digits, Enter; Confirm held until a pick, "Pick 1 to 3"); the summary prints levels past 100 as "100 + n".
+Rotate's elite settings said in words as each first comes up (a fresh player, 21 Dec: the tilted turn had the Elite tag
+  alone): at 360 x 640, 390 x 844 and 1366 x 768 the first item of each of its six tasks (tilted axis, 14 or 16 cubes, equal
+  end arms, for same or mirror and for the pick form) carries its line in view and still fits; the next one has none.
 No console errors. Screenshots: tests/e2e/out/elite/ (looked at). Run: tests/e2e/pwslot.sh python3 tests/e2e/elite.py
-[page] [offer] [items] [fixes] [watch] [places] (default: all)
+[page] [offer] [items] [kinds] [fixes] [watch] [places] (default: all)
 """
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -450,6 +453,63 @@ def run_items(b, C, w, hgt, touch):
     ctx.close()
 
 
+# ---------- what is new about an elite item, once in words (Rotate's item.task; js/ex/rotate/learn.js goals) ----------
+
+ROTATE_TASKS = [('elite-axis', 99), ('elite-axis-pick', 99), ('elite-cubes', 112), ('elite-cubes-pick', 112), ('elite-ends', 124), ('elite-ends-pick', 124)]
+UNSEE_JS = "(() => { const s = PX.core.store.state.ui.seen || {}; Object.keys(s).filter((k) => k.startsWith('kind:rotate:')).forEach((k) => { delete s[k]; }); })()"
+LINE_JS = '''(task) => { const g = PX.ex.learn('rotate').goals[task], say = 'New kind of item: ' + g.charAt(0).toLowerCase() + g.slice(1);
+  const l = document.querySelector('.pl-trial .pl-newkind'), goal = document.querySelector('.pl-player .pl-goal'), p = document.querySelector('.pl-player');
+  const inView = (e) => { if (!e || e.hidden) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && r.height > 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
+  return { line: inView(l) && l.textContent === say, marked: p.hasAttribute('data-newkind-goal') && inView(goal) && goal.textContent === g, any: inView(l) || p.hasAttribute('data-newkind-goal'), text: l ? l.textContent : null }; }'''
+
+
+def find_first(page, pred_js, limit=500):
+    """find_item for a first meeting: looking at an item and answering it are one call, so no item goes by unlooked at."""
+    for _ in range(limit):
+        if page.locator('.pl-summary').count():
+            return False
+        r = page.evaluate(f'''(() => {{ if (document.querySelector('[data-card-box]')) return 'card'; const s = __play.state;
+          if (s === 'respond') {{ if ({pred_js}) return 'found'; __play.answer(Math.random() < 0.8).catch(() => 0); return 'answered'; }}
+          if (s === 'reveal' || s === 'showme') __play.next(); return s; }})()''')
+        if r == 'found':
+            return True
+        if r == 'card' and page.locator('[data-card-box] .px-btn--primary').count():
+            page.locator('[data-card-box] .px-btn--primary').first.click()
+        page.wait_for_timeout(60)
+    return False
+
+
+def run_kinds(b, C, w, hgt, touch):
+    tag = f'kinds {w}x{hgt}'
+    ctx = b.new_context(viewport={'width': w, 'height': hgt}, device_scale_factor=2, has_touch=touch, is_mobile=touch)
+    page = ctx.new_page()
+    con = Console(page)
+    boot(page)
+    long_sessions(page)
+    for task, level in ROTATE_TASKS:
+        seed(page, 'rotate', level, True, 0.25)
+        page.evaluate(UNSEE_JS)
+        go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': 80})
+        pred = f'__play.exId === "rotate" && !!__play.item && __play.item.task === "{task}"'
+        if not find_first(page, pred):
+            C.ok(False, f'{tag}: {task}: an item to check at level {level}')
+            page.evaluate('__play.end()')
+            continue
+        page.wait_for_timeout(250)
+        x = page.evaluate(LINE_JS, task)
+        C.ok(x['line'] if touch else x['marked'], f'{tag}: {task}: its first item says what is new, in view ({x})')
+        check_item(page, C, tag, touch, f'kind {task}')
+        page.evaluate('__play.answer(true)')
+        page.wait_for_function('__play.state === "reveal" || __play.state === "showme"', timeout=8000)
+        page.evaluate('__play.next()')
+        if find_first(page, pred):
+            C.ok(not page.evaluate(LINE_JS, task)['any'], f'{tag}: {task}: the next such item has no line')
+        page.evaluate('__play.end()')
+        page.wait_for_function('!!document.querySelector(".pl-summary")', timeout=15000)
+    C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
+    ctx.close()
+
+
 # ---------- the player's fix round 2 (js/ui/play.js, css/play.css): picks, Enlarge, the strip's room, Watch ----------
 
 SIG_JS = "(() => { const s = JSON.stringify(__play.item || null); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; })()"
@@ -633,7 +693,7 @@ PLACE_JS = r"""() => { const b = document.querySelector('[data-enlarge]'); if (!
     inView: r.top >= -0.5 && r.bottom <= innerHeight + 0.5 && r.left >= -0.5 && r.right <= innerWidth + 0.5 }; }"""
 SEEN_KINDS_JS = r"""(ex) => { const r = PX.core.store.state, d = PX.ex.get(ex), t = Date.now(); r.ui = r.ui || {}; r.ui.seen = r.ui.seen || {};
   (Array.isArray(d.variants) && d.variants.length ? d.variants : ['']).forEach((v) => { r.ui.seen['kind:' + ex + ':' + v] = t; r.ui.seen['kind:' + ex + ':' + v + ':5'] = t;
-    ['elite-chain', 'elite-faces', 'elite-compound', 'elite-below'].forEach((k) => { r.ui.seen['kind:' + ex + ':' + v + ':' + k] = t; }); });
+    ['elite-chain', 'elite-faces', 'elite-compound', 'elite-below'].concat(PX.ex.get('rotate').lib.ELITE_TASKS).forEach((k) => { r.ui.seen['kind:' + ex + ':' + v + ':' + k] = t; }); });
   PX.core.store.save(); }"""
 # how far the page would scroll past the screen with the button's place, against without it (strip and cell boxes
 # hidden, a confirm-row or title-row button taken out for the measure)
@@ -699,6 +759,9 @@ def main(parts):
         if want('items'):
             for (w, hgt, touch) in [(360, 640, True), (390, 844, True), (1366, 768, False)]:
                 run_items(b, C, w, hgt, touch)
+        if want('kinds'):
+            for (w, hgt, touch) in [(360, 640, True), (390, 844, True), (1366, 768, False)]:
+                run_kinds(b, C, w, hgt, touch)
         if want('fixes'):
             for (w, hgt) in [(360, 640), (390, 844)]:
                 run_fixes(b, C, w, hgt)
