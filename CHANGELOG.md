@@ -81,8 +81,8 @@ Online, and elite levels past level 100. It also brings Rotate version 2 and new
   the Daily starts a new edition with 1.4.
 - **Never dealt:** Rotate's pick form for figures turned about the horizontal axis at any angle, or 160° or 180° about
   the vertical; branched blocks' same-or-mirror items at 20° about the horizontal; and Spin's ordinary pick form (two
-  of four), where two easy tricks worked too often. This holds in Free play and challenge codes too. Spin keeps
-  its version, and elite Spin's five-option picks stay.
+  of four), where two easy tricks worked too often. This holds in Free play and challenge codes too: an older code for
+  one of these says so instead of opening. Spin keeps its version, and elite Spin's five-option picks stay.
 - **Form's follow-up:** elite pictures from below say "from below" on the item, each elite kind opens with a one-line
   introduction, elite wrong sizes change the solid's width, height or depth by at least 40 %, and How to play is
   shorter.

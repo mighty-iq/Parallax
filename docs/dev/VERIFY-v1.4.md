@@ -32,7 +32,7 @@ come from agents that see only screenshots of the app; they cannot follow motion
 | 2 | Wording | RV-guide-1.4 (2 high, 8 medium, 13 low; all fixed) | Done |
 | 3 | Test hygiene | every item generated; the DAT-style formats follow the formats only, with the ADA line | Done |
 | 4 | Solver-verified items | RV-items-1.4 and its re-check with the reviewer's own code: 0 key errors, 0 achiral figures, 0 chirality failures in 57,600 Rotate, 6,000 elite Rotate, 16,200 Spin and 36,900 Form items | Done |
-| 5 | Shortcut solvers ≤ chance + 10 | the re-check: every dealt cell within bound or scoped with a cap (Rotate's same-or-mirror at 20° and 40°, its pick forms at 40° about the picture axis; Form's rules with a floor of a third); cells no fair item fills are never dealt (`def.excludes`) | Done; the excludes hook to be checked independently |
+| 5 | Shortcut solvers ≤ chance + 10 | the re-check: every dealt cell within bound or scoped with a cap (Rotate's same-or-mirror at 20° and 40°, its pick forms at 40° about the picture axis; Form's rules with a floor of a third); cells no fair item fills are never dealt (`def.excludes`): the reviewer's own simulated players got about 201,000 Rotate and Spin items in every mode, none in a left-out setting, and 12,000 replayed answers give the same records and levels as before | Done |
 | 6 | Runs everywhere | online parts only on the live site; file, single file and frames show one line with the address | At the candidate |
 | 7 | Timing validity | the online layer sends and saves nothing while a session runs or starts (RV-code-1.4 M1, fixed) | At the candidate (long runs) |
 | 8 | Accessibility | Enlarge for options, by keyboard and touch; fit at the five sizes | At the candidate |
@@ -41,7 +41,7 @@ come from agents that see only screenshots of the app; they cannot follow motion
 | 11 | Game layer | boards: top three and the neighbourhood, shared ranks, speed never ranked, most improved and a cooperative goal; DECISIONS names the harm each choice avoids | Done |
 | 12 | Licences | unchanged files; the local test tools' LGPL library is a development dependency only (DECISIONS 17 Dec) | Done |
 | 13 | Privacy | RV-online-1.4: what is stored matches docs/privacy.md; the check runs on every push; `--history build main` | At the candidate (`--history`, `--tree`, the zip) |
-| 14 | Plateaus | a plateau never names a form that is not dealt | At the candidate |
+| 14 | Plateaus | a plateau and the weekly notes never name a form that is not dealt (excludes.test) | Done |
 | 15 | Transfer bets | unchanged | Done |
 | 16 | Two-minute start and modes | the table below; elite Spin names Speed mode first | At the candidate |
 
