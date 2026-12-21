@@ -62,7 +62,7 @@ CLIP_TRIAL = """() => { const m = document.querySelector('.hx-main'), t = docume
 # Settings are mid-range items that show the exercise's features; seeds were picked by looking.
 EXERCISES = [
     ('track', 'ex01', 12, 'speed:10,targets:2,spheres:1,time:1', 'still', ('fb', 0)),
-    ('rotate', 'ex02', 7, 'angle:4,axis:1,cubes:1', 'pick', ('sm', 1500)),
+    ('rotate', 'ex02', 2, 'angle:4,axis:0,cubes:1', 'pick', ('sm', 1500)),
     ('spin', 'ex03', 7, 'angle:4,cells:2', 'samediff', ('sm', 1200)),
     ('fold', 'ex04', 4, 'folds:2,type:1,punches:1,idle:0', None, ('sm', 4200)),
     ('nets', 'ex05', 7, 'carried:1,shape:0,between:1', 'opposite', ('sm', 2500)),
@@ -107,7 +107,16 @@ EXTRA = [
     ('knots', 'ex13-knots-ring', 4, 'rope:3,spacing:0', 'ring', ('sm', 1400)),
     # v1.3: Orient's 3D board at 60° with the figure (seed 21 is the board's own Watch layout), show me paused
     ('orient', 'ex08-orient-board', 21, 'shift:0,objects:0,tolerance:0,view:1', 'scene', ('sm', 3000)),
+    # 1.4: Rotate's three figure kinds (the two figures alone: STAGE), an elite Rotate item (five options) and an
+    # elite Form item whose solids are seen from below
+    ('rotate', 'ex02-rotate-tubes', 19, 'angle:4,axis:0,cubes:1', 'tubes', None),
+    ('rotate', 'ex02-rotate-branched', 7, 'angle:4,axis:0,cubes:1', 'branched', None),
+    ('rotate', 'ex02-rotate-balls', 23, 'angle:4,axis:0,cubes:1', 'balls', None),
+    ('rotate', 'ex02-rotate-elite', 11, 'angle:4,axis:0,cubes:3,elite:5', 'pick', None),
+    ('form', 'ex19-form-elite', 23, 'solid:3,marks:6,view:0,foil:1,elite:6', None, None),
 ]
+STAGE = {'ex02-rotate-tubes': '.ex-rotate-stage', 'ex02-rotate-branched': '.ex-rotate-stage',
+         'ex02-rotate-balls': '.ex-rotate-stage'}   # the figures without the answer buttons
 COVER = {'rotate', 'nets', 'slice', 'views'}   # stage-only crops for the guide's cover
 FAST = {'reckon'}                              # walks played at the harness's fast speed (the shots are after the walk)
 LABEL = {'track': 'EX-01 · Track', 'rotate': 'EX-02 · Rotate', 'spin': 'EX-03 · Spin', 'fold': 'EX-04 · Fold',
@@ -133,6 +142,9 @@ APP_NAMES = ['app-welcome', 'app-watch', 'app-today', 'app-today-phone', 'app-li
 V11_NAMES = ['app-phone-item', 'app-phone-help', 'app-phone-landscape', 'app-clock-pause', 'app-homing-phone',
              'app-reckon-phone', 'app-section-review', 'app-about-hygiene', 'app-library-pat']
 APP_NAMES += V11_NAMES
+# 1.4 (shoot_online_screens): the Daily board and a challenge page against the local Worker, with simulated players
+ONLINE_NAMES = ['app-boards', 'app-challenge']
+APP_NAMES += ONLINE_NAMES
 APP_READY = 'document.documentElement.getAttribute("data-px-ready") === "1"'
 APP_SCALE = 1.5          # 1366 × 768 at 1.5: sharp at full text width in print, files of a sensible size
 NICE = ('rotate', 'fold', 'nets', 'slice', 'views', 'spin')   # exercises that read well in a still picture
@@ -291,8 +303,11 @@ def shoot_exercise(page, ex, code, seed, params, variant, second, name=None):
         else:
             page.wait_for_function(STATE, arg='respond', timeout=60000)
             page.wait_for_timeout(400)
+            if name in STAGE:
+                save(page, name, page.locator(STAGE[name]).first.bounding_box())
+                return
             save(page, name)
-            if ex in COVER:                 # the stimulus plate alone, for the cover
+            if ex in COVER and name == f'{code}-{ex}':   # the stimulus plate alone, for the cover
                 host = page.evaluate("() => { const r = document.querySelector('.hx-host').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }")
                 save(page, f'cover-{ex}', host)
         if second:
@@ -713,6 +728,76 @@ def shoot_v11_screens(b, want):
         c.close()
 
 
+def shoot_online_screens(b, want):
+    """Parallax Online's Daily board and a challenge page, as a signed-in player sees them: the real Worker run
+    locally (tests/e2e/online.py), the Discord mock, and invented players whose results the app's engine builds."""
+    if not any(n in want for n in ONLINE_NAMES):
+        return
+    import re
+    import online as O
+    site = O.Site()
+    wk = O.Worker(site.url)
+    try:
+        c = b.new_context(viewport={'width': 600, 'height': 900}, device_scale_factor=2, color_scheme='light')
+        page = c.new_page()
+        O.boot(page, site.url + 'index.html', wk.base)
+        day = page.evaluate('PX.engine.daily.day(Date.now())')
+        T, F = True, False
+        field = [('Juniper', [T] * 8), ('Basalt', [T, T, T, T, T, T, T, F]), ('Kestrel 9', [T, T, T, T, T, T, F, T]),
+                 ('Quill_44', [T, T, T, T, F, T, T, F]), ('Teal Owl', [T, T, F, T, T, F, T, F]),
+                 ('Orrery', [T, T, T, F, T, F, F, T]), ('Pallas', [T, F, T, T, F, F, T, F]),
+                 ('Sundial', [T, T, F, F, T, F, F, F])]
+        tokens = []
+        for i, (nick, answers) in enumerate(field):
+            tok, _ = O.dev_player(wk, f'sim{i}', nick)
+            wk.call('POST', '/results', tok, page.evaluate(O.BUILD_DAILY, answers))
+            tokens.append(tok)
+        mine = [T, T, T, F, T, T, F, T]
+        O.go(page, 'settings')
+        page.locator('[data-section="online"] [data-online="signin"]').click()
+        page.wait_for_url(re.compile(r'#/online\?'), timeout=20000)
+        page.wait_for_function(O.READY, timeout=25000)
+        page.wait_for_selector('.on-nick', timeout=15000)
+        page.locator('#on-nick').fill('Mira_T')
+        page.locator('#on-nick').press('Enter')
+        page.wait_for_selector('.on-nick', state='detached', timeout=10000)
+        me = O.online_state(page)['token']
+        wk.call('POST', '/results', me, page.evaluate(O.BUILD_DAILY, mine))
+        wk.node('tools/online-verify.mjs', '--local', wk.info['state'], '--config', wk.info['config'])
+        page.add_style_tag(content=NO_SKIP + STATIC_HEAD + '.px-tabbar, .px-toasts { display: none !important; }')
+        if 'app-boards' in want:
+            O.go(page, 'online', {'tab': 'daily'})
+            page.wait_for_selector('.on-row.is-me', timeout=15000)
+            page.wait_for_timeout(65000)    # the public part of a board is a copy up to a minute old
+            O.go(page, 'home')
+            O.go(page, 'online', {'tab': 'daily'})
+            page.wait_for_selector('.on-row.is-me', timeout=15000)
+            page.wait_for_timeout(1500)
+            page.evaluate('() => document.activeElement && document.activeElement.blur()')
+            cut(page, 'app-boards', '.on-board')
+        if 'app-challenge' in want:
+            O.go(page, 'exercise/fold')
+            page.locator('[data-practise="challenge"]').click()
+            page.locator('[data-online="make-link"]').click()
+            page.wait_for_selector('.on-chlink-done textarea', timeout=10000)
+            cid = re.search(r'#/c/([0-9a-z]+)', page.locator('.on-chlink-done textarea').input_value()).group(1)
+            page.keyboard.press('Escape')
+            _, ch = wk.call('GET', '/challenges/' + cid)
+            for tok, answers in [(me, mine), (tokens[0], [T] * 8), (tokens[2], [T, T, F, T, T, T, F, T]),
+                                 (tokens[4], [T, F, T, F, T, T, F, F])]:
+                wk.call('POST', f'/challenges/{cid}/results', tok, page.evaluate(O.BUILD_CHALLENGE, [ch['spec'], answers]))
+            wk.node('tools/online-verify.mjs', '--local', wk.info['state'], '--config', wk.info['config'])
+            O.go(page, 'c/' + cid)
+            page.wait_for_function('document.querySelectorAll(".on-challenge .on-list > li").length === 4', timeout=15000)
+            page.wait_for_timeout(5000)
+            page.evaluate('() => document.activeElement && document.activeElement.blur()')
+            cut(page, 'app-challenge', '.on-challenge', max_h=630)   # to the result line: no link below
+        c.close()
+    finally:
+        wk.stop()
+        site.stop()
+
+
 def main(args):
     only = set(args)
     with sync_playwright() as p:
@@ -744,6 +829,10 @@ def main(args):
                 shoot_app_screens(b, want)
             except Exception as e:  # report and keep the figures made so far
                 print(f'  app screens: FAILED {str(e)[:300]}', flush=True)
+            try:
+                shoot_online_screens(b, want)
+            except Exception as e:
+                print(f'  online screens: FAILED {str(e)[:400]}', flush=True)
             try:
                 shoot_v11_screens(b, want)
             except Exception as e:

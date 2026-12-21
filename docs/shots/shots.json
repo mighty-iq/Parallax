@@ -3,6 +3,14 @@
   "h": 1109,
   "w": 1104
  },
+ "app-boards": {
+  "h": 954,
+  "w": 1136
+ },
+ "app-challenge": {
+  "h": 945,
+  "w": 1136
+ },
  "app-check": {
   "h": 1152,
   "w": 2049
@@ -127,9 +135,25 @@
   "h": 1120,
   "w": 1440
  },
+ "ex02-rotate-balls": {
+  "h": 748,
+  "w": 1376
+ },
+ "ex02-rotate-branched": {
+  "h": 748,
+  "w": 1376
+ },
+ "ex02-rotate-elite": {
+  "h": 1050,
+  "w": 1440
+ },
  "ex02-rotate-showme": {
   "h": 1084,
   "w": 1440
+ },
+ "ex02-rotate-tubes": {
+  "h": 748,
+  "w": 1376
  },
  "ex03-spin": {
   "h": 968,
@@ -265,6 +289,10 @@
  },
  "ex19-form": {
   "h": 1052,
+  "w": 1440
+ },
+ "ex19-form-elite": {
+  "h": 1114,
   "w": 1440
  },
  "ex20-centralpoint": {
