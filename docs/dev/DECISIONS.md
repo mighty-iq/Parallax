@@ -1174,3 +1174,8 @@
   five-option level is still dealt). Daily days of epochs 1–3 replayed in 1.4 follow the current rules, as already
   accepted for Rotate 2; the game tests' digests change on purpose. The out-of-set solver "both extreme pairs are one copy
   and one mirror" reads 26–29 % on some cells (bound 26.7 %): accepted, the slower per-seed pairing is backlog.
+- 2026-12-21 (lead, on the item re-check, N1): Rotate 2's pick forms at 40° about the picture axis are a scoped exception for
+  one cue, "the two most unlike pictures are the copies": 30.3 % on balls and sticks (n = 1,500), 26.6–27.3 % on the other
+  forms, against a bound of 26.7 %. Capped at 33 % per form in that one cell by a test. It falls under this version's rule
+  that exceptions are allowed only at 20° and 40°; making the pair rule binding there would redraw every item of the cell
+  for a gain of a few points, so it waits for a later Rotate version.
