@@ -19,7 +19,7 @@ come from agents that see only screenshots of the app; they cannot follow motion
 | Fast progress at the edge on every dimension | elite items are dealt only near a player's level; a player at the top of a ladder gets items that are still hard | Done |
 | Transfer by portfolio | variety is Rotate's bet; the kinds put different figures under the same transformation | Done |
 | Measurement | no Spatial Check result goes online; the near check Other Way Round is protected (ask 1) | Done |
-| Two-minute start, tested on fresh agents | the table below | At the candidate |
+| Two-minute start, tested on fresh agents | the table below | Done |
 | Chimera | node chimera; the online screens and share texts included | At the candidate |
 | Licences and originality | the Worker is MIT and uses no library; every new item is generated and checked | Done |
 | Data | everything stays on the device unless the player signs in; a record that never went online is exactly 1.3's; export and delete online | online-ui, RV-code-1.4 L2 | Done |
@@ -51,11 +51,11 @@ come from agents that see only screenshots of the app; they cannot follow motion
 | Rotate, bent tubes | F1: first right answer after 9 actions and about 160 words | Pass |
 | Rotate, branched blocks | F1: about 13 actions, 150 words, one miss on a flat-looking first item, since replaced | Pass |
 | Rotate, balls and sticks | F1: 7 actions, 140 words | Pass |
-| Rotate, elite | F1: no right answer in five; figures too small. Since then: Enlarge, plain words, the switch under the level | Rerun at the candidate |
+| Rotate, elite | F1: no right answer in five; figures too small. Since then Enlarge, plain words, the switch under the level. F3: 4 of 4 right | Pass (taller pictures for the two-figure items to follow) |
 | Spin, elite | F2: 3 of 5 right; Enlarge "works well and is needed" | Pass |
 | Form, elite | F2: 3 of 5 right; pictures from below had no cue, since added | Pass |
-| Form for a newcomer | F2: 7 actions, about 470 words, at the two-minute limit; How to play cut from 353 to 244 words since | Rerun at the candidate |
-| The first session (welcome, Spin's tutorial, the starting-point check) | Spin's tutorial changes in 1.4 (three practice items) | Run at the candidate |
+| Form for a newcomer | F2: 7 actions, about 470 words, at the two-minute limit; How to play cut since. F3: 6 actions, about 345 words (1.5 minutes at 230 words a minute), right at the first try | Pass |
+| The first session (welcome, Spin's tutorial, the starting-point check) | F3, with Spin's shorter tutorial: first right answer after 7 actions and about 235 words, the tutorial's end at 14 actions and 430 words, first real answer at 16 actions and 460 words; 4/4 in practice, 6/6 in the session | Pass |
 
 ## Reviews (docs/dev/reviews/)
 | Review | Findings | Status |
