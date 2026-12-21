@@ -3988,13 +3988,13 @@
         var grid = h('div.pl-free-dims');
         // a tagged level outside the test range says so; with "test range only" it cannot be chosen
         var tagText = function (t) { return t && t !== 'test' ? ' · ' + rangeName(t) : ''; };
-        // 1.4 (def.excludes): a setting the exercise never deals with the others chosen says so and cannot be chosen;
-        // settings that are not dealt (from before) move to the nearest that are
+        // 1.4 (def.excludes): a level the exercise never deals with the other settings chosen says so and cannot be
+        // chosen; settings that are not dealt (a form just chosen, a setup from before) move to the nearest that are
         var plain = function (o) { var cp = {}; for (var k in o) if (hasOwn.call(o, k) && k !== '__ex') cp[k] = o[k]; return cp; };
         var offered = function (o) { return !(PX.ex.excluded && PX.ex.excluded(def, plain(o))); };
         if (!offered(st.params) && PX.ex.nearestDealt) { st.params = Object.assign(PX.ex.nearestDealt(def, plain(st.params)), { __ex: st.exId }); }
         var NOT = ' · not offered', marks = [];
-        // each option keeps how it reads and whether the range allows it; refresh() marks those not offered with the rest
+        // each level keeps how it reads and whether the range allows it; refresh() marks those not offered with the rest
         var refresh = function () {
           marks.forEach(function (m) {
             var o = Object.assign({}, st.params); o[m.key] = m.value;
@@ -4003,13 +4003,15 @@
             m.el.textContent = m.text + (off ? NOT : '');
           });
         };
-        if (def.variants) {
-          var vs = h('select.px-select', { 'aria-label': 'Variant', 'data-free': 'variant' }, def.variants.map(function (v) {
-            var t = tagOfVariant(def, v), el = h('option', { value: v, selected: v === st.params.variant }, variantLabel(def, v) + tagText(t));
-            marks.push({ el: el, key: 'variant', value: v, text: variantLabel(def, v) + tagText(t), rangeOff: !!(st.range && t && t !== 'test') });
-            return el;
+        // the forms with a setting to deal (1.4: Spin's pick form has none, so same or mirror is no choice to make)
+        var forms = PX.ex.dealtVariants ? PX.ex.dealtVariants(def) : def.variants;
+        if (forms && forms.length > 1) {
+          var vs = h('select.px-select', { 'aria-label': 'Variant', 'data-free': 'variant' }, forms.map(function (v) {
+            var t = tagOfVariant(def, v);
+            return h('option', { value: v, selected: v === st.params.variant, disabled: !!(st.range && t && t !== 'test') }, variantLabel(def, v) + tagText(t));
           }));
-          vs.addEventListener('change', function () { // the levels' words follow the form (v1.3, fresh-player run g11)
+          // the levels' words follow the form (v1.3, fresh-player run g11), and settings it never deals move (above)
+          vs.addEventListener('change', function () {
             st.params.variant = vs.value; draw();
             var nv = form.querySelector('[data-free="variant"]');
             if (nv) { try { nv.focus(); } catch (e) { /* focus is a courtesy */ } }
@@ -4202,7 +4204,10 @@
       return el0 ? { el: el0, order: isObj(x) && isNum(x.order) ? x.order : 50, i: i } : null;
     }).filter(Boolean).sort(function (a, b) { return a.order - b.order || a.i - b.i; }).forEach(function (x) { body.push(x.el); });
     // The key line is for keyboards: touch screens leave it out (css/play.css).
-    body.push(h('p.px-meta.pl-howto-keys', 'Keys: ' + pickKeys(viewOf(exId), def.nOptions) + ' pick · Enter confirm · Space next · Esc pause · S show me the solution.'));
+    // (1.4: an exercise whose every dealt form is same or mirror, Spin, has two answers whatever def.nOptions says)
+    var dealtForms = PX.ex.dealtVariants ? PX.ex.dealtVariants(def) : null;
+    var twoWay = !!dealtForms && dealtForms.every(function (v) { return answerType(def, { params: { variant: v } }) === 'yesno'; });
+    body.push(h('p.px-meta.pl-howto-keys', 'Keys: ' + pickKeys(viewOf(exId), twoWay ? 2 : def.nOptions) + ' pick · Enter confirm · Space next · Esc pause · S show me the solution.'));
     if (learn && Array.isArray(learn.strategies) && learn.strategies.length) {
       body.push(h('h3.pl-howto-h', 'Ways to solve it'));
       body.push(h('ul.pl-list', learn.strategies.map(function (s) { return h('li', h('b', s.title), ': ', s.text); })));

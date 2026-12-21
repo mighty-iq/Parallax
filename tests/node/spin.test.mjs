@@ -317,7 +317,8 @@ function checkLearn(t, PX, def, id, kindOf) {
   const L = PX.ex.learn(id);
   if (!t.ok(L && typeof L === 'object', 'learn data is registered')) return;
   t.ok(typeof L.goal === 'string' && L.goal.length > 10 && L.goal.length <= 120, 'a one-line goal');
-  if (def.variants) t.ok(L.goals && def.variants.every((v) => typeof L.goals[v] === 'string'), 'a goal per variant');
+  // (1.4: the forms an ordinary setting deals; Spin's pick form is its elite levels' alone, with a goal of its own, 'pick5')
+  if (def.variants) t.ok(L.goals && PX.ex.dealtVariants(def).every((v) => typeof L.goals[v] === 'string') && typeof L.goals.pick5 === 'string', 'a goal per form it deals, and the elite form\'s');
   t.ok(Array.isArray(L.parts) && L.parts.length >= 2 && L.parts.every((p) => p.id && p.label && p.text), 'labelled parts');
   const valid = (p) => PX.ex.validParams(def, p) === true;
   t.ok(Array.isArray(L.demo) && L.demo.length >= 1 && L.demo.every((d) => valid(d.params) && Number.isInteger(d.seed) && d.kind), 'demo items with valid params, seeds and kinds');

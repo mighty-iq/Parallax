@@ -12,7 +12,10 @@
       mix's keep() drops Spin's pick form for every player but one on its elite levels, for whom "a new version" deals
       real five-option items at the player's level
    5. the Daily (epochs 1–4) and the Climb deal no excluded cell; a day of epochs 1–3 keeps its exercises
-   6. challenge codes: an excluded cell's code is refused in plain words; create() never writes one */
+   6. challenge codes: an excluded cell's code is refused in plain words; create() never writes one
+   7. every exercise's tutorial data: no demo, Try item or worked example uses settings its exercise never deals, so
+      nobody is taught a question that does not come; Spin's tutorial, the first thing a new player plays, speaks of
+      its same-or-mirror form alone */
 import fs from 'node:fs';
 import path from 'node:path';
 import { MANIFEST, createContext, wrapSource } from './run.mjs';
@@ -30,6 +33,7 @@ export async function run(t) {
   forms(t, PX);
   dailyClimb(t, PX);
   codes(t);
+  tutorials(t);
 }
 
 function definitions(t, PX) {
@@ -237,4 +241,47 @@ function codes(t) {
   t.ok(good.ok === true, 'a dealt cell\'s code still plays');
   const made = S.create({ exId: 'rotate', params: { angle: 3, axis: 1, cubes: 2, variant: 'pick' }, n: 8 });
   t.ok(!X.excluded(X.get('rotate'), made.params) && S.decode(made.code).ok === true, `create() writes the nearest dealt cell instead (${X.paramsKey(made.params)})`);
+}
+
+// The settings a tutorial plays: demos, Try items (an entry may be bare params, or { params, example, … }) and worked
+// examples, with what js/ui/play.js fills in (a missing dim at its first level, a missing variant the first).
+function taught(def, L) {
+  const out = [], fill = (p) => {
+    const q = Object.fromEntries(def.dims.map((d) => [d.key, Number.isInteger(p[d.key]) ? p[d.key] : 0]));
+    if (def.variants) q.variant = def.variants.includes(p.variant) ? p.variant : def.variants[0];
+    return q;
+  };
+  const walk = (x, at) => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) { x.forEach((y, i) => walk(y, at + '[' + i + ']')); return; }
+    for (const [k, v] of Object.entries(x)) {
+      if (k === 'params' && v && typeof v === 'object') out.push([at, fill(v)]);
+      else walk(v, at ? at + '.' + k : k);
+    }
+  };
+  walk(L, '');
+  (Array.isArray(L.practice) ? L.practice : []).forEach((x, i) => { if (x && typeof x === 'object' && !(x.params && typeof x.params === 'object')) out.push([`practice[${i}]`, fill(x)]); });
+  return out;
+}
+function tutorials(t) {
+  t.section('excludes: the tutorials');
+  const PX = t.context().PX, X = PX.ex, off = [], odd = [];
+  let n = 0, ids = 0;
+  for (const def of X.list('train').concat(X.list('probe'))) {
+    const L = X.learn(def.id);
+    if (!L) continue;
+    ids++;
+    for (const [at, p] of taught(def, L)) {
+      n++;
+      if (X.validParams(def, p) !== true) odd.push(`${def.id} ${at}: ${X.paramsKey(p)}`);
+      if (X.excluded(def, p)) off.push(`${def.id} ${at}: ${X.paramsKey(p)}`);
+    }
+  }
+  t.eq(odd, [], `every demo, Try item and worked example names real settings (${n} in ${ids} exercises)`);
+  t.eq(off, [], 'none uses settings its exercise never deals');
+  const spin = X.get('spin'), L = X.learn('spin'), seen = taught(spin, L);
+  t.ok(L.practice.length === 3 && seen.length === 5 && seen.every(([, p]) => p.variant === 'samediff'), 'Spin: two demos and three Try items, all same or mirror');
+  const newcomer = JSON.stringify([L.goal, L.goals.samediff, L.parts, L.demo, L.practice, L.strategies, L.captions.reference, L.captions.compare]);
+  t.ok(!/pick two|two options|four shapes|copies/i.test(newcomer) && !L.tips.some((x) => x.when && x.when.variant === 'pick'), 'nothing a new player reads there mentions picking two of four');
+  t.eq([Object.keys(L.goals), L.tips.some((x) => x.id === 'elite-five')], [['samediff', 'pick5'], true], 'the five-option question keeps its goal line and its tip, for the elite levels');
 }

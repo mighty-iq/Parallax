@@ -25,6 +25,8 @@
      settingsText(def, settings)  'angle 120°, axis vertical, 10 cubes' from est.level().settings
      paramsText(def, params)      the same from level indices (variant included)
      variantName(def, v)          'same or mirror', 'pick two', …
+     formName(def, v)             1.4: the same, but a form only the elite levels deal by what it asks there (Spin's pick
+                                  form: 'pick every copy'); eliteOnly(def, v) says whether it is one
      unavailable(def)             null, 'coming soon', or why this device cannot run it
      explain(def, why)            the coming-soon / unavailable notice
      start(def, route)            router.go('play', route) unless unavailable (then explain)
@@ -285,6 +287,17 @@
     }).join(', '));
   }
   function variantName(def, v) { return v === undefined || v === null ? '' : hasOwn.call(VARIANTS, v) ? VARIANTS[v] : String(v); }
+  // 1.4 (DECISIONS 21 Dec): a form no ordinary setting deals (PX.ex.dealtVariants leaves it out: Spin's pick form) comes up
+  // on the elite levels only, where it asks for one, two or three copies among five options: its own name and goal there
+  var ELITE_FORMS = { pick: 'pick every copy' };
+  function eliteOnly(def, v) { var d = def && PX.ex.dealtVariants ? PX.ex.dealtVariants(def) : null; return !!d && typeof v === 'string' && def.variants.indexOf(v) >= 0 && d.indexOf(v) < 0; }
+  function formName(def, v) { return eliteOnly(def, v) && hasOwn.call(ELITE_FORMS, v) ? ELITE_FORMS[v] : variantName(def, v); }
+  function formGoal(def, L, v) {
+    var g = L && L.goals ? L.goals : {};
+    if (g[v] || !eliteOnly(def, v)) return g[v] || '';
+    var k = Object.keys(g).filter(function (x) { return x.indexOf(v) === 0 && /^\d+$/.test(x.slice(v.length)); })[0]; // 'pick5'
+    return k ? g[k] : '';
+  }
   // a part labelled with its own form's name ("Bent tubes") needs no "(bent tubes)" after it
   function sameName(def, p) { return String(p.label || '').toLowerCase() === variantName(def, p.variant).toLowerCase(); }
 
@@ -1059,7 +1072,8 @@
       return h('div', h('dt', d.label), h('dd', vals.length > 8 ? vals[0] + ' to ' + vals[vals.length - 1] + ' (' + vals.length + ' steps)' : vals.join(', ')));
     });
     var fmts = def.variants ? h('ul.px-formats', def.variants.map(function (v) {
-      return h('li', h('b', cap(variantName(def, v))), L && L.goals && L.goals[v] ? h('span', L.goals[v]) : null);
+      var goal = formGoal(def, L, v);
+      return h('li', h('b', cap(formName(def, v)) + (eliteOnly(def, v) ? ' (elite levels only)' : '')), goal ? h('span', goal) : null);
     })) : null;
     host.appendChild(section('What changes as you go up', [
       h('p.px-muted.px-ex-intro', 'Items get harder along these settings. Your level is placed on this exercise’s own range: level 1 is its easiest item, level 100 its hardest.'),
@@ -1071,7 +1085,7 @@
 
   PX.ui.exinfo = {
     defs: defs, entry: entry, display: display, level: level, settingsText: settingsText, paramsText: paramsText,
-    variantName: variantName, valueText: valueText, dimText: dimText, unavailable: unavailable, explain: explain, start: start, // dimText(def, dim, value): '10 cubes', 'board turned 90°'… (Free play's labels)
+    variantName: variantName, formName: formName, eliteOnly: eliteOnly, valueText: valueText, dimText: dimText, unavailable: unavailable, explain: explain, start: start, // dimText(def, dim, value): '10 cubes', 'board turned 90°'… (Free play's labels)
     tags: tags, tagEls: tagEls, modeName: modeName, pct: pct, secs: secs, when: when, ago: ago,
     protocolsOf: protocolsOf, PROTOCOL_NAMES: PROTOCOL_NAMES, MODES: MODES, MODE_WHEN: MODE_WHEN, levelText: levelText, levelNum: levelNum,
     rangeName: rangeName, RANGE_NOTE: RANGE_NOTE, rangeBlock: rangeBlock, // v1.2 milestone 8 (CONTRACT-v1.2 W3)
