@@ -134,8 +134,9 @@
       Play.showCard(box, null, {
         id: 'baseline', title: 'Next: your starting point',
         lines: [about.charAt(0).toUpperCase() + about.slice(1) + ', no feedback: short tasks kept out of training, plus a word task as a control.',
-          'Later checks are compared with this starting point, so you can see whether practice changes anything beyond familiarity with the tasks.',
-          'Training follows either way. Later starts it now, and your next session opens with the check.'],
+          // 1.4 (fresh-player run f3): two lines shorter, so Later and Don't ask again show on a phone without a scroll
+          'Later checks are compared with it, to show whether practice changed more than your familiarity with the tasks.',
+          'Later starts training now; your next session opens with the check.'],
         actions: [{ label: 'Don’t ask again', value: 'off' }, { label: 'Later', value: 'later' }, { label: 'Measure now' + (b1.text ? ' (' + b1.text + ' min)' : ''), value: 'now', primary: true }],
       }).then(function (v) {
         if (!alive) return;
