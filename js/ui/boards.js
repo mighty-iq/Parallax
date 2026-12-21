@@ -96,7 +96,7 @@
         if (b.total) box.appendChild(entriesList(b, kind));
         var ml = meLine(b, kind);
         if (ml) box.appendChild(ml);
-        box.appendChild(h('p.px-meta.on-rules', (kind === 'daily' ? 'Ranked by points (item k is worth k). Equal scores share a rank; speed is never ranked. Every result is re-scored automatically, and one that does not match its answers leaves the board.' :
+        box.appendChild(h('p.px-meta.on-rules', (kind === 'daily' ? 'Ranked by points: item 1 is worth 1, item 8 is worth 8. Equal scores share a rank; speed is never ranked. Every result is re-scored automatically, and one that does not match its answers leaves the board.' :
           'Ranked by height, then fewer misses; your best run of the week counts; a rung your device skipped counts as a miss. Equal results share a rank; speed is never ranked.') +
           (anyChecking((b.top || []).concat(b.near || [])) ? ' ' + CHECKING_LINE : '')));
       });
