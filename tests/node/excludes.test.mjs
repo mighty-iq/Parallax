@@ -7,9 +7,12 @@
    2. item choice: select.pick never returns an excluded cell, with or without a filter (a filter only excluded cells
       pass gives null, and the modes take another variant); select.fixed moves excluded settings to the nearest dealt
    3. every mode, played by simulated learners on Rotate and on Spin: Train, Path, Speed, Threshold and Free play's
-      adaptive items deal no excluded cell and never stall; Train's runs of Spin's pick form give same-or-mirror items
-   4. the Daily (epochs 1–4) and the Climb deal no excluded cell; a day of epochs 1–3 keeps its exercises
-   5. challenge codes: an excluded cell's code is refused in plain words; create() never writes one */
+      adaptive items deal no excluded cell and never stall (a Speed run asked for Spin's pick form gives its other form)
+   4. a form with nothing to deal is neither opened by a run nor named by a plateau change (DECISIONS 21 Dec): the Train
+      mix's keep() drops Spin's pick form for every player but one on its elite levels, for whom "a new version" deals
+      real five-option items at the player's level
+   5. the Daily (epochs 1–4) and the Climb deal no excluded cell; a day of epochs 1–3 keeps its exercises
+   6. challenge codes: an excluded cell's code is refused in plain words; create() never writes one */
 import fs from 'node:fs';
 import path from 'node:path';
 import { MANIFEST, createContext, wrapSource } from './run.mjs';
@@ -24,6 +27,7 @@ export async function run(t) {
   definitions(t, PX);
   choice(t, PX);
   modes(t, PX);
+  forms(t, PX);
   dailyClimb(t, PX);
   codes(t);
 }
@@ -107,7 +111,80 @@ function modes(t, PX) {
   t.ok(labels.every((l) => served[l] > 0), 'every mode serves items: ' + labels.map((l) => l + ' ' + (served[l] || 0)).join(', '));
   t.eq(bad, 0, 'no mode deals an excluded cell (Train, Path, Speed, Threshold and Free play\'s adaptive items)');
   t.eq(dead, [], 'no session stalls');
-  t.ok(spinTrain.samediff > 20 && spinTrain.pick === 0, `Train's Spin items are same-or-mirror (${spinTrain.samediff}); a run of its pick form falls back to them quietly`);
+  t.ok(spinTrain.samediff > 20 && spinTrain.pick === 0, `Train's Spin items are same-or-mirror (${spinTrain.samediff})`);
+}
+
+// A form with nothing to deal (DECISIONS 21 Dec). Spin's ordinary pick form is never dealt; its elite levels deal the
+// five-option pick from the gate on (config.elite.gate) with the switch on, in Train and adaptive Free play.
+function forms(t, PX) {
+  t.section('excludes: a form with nothing to deal');
+  const X = PX.ex, E = PX.engine, K = E.trainmix, spin = X.get('spin'), P = E.plateau;
+  const keep = (rec, def) => K.keep(rec, def, def.variants);
+  const fresh = newRecord(PX, T0 - 400 * DAY);
+  const All = t.context().PX, withForms = All.ex.list('train').filter((d) => d.variants), blank = newRecord(All, T0);
+  t.ok(withForms.length > 6 && withForms.every((d) => (All.engine.trainmix.keep(blank, d, d.variants) === d.variants) === (d.id !== 'spin')), `trainmix.keep hands every exercise its own list back when nothing is dropped (${withForms.length} exercises with forms); only Spin's changes`);
+  t.eq(keep(fresh, spin), ['samediff'], 'Spin: the pick form is not one of the forms a run, a filter or a plateau change may use');
+  // the elite switch: from the gate on, its five-option picks make it one
+  const muAt = (level) => { let lo = -10, hi = 15; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (E.elite.exactLevel(spin, { mu: m }) < level) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const player = (level, on) => {
+    const rec = newRecord(PX, T0 - 400 * DAY);
+    rec.ex.spin = { mu: muAt(level), sd: 0.3, n: 400, nRight: 320, last: T0 - DAY, seen: {}, best: {}, hist: [] };
+    if (on) { E.elite.set(rec, 'spin', true, T0 - DAY, 'page'); rec.elite.spin.n = E.config.elite.minAnswers; }
+    return rec;
+  };
+  const gate = E.config.elite.gate;
+  t.eq([[gate + 5, false], [gate - 5, true], [40, true]].map(([lv, on]) => keep(player(lv, on), spin).join()), ['samediff', 'samediff', 'samediff'], `switch off at level ${gate + 5}, or on below the gate (${gate}): still not one`);
+  t.ok(keep(player(gate + 1, true), spin) === spin.variants, 'switch on and the level at the gate: both forms, the exercise\'s own list');
+  // the simulated player who found it: Train with Spin as focus, day after day (a build with Rotate and Spin only)
+  const rec = newRecord(PX, T0), L = new Learner(PX, 77);
+  let n = 0, runs = 0;
+  const badRuns = [], other = [], named = new Set();
+  const formOf = (c) => (c && (c.change === 'new-variant' || c.change === 'variant-swap') ? c.detail.variant : null);
+  for (let d = 0; d < 28; d++) {
+    const now = T0 + d * DAY, r = playSession(PX, rec, L, 'train', { now, pin: 'spin' }, d);
+    for (const s of r.steps) {
+      if (s.step.exId !== 'spin') continue;
+      if (s.step.newRun) { runs++; if (r.plan.run && r.plan.run.exId === 'spin' && r.plan.run.variant === 'pick') badRuns.push(d); }
+      if (s.res.correct !== undefined) n++;
+      if (s.step.params.variant !== 'samediff') other.push(s.step.key);
+    }
+    // what the plateau would say after every session, with its window read whatever else is running
+    const copy = JSON.parse(JSON.stringify(rec));
+    copy.plateau = { v: 1, list: [] };
+    const det = P.detect(copy, spin, {}, now + 3600000);
+    for (const dt of [det, null]) { const s = P.signals(copy, spin, dt, now + 3600000); P.SIGNALS.forEach((id) => { const v = formOf(s[id]); if (v) named.add(v); }); }
+    if (d === 27) t.ok(det._rows && det._rows.length >= 600, `the last window holds ${det._rows ? det._rows.length : 0} answers`);
+  }
+  t.ok(n > 2000 && other.length === 0, `a simulated player's ${n} Spin answers are all same-or-mirror`);
+  t.eq([badRuns, [...named]], [[], []], `none of its ${runs} runs opens on the pick form, and no plateau change names a version it would not get`);
+  t.eq((rec.plateau && rec.plateau.list ? rec.plateau.list : []).map((ev) => formOf(ev)).filter(Boolean), [], 'nor did a change the record holds');
+  // an elite player at a plateau: "a new version" may name the pick form, and then it deals five-option items at that level
+  const th = muAt(gate + 9), rng = PX.rng(4242);
+  const elite = player(gate + 9, true), sig = (x) => 1 / (1 + Math.exp(-x));
+  const bare = P.signals(elite, spin, null, T0);
+  t.eq(bare.otherwise, { change: 'new-variant', detail: { variant: 'pick' } }, `elite levels on at level ${gate + 9}: "a new version" may be the pick form`);
+  elite.plateau = { v: 1, list: [{ id: 'spin:' + (T0 - 1000), exId: 'spin', disp: null, at: T0 - 1000, kind: 'plateau', change: 'new-variant', detail: { variant: 'pick' }, eligible: ['new-variant'], drawn: 0,
+    trial: { sessions: 3, answers: 120, s0: 0, n0: 400, end: null, restUntil: null }, verdict: null, shown: { summary: 0, today: 0 }, fit: { a: 0, aSe: 0.1, gamma: 0, phi: 1 } }] };
+  const targets = [];
+  let bad = 0, ordinaryPick = 0;
+  for (let d = 0; d < 3; d++) {
+    const r = playSession(PX, elite, null, 'train', { now: T0 + d * DAY, pin: 'spin' }, d, { respond: (def, step) => {
+      const g = def.chance(step.params), at = def.id === 'spin' ? th : def.difficulty(step.params) + 1;
+      return { correct: rng.chance(g + (1 - g) * sig(at - def.difficulty(step.params))), rt: 4000 };
+    } });
+    if (r.deadEnd) bad++;
+    for (const s of r.steps) {
+      if (s.step.exId !== 'spin') continue;
+      if (X.excluded(spin, s.step.params)) ordinaryPick++;
+      if (s.step.kind === 'target') targets.push(s.step);
+    }
+  }
+  const five = targets.filter((s) => s.params.variant === 'pick' && s.params.elite === 3);
+  const items = five.map((s) => spin.generate(PX.rng(s.seed), s.params));
+  const gap = five.length ? five.reduce((a, s) => a + (s.pPred - s.target), 0) / five.length : NaN;
+  t.ok(bad === 0 && ordinaryPick === 0 && five.length >= targets.length / 2 && items.every((it) => it.options.length === 5 && spin.validate(it) === true),
+    `and that change deals them: ${five.length} of ${targets.length} target items in three sessions are five-option items (${E.config.elite.ordinaryShare * 100} % of target items stay ordinary at the top), none an ordinary pick`);
+  t.ok(Math.abs(gap) < 0.06, `at the player's level: predicted success ${gap >= 0 ? '+' : ''}${(100 * gap).toFixed(1)} points from the target on average`);
 }
 
 function dailyClimb(t, PX) {
