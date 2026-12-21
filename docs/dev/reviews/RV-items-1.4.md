@@ -99,3 +99,34 @@ S/Z shapes with weak depth cues. Minimum picture distance among an item's pictur
 - Ordinary Form digest was sampled (one in six level combinations); visibility of end pieces on tubes and balls uses approximate geometry.
 - The builders' own tests (elite-items, elite-form, rotate-kinds): started, but the run had not printed its summary when I stopped; the earlier run of elite, kinds-deal
   and mix tests (442 checks) passed.
+
+## Re-check, 2026-12-21
+
+Tree: an export of `build` at 98683b7 (Rotate version 2, Spin's elite change, Form version 5). The same scripts as above, fresh seeds where the generator changed. The
+`def.excludes` hook is not built at this commit, so I generated the cells DECISIONS names (Rotate pick on the horizontal axis and at 160 to 180 degrees vertical,
+branched same-or-mirror at 20 degrees horizontal, ordinary Spin's pick) and list them as excluded, not as findings.
+
+### First report's findings
+
+| id | state | now |
+|----|-------|-----|
+| H1 | fixed in dealt cells | "two nearest the reference" by mean distance, pooled by axis at most 18.2 % (chance 16.7); worst dealt cell 26.5 % (tubes-pick 20° vertical-axis cell, n = 200, bound 26.7). Was 47 to 78 %. 5,000 dealt items per pick form. |
+| H2 | fixed | Twin of the odd-sized option is the key in 30.7 % of elite foil-0 items (295 of 960) and 34.3 % of ordinary ones (n = 6,000); was 100 %. A third is the floor DECISIONS states. |
+| M1 | fixed pooled, the rest scoped | Same-or-mirror at 20°: pooled over axes and figure sizes tubes and branched at most 55.5 % at 20° or 40°; worst single cell tubes 63.0 %, branched 66.5 % (20° horizontal, the excluded cell), balls 62.0 % (n = 200). Inside the scoped caps. Was 79 to 86 %. |
+| M2 | fixed for elite; ordinary excluded | Elite deals no four-option picks now (levels 1 and 2 are same-or-mirror). Ordinary Spin pick still reads "most unlike pair" 36.8 % (n = 4,500): the excluded form. |
+| M3 | fixed | Five options, number of copies unknown, best fixed guess 13.8 % (bound 14; was 20 to 24). With one copy and k known the lone copy is the most unlike option in 67.8 % (was 93). k known, per cell (n = 800): width, height and aspect closeness 22.9 to 23.4 % at 180° against 22, about 1 point over: Low. |
+| M4 | fixed | "Like the others" by marks 16.3 % in foil-0 elite items; its reverse 34.1 % (worst cell 38.7 %, n = 300), inside chance + 10 plus two standard errors (40). |
+| L1 | fixed in dealt cells | Worst dealt "most alike pair" 26.0 % (cube pick, n = 200); the 38 to 50 % cells are all excluded ones. |
+| L2 | fixed | Cube same-or-mirror per angle × axis cell at most 61 % (n = 200). |
+| L3 | fixed | Elite e1 outline overlap 51.9 and 52.9 % (n = 800), was 59.9. |
+| L4 | fixed pooled | Elite Rotate: five-option picks, k unknown, best guess at most 7.1 % (bound 14); four-option pooled at most 25.5 % (bound 26.7); same-or-mirror cells at most 59 %. Single cells of 200 items reach 30 %, which is sampling spread. |
+| L5 | changed | branched-pick 0 fallbacks in 7,200. Branched same-or-mirror 5 in 7,200, all 5 in the excluded cell (20° horizontal, 5 of 200). No other Rotate, Spin or Form fallback. |
+| L8 | unchanged | End cube of the reference: minimum 0.22 on my ray-cast; under 0.30 in 12 of 7,200 same-or-mirror, 20 of 7,200 pick and 8 of 6,000 elite items. Low, a different measure from the builders'. |
+
+### Rule 4 on the changed generators
+
+- Rotate: 7,200 items per form (cube, tubes, branched, balls; same-or-mirror and pick) and 6,000 elite: 0 key errors, 0 achiral figures, 0 chirality failures.
+- Spin elite: 7,200 items, 0 bad. Ordinary Spin: 9,000, 0 bad.
+- Form: 8,100 elite and 28,800 ordinary foil-0 and foil-1 items, 0 bad.
+- Minimum picture distance among an item's pictures is under 0.15 in at most 0.3 % of dealt items on any Rotate form (first percentile 0.18 to 0.27).
+- Form foil level 1 (unchanged from version 4) has one cell at 40.25 % on the reverse "like the others" (n = 300, pooled 28.7 %): at the edge, Low.
