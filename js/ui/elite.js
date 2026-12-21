@@ -82,12 +82,18 @@
 
   /* ---------- the exercise page ---------- */
 
+  // the rating's level at the gate: elite items come in Train from now on (E.elite's own rule)
+  function there(def) {
+    try { return PX.engine.est.level(def, PX.engine.est.get(rec(), def, {})).exact >= gate(); } catch (e) { return false; }
+  }
   function pageText(def) {
     var t = (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
       '. They come only once your level reaches about ' + gate() + ', mixed with items from the top of 1–100; until then nothing changes. Off: back to levels 1–100 at once, nothing lost.';
     var m = minAnswers();
     if (on(def) && !shows(def) && m > 0) { // switched on, no level past 100 yet: say when it comes (fix round 2)
-      t += ' Your level stays on 1–100 until your first ' + m + ' elite answers are in; answers in Train count, Free play is never rated.';
+      // fresh-player run f3 (level 100, the switch just on): where the first elite items come from
+      t += (there(def) ? ' Your level is there: practise ' + nameOf(def) + ' in Train and they come now.' : '') +
+        ' Your level stays on 1–100 until your first ' + m + ' elite answers are in; answers in Train count, Free play is never rated.';
     }
     return t;
   }

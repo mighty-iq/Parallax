@@ -167,7 +167,7 @@
         timing.wait(ctx && ctx.fast ? 0 : s.ms).then(step);
       })();
     });
-    return run.then(function () { focusOption(-1); });
+    return run.then(function () { if (st && st.item === item) focusOption(-1); });
   }
 
   /* ---------- show me (v1.3 part 2): the parts that decide the answer ---------- */

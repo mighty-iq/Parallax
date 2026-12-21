@@ -315,7 +315,7 @@
 
   function showMe(item, response, ctx) {
     if (!st || !st.v3 || st.item !== item) return Promise.resolve();
-    return play(walkSteps(item), ctx, { name: 'show-me' }).then(function () { resetStem(item); focusOption(item.key); });
+    return play(walkSteps(item), ctx, { name: 'show-me' }).then(function () { if (st && st.item === item) { resetStem(item); focusOption(item.key); } });
   }
 
   // The one-screen instruction's worked example (learn.demo, a fixed seed the Check never scores).

@@ -157,6 +157,7 @@ def run_page(b, C, w, hgt, touch):
     hint = page.locator('[data-elite="page"] .px-field-hint').inner_text()
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     C.ok('97' in lvl and '100 +' not in lvl and 'until your first 10 elite answers are in' in hint, f'{tag}: switched on with no elite answers, the level does not move and the line says when it will ({lvl!r})')
+    C.ok('Your level is there: practise Rotate in Train and they come now.' in hint, f'{tag}: at the gate the line says where the first elite items come from (fresh-player run f3)')
     cnt = page.locator('[data-elite="page"] [data-elite-count]')
     C.ok(cnt.count() == 1 and cnt.inner_text() == 'Elite answers: 0 of the 10 that let your level go past 100.', f'{tag}: under the switch, the count of elite answers ({cnt.inner_text() if cnt.count() else None!r})')
     # a rating past the top, switched on, no elite answers yet: still 100, the settings of the top of 1–100
@@ -409,6 +410,14 @@ def run_items(b, C, w, hgt, touch):
         it = check_item(page, C, tag, phone, 'rotate five')
         C.ok(it.get('cells') == 16 and it.get('n') == 5, f'{tag}: rotate five: 16 cubes, five options ({it})')
         keyboard_pick(page, C, tag + ' rotate')
+        # fresh-player run f3: on a phone the copy of Pause that floats once the title row is scrolled away covered the tag
+        page.evaluate('window.scrollTo(0, 200)')
+        page.wait_for_timeout(250)
+        tp = page.evaluate('''(() => { const t = document.querySelector('.pl-trial .ex-elite-tag:not([hidden])'), p = document.querySelector('.pl-float-pause'); if (!t || !p) return null;
+          const a = t.getBoundingClientRect(), b = p.getBoundingClientRect(), on = getComputedStyle(p).display !== 'none';
+          return { on, tag: [a.left, a.top, a.right, a.bottom].map(Math.round), pause: [b.left, b.top, b.right, b.bottom].map(Math.round),
+            clear: !on || a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom }; })()''')
+        C.ok(tp is not None and tp['clear'], f'{tag}: the Elite tag stays clear of the floating Pause ({tp})')
         page.evaluate('__play.next()')
     plain = find_item(page, '__play.exId === "rotate" && !__play.item.elite', 80)
     if plain:

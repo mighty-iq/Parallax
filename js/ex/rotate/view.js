@@ -593,7 +593,7 @@
 
   function showMe(item, response, ctx) {
     if (!st || !st.v3 || st.item !== item) return Promise.resolve();
-    return play(steps(item, response), ctx, { name: 'show-me' }).then(function () { focusOption(-1); });
+    return play(steps(item, response), ctx, { name: 'show-me' }).then(function () { if (st && st.item === item) focusOption(-1); }); // Next on a block's last item may have unmounted the view
   }
 
   // Tutorial: the same solution with captions that introduce the parts first.

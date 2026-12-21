@@ -1337,10 +1337,20 @@
       var status = h('p.px-sr', { role: 'status', 'aria-live': 'polite' });
       var at = 0;
       function name(i) { return P.grid.name ? P.grid.name(i) : String(i + 1); }
+      // A tile that is a small snapshot of a 3D figure looks jagged when stretched (fresh-player run f3): a view that can
+      // draw its option again (view.optionPicture(i, w): the tile's framing at w CSS px) gives the sheet a sharp one
+      var span = Math.max(0.2, part[2] - part[0], part[3] - part[1]), bigs = [];
+      function source(i) {
+        if (bigs[i] === undefined) {
+          bigs[i] = null;
+          try { if (P.view && typeof P.view.optionPicture === 'function') bigs[i] = P.view.optionPicture(i, Math.ceil(size / span)) || null; } catch (e) { log('enlarge: a sharp option failed', e); }
+        }
+        return bigs[i] || srcs[i];
+      }
       function show(i) {
         at = ((i % n) + n) % n;
         ui.clear(optBox);
-        optBox.appendChild(bigPic(srcs[at], part, size));
+        optBox.appendChild(bigPic(source(at), part, size));
         var sel = P.grid.selected(), picked = Array.isArray(sel) ? sel.indexOf(at) >= 0 : sel === at;
         optCap.textContent = 'Option ' + name(at) + ' of ' + n + (picked ? ' · picked' : '');
         status.textContent = 'Option ' + name(at) + ' of ' + n + (picked ? ', picked' : '') + '. Pick on the item itself.';
