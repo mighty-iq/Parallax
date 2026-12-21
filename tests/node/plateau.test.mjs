@@ -257,6 +257,60 @@ export async function run(t) {
     t.eq(P.signals(b.rec, b.def, d, b.now)['weak-frontier'], null, 'a weak level far above the target: no drill');
   }
 
+  // 1.4 (DECISIONS 21 Dec): def.excludes, settings and forms an exercise never deals. Twins of one small exercise, one with
+  // the hook and one without: a form without one dealt setting is no form to change to, a setting never dealt is no top, and
+  // a narrow mix counts what is dealt.
+  t.section('settings and forms an exercise never deals');
+  {
+    const PX = ctx(t), E = PX.engine, P = E.plateau, M = E.model;
+    const twin = (id, code, extra) => PX.ex.define(Object.assign({
+      id, code, name: id, abilities: ['Vz'], cell: 'intrinsic-static', role: 'train', answer: 'choice', nOptions: 4,
+      dims: [{ key: 'size', label: 'Size', levels: [1, 2, 3, 4, 5, 6, 7, 8], step: 0.7 }, { key: 'turn', label: 'Turn', levels: [0, 1], step: 0.2 }],
+      base: -2.4, variants: ['one', 'two'],
+      generate: (rng, params) => ({ v: 1, exId: id, params, answer: 'choice', options: [0, 1, 2, 3], key: 0 }), validate: () => true, score: (it, r) => ({ correct: r === 0 }),
+    }, extra));
+    twin('formout', 'EX-91', { excludes: (p) => p.variant === 'two' });
+    twin('formin', 'EX-92', {});
+    twin('topout', 'EX-93', { excludes: (p) => p.size === 7 });
+    twin('fewout', 'EX-94', { excludes: (p) => p.variant === 'two' || p.size < 3 });
+    // 1. the forms a change may name
+    const forms = (id, n) => {
+      const b = build(PX, { ex: id, other: 'nets', sessions: 16, per: 42, theta: flat, seed: 21 }), v0 = b.def.variants[0];
+      if (n === 1) b.rec.trials.forEach((r) => { if (r[1] === 0) r[3] %= PX.ex.count(b.def) / 2; }); // every answer on the first form
+      const det = P.detect(b.rec, b.def, {}, b.now);
+      return { b, det, s: P.signals(b.rec, b.def, det, b.now), bare: P.signals(b.rec, b.def, null, b.now), v0 };
+    };
+    const names = (s) => ['narrow-mix', 'otherwise'].map((id) => s[id]).filter((x) => x && (x.change === 'variant-swap' || x.change === 'new-variant'));
+    const inn = forms('formin', 1), out = forms('formout', 1);
+    t.ok(inn.det._rows && out.det._rows && inn.det._rows.every((r) => r.c.params.variant === 'one'), 'two players whose 640 answers are all on the first form');
+    t.eq(inn.s['narrow-mix'], { change: 'variant-swap', detail: { variant: 'two' } }, 'both forms dealt: another version, the one used least');
+    t.eq(names(out.s), [], 'the second form never dealt: no change names it, though every answer is on one form');
+    t.eq([inn.bare.otherwise, out.bare.otherwise], [{ change: 'new-variant', detail: { variant: 'two' } }, { change: 'wider-mix', detail: {} }], 'without a window: a new version where there is one, else a wider mix');
+    out.b.rec.train.stage.formout = 5; inn.b.rec.train.stage.formin = 5; // no stage left to go up
+    t.eq([P.signals(inn.b.rec, inn.b.def, inn.det, inn.b.now).otherwise.change, P.signals(out.b.rec, out.b.def, out.det, out.b.now).otherwise.change], ['new-variant', 'wider-mix'], 'the last row of the table: the same');
+    const three = E.trainmix.keep(inn.b.rec, inn.b.def, inn.b.def.variants);
+    t.ok(three === inn.b.def.variants && E.trainmix.keep(out.b.rec, out.b.def, out.b.def.variants).join() === 'one', 'trainmix.keep: the same array when nothing is dropped, else the forms with a setting to deal');
+    // 2. the ceiling is judged on the hardest setting that is dealt
+    const top = PX.ex.get('topout'), all = PX.ex.get('formin'), g = M.pool(top)[0].g, k = M.styleK('balanced');
+    const bTop = (def, f) => Math.max(...M.pool(def).filter(f).map((c) => c.b));
+    const b8 = bTop(top, () => true), b7 = bTop(top, (c) => !PX.ex.excluded(top, c.params));
+    const muAt = (b) => { let lo = -10, hi = 12; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (M.pExp(m, 0.2, b, g) < M.target(g, k)) lo = m; else hi = m; } return hi; };
+    const mid = (muAt(b7) + muAt(b8)) / 2, ceil = (def, mu) => P._.atCeiling({ train: { style: 'balanced' }, settings: {} }, def, { mu, sd: 0.2 });
+    t.ok(b8 - b7 > 0.5 && muAt(b7) < mid && mid < muAt(b8), 'the hardest dealt setting of the test exercise lies below its hardest setting');
+    t.eq([ceil(top, mid), ceil(all, mid), ceil(top, muAt(b7) - 0.05), ceil(top, muAt(b7) + 0.05)], [true, false, false, true], 'the ceiling: reached at the hardest setting dealt, not at one left out');
+    // 3. "a few settings for most answers" needs enough settings to choose from: the dealt ones
+    const few = (id) => {
+      const b = build(PX, { ex: id, other: 'nets', sessions: 16, per: 42, theta: flat, seed: 22 }), def = b.def;
+      const codes = M.pool(def).filter((c) => !PX.ex.excluded(def, c.params) && c.params.variant === 'one').slice(0, 2).map((c) => c.code);
+      b.rec.trials.forEach((r, i) => { if (r[1] === 0) r[3] = codes[i % codes.length]; });
+      const det = P.detect(b.rec, def, {}, b.now), s = P.signals(b.rec, def, det, b.now);
+      return { dealt: M.pool(def).filter((c) => !PX.ex.excluded(def, c.params) && E.trainmix.keep(b.rec, def, def.variants).indexOf(c.params.variant) >= 0).length, all: M.pool(def).filter((c) => c.params.variant === 'one').length, mix: s['narrow-mix'], rows: !!det._rows };
+    };
+    const f1 = few('fewout'), f2 = few('formout'), min = E.config.plateau.signal.topMin;
+    t.ok(f1.rows && f2.rows && f1.dealt < min && f1.all >= min && f2.dealt >= min, `the test exercises deal ${f1.dealt} and ${f2.dealt} settings (the rule needs ${min})`);
+    t.eq([f1.mix, f2.mix], [null, { change: 'wider-mix', detail: {} }], 'two settings for every answer: a narrow mix where enough others are dealt, none where they are not');
+  }
+
   t.section('the finish hook: an event, its change and its trial');
   {
     const PX = ctx(t), E = PX.engine, P = E.plateau;
