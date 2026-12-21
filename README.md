@@ -54,6 +54,8 @@ Parallax stays offline and unchanged if you never sign in. Signed in, the server
 
 **Rotate's figure kinds.** Besides cube figures, Rotate also deals bent tubes, blocks with a side branch and balls joined by sticks, each with its own Watch and Try. Train mixes them in (one target item in four) once you have 60 rated Rotate answers and a settled level; switch them in Your Train mix or pick one in Free play. The Daily, the Climb and the Spatial Check never use them.
 
+**Rotate version 2.** Copies and mirror images are now posed so that neither looks closer to the reference (at the two smallest turns of same-or-mirror items a copy still can), ratings carry over, older Rotate challenge codes are refused, and the Daily starts a new edition with 1.4.
+
 ## The game
 
 Goals you see at once and growth you can watch, without paying for time: grades 1 to 10 per exercise from your best block; Reach, the sum of your best levels, which never falls; an Atlas of the settings you have handled; the Daily Challenge, the same 8 items for everyone, from easy to hard, worth 1 to 8 points; the weekly Climb, 20 rungs and three seeded attempts a week, with a Summit for clearing them all; two field notes a week to aim at; and result cards to post. There are no daily streaks, no lifetime points for answers, no leaderboards except the opt-in online ones below, and a missed day costs nothing. Celebrations stay between items: nothing decorative runs while an item is on screen.

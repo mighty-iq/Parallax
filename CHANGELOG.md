@@ -3,7 +3,7 @@
 ## 1.4.0 · unreleased
 
 The fourth update, built by the Chimera community on Discord (https://discord.gg/chmr). Two opt-in layers: Parallax
-Online, and elite levels past level 100. Without either, Parallax plays as it did in 1.3.
+Online, and elite levels past level 100. It also brings Rotate version 2 and new Rotate figures.
 
 - **Parallax Online (optional):** sign in with Discord (the `identify` permission only) to post your Daily and weekly
   Climb results to boards, show a profile and challenge friends. It works on the live site
@@ -39,7 +39,7 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
   block. Settings has "Invitations to Parallax Online"; Don't ask again turns them off.
 - **Elite levels (opt-in, per exercise):** Rotate, Spin and Form continue past level 100 with harder settings,
   switched on from the exercise page beside Your Train mix. Levels 1 to 100 keep their meaning and every ordinary
-  item stays as it was (no re-basing, same Daily and Climb items). Elite settings are dealt only when your rating
+  item is untouched by it (no re-basing, nothing added to the Daily or the Climb). Elite settings are dealt only when your rating
   reaches them, so the success target holds there too, mixed with items from the top of 1 to 100 (about one target
   item in three is an ordinary one). Levels read "100 + n" with a range, and elite items carry a small Elite tag.
   The Daily, the Climb, the Spatial Check, Section practice, Path and Speed never deal them; a challenge code
@@ -59,13 +59,13 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
 - **Elite in your logs:** trial rows of elite items use settings codes past the ordinary ones; the Log and the CSV
   name the settings the item showed (for example "Elite 3: ..."), and the community export lists `rec.elite` and
   says how to decode the codes. Stored levels, ranges and the Atlas of ordinary items are unchanged. Each exercise's
-  rows past 100 are their own series only in this way: no version changed.
+  rows past 100 are their own series only in this way: elite needs no version change.
 - **Record:** two new fields, `online` (your session, never in a backup or the community export) and `elite` (the
   switches). A 1.3 record opens as it is.
 - **Behind it:** a Cloudflare Worker with a D1 database on the free plan (`server/`), deployed from GitHub Actions
   (`tools/deploy-server.mjs`, `.github/workflows/server.yml`) and a verify job that re-scores results
   (`tools/online-verify.mjs`); Node tests for the pure parts and a local integration test with a Discord mock
-  (`tests/online/`). CI runs the Node tests in five shards.
+  (`tests/online/`). CI runs the Node tests in six shards.
 
 - **Online, after the security review:** a sign-in finishes only on the device that started it; the public profile and
   "Share my training data" send only from a device where their switch is on; "Post my results" off also takes
@@ -77,9 +77,19 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
 - **Elite after the first fresh players:** the switch sits under your level on the exercise page and the offer says
   where; a level shows past 100 only after ten rated elite answers; the settings name the elite step the level works
   in. Elite Spin deals five-option picks only (levels 1 and 2 are same or mirror; the top is still level 129).
-- **Spin:** its pick form (two of four) leaves Train, Path, Today's plan, the Daily of epoch 4 and the Climb, because
-  its two cues read above the shortcut bound; it stays in Free play and in challenge codes, and Spin's version and
-  items are unchanged.
+- **Rotate version 2:** copies and mirror images are posed so that neither looks closer to the reference, so picking
+  by overall likeness no longer works (on same-or-mirror items at 20° and 40° a copy can still look closer, a logged
+  exception). Ratings carry over. A Rotate challenge code made before 1.4 says it was made with another version, and
+  the Daily starts a new edition with 1.4.
+- **Never dealt:** Rotate's pick form for figures turned about the horizontal axis at any angle, or 160° or 180° about
+  the vertical; branched blocks' same-or-mirror items at 20° about the horizontal; and Spin's ordinary pick form (two
+  of four), whose two cues read above the shortcut bound. This holds in Free play and challenge codes too. Spin keeps
+  its version, and elite Spin's five-option picks stay.
+- **Form's follow-up:** elite pictures from below say "from below" on the item, each elite kind opens with a one-line
+  introduction, elite wrong sizes change the solid's width, height or depth by at least 40 %, and How to play is
+  shorter.
+- **Elite answers:** the summary and the exercise page show how many of the ten rated elite answers have counted; a
+  level without a range reads "about 100".
 - **Enlarge:** a sheet with the reference and one option as large as the screen allows, where every option is a
   picture; never with a time limit or in Speed, Threshold or measurement. Watch's "Your turn" is now a new item.
 - **Rotate's figure kinds:** besides cube figures, Rotate deals three new kinds: bent tubes, blocks with one side
@@ -87,9 +97,7 @@ Online, and elite levels past level 100. Without either, Parallax plays as it di
   tetrahedral angle). Each has its own Watch and Try, a switch in Your Train mix and a place in Free play's form
   picker, and rates like the cube figures. Train deals one target, easier or stretch item in four as a kind, once you
   have 60 rated Rotate answers and a settled level; warm-ups and the closing item stay cube figures, and at the top
-  with elite on only easier items are kinds. The Daily, the Climb, Path and the Check never deal them. One scoped
-  exception to the shortcut rule is logged: on the pick form, "the two most alike pictures are the copies" is held
-  to 45 %.
+  with elite on only easier items are kinds. The Daily, the Climb, Path and the Check never deal them.
 - **Elite top levels:** the ladders end at level 140 in Rotate, 129 in Spin and 148 in Form.
 
 ## 1.3.0 · 2026-12-16
