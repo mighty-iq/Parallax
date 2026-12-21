@@ -72,3 +72,8 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
     a plateau to try "pick every copy", which Path never deals (plateau.js knows the mode); a comparison round after an
     elite five-option Spin item shows an ordinary pick item as its second solved example; at 1280 × 720 the pick form's
     first meeting needs a scroll of about 40 px to show Confirm whole.
+16. **From fresh-player run F3 (21 Dec; the rest of its findings are fixed in 1.4):** a newcomer told to try Form by name
+    finds nothing on Today and scrolls to the Library's last group (Jump to finds it at once); the tutorial's stepper shows
+    bare "2" and "3" on phones, and "Parts" doesn't say what it opens; the first summary's range (1 to 80) and the word
+    "bet" in the question after it; a 20-minute session shows no count, and ending it is inside Pause; the Help sheet
+    covers the figures its tip is about.

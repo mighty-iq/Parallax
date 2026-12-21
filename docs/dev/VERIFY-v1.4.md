@@ -51,7 +51,7 @@ come from agents that see only screenshots of the app; they cannot follow motion
 | Rotate, bent tubes | F1: first right answer after 9 actions and about 160 words | Pass |
 | Rotate, branched blocks | F1: about 13 actions, 150 words, one miss on a flat-looking first item, since replaced | Pass |
 | Rotate, balls and sticks | F1: 7 actions, 140 words | Pass |
-| Rotate, elite | F1: no right answer in five; figures too small. Since then Enlarge, plain words, the switch under the level. F3: 4 of 4 right | Pass (taller pictures for the two-figure items to follow) |
+| Rotate, elite | F1: no right answer in five; figures too small. Since then Enlarge, plain words, the switch under the level. F3: 4 of 4 right; its first tilted turn came with the Elite tag alone, so each new kind of elite item now says in one line what is new | Pass |
 | Spin, elite | F2: 3 of 5 right; Enlarge "works well and is needed" | Pass |
 | Form, elite | F2: 3 of 5 right; pictures from below had no cue, since added | Pass |
 | Form for a newcomer | F2: 7 actions, about 470 words, at the two-minute limit; How to play cut since. F3: 6 actions, about 345 words (1.5 minutes at 230 words a minute), right at the first try | Pass |
