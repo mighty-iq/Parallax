@@ -151,21 +151,17 @@
     return out;
   }
   function formOn(rec, exId, variant) { return formsOff(rec, exId).indexOf(variant) < 0; }
-  // 1.4 (DECISIONS 21 Dec): the forms with a setting to deal, per definition (item choice asks on every item):
-  // { ord: { variant: true } of the ordinary settings, el: { variant: true } of the elite ones }, or null when no form
-  // lacks an ordinary one (every exercise without def.excludes). The player's elite switch is read live, in keep().
-  var DEALT = typeof WeakMap === 'function' ? new WeakMap() : null;
-  function dealtForms(def) {
-    if (!def.excludes) return null;
-    var hit = DEALT ? DEALT.get(def) : undefined;
-    if (hit !== undefined) return hit;
-    var ord = {}, el = {}, out = null;
-    E.model.pool(def).forEach(function (c) { if (!PX.ex.excluded(def, c.params)) ord[c.params.variant] = true; });
-    if (def.variants.some(function (v) { return !ord[v]; })) {
-      if (E.elite && E.elite.available(def)) E.elite.candidates(def).forEach(function (c) { el[c.params.variant] = true; });
-      out = { ord: ord, el: el };
-    }
-    if (DEALT) DEALT.set(def, out);
+  // 1.4 (DECISIONS 21 Dec): the forms no ordinary setting deals (PX.ex.dealtVariants leaves them out) that the elite levels
+  // do: { variant: true }, or null when every form has an ordinary one (every exercise but Spin). Kept per definition, as
+  // item choice asks on every item; the player's elite switch is read live, in keep().
+  var ELITE_ONLY = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function eliteOnly(def) {
+    if (!def.excludes || PX.ex.dealtVariants(def) === def.variants) return null;
+    var hit = ELITE_ONLY ? ELITE_ONLY.get(def) : undefined;
+    if (hit) return hit;
+    var out = {}, ord = PX.ex.dealtVariants(def);
+    if (E.elite && E.elite.available(def)) E.elite.candidates(def).forEach(function (c) { if (ord.indexOf(c.params.variant) < 0) out[c.params.variant] = true; });
+    if (ELITE_ONLY) ELITE_ONLY.set(def, out);
     return out;
   }
   // Elite settings join this player's items: the switch is on and the rating has reached the gate (elite.js pickHook).
@@ -174,12 +170,12 @@
   }
   function keep(rec, def, vs) {
     if (!isArray(vs) || !vs.length) return vs;
-    var off = formsOff(rec, def), has = dealtForms(def), joins = null;
-    if (!off.length && !has) return vs;
+    var off = formsOff(rec, def), el = eliteOnly(def), ord = el ? PX.ex.dealtVariants(def) : null, joins = null;
+    if (!off.length && !el) return vs;
     var k = vs.filter(function (v) {
       if (off.indexOf(v) >= 0) return false;
-      if (!has || has.ord[v]) return true;
-      if (!has.el[v]) return false;
+      if (!el || ord.indexOf(v) >= 0) return true;
+      if (!el[v]) return false;
       if (joins === null) joins = eliteJoins(rec, def);
       return joins;
     });
