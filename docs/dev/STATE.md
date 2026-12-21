@@ -1,78 +1,74 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-18 11:22 UTC. **v1.3 is released** (16 Dec). **v1.4 is being built** on the owner's go of 17 Dec: plan
-docs/dev/v1.4/PLAN.md. Parts A (Parallax Online), B (elite levels) and C (Rotate's figure kinds) are built and their
-texts written; the verification round has started. Part A goes live after the owner's setup (Cloudflare, Discord, four
-GitHub secrets) and the Worker address in js/core/net.js `ADDRESS`.
+Updated 2026-12-21 21:30 UTC. **v1.3 is released** (16 Dec; `main` 606312b). **v1.4 is being built** on the owner's go of 17 Dec:
+plan docs/dev/v1.4/PLAN.md. All four parts are built; the verification round is in its last third. The build sat idle
+from 18 Dec 15:54 to 21 Dec 21:18 UTC (the session's server stopped with two agents running); nothing was lost.
 
 ## Phase
-- **v1.4** (DECISIONS 17–18 Dec):
-  - Research R-items (docs/research/v1.4/R-items.md): elite bands, Rotate kinds; "turn it the same way" and Form's
-    reverse question deferred (they train what Other Way Round tests).
-  - **A Online.** A1 server (server/, tools/deploy-server.mjs, tools/online-verify.mjs, .github/workflows/server.yml;
-    Node online- 450 checks; local integration 55/55 with `npm install` then `node tests/online/run.mjs`). A2 app
-    (js/core/net.js, js/engine/online.js, js/ui/online.js, js/ui/boards.js, css/online.css; tests/e2e/online.py 82/0,
-    online-ui 67/0). A3 live waits for the owner: fill `ADDRESS`, push (the server workflow deploys), check /v1/health
-    and the X-Parallax-Cache header on workers.dev (requests.md item 17), rerun the file:// suites that open Settings,
-    his sign-in on a phone (also from the home-screen app), the admin flag through the workflow.
-  - **B Elite levels** (docs/dev/v1.4/ELITE.md): Rotate R+1–R+5, Spin S+1–S+3 (EL), Form e1–e6 (FE). Top levels by
-    the engine: Rotate 140, Spin 129, Form 148. elite-items 103/0, elite 110/0, elite-form 54/0 and 41/0; e2e elite
-    129/0, form_elite 73/0.
-  - **C Rotate's figure kinds** (docs/dev/v1.4/VARIETY.md): bent tubes, branched blocks, balls and sticks, each with
-    same-or-mirror and pick; Train deals one item in four as a kind after 60 rated answers with σ ≤ 0.45
-    (js/engine/trainmix.js); Library words per kind. rotate-kinds 188/0, deal 21/0, e2e rotate_kinds 134/0 plus the
-    Library words 7/0.
-  - **D Texts** (T1): guide (What's new in 1.4, Elite levels page, Online sections, Rotate kinds panel), CHANGELOG
-    "1.4.0 · unreleased", README, Discord post (docs/dev/DISCORD-v1.4.md, 1,859 characters, with the sign-up call).
-    At release: cover, colophon and meta 1.4.0 + month; the CHANGELOG date = merge day.
-  - Rotate's cube form: two rule-5 readings found by RK are scoped for 1.4 and fixed in a Rotate version 2 with its own
-    Daily epoch (DECISIONS 18 Dec; docs/dev/PLAN-v1.4.md item 10).
-- **v1.3: released** 16 Dec; **v1.2** 27 Nov (DECISIONS). Owner decisions in force: the standing rules, the DAT-style
-  focus opt-in, no Duolingo-style streaks (the weekly goal keeps its forgiving count), first session = one tutorial,
-  then Baseline 1, then training; online opt-in inside 1.4 (17 Dec).
+- **A Online** (docs/dev/v1.4/ONLINE.md): server, app, deploy and verify jobs built. Security review RV-online-1.4 (2 high,
+  5 medium, 12 low) and its re-check: both highs and every medium fixed; two lows accepted in part (DECISIONS 18 Dec). Node online- 1,000/0,
+  local integration 79/79, tests/e2e/online.py 120/0. **Not live:** the repository secrets are missing (the deploy job
+  says so), and js/core/net.js `ADDRESS` is empty, so online stays off everywhere.
+- **B Elite levels** (ELITE.md): Rotate, Spin, Form; top levels by the engine 140, 129, 148 (Rotate to be recomputed at the
+  release). After the reviews: the switch sits under the level, plain words, the level passes 100 after ten rated elite
+  answers, Enlarge for options, Spin's elite picks five options only, Form's pictures from below say so.
+- **C Rotate** (VARIETY.md): bent tubes, branched blocks, balls and sticks; then **Rotate version 2** for every form
+  (0ebda45): copies and mirrors posed so neither lies nearer the reference, one solver set per cell
+  (tests/node/rotate-cues.mjs), Daily epoch 4 with `from: null` until the release day.
+- **Form version 5**: the easiest foil level no longer gives the key away through the markings.
+- **D Texts** (T1): guide, CHANGELOG "1.4.0 · unreleased", README, docs/dev/DISCORD-v1.4.md (1,859 characters) cover
+  everything except Rotate 2, the cells never dealt, and Form's last follow-up.
 
 ## In progress (agents; each writes only the files named)
-- RV-online: security and privacy review of server/ and the app's online parts → docs/dev/reviews/RV-online-1.4.md.
-- RV-items-1.4: independent review of the elite and kind item pools → docs/dev/reviews/RV-items-1.4.md.
-- FP: the fresh-player driver, now kept in the repository → tests/e2e/fp_driver.py (+ one CLAUDE.md line).
-- RK: per-level caps for the cube form's scoped readings → tests/node/rotate-kinds.test.mjs (or rotate.test.mjs).
+- **RK**, in a second worktree on branch rk-v2-wip (WIP commits; backup on origin `excludes-wip`): `def.excludes(params)`, a
+  definition's list of cells no fair item fills, read wherever items are chosen or built (DECISIONS 18 Dec, "on RK's
+  Rotate 2 report"). Also: js/engine/trainmix.js keep() drops a form with no dealt setting, three spots in plateau.js, the
+  desktop fit of Rotate's hardest pick. Comes to `build` as one commit when every test passes.
+- **RV-items**: re-check of Rotate 2, Spin's elite items and Form 5 → "Re-check" section in
+  docs/dev/reviews/RV-items-1.4.md.
 
 ## Next three steps
-1. Fix rounds from RV-online and RV-items; fresh players on the driver: each Rotate kind's two-minute start, elite
-   Rotate and Form for a player seeded at the top, the online screens signed out.
-2. RV-code-1.4 (elite and kinds UI, record fields, merge, accessibility) and RV-guide-1.4; browser e2e chunks and long
-   runs on a snapshot (CI's five shards are the full Node suite on every push).
-3. The owner's setup → A3 live; then the release round (switches, PDF, dist, VERIFY-v1.4, checklist page, his yes).
+1. Fix what the item re-check finds; T1 round 5 (Rotate 2, the cells never dealt, Form's follow-up); RV-guide-1.4.
+2. Release candidate: switches (px.js and index.html 1.4.0, playtest BUILD 'release', Daily epoch 4 `from` and the
+   CHANGELOG date = merge day, guide cover, colophon and meta), figures, PDF, dist/Parallax.html; browser suite in chunks
+   and long runs on a snapshot; VERIFY-v1.4; the checklist page.
+3. The owner: online setup, or a release with online off; then the checklist and his yes.
 
 ## Verified
-- CI (the full Node suite in five shards) green through 4f3bfb9; later pushes run on GitHub.
-- The builders' own runs above; privacy `--tree HEAD` clean at 4e54340.
+- CI on 98683b7: the full Node suite in six shards, green. The three red runs before it were the shard budget (901 s
+  against 900 s), solved by the sixth shard, and patviews' p95 timing (60.8 ms against 60 ms on a busy runner).
+- Browser, during the fix rounds: play.py 328/0, check.py 113/0, flows 72/0, elite.py (all parts), form_elite 114/0,
+  harness_rotate 91/0, harness_form 263/0, harness_spin 82/0, practise 57/0. The full suite on one commit is still to do.
+- Fresh players F1 and F2: every new Rotate kind, elite Spin and Form, and Form as a newcomer were playable; findings
+  fixed. Form's path was at the two-minute limit before its texts were cut from 353 to 244 words: rerun it.
 - 1.3's tables: docs/dev/VERIFY-v1.3.md.
 
+## Known and left for later (docs/dev/PLAN-v1.4.md items 8–13)
+- Rotate 2: same-or-mirror at 20° and 40° is a scoped exception; one solver outside the set reads 26–29 % on some cells.
+- Spin's ordinary pick form (33–45 % on the pair cues) is never dealt in 1.4; a Spin 2 needs another format.
+- The engine: random slips on easy items may pull a rating down too far (simulate before changing anything).
+
 ## Open owner items
-- Parallax Online setup: asked at ~08:05 UTC on 18 Dec whether it is done and for the workers.dev address; no answer.
-- Tags v1.1.0–v1.3.0 (his taps under Releases; the proxy refuses tags); the GitHub Support purge of the old commits
-  (27 Nov rewrite); papers he may send (ACCESS.md). Unchecked by a person: Steer's motion, the sound, the feel on a
-  real phone.
+- Parallax Online setup (Cloudflare, Discord, four GitHub secrets): asked on 17, 18 and 21 Dec; he can also choose a
+  release with online off.
+- Tags v1.1.0–v1.3.0 (his taps under Releases; the proxy refuses tags); the GitHub Support purge of the old commits;
+  the side branches rk-v2-wip, wip-online-round and excludes-wip (the proxy cuts branch deletes). Unchecked by a person:
+  Steer's motion, the sound, the feel on a real phone.
 
 ## Privacy (standing rules, binding since 17 Nov)
 - Every push runs tools/privacy_check.py through the pre-push hook (`git config core.hooksPath tools/githooks`;
   private values in the git-ignored `.privacy.local`). Commit with `TZ=UTC`, no session-link line, keep
-  `Co-Authored-By`. Times written in files come from `date -u` at that moment (a stamp later than its commit blocks
-  the push).
-- The 27 Nov release rewrite: commit IDs cited in docs from before 27 Nov refer to the old history. Clones made before
-  27 Nov 12:21 UTC must not push.
-- Tools that render the app (tools/shots.py, tools/build-pdf.py) run the browser in UTC; the PDF's dates are in UTC.
+  `Co-Authored-By`. Times written in files come from `date -u` at that moment.
+- `--tree` can call dist/Parallax.html and the guide PDF "identical to one the owner sent": the platform may put our own
+  released files back into the uploads folder. Compare hashes before you treat it as a leak; the next build ends it.
+- Commit IDs cited from before 27 Nov refer to the old history. Clones made before 27 Nov 12:21 UTC must not push.
 
 ## Dead ends
-- **Browser slots** are the bottleneck (two). Timing-sensitive browser files fail under full CPU load: rerun alone
-  before calling a failure real.
-- **The workspace can be replaced, not only restarted** (18 Dec ~11:12 UTC): everything outside the fresh clone was
-  lost, unpushed commits and git-ignored files included. Push at every step; keep test tools in the repository (the
-  fresh-player driver lived outside it and is being rebuilt inside).
-- **Tags, the GitHub refs and Pages write APIs, and fetching github.io from the shell** are blocked through the proxy.
-  Branch pushes and `gh run`/deployment reads work.
+- **Ending the lead's turn with agents running and no check-in armed** cost three days (18–21 Dec): keep a scheduled
+  check-in while anything runs, and commit work in progress on a side branch.
+- **The workspace can be replaced, not only restarted** (18 Dec 11:12 UTC): push at every step; keep tools in the repository.
+- **Browser slots** are the bottleneck (two). Timing-sensitive browser files fail under full CPU load: rerun alone first.
+- **Tags, branch deletes, the refs and Pages write APIs, and fetching github.io from the shell** fail through the proxy.
 - **A tappable question blocks the lead's turn** until the owner answers: ask in a message when other work can go on.
 - **`git commit -- docs/shots` commits tracked files only:** new figures need `git add` first.
-- **The privacy check refuses home-folder paths in committed files:** name private notes generically.
-- **Never take a date from a system notice:** they show the owner's local date; write `date -u`.
+- **The privacy check refuses home-folder paths in committed files**, and stamps later than their commit.
