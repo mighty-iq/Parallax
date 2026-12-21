@@ -764,7 +764,8 @@ def shoot_online_screens(b, want):
         me = O.online_state(page)['token']
         wk.call('POST', '/results', me, page.evaluate(O.BUILD_DAILY, mine))
         wk.node('tools/online-verify.mjs', '--local', wk.info['state'], '--config', wk.info['config'])
-        page.add_style_tag(content=NO_SKIP + STATIC_HEAD + '.px-tabbar, .px-toasts { display: none !important; }')
+        page.add_style_tag(content=NO_SKIP + STATIC_HEAD + '.px-tabbar, .px-toasts { display: none !important; }'
+                           ' .on-board, .on-challenge { padding: 6px 14px !important; }')
         if 'app-boards' in want:
             O.go(page, 'online', {'tab': 'daily'})
             page.wait_for_selector('.on-row.is-me', timeout=15000)
@@ -791,7 +792,7 @@ def shoot_online_screens(b, want):
             page.wait_for_function('document.querySelectorAll(".on-challenge .on-list > li").length === 4', timeout=15000)
             page.wait_for_timeout(5000)
             page.evaluate('() => document.activeElement && document.activeElement.blur()')
-            cut(page, 'app-challenge', '.on-challenge', max_h=630)   # to the result line: no link below
+            cut(page, 'app-challenge', '.on-challenge', max_h=636)   # to the result line: no link below
         c.close()
     finally:
         wk.stop()
