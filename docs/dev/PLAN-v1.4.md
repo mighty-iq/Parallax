@@ -59,10 +59,9 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
     100 % level 90 after 40. Errors on items far below the rating cost much more than the model's 3 % lapse allows.
     Simulate players with 5–10 % lapses on easy items (warm-ups, easier and recheck items) and decide whether those
     items should update the rating less.
-12. **From RV-code-1.4 (lows for the elite builder and Rotate's kinds):** the elite offer's "later" mark written when the
-    panel is built (latent); focus after answering the offer; a best of "100 + n" kept after the switch is off; the
-    kinds' tube and ball materials disposed on unmount; a release-notes line that a 1.4 backup opened in 1.3 shows the
-    new Rotate forms as "older version" rows in its Log.
+12. **From RV-code-1.4 (what is left; L1–L4 and L6 were fixed in 1.4):** dispose the kinds' tube and ball materials when
+    the view unmounts (L5); a release-notes line that a 1.4 backup opened in 1.3 shows the new Rotate forms as "older
+    version" rows in its Log (L7).
 13. **Spin 2 (after 1.4; DECISIONS 18 Dec):** a pick format whose pair cues stay within bound (EL's notes in
     requests.md); Spin's ordinary four-option pick overflows 12 px at 360 × 640 while the first "New kind of item" line
     shows (Free play only in 1.4).

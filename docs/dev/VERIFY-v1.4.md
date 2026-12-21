@@ -1,0 +1,88 @@
+# VERIFY v1.4: the owner's asks, the standing rules, Parallax's rules and the parts' acceptance, checked against the built files
+
+**Draft: the rows marked "at the candidate" are filled when the release candidate's suites have run.** Fresh-player results
+come from agents that see only screenshots of the app; they cannot follow motion or hear.
+
+## The owner's asks for 1.4 (BRIEF.md has his words; paraphrased here)
+| # | Ask | What was built | Evidence | Status |
+|---|---|---|---|---|
+| 1 | 17 Dec: ideas for 1.4, with his hunch that Rotate and Form need more variety | Rotate: three new figure kinds (bent tubes, branched blocks, balls and sticks), each with its own Watch and Try, dealt as one item in four once a player's level has settled. Form: solids with more faces, notched and two-part solids, pictures from below (elite). Asking to turn a figure the same way, and Form's reverse question, were left out: they train what the held-out check Other Way Round tests | R-items.md, VARIETY.md, rotate-kinds and elite-form tests | Done; two ideas overruled, with the reason |
+| 2 | 17 Dec: higher levels, perhaps an "elite level" mode switched on per exercise | elite levels for Rotate, Spin and Form: a switch under the level on the exercise page, an offer at the top of the ladder, levels shown as "100 + n" after ten rated elite answers | ELITE.md, elite, elite-items and elite-form tests, elite.py, form_elite.py | Done |
+| 3 | 17 Dec: make Parallax online: a leaderboard, profiles, challenges, stats | Parallax Online: sign-in with Discord, Daily and Climb boards, most improved, a community goal, profiles, challenge links, reports; results re-scored with the app's own engine | ONLINE.md, RV-online-1.4 and its re-check, the local integration, online.py | Built; live after his setup |
+| 4 | 17 Dec: the online layer inside 1.4; start; simple steps for his part; encourage people to sign up | the steps were sent on 17 Dec; one card on Today, a line on Daily and Climb results that shows the rank a result would share, the announcement's call to sign in; every invitation has "Don't ask again" | online-ui tests, DISCORD-v1.4.md | Done; the setup is his |
+
+## The standing rules (RULES.md)
+| Requirement | Evidence | Status |
+|---|---|---|
+| Fun: clear goals, fast feedback, visible growth, variety, wins worth sharing, a reason to come back that never punishes a missed day | boards on identical items with the player's neighbourhood, a goal reached together, challenge links; new figures and elite levels for players who had reached the top | Done |
+| No Duolingo-style streaks | unchanged; no day counts online either | Done |
+| Fast progress at the edge on every dimension | elite items are dealt only near a player's level; a player at the top of a ladder gets items that are still hard | Done |
+| Transfer by portfolio | variety is Rotate's bet; the kinds put different figures under the same transformation | Done |
+| Measurement | no Spatial Check result goes online; the near check Other Way Round is protected (ask 1) | Done |
+| Two-minute start, tested on fresh agents | the table below | At the candidate |
+| Chimera | node chimera; the online screens and share texts included | At the candidate |
+| Licences and originality | the Worker is MIT and uses no library; every new item is generated and checked | Done |
+| Data | everything stays on the device unless the player signs in; a record that never went online is exactly 1.3's; export and delete online | online-ui, RV-code-1.4 L2 | Done |
+| Interactive check-ins | the release checklist page | At the candidate |
+
+## Parallax's rules (CLAUDE.md 1–16)
+| # | Rule | Evidence | Status |
+|---|---|---|---|
+| 1 | Chimera | node chimera; shell.py | At the candidate |
+| 2 | Wording | RV-guide-1.4 (2 high, 8 medium, 13 low; all fixed) | Done |
+| 3 | Test hygiene | every item generated; the DAT-style formats follow the formats only, with the ADA line | Done |
+| 4 | Solver-verified items | RV-items-1.4 and its re-check with the reviewer's own code: 0 key errors, 0 achiral figures, 0 chirality failures in 57,600 Rotate, 6,000 elite Rotate, 16,200 Spin and 36,900 Form items | Done |
+| 5 | Shortcut solvers ≤ chance + 10 | the re-check: every dealt cell within bound or scoped with a cap (Rotate's same-or-mirror at 20° and 40°, its pick forms at 40° about the picture axis; Form's rules with a floor of a third); cells no fair item fills are never dealt (`def.excludes`) | Done; the excludes hook to be checked independently |
+| 6 | Runs everywhere | online parts only on the live site; file, single file and frames show one line with the address | At the candidate |
+| 7 | Timing validity | the online layer sends and saves nothing while a session runs or starts (RV-code-1.4 M1, fixed) | At the candidate (long runs) |
+| 8 | Accessibility | Enlarge for options, by keyboard and touch; fit at the five sizes | At the candidate |
+| 9 | Track as attention practice | unchanged | Done |
+| 10 | Measurement | unchanged; the Check never deals elite items or the new kinds | Done |
+| 11 | Game layer | boards: top three and the neighbourhood, shared ranks, speed never ranked, most improved and a cooperative goal; DECISIONS names the harm each choice avoids | Done |
+| 12 | Licences | unchanged files; the local test tools' LGPL library is a development dependency only (DECISIONS 17 Dec) | Done |
+| 13 | Privacy | RV-online-1.4: what is stored matches docs/privacy.md; the check runs on every push; `--history build main` | At the candidate (`--history`, `--tree`, the zip) |
+| 14 | Plateaus | a plateau never names a form that is not dealt | At the candidate |
+| 15 | Transfer bets | unchanged | Done |
+| 16 | Two-minute start and modes | the table below; elite Spin names Speed mode first | At the candidate |
+
+## Two-minute start: fresh agents that see only the app (phone, 390 × 844)
+| Exercise | Result | Status |
+|---|---|---|
+| Rotate, bent tubes | F1: first right answer after 9 actions and about 160 words | Pass |
+| Rotate, branched blocks | F1: about 13 actions, 150 words, one miss on a flat-looking first item, since replaced | Pass |
+| Rotate, balls and sticks | F1: 7 actions, 140 words | Pass |
+| Rotate, elite | F1: no right answer in five; figures too small. Since then: Enlarge, plain words, the switch under the level | Rerun at the candidate |
+| Spin, elite | F2: 3 of 5 right; Enlarge "works well and is needed" | Pass |
+| Form, elite | F2: 3 of 5 right; pictures from below had no cue, since added | Pass |
+| Form for a newcomer | F2: 7 actions, about 470 words, at the two-minute limit; How to play cut from 353 to 244 words since | Rerun at the candidate |
+| The first session (welcome, Spin's tutorial, the starting-point check) | Spin's tutorial changes in 1.4 (three practice items) | Run at the candidate |
+
+## Reviews (docs/dev/reviews/)
+| Review | Findings | Status |
+|---|---|---|
+| RV-online-1.4 (security and privacy) | 2 high, 5 medium, 12 low; re-check: 3 new lows | Highs, mediums and the new lows fixed; two lows accepted in part (DECISIONS 18 Dec) |
+| RV-code-1.4 | 0 high, 1 medium, 7 low | The medium and five lows fixed (L1–L4, L6); L5 and L7 stay in PLAN-v1.4.md item 12 |
+| RV-items-1.4 | 2 high, 4 medium, 8 low; re-check: 1 new low | Fixed, scoped with a cap, or never dealt |
+| RV-guide-1.4 | 2 high, 8 medium, 13 low | All fixed |
+
+## Deliverables
+| Deliverable | Where | Status |
+|---|---|---|
+| Repository ready for GitHub Pages | `build` | At the candidate |
+| One self-contained HTML file | dist/Parallax.html | At the candidate |
+| PDF guide | docs/Parallax-Guide.pdf (80 sheets in the source) | At the candidate |
+| Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.4.md (1,786 characters) | Ready; needs online live, or its online part cut |
+| Build log and playbook lessons | project docs | At the release |
+
+## Suites on the release candidate
+| Suite | Where | Result |
+|---|---|---|
+| Node, full (six CI shards) | | |
+| Browser, all files | | |
+| Long runs: phone, desktop with the sandboxed host | | |
+| Local integration of the server | | |
+| Privacy: `--history build main`, `--tree`, the release zip | | |
+
+## For the owner
+- The setup for Parallax Online (or a release with online off).
+- What only a person can judge: figures and Enlarge on a real phone, Discord sign-in from the browser and from the home-screen app, Steer's motion, the sound.
