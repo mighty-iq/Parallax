@@ -1623,6 +1623,10 @@ def run_firstrun(b, C):
          f'{tag}: the end screen is Go, nothing logged, the flags set ({end["h1"]!r}; {end["ui"]})')
     C.ok(end['btns'] == [['off', 'Don\u2019t ask again'], ['later', 'Later'], ['now', f'Measure now ({b1t} min)']] and f'About {b1t} minutes, no feedback' in end['card'] and 'next session opens with the check' in end['card'],
          f'{tag}: the starting point with its honest time and Later ({end["btns"]})')
+    # 1.4 (fresh-player run f3): Later and Don't ask again sat half under the tab bar
+    gap = page.evaluate("""(() => { const nav = Math.min(innerHeight, ...[...document.querySelectorAll('nav')].filter((n) => getComputedStyle(n).position === 'fixed').map((n) => n.getBoundingClientRect().top));
+      return [...document.querySelectorAll('[data-card-box=baseline] [data-card]')].map((x) => Math.round(nav - x.getBoundingClientRect().bottom)); })()""")
+    C.ok(len(gap) == 3 and min(gap) >= 0, f'{tag}: the card\'s three buttons are above the tab bar without a scroll (px to spare: {gap})')
     small = page.evaluate(TARGETS_JS)
     C.ok(end['invite'] == 1 and end['over'] <= 0 and not small, f'{tag}: the Chimera invite at the tutorial\'s end; no sideways scroll; targets 44 px ({end["over"]}; {small[:3]})')
     # Later → Train at once: the put-off logged, no baseline card this session, Spin first
