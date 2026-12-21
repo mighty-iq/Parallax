@@ -642,7 +642,7 @@ def shoot_v11_screens(b, want):
 
     if any(n in want for n in ('app-phone-item', 'app-phone-help')):   # an item on a 360 px phone, then its Help
         c, page = phone()
-        if free_play(page, 'rotate', {'variant': 'pick', 'angle': 4, 'axis': 1, 'cubes': 1}):
+        if free_play(page, 'rotate', {'variant': 'pick', 'angle': 4, 'axis': 0, 'cubes': 1}):
             page.wait_for_timeout(900)
             if 'app-phone-item' in want:
                 save(page, 'app-phone-item', viewport(page))
@@ -659,7 +659,7 @@ def shoot_v11_screens(b, want):
         page = c.new_page()
         boot_app(page)
         page.evaluate(MET)
-        if free_play(page, 'rotate', {'variant': 'pick', 'angle': 4, 'axis': 1, 'cubes': 1}):
+        if free_play(page, 'rotate', {'variant': 'pick', 'angle': 4, 'axis': 0, 'cubes': 1}):
             page.wait_for_timeout(900)
             save(page, 'app-phone-landscape', viewport(page))
         else:

@@ -27,6 +27,8 @@ opens it.
   the beginner order, Path without a chosen exercise); the mix joins it there. Explicit picks (Library, Free play, a
   chosen Path, Section, pins, a practised check task) are never filtered. The Daily and the Climb deal the same seeded
   challenge to everyone and ignore the mix. The Spatial Check is unaffected.
+- Since 1.4 `keep()` also drops a form with no setting to deal (`def.excludes`: Spin's pick), unless the player's
+  elite levels deal it and have joined.
 - With no mix setting stored, everything deals exactly as before (same items for the same seeds).
 - Every change goes into the events table (what: 'mix', the ids switched off and on), and the setting rides in
   backups; the community export carries the events as it does today.

@@ -38,7 +38,7 @@ engine → `js/ex/registry.js` → every `gen.js` → every `learn.js` → every
 The dev harness mounts one exercise without the app shell:
 
 ```
-tests/dev/harness.html?ex=rotate&seed=123&p=angle:3,axis:1&v=pick&fast=1&theme=dark&rm=1
+tests/dev/harness.html?ex=rotate&seed=123&p=angle:3,axis:0&v=pick&fast=1&theme=dark&rm=1
 ```
 
 - It loads the core, stage3d, engine and registry statically (the same lines as `index.html`;
@@ -110,6 +110,11 @@ PX.ex.define({
   automatic choices use; `pace: { variants, startMs, minMs, maxMs, target, step }` gives those
   items a deadline that a staircase moves (js/engine/pace.js); `roundScore(item, result, info)`
   returns 0–100 for one item (Central Point Quick: closeness and speed), never a lifetime total.
+- **Settings never dealt (1.4):** `excludes(params) → true` names the combinations no fair item fills
+  (Rotate: pick about the horizontal axis, for one). No automatic choice, Free play grid, Daily, Climb or
+  challenge code offers them; `generate` still makes a valid item when asked directly. Read it through
+  `PX.ex.excluded`, `nearestDealt` and `dealtVariants`; `enumerate(def)` keeps every cell,
+  `enumerate(def, { dealt: true })` only the dealt ones. Leave excluded cells out of the shortcut-solver pools.
 - **Answer types (1.1, 1.2):** `position` (`{ x, z }` on the ground plane) and `point` (`{ x, y }`
   on the item's lattice) need `chance(params)`; `score` judges the distance.
 - **Format, layers and atlas (1.2 wave 2; CONTRACT-v1.2 S):** `format` is a token, or one per

@@ -54,7 +54,7 @@ Parallax stays offline and unchanged if you never sign in. Signed in, the server
 
 **Rotate's figure kinds.** Besides cube figures, Rotate also deals bent tubes, blocks with a side branch and balls joined by sticks, each with its own Watch and Try. Train mixes them in (one target item in four) once you have 60 rated Rotate answers and a settled level; switch them in Your Train mix or pick one in Free play. The Daily, the Climb and the Spatial Check never use them.
 
-**Rotate version 2.** Copies and mirror images are now posed so that neither looks closer to the reference (at the two smallest turns of same-or-mirror items a copy still can), ratings carry over, older Rotate challenge codes are refused, and the Daily starts a new edition with 1.4.
+**Rotate version 2.** Copies and mirror images are now posed so that neither looks closer to the reference (at the two smallest turns of same-or-mirror items a copy still can), ratings carry over, Spin no longer deals pick two below the elite levels, nor does Rotate on some turns, older Rotate challenge codes are refused, and the Daily starts a new edition with 1.4.
 
 ## The game
 
