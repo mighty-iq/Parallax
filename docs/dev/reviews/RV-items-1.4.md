@@ -110,15 +110,15 @@ branched same-or-mirror at 20 degrees horizontal, ordinary Spin's pick) and list
 
 | id | state | now |
 |----|-------|-----|
-| H1 | fixed in dealt cells | "two nearest the reference" by mean distance, pooled by axis at most 18.2 % (chance 16.7); worst dealt cell 26.5 % (tubes-pick 20° vertical-axis cell, n = 200, bound 26.7). Was 47 to 78 %. 5,000 dealt items per pick form. |
+| H1 | fixed in dealt cells | "two nearest the reference" by mean distance, pooled by axis at most 18.2 % (chance 16.7); worst dealt cell 26.5 % (tubes-pick, 20° about the picture axis, n = 1,500, bound 26.7). Was 47 to 78 %. 5,000 dealt items per pick form. |
 | H2 | fixed | Twin of the odd-sized option is the key in 30.7 % of elite foil-0 items (295 of 960) and 34.3 % of ordinary ones (n = 6,000); was 100 %. A third is the floor DECISIONS states. |
-| M1 | fixed pooled, the rest scoped | Same-or-mirror at 20°: pooled over axes and figure sizes tubes and branched at most 55.5 % at 20° or 40°; worst single cell tubes 63.0 %, branched 66.5 % (20° horizontal, the excluded cell), balls 62.0 % (n = 200). Inside the scoped caps. Was 79 to 86 %. |
+| M1 | fixed pooled, the rest scoped | Same-or-mirror: pooled over axes and figure sizes at most 55.5 % at 20° or 40°; worst single cell tubes 63.0 %, branched 66.5 % (20° horizontal, the excluded cell), balls 62.0 % (n = 200). Inside the scoped caps. Was 79 to 86 %. |
 | M2 | fixed for elite; ordinary excluded | Elite deals no four-option picks now (levels 1 and 2 are same-or-mirror). Ordinary Spin pick still reads "most unlike pair" 36.8 % (n = 4,500): the excluded form. |
 | M3 | fixed | Five options, number of copies unknown, best fixed guess 13.8 % (bound 14; was 20 to 24). With one copy and k known the lone copy is the most unlike option in 67.8 % (was 93). k known, per cell (n = 800): width, height and aspect closeness 22.9 to 23.4 % at 180° against 22, about 1 point over: Low. |
 | M4 | fixed | "Like the others" by marks 16.3 % in foil-0 elite items; its reverse 34.1 % (worst cell 38.7 %, n = 300), inside chance + 10 plus two standard errors (40). |
 | L1 | fixed in dealt cells | Worst dealt "most alike pair" 26.0 % (cube pick, n = 200); the 38 to 50 % cells are all excluded ones. |
 | L2 | fixed | Cube same-or-mirror per angle × axis cell at most 61 % (n = 200). |
-| L3 | fixed | Elite e1 outline overlap 51.9 and 52.9 % (n = 800), was 59.9. |
+| L3 | fixed | Spin elite e1 outline overlap 51.9 and 52.9 % (n = 800), was 59.9. |
 | L4 | fixed pooled | Elite Rotate: five-option picks, k unknown, best guess at most 7.1 % (bound 14); four-option pooled at most 25.5 % (bound 26.7); same-or-mirror cells at most 59 %. Single cells of 200 items reach 30 %, which is sampling spread. |
 | L5 | changed | branched-pick 0 fallbacks in 7,200. Branched same-or-mirror 5 in 7,200, all 5 in the excluded cell (20° horizontal, 5 of 200). No other Rotate, Spin or Form fallback. |
 | L8 | unchanged | End cube of the reference: minimum 0.22 on my ray-cast; under 0.30 in 12 of 7,200 same-or-mirror, 20 of 7,200 pick and 8 of 6,000 elite items. Low, a different measure from the builders'. |
@@ -130,3 +130,41 @@ branched same-or-mirror at 20 degrees horizontal, ordinary Spin's pick) and list
 - Form: 8,100 elite and 28,800 ordinary foil-0 and foil-1 items, 0 bad.
 - Minimum picture distance among an item's pictures is under 0.15 in at most 0.3 % of dealt items on any Rotate form (first percentile 0.18 to 0.27).
 - Form foil level 1 (unchanged from version 4) has one cell at 40.25 % on the reverse "like the others" (n = 300, pooled 28.7 %): at the edge, Low.
+
+### New
+
+N1 (Low). **Balls and sticks pick, 40° about the picture axis: "the two most unlike pictures are the copies" reads 30.3 %** (n = 1,500; chance 16.7, bound 26.7;
+no scoped line). The other three pick forms sit at the bound in the same cell (cube 26.6, tubes 27.3, branched 27.2 %). Repro: `balls-pick`, angle level 1, axis
+level 2. Fix: a per-cell cap with a DECISIONS line, or hold the pair rule on the picture axis from 40°.
+
+### Excluded cells, measured for the record (not findings)
+
+- Rotate pick on the horizontal axis and at 160 to 180° vertical (2,200 items per form): "most alike pair" 29 to 36 % pooled, up to 50 % (40° to 60° horizontal);
+  "nearest the reference" at most 17.1 % pooled.
+- Branched same-or-mirror at 20° horizontal: distance from the left picture 66.5 % (n = 200), 2.5 % fallbacks.
+- Ordinary Spin pick: "most unlike pair" 36.8 %, the same as before.
+
+The hook that keeps these cells from being dealt is not in 98683b7, so whether Train, Free play, the Daily and codes skip them is **not checked**.
+
+### Leakage and tutorial data
+
+- Ordinary Spin items are byte-identical to 1.3.0 (same digest). Rotate (version 2) and ordinary Form (version 5, foil 0) differ, as intended. The Daily's and the
+  Climb's item lists (which exercise, settings and seed) are identical to 1.3.0 over 500 days and 80 weeks, with no kind or elite setting in 5,440 entries. Because
+  the lists hold seeds, the Rotate items of the running epoch are now drawn by version 2. I did not rerun the mode simulation.
+- L6 fixed: the branched demo (seed 20) highlights the side branch. All Rotate, Spin and Form demo seeds still give the answer they claim.
+- L7 fixed: the Form tips `elite-compound` and `elite-faces` are now matched by the solid's kind.
+
+### Phone size
+
+Ten items in the dev harness at 360 x 640, looked at: cube pick and same-or-mirror, the branched, balls and tubes picks, elite five-option Rotate and Spin, Form
+elite 3 and 6, ordinary Form. All decidable as drawn. Elite five-option Rotate figures are still small (the harness has no Enlarge button), and half-face marks
+on Form's narrow faces at elite 3 are the tightest reading in the sample.
+
+### Could not check
+
+- The `def.excludes` behaviour (not built at this commit), the Enlarge sheet and the elite screens in the app, real devices.
+- The builders' tests: not rerun.
+- "Less its flip's" variants of the same-or-mirror distance cue, which the scoped caps also name: my solvers do not have them.
+- Single cells of the large tables hold 200 to 300 items; readings within a few points of a bound can be sampling spread.
+
+Re-check counts: 0 HIGH, 0 MEDIUM open in dealt cells; 1 new LOW (N1); L8 unchanged.
