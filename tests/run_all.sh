@@ -48,7 +48,7 @@ fi
 FILES=()
 for f in tests/e2e/*.py; do
   b=$(basename "$f" .py)
-  case "$b" in common|shell_common|pat_harness|patb_common) continue ;; esac
+  case "$b" in common|shell_common|pat_harness|patb_common|fp_driver) continue ;; esac
   if [ -n "${RUN_ALL_ONLY:-}" ] && ! [[ "$b" =~ ${RUN_ALL_ONLY} ]]; then continue; fi
   if [ -n "${RUN_ALL_SKIP:-}" ] && [[ "$b" =~ ${RUN_ALL_SKIP} ]]; then continue; fi
   FILES+=("$b")
