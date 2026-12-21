@@ -5,9 +5,9 @@ Free visuospatial trainer, built by the Chimera community: https://mighty-iq.git
 What's new:
 • **Parallax Online (optional)**: sign in with Discord, pick a nickname, and your Daily and weekly Climb go to boards where everyone plays the same items. You see the top three and the players around you, a most-improved board and a weekly goal we climb together.
 • **Profiles and challenges**: show your levels or keep just a nickname. Turn a challenge code into a link and see results side by side.
-• **Elite levels**: Rotate, Spin and Form can go past level 100 (double-oblique turns, 16-cube figures, the copies among five, fold chains, compound solids). Opt-in per exercise; the app offers it once when you reach the top.
-• **Rotate in new shapes**: bent tubes, branched blocks and balls on sticks, each with a tutorial.
-• **Fairer Rotate**: overall likeness is far less of a clue. Ratings carry over; the Daily starts a new edition.
+• **Elite levels**: Rotate, Spin and Form now go past level 100, with bigger figures, harder turns and up to three right answers among five. Opt-in per exercise; the app offers it when you reach the top.
+• **Rotate in new shapes**: bent tubes, branched blocks, and balls on sticks, each with its own tutorial.
+• **Fairer Rotate**: picking the pictures that look most alike won't get you far anymore. Your level stays, and the Daily starts a new edition.
 
 **Come and sign in.** A board of three is a chat, a board of thirty is a game. Settings → Parallax Online (or the card on Today), pick a nickname and post today's Daily. Equal scores share a rank, speed isn't ranked, and Spatial Check results never go online.
 
