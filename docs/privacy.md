@@ -1,19 +1,19 @@
 # Parallax Online: privacy notice
 
-*Draft for Parallax 1.4, written from what the server stores (server/migrations/0001_init.sql and 0002_review.sql).
-The lead edits the wording before release; this is a plain-words notice, not legal advice.*
+*A plain-words notice, not legal advice. It applies from Parallax 1.4.*
 
 Parallax works offline, and everything you train stays on your device. Parallax Online is an extra you can switch on:
 sign in with Discord to see how you rank on the Daily and the weekly Climb, show a profile, and challenge friends.
-If you never sign in, Parallax sends nothing about you: it only reads the public boards, to show where a result would
-rank and when you open them (Don't ask again on an invitation stops even that on result screens).
+If you never sign in, Parallax sends nothing about you. It only reads public pages: the boards, to show where a result
+would rank, and any board, profile or challenge you open. Don't ask again on an invitation stops the reading on result
+screens.
 
 ## What signing in shares
 
-You sign in with Discord, asking only for Discord's `identify` permission. Discord then tells Parallax your Discord
-account number. Parallax turns that number into a keyed code (an HMAC-SHA256 with a secret only the server holds) and
-keeps the code, never the number. The code lets the server recognise you next time; without the secret it cannot be
-turned back into your Discord account.
+You sign in with Discord, asking only for Discord's `identify` permission. Discord's answer holds your account number,
+your username and your picture. Parallax reads only the number and drops the rest unread. It turns the number into a
+keyed code (an HMAC-SHA256 with a secret only the server holds) and keeps the code, never the number. The code lets the
+server recognise you next time; without the secret it cannot be turned back into your Discord account.
 
 Parallax does not keep your Discord name, avatar or email (it never asks Discord for your email), and it keeps no
 Discord token: the one Discord gives at sign-in is used once, to read your account number, and then revoked, so it

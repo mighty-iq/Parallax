@@ -1179,3 +1179,10 @@
   forms, against a bound of 26.7 %. Capped at 33 % per form in that one cell by a test. It falls under this version's rule
   that exceptions are allowed only at 20° and 40°; making the pair rule binding there would redraw every item of the cell
   for a gain of a few points, so it waits for a later Rotate version.
+- 2026-12-21 (lead, on RV-guide-1.4): the notice, the app and the guide now say what Discord's `identify` answer holds (account
+  number, username, picture) and that Parallax reads only the number; the reviewer was right that "nothing but your
+  account number" would contradict Discord's own consent screen. The guide lists Rotate 2's exceptions with their
+  readings and says that leading and fluency items keep off exception cells except Rotate's: adding Rotate's 20° and 40°
+  cells to `SCOPED` in js/engine/dims.js would take a beginner's easiest angle items away as measurement items, so it
+  needs a simulation first (backlog, PLAN-v1.4.md item 14). The 1.4 announcement no longer names the DAT, so the
+  trademark paragraph is gone from it.

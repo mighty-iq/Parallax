@@ -66,3 +66,6 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
 13. **Spin 2 (after 1.4; DECISIONS 18 Dec):** a pick format whose pair cues stay within bound (EL's notes in
     requests.md); Spin's ordinary four-option pick overflows 12 px at 360 × 640 while the first "New kind of item" line
     shows (Free play only in 1.4).
+14. **Rotate's scoped cells and the measurement items (from RV-guide-1.4 H2):** simulate leading and fluency items that
+    keep off Rotate's same-or-mirror cells at 20° and 40° (js/engine/dims.js `SCOPED`) before adding them: for a beginner
+    these are most of the angle items in range.
