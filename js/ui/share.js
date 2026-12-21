@@ -549,6 +549,10 @@
     if (!params || PX.ex.validParams(def, params) !== true || !(seed >= 0 && seed <= 4294967295) || !(n >= 4 && n <= 20)) {
       return { ok: false, error: 'This code does not hold valid settings. Ask your friend to copy it again.' };
     }
+    // 1.4 (def.excludes): settings this version never deals, so the challenge has no fair items to give
+    if (PX.ex.excluded && PX.ex.excluded(def, params)) {
+      return { ok: false, error: 'This challenge uses settings that ' + def.short + ' no longer deals, so it cannot be played. Ask your friend for a new code.' };
+    }
     return { ok: true, code: body + m[6], exId: def.id, def: def, params: params, seed: seed, n: n };
   }
 
@@ -559,6 +563,7 @@
     def.dims.forEach(function (d) { if (typeof params[d.key] !== 'number') params[d.key] = 0; });
     if (def.variants && def.variants.indexOf(params.variant) < 0) params.variant = def.variants[0];
     Object.keys(params).forEach(function (k) { if (k !== 'variant' && !def.dims.some(function (d) { return d.key === k; })) delete params[k]; });
+    if (PX.ex.nearestDealt) params = PX.ex.nearestDealt(def, params); // 1.4: never a code for a cell that is not dealt
     var seed = 0;
     try {
       var a = new Uint32Array(1);

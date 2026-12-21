@@ -948,6 +948,9 @@
     ],
     base: -1.75,
     variants: VARIANTS,
+    // 1.4 (DECISIONS 18 Dec, lead, on RK's Rotate 2 report): the ordinary four-option pick is never dealt (its pair cues
+    // read 33–45 % per cell); elite picks (five options, params.elite) stay
+    excludes: function (p) { return !!p && !p.elite && p.variant === 'pick'; },
     // 1.4: an elite item (params.elite, js/engine/elite.js) adds the steps of its ladder to the difficulty of its base
     // combination; an ordinary combination's difficulty is computed exactly as the registry's default (base + step ×
     // level, dim by dim), so its value, the range and every level stay the same to the last bit.

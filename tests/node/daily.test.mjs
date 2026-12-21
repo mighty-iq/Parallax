@@ -353,6 +353,19 @@ function testVoidGuard(t) {
 // in CHANGED with its new version and begin an epoch from the release day (js/engine/daily.js, ENGINE.md §24).
 // v1.4: Rotate version 2 (role-blind options; DECISIONS 18 Dec): epoch 4 from the 1.4 release day, below
 const CHANGED = { centralpoint: 2, rotate: 2 }; // exercises of the pool whose items changed since 1.2.0: id → their version now
+// v1.4, changed on purpose (DECISIONS 18 Dec, def.excludes: cells no fair item fills are dealt nowhere): the Daily, on every
+// epoch's days, and the Climb leave out Spin's ordinary pick form and some of Rotate's settings. Spin's generator is the one
+// of 1.2.0 (still version 1), so it is no exercise for CHANGED. Two copies of the app show that the left-out cells are the
+// only difference: with them put back (withAll), every item of an unchanged exercise is 1.2.0's; without them, an item
+// changes only where that copy's cell is a left-out one, and the item dealt in its place has its exercise and its seed.
+function withAll(t) { const PX = t.context().PX; PX.ex.excluded = () => false; return PX; }
+// now: the item dealt; was: the same slot with the left-out cells put back. 'same', 'moved' (as described) or null (neither).
+function dealtFor(PX, now, was) {
+  const def = PX.ex.get(was.exId);
+  if (now.exId !== was.exId || now.seed !== was.seed || PX.ex.excluded(def, now.params)) return null;
+  const key = (x) => PX.ex.paramsKey(x.params);
+  return PX.ex.excluded(def, was.params) ? (key(now) !== key(was) ? 'moved' : null) : key(now) === key(was) ? 'same' : null;
+}
 // v1.3: dims and variant names a version appends (at their first, 1.2.0 meaning) are left out of the params hashed, so
 // an item 1.2.0 dealt with fewer keys still matches; a dealt item at another value keeps its keys and differs
 const ADDED = { orient: { view: 0, variant: 'map' } };
@@ -366,35 +379,44 @@ function params12(exId, p) {
 const itemDigest = (PX, x) => PX.rng.hash('px-seeded-item', JSON.stringify([x.exId, params12(x.exId, x.params), x.seed, PX.ex.get(x.exId).generate(PX.rng(x.seed), x.params)]));
 function testSameAs12(t) {
   t.section('daily: the Daily and the Climb deal 1.2.0\'s items for every exercise that did not change');
-  const PX = t.context().PX, E = PX.engine;
+  const PX = t.context().PX, E = PX.engine, A = withAll(t), AE = A.engine;
   const pools = E.config.daily2.epochs.map((ep) => ep.pool);
   t.ok(pools.every((pool) => pool.every((id) => { const d = PX.ex.get(id); return d && d.role === 'train' && !d.perDisplay && d.pat !== true; })), 'every epoch\'s pool holds training exercises only: no screen-dependent exercise, DAT-style format or Spatial Check task');
   t.ok(['reckon', 'patviews', 'cubematch', 'steer'].every((id) => pools.every((pool) => pool.indexOf(id) < 0)), 'Reckon, Missing View, Cube Match and Steer are in no pool');
   // the pool's versions: as 1.2.0's, but for the exercises listed in CHANGED (and those must have changed)
   const vOff = Object.keys(VERSIONS_12).filter((id) => { const v = PX.ex.get(id).version || 1; return CHANGED[id] === undefined ? v !== VERSIONS_12[id] : v !== CHANGED[id] || v === VERSIONS_12[id]; });
   t.eq(vOff, [], 'the pool\'s versions are 1.2.0\'s except ' + Object.keys(CHANGED).map((id) => id + ' ' + VERSIONS_12[id] + ' → ' + CHANGED[id]).join(', '));
+  // what the left-out cells change, over every slot and rung compared below
+  const moved = {}, movedOff = [];
+  let kept = 0;
+  const against = (where, now, was) => {
+    const r = dealtFor(PX, now, was);
+    if (r === 'same') kept++; else if (r === 'moved') moved[was.exId] = (moved[was.exId] || 0) + 1; else movedOff.push(where + ' ' + was.exId);
+  };
   // the Daily, item by item: the same exercise in every slot; the same item unless its exercise changed
   let slots = 0, same = 0, changed = 0;
   const dOff = [], dSlot = [];
-  DAILY_12.forEach(([day, want]) => E.daily.items(day).forEach((x, i) => {
+  DAILY_12.forEach(([day, want]) => { const now = E.daily.items(day); AE.daily.items(day).forEach((x, i) => {
     slots++;
+    against(day + '#' + (i + 1), now[i], x);
     if (x.exId !== want[i][0]) { dSlot.push(day + '#' + (i + 1)); return; }
-    if (CHANGED[x.exId] !== undefined) { if (itemDigest(PX, x) !== want[i][1]) changed++; return; }
-    if (itemDigest(PX, x) === want[i][1]) same++; else dOff.push(day + '#' + (i + 1) + ' ' + x.exId);
-  }));
+    if (CHANGED[x.exId] !== undefined) { if (itemDigest(A, x) !== want[i][1]) changed++; return; }
+    if (itemDigest(A, x) === want[i][1]) same++; else dOff.push(day + '#' + (i + 1) + ' ' + x.exId);
+  }); });
   t.eq(dSlot, [], `every Daily slot holds 1.2.0's exercise (${slots} items on ${DAILY_12.length} dates from ${DAILY_12[0][0]})`);
   // epoch 1's dates (v1.1's rule; review RV-code-1.3 M1: Orient's map, frozen with no variants, not its 3D board); the
   // changed exercises (v1.4: Rotate) hold 1.2.0's slots with other items there too (archive play)
   const e1Off = [];
   let e1n = 0, e1Changed = 0;
-  DAILY_12_E1.forEach(([day, want]) => E.daily.items(day).forEach((x, i) => {
+  DAILY_12_E1.forEach(([day, want]) => { const now = E.daily.items(day); AE.daily.items(day).forEach((x, i) => {
     e1n++;
+    against(day + '#' + (i + 1), now[i], x);
     if (x.exId !== want[i][0]) { e1Off.push(day + '#' + (i + 1) + ' ' + x.exId); return; }
-    if (CHANGED[x.exId] !== undefined) { if (itemDigest(PX, x) !== want[i][1]) e1Changed++; return; }
-    if (itemDigest(PX, x) !== want[i][1]) e1Off.push(day + '#' + (i + 1) + ' ' + x.exId);
-  }));
-  t.eq(e1Off, [], `every epoch-1 Daily item of an unchanged exercise is 1.2.0's, every slot 1.2.0's exercise (${e1n} items on ${DAILY_12_E1.length} dates from ${DAILY_12_E1[0][0]}; ${e1Changed} Rotate items differ)`);
-  t.eq(dOff, [], `every Daily item of an unchanged exercise is 1.2.0's (${same} items)`);
+    if (CHANGED[x.exId] !== undefined) { if (itemDigest(A, x) !== want[i][1]) e1Changed++; return; }
+    if (itemDigest(A, x) !== want[i][1]) e1Off.push(day + '#' + (i + 1) + ' ' + x.exId);
+  }); });
+  t.eq(e1Off, [], `with the left-out cells put back, every epoch-1 Daily item of an unchanged exercise is 1.2.0's, every slot 1.2.0's exercise (${e1n} items on ${DAILY_12_E1.length} dates from ${DAILY_12_E1[0][0]}; ${e1Changed} Rotate items differ)`);
+  t.eq(dOff, [], `with the left-out cells put back, every Daily item of an unchanged exercise is 1.2.0's (${same} items)`);
   t.ok(changed > 0, `the items of the changed exercises do differ (${changed} Central Point and Rotate items: archive play under epochs 2 and 3, epochs 3 and 4 from their release days)`);
   // the Climb, rung by rung (no miss and one miss)
   let cSame = 0, cChanged = 0;
@@ -402,14 +424,18 @@ function testSameAs12(t) {
   CLIMB_12.forEach(([wk, a, want]) => {
     let k = 0;
     for (let r = 1; r <= 20; r++) for (const m of [0, 1]) {
-      const x = E.climb.item(wk, a, r, m), w = want[k++];
+      const x = AE.climb.item(wk, a, r, m), w = want[k++];
+      against(wk + ' ' + a + ' rung ' + r + '/' + m, E.climb.item(wk, a, r, m), x);
       if (x.exId !== w[0]) { cSlot.push(wk + ' ' + a + ' rung ' + r + '/' + m); continue; }
-      if (CHANGED[x.exId] !== undefined) { if (itemDigest(PX, x) !== w[1]) cChanged++; continue; }
-      if (itemDigest(PX, x) === w[1]) cSame++; else cOff.push(wk + ' ' + a + ' rung ' + r + '/' + m + ' ' + x.exId);
+      if (CHANGED[x.exId] !== undefined) { if (itemDigest(A, x) !== w[1]) cChanged++; continue; }
+      if (itemDigest(A, x) === w[1]) cSame++; else cOff.push(wk + ' ' + a + ' rung ' + r + '/' + m + ' ' + x.exId);
     }
   });
   t.eq(cSlot, [], `every Climb rung holds 1.2.0's exercise (${CLIMB_12.length} runs from ${CLIMB_12[0][0]}, 40 items each)`);
-  t.eq(cOff, [], `every Climb item of an unchanged exercise is 1.2.0's (${cSame} items; ${cChanged} Central Point and Rotate items differ)`);
+  t.eq(cOff, [], `with the left-out cells put back, every Climb item of an unchanged exercise is 1.2.0's (${cSame} items; ${cChanged} Central Point and Rotate items differ)`);
+  // v1.4: the cells the exercises leave out are the only difference
+  t.eq(movedOff, [], `as the app deals them, an item differs only where its cell is a left-out one: ${kept} the same, ${Object.keys(moved).map((id) => moved[id] + ' of ' + PX.ex.get(id).short).join(' and ')} moved to a dealt setting, with the exercise and seed they had`);
+  t.eq(Object.keys(moved).sort(), ['rotate', 'spin'], 'only Rotate\'s and Spin\'s items move');
 }
 
 /* ============================================================ epoch 3 (v1.3) */
@@ -466,12 +492,10 @@ function testEpoch3(t) {
 function testEpoch4(t) {
   t.section('daily: epoch 4 deals Rotate version 2\'s items from the 1.4 release day');
   const P0 = t.context().PX, eps = P0.engine.config.daily2.epochs, e3 = eps[2], e4 = eps[3];
-  // (Spin: epochs 1–3 freeze both its forms; epoch 4 deals its trainVariants, same or mirror only since 1.4: DECISIONS
-  // 18 Dec, lead, on EL's fix round 2)
-  const noSpin = (v) => JSON.stringify(Object.keys(v || {}).filter((k) => k !== 'spin').sort().map((k) => [k, v[k]]));
-  t.ok(eps.length === 4 && e4 && e4.n === 4 && e4.ramp === true && JSON.stringify(e4.pool) === JSON.stringify(e3.pool) && noSpin(e4.variants) === noSpin(e3.variants) && !('spin' in e4.variants),
-    'epoch 4: the ramp, epoch 3\'s pool and its frozen variants, Spin\'s from its trainVariants');
-  t.ok(eps.slice(0, 3).every((ep) => JSON.stringify(ep.variants.spin) === JSON.stringify(['samediff', 'pick'])), 'epochs 1–3 keep Spin\'s two forms frozen, so their days stay as they were');
+  t.ok(eps.length === 4 && e4 && e4.n === 4 && e4.ramp === true && JSON.stringify(e4.pool) === JSON.stringify(e3.pool) && JSON.stringify(e4.variants) === JSON.stringify(e3.variants),
+    'epoch 4: the ramp, epoch 3\'s pool and its frozen variants');
+  // (Spin's ordinary pick form is dealt on no epoch's days: def.excludes, above; no epoch freezes Spin's variants)
+  t.ok(eps.every((ep) => !('spin' in ep.variants) && !('rotate' in ep.variants)), 'no epoch keeps a form of Spin or Rotate that the exercise no longer deals');
   t.ok(e4.from === null || (/^\d{4}-\d{2}-\d{2}$/.test(e4.from) && e4.from > e3.from), 'it ships off (null) in test builds and starts on the release day in a release (' + e4.from + ')');
   if (e4.from === null) t.eq(P0.engine.daily.epoch('2027-06-01').n, 3, 'while it is off, every later date stays under epoch 3');
   const START = '2027-01-24', PX = mk(t), E = PX.engine, D = E.daily, U = PX.util;
@@ -479,14 +503,7 @@ function testEpoch4(t) {
   const off = days.map((d) => JSON.stringify(D.items(d)));
   E.config.daily2.epochs[3].from = START;
   t.eq(days.map((d) => D.epoch(d).n), [3, 4, 4], 'the day before is epoch 3; from the start day, epoch 4');
-  // the same items as epoch 3 would deal (one rule, one pool), but Spin's take its trainVariants
-  const spin = PX.ex.get('spin'), spinTv = spin.trainVariants && spin.trainVariants.length ? spin.trainVariants : spin.variants;
-  const sameBut = days.map((d, k) => {
-    const now = D.items(d), was = JSON.parse(off[k]);
-    if (k === 0) return JSON.stringify(now) === off[k];
-    return now.length === was.length && now.every((x, i) => x.exId !== 'spin' ? JSON.stringify(x) === JSON.stringify(was[i]) : x.seed === was[i].seed && x.index === was[i].index && was[i].exId === 'spin' && spinTv.includes(x.params.variant));
-  });
-  t.eq(sameBut, [true, true, true], 'epoch 4 deals the same items as epoch 3 would on its dates (one rule, one pool), Spin\'s of its trainVariants');
+  t.eq(days.map((d) => JSON.stringify(D.items(d))), off, 'epoch 4 deals the same items as epoch 3 would on its dates (one rule, one pool)');
   t.ok(D.number(START) === D.number(before) + 1, 'the numbers run on across the change (#' + D.number(before) + ', #' + D.number(START) + ')');
   const rot = PX.ex.get('rotate'), late = [];
   for (let i = 0; i < 28; i++) D.items(U.addDays(START, i)).forEach((x) => { if (x.exId === 'rotate') late.push(x); });

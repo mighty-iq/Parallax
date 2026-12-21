@@ -2,7 +2,8 @@
    and plateau.js). With the real exercises:
    - a record without the setting (or with an empty one) deals exactly as the 1.3.0 release candidate did: the
      first 200 Train picks of four fixed simulated players (fixtures/mix-baseline.json, written on the release
-     candidate before the mix existed; fixtures/mix-picks.mjs);
+     candidate before the mix existed; fixtures/mix-picks.mjs). Since 1.4 some settings are dealt nowhere
+     (def.excludes): with them put back the picks are still the candidate's, so they are the only change;
    - the gate: Train, Today's plan (a Train plan), the beginner order, Path without a chosen exercise and the mode
      suggestions never deal a switched-off exercise over many sessions; explicit picks (a pin, "Train this
      exercise", a chosen Path, Free play) still do; the Daily, the Climb and the Spatial Check deal what they dealt;
@@ -44,12 +45,24 @@ export async function run(t) {
 function baseline(t) {
   t.section('no mix setting: the picks of 1.3.0 RC');
   const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/node/fixtures/mix-baseline.json'), 'utf8'));
+  // v1.4, changed on purpose (DECISIONS 18 Dec, def.excludes): the cells no fair item fills, some of Rotate's settings and
+  // Spin's ordinary pick form, are dealt nowhere. withAll puts them back (PX.ex.excluded is the one place that names them).
+  const withAll = () => { const PX = t.context().PX; PX.ex.excluded = () => false; return PX; };
+  const SETTINGS = [['', null], ['with the setting stored as null', (r) => { r.settings.trainMix = null; }], ['with an empty mix', (r) => { r.settings.trainMix = { off: [], forms: [] }; }]];
+  const PX = t.context().PX;
+  const paramsOf = (key) => Object.fromEntries(key.split(',').map((x) => x.split('=')).map(([k, v]) => [k, /^\d+$/.test(v) ? +v : v]));
+  const leftOut = (x) => PX.ex.excluded(PX.ex.get(x[0]), paramsOf(x[1]));
+  let met = 0;
   for (const name of Object.keys(SCENARIOS)) {
-    const fresh = (m) => picks(t.context().PX, name, 200, m);
-    t.eq(fresh(null), base[name], `${name}: the first 200 Train picks are those of the release candidate`);
-    t.eq(fresh((r) => { r.settings.trainMix = null; }), base[name], `${name}: … with the setting stored as null`);
-    t.eq(fresh((r) => { r.settings.trainMix = { off: [], forms: [] }; }), base[name], `${name}: … and with an empty mix`);
+    for (const [what, m] of SETTINGS) t.eq(picks(withAll(), name, 200, m), base[name], `${name}: the first 200 Train picks are those of the release candidate${what ? ', ' + what : ''} (the settings 1.4 leaves out put back)`);
+    // as the app deals: the candidate's picks up to its first left-out one, and none of those
+    const first = base[name].findIndex(leftOut), n = first < 0 ? 200 : first, now = picks(t.context().PX, name, 200, null);
+    if (first >= 0) met++;
+    t.eq(now.slice(0, n), base[name].slice(0, n), `${name}: as the app deals them, the same picks ${first < 0 ? 'throughout (the candidate dealt none of the settings left out)' : 'up to the candidate\'s first left-out setting (pick ' + (first + 1) + ')'}`);
+    t.ok(now.length === 200 && !now.some(leftOut), `${name}: none of its 200 picks is a left-out setting`);
+    for (const [what, m] of SETTINGS.slice(1)) t.eq(picks(t.context().PX, name, 200, m), now, `${name}: the same picks ${what}`);
   }
+  t.ok(met >= 2, `the candidate's picks held left-out settings in ${met} of ${Object.keys(SCENARIOS).length} players`);
   // the scenarios reach what the switches change, so "unchanged" means something
   const all = [].concat(...Object.values(base));
   t.ok(all.some((x) => x[0] === 'knots' && variantOf(x[1]) === 'ring'), 'the baseline holds ring items');

@@ -348,9 +348,9 @@ def suggest_checks(page, tag):
 
 
 def challenge_checks(page, tag):
-    code = page.evaluate("PX.ui.share.challenge.create({ exId: 'rotate', params: { angle: 2, axis: 1, cubes: 0, variant: 'pick' }, n: 8 }).code")
+    code = page.evaluate("PX.ui.share.challenge.create({ exId: 'rotate', params: { angle: 2, axis: 0, cubes: 0, variant: 'pick' }, n: 8 }).code")
     d = page.evaluate(f'PX.ui.share.challenge.decode({json.dumps(code)})')
-    C.ok(d['ok'] and d['exId'] == 'rotate' and d['n'] == 8 and d['params'] == {'angle': 2, 'axis': 1, 'cubes': 0, 'variant': 'pick'}, f'{tag}: challenge code round trip {code}')
+    C.ok(d['ok'] and d['exId'] == 'rotate' and d['n'] == 8 and d['params'] == {'angle': 2, 'axis': 0, 'cubes': 0, 'variant': 'pick'}, f'{tag}: challenge code round trip {code}')
     loose = '  please play ' + code.lower().replace('-', ' - ') + ' thanks'
     d2 = page.evaluate(f'PX.ui.share.challenge.decode({json.dumps(loose)})')
     C.ok(d2['ok'] and d2['code'] == code, f'{tag}: a code pasted in a sentence, in lower case, still reads')
@@ -358,7 +358,7 @@ def challenge_checks(page, tag):
     C.ok(seeds[0] == seeds[2] and seeds[0] != seeds[1] and min(seeds) >= 2 ** 31, f'{tag}: challenge seeds are fixed and shared-range {seeds}')
     # A typo in the seed: the one check character catches it unless the changed body happens to share
     # it (one time in 32), so the code here has a fixed seed (a random one made this check flaky).
-    fixed = page.evaluate("PX.ui.share.challenge.encode({ exId: 'rotate', params: { angle: 2, axis: 1, cubes: 0, variant: 'pick' }, seed: 123456789, n: 8 })")
+    fixed = page.evaluate("PX.ui.share.challenge.encode({ exId: 'rotate', params: { angle: 2, axis: 0, cubes: 0, variant: 'pick' }, seed: 123456789, n: 8 })")
     parts = fixed.split('-')
     bad = parts[3]
     bad = ('Z' if bad[0] != 'Z' else 'Y') + bad[1:]
@@ -512,7 +512,8 @@ def log_checks(page, tag, w):
     C.ok(lines[0] == header and header.startswith('time_iso,t_sec,exercise,version,mode,session,params_code,params,seed,outcome,outcome_label,rt_ms,value,p_pred,stage')
          and len(lines) == n_trials + 1, f'{tag}: CSV export ({len(lines)} lines, {n_trials} trials; {lines[0][-40:]})')
     rot = [l for l in lines[1:] if ',rotate,' in l][:1]
-    C.ok(rot and re.search(r',rotate,1,train,', rot[0]) is not None and 'angle=' in rot[0], f'{tag}: CSV rows carry exercise, version, mode and settings {rot[:1]}')
+    ver = page.evaluate("PX.ex.get('rotate').version")  # 2 since 1.4 (role-blind options)
+    C.ok(rot and re.search(rf',rotate,{ver},train,', rot[0]) is not None and 'angle=' in rot[0], f'{tag}: CSV rows carry exercise, version, mode and settings {rot[:1]}')
     page.keyboard.press('Escape')
     # import with undo
     backup = page.evaluate('PX.core.store.exportJSON()')

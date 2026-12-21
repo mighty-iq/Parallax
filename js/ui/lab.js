@@ -35,7 +35,7 @@
       'It settles near the length you recall right about 71 % of the time (Levitt 1971).',
     ],
     'spin-deadline': [
-      'Spin items you already answer well untimed, with a response deadline on a weighted staircase. 30 trials, one format per run.',
+      'Spin items you already answer well untimed, with a response deadline on a weighted staircase. 30 trials, all same or mirror.',
       'It settles at the deadline where you are right at your target success; a late answer counts as a miss.',
     ],
   };

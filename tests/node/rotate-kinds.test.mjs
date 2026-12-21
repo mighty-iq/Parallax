@@ -22,8 +22,11 @@
       points; a cell over by less than two standard errors is printed as sampling noise
    4b. the picture solvers of every Rotate form (tests/node/rotate-cues.mjs; the cube forms' in rotate.test.mjs): from
       60° on, every level of every dim and every axis × angle cell within chance + 10 points; at 20° and 40° the scoped
-      caps (DECISIONS 18 Dec, Rotate version 2). The pick cells the generator does not deal (lib.excluded: the
-      horizontal axis, and the vertical axis at 160° and 180°) are left out of the solvers and their fallbacks reported
+      caps (DECISIONS 18 Dec, Rotate version 2). The cells never dealt (def.excludes: the pick forms about the horizontal
+      axis and at 160° and 180° about the vertical, branched blocks' same-or-mirror form at 20° about the horizontal) are
+      left out of the solvers and their fallbacks reported
+   4c. the four pick forms (the cube form's too) at 40° about the picture axis: "the two most unlike pictures are the
+      copies" at most 33 % on 1,500 items a form (DECISIONS 21 Dec, the item re-check's N1: a scoped cell)
    5. the fallback construction for every params combination; generation time (CPU, p95 < 20 ms at the hardest level)
    6. learn data: each kind's goals, parts, demo seeds, its own Try (practice entries with forVariant), tips */
 import { MANIFEST, deepDiff } from './run.mjs';
@@ -61,6 +64,7 @@ export async function run(t) {
     fallbacks(t, PX, def, K);
     timing(t, PX, def, K);
   }
+  unlikePair(t, PX, def);
   learn(t, PX, def);
 }
 
@@ -137,7 +141,7 @@ function hausdorff(a, b) {
 function items(t, PX, def, K, v) {
   t.section(K.id + ' (' + v + '): items');
   const L = def.lib, combos = PX.ex.enumerate(def).filter((p) => p.variant === v), per = Math.ceil(N_ITEMS / combos.length);
-  const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, exclN: 0, exclFallbacks: 0, scopedN: 0, scopedFallbacks: 0, shape: 0, chiral: 0, keyAgain: 0, mirror: 0, arms: 0, apart: 0, blind: 0, own: 0 };
+  const tally = { n: 0, thrown: 0, invalid: 0, keyWrong: 0, otherRight: 0, malformed: 0, nondet: 0, json: 0, fallbacks: 0, exclN: 0, exclFallbacks: 0, shape: 0, chiral: 0, keyAgain: 0, mirror: 0, arms: 0, apart: 0, blind: 0, own: 0 };
   const firstBad = [], pool = [], pxApart = [];
   let minShare = Infinity, maxBend = 0;
   for (const params of combos) {
@@ -148,8 +152,8 @@ function items(t, PX, def, K, v) {
       tally.n++;
       const ok = def.validate(item);
       if (ok !== true) { tally.invalid++; if (firstBad.length < 3) firstBad.push(`${PX.ex.paramsKey(params)} seed ${seed}: ${ok}`); continue; }
-      const excl = L.excluded(params), fs = FALLBACK_SCOPED[v], scopedCell = fs && params.angle === fs.angle && params.axis === fs.axis;
-      if (excl) { tally.exclN++; if (item.fallback) tally.exclFallbacks++; } else if (scopedCell) { tally.scopedN++; if (item.fallback) tally.scopedFallbacks++; } else if (item.fallback) tally.fallbacks++;
+      const excl = PX.ex.excluded(def, params); // a cell never dealt (def.excludes): valid when asked for, judged by no solver
+      if (excl) { tally.exclN++; if (item.fallback) tally.exclFallbacks++; } else if (item.fallback) tally.fallbacks++;
       if (!def.score(item, item.key).correct) tally.keyWrong++;
       for (const r of others(item)) if (def.score(item, r).correct) tally.otherRight++;
       if (s === 0) for (const r of MALFORMED) { try { if (def.score(item, r).correct) tally.malformed++; } catch (e) { tally.malformed++; } }
@@ -198,8 +202,7 @@ function items(t, PX, def, K, v) {
   t.eq(tally.malformed, 0, `${v}: malformed responses score wrong and never throw`);
   t.eq(tally.nondet, 0, `${v}: same seed → same item`);
   t.eq(tally.json, 0, `${v}: items survive a JSON round trip`);
-  t.eq(tally.fallbacks, 0, `${v}: no item needed the fallback construction` + (tally.exclN ? ` (where the pick form is not dealt, lib.excluded: ${tally.exclFallbacks} of ${tally.exclN})` : ''));
-  if (FALLBACK_SCOPED[v]) t.ok(tally.scopedFallbacks <= FALLBACK_SCOPED[v].cap * tally.scopedN, `${v}: the scoped cell (20° about the horizontal axis) needed the fallback in ${tally.scopedFallbacks} of ${tally.scopedN} items (at most ${(100 * FALLBACK_SCOPED[v].cap).toFixed(0)} %)`);
+  t.eq(tally.fallbacks, 0, `${v}: no item needed the fallback construction` + (tally.exclN ? ` (in the settings never dealt, def.excludes: ${tally.exclFallbacks} of ${tally.exclN})` : ''));
   t.eq(tally.shape, 0, `${v}: every item names its kind`);
   t.eq(tally.chiral, 0, `${v}: every figure is chiral and has no rotational symmetry (brute force over the 48 signed permutations)`);
   t.eq(tally.mirror, 0, `${v}: the second shape is the mirror image of the figure`);
@@ -460,20 +463,14 @@ function solvers(t, PX, def, K, v, pool) {
 // Scoped exceptions (DECISIONS 18 Dec, Rotate version 2): at 20° and 40° a turned copy nearly overlaps the reference,
 // so its flip can sit as far from the reference only where the reference looks nearly mirror-symmetric, and the
 // same-or-mirror cues read above chance + 10 in some 20° cells. [cap at 20°, cap at 40°] per kind: the highest reading
-// on these items plus 5 points, rounded up (the readings are printed beside each form). The pick forms need none.
-// Branched blocks at 20° about the horizontal axis stand apart (85 % "distance less its flip's (M)"): few branched
-// figures allow a role-blind item there at all (FALLBACK_SCOPED, below; requests.md asks the lead whether that cell
-// should be dealt).
+// on these items plus 5 points, rounded up (the readings are printed beside each form). The pick forms need none here
+// (one cell of theirs is scoped apart: unlikePair, below).
 const SD = (h, hf, m, mf) => ({ 'distance from the left picture (H)': h, 'distance less its flip\'s (H)': hf, 'distance from the left picture (M)': m, 'distance less its flip\'s (M)': mf });
 export const KIND_CAPS = {
   tubes: SD([0.67, 0.58], [0.69, 0.63], [0.69, 0.61], [0.70, 0.64]), // readings 61.1/52.5, 63.9/57.1, 63.9/55.7, 64.3/58.6 %
-  branched: SD([0.73, 0.63], [0.78, 0.65], [0.79, 0.63], [0.91, 0.72]), // 67.1/57.1, 72.1/60.0, 73.2/57.1, 85.4/66.1 %
+  branched: SD([0.70, 0.63], [0.66, 0.65], [0.74, 0.63], [0.74, 0.72]), // 64.3/57.1, 60.4/60.0, 68.6/57.1, 68.6/66.1 % (20° about the horizontal axis is never dealt)
   balls: SD([0.70, 0.60], [0.72, 0.60], [0.77, 0.65], [0.75, 0.71]), // 64.3/55.0, 66.8/54.3, 71.4/59.3, 69.6/65.7 %
 };
-// Fallback items allowed in one cell only (DECISIONS 18 Dec): branched blocks' same-or-mirror form at 20° about the
-// horizontal axis, where a branched figure's turned copy and its flip both kept apart from the reference and equally far
-// from it are rare (about one figure in 45 allows it; 11 of the cell's 280 items here): at most this share of them.
-export const FALLBACK_SCOPED = { branched: { angle: 0, axis: 1, cap: 0.06 } };
 function pictureSolvers(t, def, v, pool) {
   t.section(v + ': picture solvers per cell');
   const L = def.lib, acc = new Map(), rng = CUES.lcg(31), chance = def.chance({ variant: v });
@@ -486,6 +483,35 @@ function pictureSolvers(t, def, v, pool) {
   if (J.near.length) console.log(`       ${v}: over chance + 10 by less than two standard errors (sampling noise): ` + J.near.map(CUES.fmtRow).join('; '));
   t.ok(J.cells > 100 && J.over.length === 0, `${v}: every picture solver within chance + 10 points (${(100 * (chance + CUES.BOUND)).toFixed(1)} %) in every cell from 60° on and at 20° and 40° outside the scoped caps (${J.cells} cells; worst ${J.worst ? CUES.fmtRow(J.worst) : '–'})` + (J.over.length ? '; over: ' + J.over.slice(0, 8).map(CUES.fmtRow).join(', ') : ''));
   t.eq(J.broke.map(CUES.fmtRow), [], `${v}: the scoped cells stay within their caps`);
+}
+
+/* ---------- 4c. one scoped cell of the pick forms ---------- */
+
+// At 40° about the picture axis the two copies are the two most unlike pictures more often than elsewhere: 26.6–30.3 % by
+// the item re-check of 21 Dec (N1; chance + 10 points: 26.7 %). Scoped for all four pick forms, in this cell and for this
+// cue only (DECISIONS 21 Dec): at most 33 %, on items of its own so that the reading is worth a cap (± 1.2 points).
+export const UNLIKE_CELL = { angle: 1, axis: 2, cap: 0.33, items: 1500 };
+function unlikePair(t, PX, def) {
+  const L = def.lib, C = UNLIKE_CELL, dim = (k) => def.dims.find((d) => d.key === k), nC = dim('cubes').levels.length;
+  t.section('the pick forms at 40° about the picture axis: the most unlike pair');
+  t.eq([dim('angle').levels[C.angle], L.AXES[C.axis]], [40, 'picture'], 'the cell is 40° about the picture axis');
+  for (const v of def.variants.filter((x) => L.isPickV(x) && (!ONLY || ONLY.includes(L.kindOf(x))))) {
+    const rng = CUES.lcg(47), hits = {};
+    let n = 0, bad = 0;
+    for (let cubes = 0; cubes < nC; cubes++) {
+      const params = { angle: C.angle, axis: C.axis, cubes, variant: v };
+      for (let s = 0; s < C.items / nC; s++) {
+        const item = def.generate(PX.rng(PX.rng.hash('rotate-unlike-pair', v, cubes, s) >>> 0), params);
+        if (item.fallback) bad++;
+        const cues = CUES.pictureCues(L, item, rng);
+        for (const name of Object.keys(cues)) if (name.startsWith('the most unlike pair')) hits[name] = (hits[name] || 0) + cues[name].hit;
+        n++;
+      }
+    }
+    const read = Object.entries(hits).map(([name, h]) => [name, h / n]), text = read.map(([name, x]) => `${name} ${(100 * x).toFixed(1)} %`).join(', ');
+    console.log(`       ${v} at 40° about the picture axis: ${text} (${n} items)`);
+    t.ok(!PX.ex.excluded(def, { angle: C.angle, axis: C.axis, cubes: 0, variant: v }) && n >= C.items && bad === 0 && read.length === 2 && read.every(([, x]) => x <= C.cap), `${v}: ${text} on ${n} items, at most ${100 * C.cap} % (chance ${(100 * def.chance({ variant: v })).toFixed(1)} %; a scoped cell)`);
+  }
 }
 
 /* ---------- 5. fallbacks and timing ---------- */

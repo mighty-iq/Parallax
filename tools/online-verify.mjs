@@ -195,6 +195,8 @@ export function decodeChallenge(PX, text) {
   const seed = unb32(m[4]), n = +m[5];
   try { params = PX.ex.decodeParams(def, unb32(m[3])); } catch (e) { params = null; }
   if (!params || PX.ex.validParams(def, params) !== true || !(seed >= 0 && seed <= 4294967295) || !(n >= 4 && n <= 20)) return { ok: false, why: 'settings' };
+  // settings the exercise never deals (def.excludes, 1.4): share.js refuses such a code, so no app has played it
+  if (PX.ex.excluded(def, params)) return { ok: false, why: 'settings' };
   return { ok: true, code: body + m[6], exId: def.id, def, params, seed, n };
 }
 
@@ -483,6 +485,9 @@ export function makeFixtures(PX, opts = {}) {
   const bad = spec.code.slice(0, -1) + (spec.code.endsWith('0') ? '1' : '0');
   add('g00000000005', 'p00000000005', { ...g1, spec: JSON.stringify({ ...spec, code: bad }) }, 'flagged', 'a code whose check letter is wrong (the app refuses to play it)');
   add('g00000000006', 'p00000000006', { ...g1, spec: JSON.stringify({ ...spec, seed: spec.seed + 1 }) }, 'flagged', 'a spec whose seed is not its code\'s');
+  const gone = { ...spec, params: PX.engine.model.pool(spin).find((c) => PX.ex.excluded(spin, c.params)).params };
+  gone.code = encodeChallenge(PX, gone);
+  add('g00000000007', 'p00000000007', { ...simulateChallenge(PX, gone, 0.7, 'p7'), spec: JSON.stringify(gone) }, 'flagged', 'a code for settings Spin never deals, its answers right: the app refuses to play it');
   const players = [
     { id: 'p00000000001', seen: now - DAY }, { id: 'p00000000002', seen: now - 700 * DAY },
     { id: 'p00000000099', seen: now - 731 * DAY, expect: 'deleted' },

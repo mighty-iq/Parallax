@@ -142,6 +142,17 @@
     return o;
   }
 
+  // 1.4 (DECISIONS 18 Dec, lead, on RK's Rotate 2 report): cells the exercise never deals (def.excludes, read through
+  // PX.ex.excluded) are never chosen, in any mode; a candidate's answer is kept beside it (its params never change).
+  // With every candidate of a run's variant excluded, pick returns null and the modes' own fallbacks take another
+  // variant, as for any filter that leaves nothing.
+  var DEALT = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function dealt(def, c) {
+    if (!def || !def.excludes) return true;
+    var v = DEALT ? DEALT.get(c) : undefined;
+    if (v === undefined) { v = !PX.ex.excluded(def, c.params); if (DEALT) DEALT.set(c, v); }
+    return v;
+  }
   function pick(def, st, opts) {
     opts = opts || {};
     // v1.2 wave 2 (PLAN milestone 7): opts.pool, a pool entry with the player's own difficulties
@@ -160,7 +171,8 @@
     var recent = opts.recent || null;
     var avoid = recent && isArray(recent.keys) ? recent.keys : [];
     var policy = opts.policy === 'low' ? 'low' : 'high';
-    var filter = opts.filter || null, lapse = C.lapse;
+    var filter0 = opts.filter || null, lapse = C.lapse;
+    var filter = def && def.excludes ? function (c) { return dealt(def, c) && (!filter0 || filter0(c)); } : filter0;
     // A broken belief (NaN) never throws: it is read as the prior.
     var mu = isNum(st && st.mu) ? st.mu : M.range(def).min + C.prior.offset;
     var sd = isNum(st && st.sd) && st.sd > 0 ? st.sd : C.prior.sd;
@@ -297,6 +309,8 @@
   // The same result shape for a given combination (Free play with fixed settings, probes); pool: a
   // person pool (E.dims.pool), so the prediction uses the player's own difficulty (v1.2 wave 2).
   function fixed(def, st, params, pool) {
+    // 1.4: settings the exercise never deals (an old Free play setting, a code) give the dealt ones nearest them
+    if (def && def.excludes && PX.ex.excluded(def, params)) params = PX.ex.nearestDealt(def, params);
     var key = PX.ex.paramsKey(params);
     var c = (pool && pool.byKey ? pool.byKey[key] : null) || M.byKey(def, key);
     if (!c) return null;

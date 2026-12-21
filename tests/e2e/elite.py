@@ -364,6 +364,11 @@ def check_item(page, C, tag, phone, name):
     return it
 
 
+TAGS_JS = '''(fig) => [...document.querySelectorAll('.pl-grid .px-choice')].map((c) => { const t = c.querySelector('.ex-tag:not([hidden])'), f = c.querySelector(fig);
+  if (!t || !f) return null; const a = t.getBoundingClientRect(), s = f.getBoundingClientRect(), r = c.getBoundingClientRect();
+  return { gap: Math.round(a.top - s.bottom), inside: a.bottom <= r.bottom + 0.5 && a.top >= r.top, fig: Math.round(s.width) }; })'''
+
+
 def keyboard_pick(page, C, tag):
     words = page.evaluate('''(() => { const g = document.querySelector('.pl-trial .pl-goal:not([hidden])'), k = document.querySelector('.pl-trial .pl-newkind:not([hidden])');
       return [g ? g.textContent : '', k ? k.textContent : ''].join(' | '); })()''')
@@ -427,6 +432,11 @@ def run_items(b, C, w, hgt, touch):
         it = check_item(page, C, tag, phone, 'spin five')
         C.ok(it.get('cells') == 11 and it.get('n') == 5, f'{tag}: spin five: 11 cells, five options ({it})')
         keyboard_pick(page, C, tag + ' spin')
+        # the verdict tag of every option under its figure, tall shapes too (from play.py's fresh-player round: Spin's pick
+        # items are its elite five options alone since 1.4)
+        page.wait_for_timeout(300)
+        ov = page.evaluate(TAGS_JS, '.ex-spin-svg--opt')
+        C.ok(len(ov) == 5 and all(x and x['gap'] >= 0 and x['inside'] for x in ov), f'{tag}: spin five: each tag sits under its figure, inside its option ({ov})')
     page.evaluate('__play.end()')
     C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
     ctx.close()
@@ -464,7 +474,7 @@ def run_fixes(b, C, w, hgt):
     long_sessions(page)
     # (6) a pick past the most an item takes is refused, and says so; Enter too early says so
     seed(page, 'rotate', 60, False)
-    go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': 20, 'params': {'angle': 3, 'axis': 1, 'cubes': 1, 'variant': 'pick'}})
+    go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': 20, 'params': {'angle': 3, 'axis': 0, 'cubes': 1, 'variant': 'pick'}})
     if find_item(page, '__play.exId === "rotate" && __play.item.answer === "multi" && __play.item.nOptions === 4', 40):
         pressed = lambda: page.evaluate(PRESSED_JS)
         line = lambda: page.locator('.pl-confirm-text').inner_text()
@@ -546,9 +556,10 @@ def run_fixes(b, C, w, hgt):
         C.ok(page.locator('[data-enlarge]').count() == 0 and page.locator('.px-modal').count() == 0, f'{tag}: no Enlarge on Same or Mirror, and Z does nothing')
     page.evaluate('__play.end()')
     page.wait_for_function('!!document.querySelector(".pl-summary")', timeout=15000)
-    go(page, {'mode': 'speed', 'exId': 'spin'})
-    if find_item(page, '__play.exId === "spin" && !!__play.item && __play.item.variant === "pick"', 60):
-        C.ok(page.locator('[data-enlarge]').count() == 0, f'{tag}: no Enlarge in Speed (its deadline)')
+    seed(page, 'rotate', 60, False)
+    go(page, {'mode': 'speed', 'exId': 'rotate', 'variant': 'pick'})
+    timed = find_item(page, '__play.exId === "rotate" && !!__play.item && __play.item.variant === "pick"', 60)
+    C.ok(timed and page.locator('[data-enlarge]').count() == 0, f'{tag}: no Enlarge in Speed (its deadline)')
     page.evaluate('__play.end()')
     C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
     ctx.close()
@@ -625,7 +636,6 @@ PLACE_CASES = [
     ('rotate five', 'rotate', 139, True, None, '__play.item.elite === 5', 'cell'),
     ('rotate four', 'rotate', 60, False, {'angle': 8, 'axis': 3, 'cubes': 3, 'variant': 'pick'}, '__play.item.answer === "multi" && __play.item.nOptions === 4', 'confirm'),
     ('spin five', 'spin', 128, True, None, '__play.item.elite === 3', 'cell'),
-    ('spin four', 'spin', 60, False, {'angle': 8, 'cells': 4, 'variant': 'pick'}, '__play.item.answer === "multi" && __play.item.nOptions === 4', 'confirm'),
     ('form', 'form', 125, True, None, '__play.item.elite >= 1', ('strip', 'hud')),
 ]
 

@@ -16,7 +16,14 @@
    count(def)               number of combinations (levels × variants)
    enumerate(def, opts?)    every combination as params objects (code order); above 5 000, a
                             deterministic sample of 400 that always holds the all-first and
-                            all-last level corners for the first and last variant
+                            all-last level corners for the first and last variant; opts.dealt: only
+                            the combinations the exercise deals (excluded() false)
+   excluded(def, params)    1.4: true where def.excludes(params) says the cell is never dealt (no item
+                            choice, Free play grid, Daily, Climb or challenge code offers it)
+   nearestDealt(def, params) 1.4: those params, or the dealt combination nearest them (same variant first)
+   dealtVariants(def)       1.4: the variants with at least one dealt combination, in order: the definition's own array
+                            when every one has (null without variants). Spin's pick form has none: only its elite levels
+                            deal it (js/engine/elite.js), so no list of forms names it as an ordinary one
    minDifficulty(def) / maxDifficulty(def)  exact (custom difficulty functions: over enumerate)
 
    Normalised definitions always have: short, variants (array or null), difficulty(params),
@@ -37,6 +44,10 @@
    or null) with setSize(def, params, seed) → 1 … SET_MAX. A view may declare optionKeys 'letters' (W1) or
    'letters-only' (badges and keys A–E alone). ignores(params) → [dim keys] (or null): the dims the generator does not
    use at those params; ignored(def, params) gives them for texts.
+   1.4 (DECISIONS 18 Dec, lead, on RK's Rotate 2 report): excludes(params) → true (or null): a cell no fair item fills
+   (Rotate's pick form about the horizontal axis); excluded(def, params) reads it. The pool keeps every cell (its
+   reference guessing rate sets the level scale, and code-indexed lookups need it whole): the places that choose items
+   skip excluded cells (js/engine/select.js, daily.js; Free play's grid; share.js).
    key(def) → 'id@version' (how trial logs index exercises). Definitions are frozen after define. */
 (function (PX) {
   'use strict';
@@ -310,6 +321,47 @@
     // at those params (Angles' 9° level ignores the size class); texts built from params leave them out (ignored())
     if (d.ignores === undefined || d.ignores === null) d.ignores = null;
     else if (!isFn(d.ignores)) fail(id, 'ignores must be a function (params) → [dim keys the generator does not use there]');
+    // 1.4: excludes(params) → true for a cell the exercise never deals
+    if (d.excludes === undefined || d.excludes === null) d.excludes = null;
+    else if (!isFn(d.excludes)) fail(id, 'excludes must be a function (params) → true for a cell that is never dealt');
+  }
+  // 1.4: whether the definition never deals these params (def.excludes; false without it, or when it fails). Every reader
+  // asks PX.ex.excluded, the functions below too, so a test can put the cells back in one place
+  function excluded(defOrId, params) {
+    var d = typeof defOrId === 'string' ? defs[defOrId] : defOrId;
+    if (!d || !isFn(d.excludes) || !params || typeof params !== 'object') return false;
+    try { return d.excludes(params) === true; } catch (e) { return false; }
+  }
+  // 1.4: the dealt combination nearest these params: the same variant first, then the fewest level steps, ties to the
+  // lowest code; the params themselves when they are dealt (a fixed setting or a code from before, moved quietly)
+  function nearestDealt(defOrId, params) {
+    var d = typeof defOrId === 'string' ? defs[defOrId] : defOrId;
+    if (!d || !params || typeof params !== 'object' || !PX.ex.excluded(d, params)) return params;
+    var best = null, bd = Infinity, total = count(d);
+    for (var c = 0; c < total; c++) {
+      var p = decodeParams(d, c);
+      if (PX.ex.excluded(d, p)) continue;
+      var dist = d.variants && p.variant !== (params.variant === undefined ? d.variants[0] : params.variant) ? 1000 : 0;
+      for (var i = 0; i < d.dims.length; i++) dist += Math.abs(p[d.dims[i].key] - (Number.isInteger(params[d.dims[i].key]) ? params[d.dims[i].key] : 0));
+      if (dist < bd) { bd = dist; best = p; }
+    }
+    return best || params;
+  }
+  // 1.4: the variants with a dealt combination, kept per definition (item choice asks through js/engine/trainmix.js)
+  var dealtV = Object.create(null);
+  function dealtVariants(defOrId) {
+    var d = typeof defOrId === 'string' ? defs[defOrId] : defOrId;
+    if (!d || !d.variants || !isFn(d.excludes)) return d && d.variants ? d.variants : null;
+    var hit = dealtV[d.id];
+    if (hit && hit.def === d) return hit.list;
+    var has = {}, left = d.variants.length;
+    for (var c = 0, total = count(d); c < total && left > 0; c++) {
+      var p = decodeParams(d, c);
+      if (!has[p.variant] && !PX.ex.excluded(d, p)) { has[p.variant] = true; left--; }
+    }
+    var list = left > 0 ? d.variants.filter(function (v) { return has[v]; }) : d.variants;
+    dealtV[d.id] = { def: d, list: list };
+    return list;
   }
   // The dims a definition's ignores(params) names, as valid dim keys ([] without ignores, or when it fails).
   function ignored(defOrId, params) {
@@ -574,6 +626,9 @@
   // opts: { max (5000), sample (400), seed } for tests; the defaults follow the contract.
   function enumerate(defOrId, opts) {
     var d = resolve(defOrId, 'enumerate');
+    if (opts && opts.dealt && isFn(d.excludes)) {
+      return enumerate(d, Object.assign({}, opts, { dealt: false })).filter(function (p) { return !PX.ex.excluded(d, p); });
+    }
     var max = opts && opts.max > 0 ? opts.max : ENUM_LIMIT;
     var want = opts && opts.sample > 0 ? opts.sample : ENUM_SAMPLE;
     var total = count(d), out = [], c;
@@ -672,5 +727,8 @@
   PX.ex.RANGE_TAGS = RANGE_TAGS;
   PX.ex.setSize = setSize;   // v1.2 milestone 8 (CONTRACT-v1.2 W4)
   PX.ex.ignored = ignored;   // v1.2 milestone 8: the dims def.ignores(params) names (W3-bandA's request)
+  PX.ex.excluded = excluded; // 1.4: cells def.excludes(params) says are never dealt
+  PX.ex.nearestDealt = nearestDealt;
+  PX.ex.dealtVariants = dealtVariants;
   PX.ex.SET_MAX = SET_MAX;
 })(window.PX);

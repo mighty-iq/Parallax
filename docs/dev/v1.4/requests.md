@@ -529,3 +529,45 @@ For the lead:
    the first right answer further under two minutes.
 3. **Texts.** A CHANGELOG 1.4.0 line could add: Form's pictures from below say so, elite wrong sizes differ more, shorter How
    to play. The guide quotes none of the changed Form texts.
+
+## 2026-12-21 22:52 UTC, RK (def.excludes: settings no fair item fills): requests and notes for the lead
+Items 1, 2 and 7 of my entry of 18 Dec 15:38 UTC are settled by this: the hook exists, branched blocks' cell is no longer
+dealt, and Spin's trainVariants line (and the Daily's Spin freeze) are gone.
+1. **The hook.** A definition's `excludes(params) → true` names the settings it never deals (js/ex/registry.js; Rotate's in
+   lib.excluded, Spin's in its gen.js). Read through `PX.ex.excluded(def, params)`, `PX.ex.nearestDealt(def, params)` (the
+   same form first, then the fewest level steps) and `PX.ex.dealtVariants(def)` (the forms with a setting to deal).
+   `PX.ex.enumerate(def)` and the item pool keep every cell on purpose (DECISIONS 21 Dec); `enumerate(def, { dealt: true })`
+   gives the dealt ones.
+2. **Texts that are now untrue or silent (documents; not changed by me):**
+   - docs/dev/EXERCISE-GUIDE.md: no word on `excludes` (where an exercise builder should meet it: beside `trainVariants` and
+     the shortcut-solver section; solver pools leave the cells out, a direct request still generates a valid item); its
+     harness example (line 41) opens a pick item about the horizontal axis, which works there but is never dealt.
+   - docs/dev/ARCHITECTURE.md: the definition's fields (near line 75) and the registry's functions lack it; line 119 names
+     Spin's two forms as if both were ordinary.
+   - docs/dev/ENGINE.md: line 48 (item choice) does not say that left-out settings are skipped; line 87 says Spin's formats
+     mix in Path (only same or mirror now); the notes and plateau sections could say that a version named to the player is
+     one Train may deal.
+   - docs/dev/v1.3/MIX.md: keep() also drops forms with nothing to deal.
+   - CLAUDE.md, 1.4 specifics: one clause on `excludes` would help the next builder.
+3. **Left open, small.**
+   - A player on Spin's elite levels (switch on, level 95 or more) who trains only in Path can still be told at a plateau to try
+     "pick every copy": Path never deals elite items, so nothing changes there. keep() cannot see the mode; plateau.js
+     knows it (`trainy` in signals()).
+   - After an elite five-option Spin item, stage 2 of a comparison round takes an ordinary pick item as its second solved
+     example (js/ex/spin/layers.js `vary` keeps the form and drops the elite level). Nobody answers it, and the picture
+     shows the shape, one copy and one mirror image only.
+   - The Log calls an elite five-option row "pick two" (js/ui/log.js, Rotate's and Spin's); `PX.ui.exinfo.formName` has the
+     elite words for Spin.
+   - At 1280 × 720 the pick form's first meeting (tip and new-kind line) still needs a scroll of 36–41 px to show Confirm
+     whole; at 1366 × 768 and 1024 × 768 it fits.
+   - tools/shots.py lines 645 and 662 ask Free play for a pick item about the horizontal axis; the app now gives the same
+     setting about the vertical axis.
+4. **Runs.** Node: 57 files 6,195/0 (all that read the pool, the screens or the online verifier), rotate 101/0, rotate-kinds
+   209/0, shortcut-levels 70/0, shards 47/0 (the busiest of six at 765 s with Rotate's three weights set from this run).
+   elite-items 105/1: its timing check (the hardest elite item, p95 under 20 ms) reads 21–23 ms on today's slower machine,
+   and the same on build; no generator changed here, so I left the bound alone. Browser: harness_spin 82/0, harness_rotate
+   91/0, rotate_kinds 165/0, elite 242/0, fit 16/0 each for Rotate and Spin, variants 7/0, flows 72/0, play 327/0, screens
+   388/0, bets 386/0, game 158/0, plateau 30/0, mix 88/0, practise 57/0, overlap 58/0, frontier 33/0, twotabs 11/0, phones
+   459/0, check 113/0. Two notes: play.py's "the day is done" check fails when a run crosses the machine's midnight (its fake
+   session starts 20 minutes earlier, on the day before), which happened once here; screens.py's CSV check still expected
+   Rotate version 1 since my Rotate 2 commit and now reads the version from the exercise.

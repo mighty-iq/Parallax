@@ -38,7 +38,8 @@
 
   function variantText(def, v) {
     var X = PX.ui.exinfo;
-    try { if (X && typeof X.variantName === 'function') return X.variantName(def, v) || String(v); } catch (e) { /* the id */ }
+    // (formName: a form only the elite levels deal by what it asks there, 1.4)
+    try { if (X && typeof X.formName === 'function') return X.formName(def, v) || String(v); } catch (e) { /* the id */ }
     return String(v);
   }
   function dimText(def, key, level) {

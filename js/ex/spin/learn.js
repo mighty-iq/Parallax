@@ -9,14 +9,14 @@
     goal: 'Is it the same flat shape turned on the screen, or its mirror image?',
     goals: {
       samediff: 'Is the right shape the left one turned, or its mirror image?',
-      pick: 'Two options are the reference turned and two are mirror images: pick the two turned copies.',
-      pick5: 'One, two or three of the five options are the reference turned, the rest mirror images: pick every turned copy.', // 1.4 elite
+      // 1.4: the pick form is dealt on the elite levels only, with five options (def.excludes, DECISIONS 21 Dec); its goal
+      // line and tip are all a player needs there, and nothing a newcomer reads mentions it
+      pick5: 'One, two or three of the five options are the reference turned, the rest mirror images: pick every turned copy.',
     },
     parts: [
       { id: 'reference', label: 'Reference', text: 'The shape to compare with. It stays as it is.' },
-      { id: 'compare', label: 'Compare', variant: 'samediff', text: 'The same shape turned flat on the screen, or its mirror image turned. Same squares either way.' },
-      { id: 'options', label: 'Options', variant: 'pick', text: 'Four shapes: two are the reference turned, two are its mirror image turned.' },
-      { id: 'answer', label: 'Answer', text: 'Tap Same or Mirror, or press 1 or 2. For “pick two”, choose two options (tap, or keys 1–4), then Confirm or press Enter.' },
+      { id: 'compare', label: 'Compare', text: 'The same shape turned flat on the screen, or its mirror image turned. Same squares either way.' },
+      { id: 'answer', label: 'Answer', text: 'Tap Same or Mirror, or press 1 or 2.' },
     ],
     // A 30° band, 5 squares: seed 2 is a copy turned 34° clockwise, seed 9 a mirror turned 30° back.
     demo: [
@@ -27,14 +27,12 @@
       { angle: 0, cells: 0, variant: 'samediff' },
       { angle: 1, cells: 0, variant: 'samediff' },
       { angle: 2, cells: 1, variant: 'samediff' },
-      { angle: 1, cells: 0, variant: 'pick' },
     ],
     tips: [
       // 1.4 elite levels (params.elite; first, so an elite item shows its own tip): each covers its level and the ones above
       { id: 'elite-five', when: { dim: 'elite', levels: [3] }, text: 'Elite: five options, and one, two or three of them are turned copies. Pick every copy, then confirm: only exactly the copies count.' },
       { id: 'elite-cells', when: { dim: 'elite', levels: [1, 2, 3] }, text: 'Elite: shapes of 10, then 11 squares. Find two parts you can name, turn the shape back in your mind, and check which side of each other they sit.' },
       { id: 'flat', when: { dim: 'angle', levels: [0, 1, 2] }, text: 'The shape only turns flat on the screen, like a clock hand. Turn it back in your mind and compare.' },
-      { id: 'pick', when: { variant: 'pick' }, text: 'Two options are turned copies and two are mirror images. Pick the two copies; the angles do not tell them apart.' },
       { id: 'large', when: { dim: 'angle', levels: [6, 7, 8] }, text: 'Big turns take longer for everyone: after a half turn, top and bottom have swapped. Accuracy first, then speed.' },
       { id: 'cells', when: { dim: 'cells', levels: [3, 4] }, text: 'More squares, same idea: find one part you can recognise, then check which side the next part is on.' },
     ],
@@ -76,7 +74,7 @@
     captions: {
       reference: 'This is the reference shape.',
       compare: 'The right shape is either the reference turned, or its mirror image turned.',
-      options: 'Two options are the reference turned; two are its mirror image.',
+      options: 'One to three of the options are the reference turned; the rest are its mirror image.', // elite (five options)
       turn: 'Watch the reference turn {deg}° {dir}, like the right shape.',
       turnTo: 'Turning the reference {deg}° {dir}, like option {n}.',
       turnNone: 'The right shape is not turned: compare it with the reference as it is.',

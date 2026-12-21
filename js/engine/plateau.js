@@ -421,13 +421,14 @@
   function both(f, g) { return f && g ? function (c) { return f(c) && g(c); } : f || g || null; }
 
   // The rating predicts more than the target on the hardest settings of the pool (in its train variants). 1.4: with the
-  // player's elite switch on, the hardest elite settings (the top of the ladder they train on).
+  // player's elite switch on, the hardest elite settings (the top of the ladder they train on); settings the exercise
+  // never deals (def.excludes) are no top.
   function atCeiling(rec, def, st) {
     var tv = playerVariants(rec, def), pool = M.pool(def), top = null;
     if (E.elite && E.elite.on(rec, def)) pool = pool.concat(E.elite.candidates(def));
     for (var i = 0; i < pool.length; i++) {
       var c = pool[i];
-      if (tv && tv.indexOf(c.params.variant) < 0) continue;
+      if ((tv && tv.indexOf(c.params.variant) < 0) || PX.ex.excluded(def, c.params)) continue;
       if (!top || c.b > top.b) top = c;
     }
     return !!top && M.pExp(st.mu, st.sd, top.b, top.g) > M.target(top.g, M.styleK(styleOf(rec)));
@@ -516,7 +517,7 @@
     var stage = E.schedule.stage(rec, def.id, style), minStage = style === 'stretch' ? C.stages.stretchStart : 1;
     var st = E.est.get(rec, def, { display: det && det.disp ? det.disp : undefined });
     if (!rows || !fit || !rows.length) {
-      out.otherwise = tv ? { change: 'new-variant', detail: { variant: tv[tv.length - 1] } } : { change: 'wider-mix', detail: {} };
+      out.otherwise = tv && tv.length >= 2 ? { change: 'new-variant', detail: { variant: tv[tv.length - 1] } } : { change: 'wider-mix', detail: {} };
       return out;
     }
     var n = rows.length, nTrain = 0;
@@ -611,7 +612,7 @@
     var narrowV = !!tv && tv.length >= 2 && dom / n >= S.narrowShare;
     var low = isObj(rec.train) && rec.train.variability === 'low';
     var counts = combos.map(function (code) { return cc[code]; }).sort(function (a, b) { return b - a; });
-    var poolN = tv ? pool.filter(function (c) { return tv.indexOf(c.params.variant) >= 0; }).length : pool.length;
+    var poolN = pool.filter(function (c) { return (!tv || tv.indexOf(c.params.variant) >= 0) && !PX.ex.excluded(def, c.params); }).length;
     var top = poolN >= S.topMin && (counts[0] || 0) + (counts[1] || 0) + (counts[2] || 0) >= S.topShare * n;
     if (narrowV || low || top) {
       out['narrow-mix'] = narrowV ? { change: 'variant-swap', detail: { variant: leastUsed(tv, vc) } } : { change: 'wider-mix', detail: {} };

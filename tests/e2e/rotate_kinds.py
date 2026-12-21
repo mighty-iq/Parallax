@@ -12,6 +12,9 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/rotate_kinds.py [--kinds tubes,branc
    360 x 640 and, at the hardest settings with the first-time lines above the figures, at 1366 x 768.
 4. Your Train mix: the kind's switch under Rotate in Settings, and on Rotate's page; off keeps the kind out of Train
    (a pinned session on a record that knows Rotate well: no item of the kind), on again lets it in (at least one).
+5. Settings never dealt (def.excludes; DECISIONS 18 and 21 Dec) are not on offer: Free play's grid greys them out with
+   "not offered" as the form and the other settings change, and starts on dealt ones; Spin has one form there, its page
+   lists the other as its elite levels' own, and its How to play names two keys (390 x 844).
 Screenshots: tests/e2e/out/rotate_kinds/. Look at them. """
 import argparse, json, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -267,23 +270,87 @@ def app(b, kinds):
 
 def desk_fit(b, kinds):
     """3b. The pick form at its hardest settings on a 1366 x 768 desktop, the first time (the new-kind line and the
-    kind's tip above the figures): the stage, the options and Confirm in view without scrolling."""
+    form's tip above the figures): the stage, the options and Confirm in view without scrolling; the cube form too."""
     page = b.new_page(viewport={'width': 1366, 'height': 768})
     con = Console(page)
     boot(page)
     seen_all(page)  # Rotate's own tutorial is not what this measures
-    for kind in kinds:
-        go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': 2, 'params': {'angle': 8, 'axis': 3, 'cubes': 3, 'variant': kind + '-pick'}})
+    for kind in kinds + ['cube']:
+        v = 'pick' if kind == 'cube' else kind + '-pick'
+        go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': 2, 'params': {'angle': 8, 'axis': 3, 'cubes': 3, 'variant': v}})
         past_cards(page, 30000)
         wait_state(page, 'respond', 30000)
         page.wait_for_timeout(300)
-        C.ok(variant_now(page) == kind + '-pick', f'{kind} 1366: Free play shows the kind\'s pick item ({variant_now(page)})')
+        C.ok(variant_now(page) == v, f'{kind} 1366: Free play shows the form\'s pick item ({variant_now(page)})')
         f = fits(page)
         C.ok(f['scroll'] <= 1 and not f['off'], f'{kind} 1366: the pick item at its hardest settings fits 1366 x 768 ({f})')
-        page.screenshot(path=str(OUT / f'free_{kind}-pick_1366.png'))
+        page.screenshot(path=str(OUT / f'free_{v}_1366.png'))
     errs = con.errors()
     C.ok(not errs, f'desktop: no console errors {errs[:3]}')
     page.close()
+
+
+def grid(b):
+    """5. What an exercise never deals is not on offer (Free play's settings, Spin's page and How to play)."""
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    con = Console(page)
+    boot(page)
+    seen_all(page)
+
+    def fixed(ex):
+        go(page, {'mode': 'free', 'exId': ex, 'setup': '1'})
+        page.wait_for_selector('[data-free="exercise"]', timeout=8000)
+        page.locator('input[type=radio][value="fixed"]').first.check(force=True)
+        page.wait_for_selector('[data-free="angle"]', timeout=5000)
+
+    def off(key):  # the options of a setting that cannot be chosen now, as they read
+        return page.evaluate(f'''[...document.querySelectorAll('[data-free="{key}"] option')].filter((o) => o.disabled).map((o) => o.textContent)''')
+
+    def now():
+        return page.evaluate('''Object.fromEntries([...document.querySelectorAll('[data-free]')].filter((s) => s.tagName === 'SELECT').map((s) => [s.getAttribute('data-free'), s.selectedOptions[0].textContent]))''')
+    fixed('rotate')
+    C.ok(off('axis') == [] and off('angle') == [] and off('variant') == [], f'grid: Rotate, same or mirror: every setting on offer ({now()})')
+    page.select_option('[data-free="axis"]', '1')
+    page.select_option('[data-free="variant"]', 'pick')
+    s1 = now()
+    C.ok(len(off('axis')) == 1 and 'horizontal' in off('axis')[0] and off('axis')[0].endswith('not offered') and 'horizontal' not in s1['axis'] and 'pick two' in s1['variant'],
+         f'grid: pick two: the horizontal axis reads "not offered" and the axis chosen before moves to one that is ({s1}; off {off("axis")})')
+    page.select_option('[data-free="axis"]', '0')
+    C.ok([o.split('°')[0][-3:].strip() for o in off('angle')] == ['160', '180'], f'grid: pick two about the vertical axis: 160° and 180° are not offered ({off("angle")})')
+    page.select_option('[data-free="axis"]', '3')
+    C.ok(off('angle') == [], 'grid: about an oblique axis every turn is on offer again')
+    page.screenshot(path=str(OUT / 'grid_rotate_390.png'), full_page=True)
+    page.select_option('[data-free="variant"]', 'branched')
+    page.select_option('[data-free="axis"]', '1')
+    a = off('angle')
+    C.ok(len(a) == 1 and '20°' in a[0], f'grid: branched blocks about the horizontal axis: only 20° is not offered ({a})')
+    page.select_option('[data-free="variant"]', 'pick')
+    page.locator('[data-free-start]').click()
+    page.wait_for_function('window.__play && __play.item', timeout=20000)
+    dealt = page.evaluate('(() => { const p = __play.item.params; return { variant: p.variant, excluded: PX.ex.excluded("rotate", p) }; })()')
+    C.ok(dealt == {'variant': 'pick', 'excluded': False}, f'grid: the item that starts is a dealt pick item ({dealt})')
+    # Spin: one form in Free play; its page and its How to play
+    fixed('spin')
+    C.ok(page.locator('[data-free="variant"]').count() == 0 and off('angle') == [] and off('cells') == [], 'grid: Spin has one form, so there is no form to choose, and every setting is on offer')
+    page.locator('[data-free-start]').click()
+    page.wait_for_function('window.__play && __play.exId === "spin" && __play.item', timeout=20000)
+    C.ok(page.evaluate('__play.item.variant') == 'samediff', 'grid: Spin starts on same or mirror')
+    page.evaluate('void PX.core.router.go("exercise/spin", {}, { force: true })')
+    page.wait_for_selector('.px-formats', timeout=8000)
+    fm = page.locator('.px-formats li').all_inner_texts()
+    C.ok(len(fm) == 2 and fm[0].startswith('Same or mirror') and fm[1].startswith('Pick every copy (elite levels only)') and 'five options' in fm[1],
+         f'Spin\'s page: same or mirror, and the elite levels\' own form in plain words ({fm})')
+    page.locator('[data-section="settings"]').screenshot(path=str(OUT / 'page_spin_forms_390.png'))
+    how = page.locator('[data-section="howto"]').inner_text()
+    C.ok('pick two' not in how.lower() and 'Options' not in how and 'Tap Same or Mirror' in how, 'Spin\'s page: How to play speaks of same or mirror alone')
+    page.locator('[data-ex-action="howto"]').first.click()
+    page.wait_for_selector('.pl-howto', timeout=5000)
+    keys = page.locator('.pl-howto-keys').text_content()
+    C.ok(keys.startswith('Keys: 1–2 pick'), f'Spin\'s How to play names two answer keys ({keys})')
+    page.keyboard.press('Escape')
+    C.ok(not con.errors(), f'grid: no console errors {con.errors()[:3]}')
+    ctx.close()
 
 
 def main():
@@ -298,6 +365,7 @@ def main():
             harness(b, kinds)
         app(b, kinds)
         desk_fit(b, kinds)
+        grid(b)
         b.close()
     sys.exit(C.summary())
 

@@ -41,7 +41,10 @@
      inMix(rec, def) → bool          the same without the focus (schedule.auto checks it apart); true without a setting
      onIds(rec) → [ids], count(rec)  the training exercises on (code order), how many
      formOn(rec, exId, variant), formsOff(rec, def | id) → [variants], forms() → FORMS present in this build
-     keep(rec, def, variants) → the variants without the forms switched off (the same array when none is; never empty)
+     keep(rec, def, variants) → the variants automatic choices may use for this player: without the forms switched off
+                                     and, since 1.4, without those the exercise has no setting to deal in (def.excludes:
+                                     Spin's pick form, which only its elite levels deal, so it counts from the elite gate
+                                     with the switch on). The same array when nothing is dropped; never empty
      guard(rec) → { n, min, locked: [ids whose switch would leave fewer than min], short: n < min }
      can(rec, ids, on) → bool        the change leaves at least MIN on (switching on always can)
      set(rec, ids, on, now, src) → { ok, n, focus (true | false when the focus changed, else null), on, off, event }
@@ -148,12 +151,35 @@
     return out;
   }
   function formOn(rec, exId, variant) { return formsOff(rec, exId).indexOf(variant) < 0; }
+  // 1.4 (DECISIONS 21 Dec): the forms no ordinary setting deals (PX.ex.dealtVariants leaves them out) that the elite levels
+  // do: { variant: true }, or null when every form has an ordinary one (every exercise but Spin). Kept per definition, as
+  // item choice asks on every item; the player's elite switch is read live, in keep().
+  var ELITE_ONLY = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function eliteOnly(def) {
+    if (!def.excludes || PX.ex.dealtVariants(def) === def.variants) return null;
+    var hit = ELITE_ONLY ? ELITE_ONLY.get(def) : undefined;
+    if (hit) return hit;
+    var out = {}, ord = PX.ex.dealtVariants(def);
+    if (E.elite && E.elite.available(def)) E.elite.candidates(def).forEach(function (c) { if (ord.indexOf(c.params.variant) < 0) out[c.params.variant] = true; });
+    if (ELITE_ONLY) ELITE_ONLY.set(def, out);
+    return out;
+  }
+  // Elite settings join this player's items: the switch is on and the rating has reached the gate (elite.js pickHook).
+  function eliteJoins(rec, def) {
+    return !!E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, E.est.get(rec, def)) >= E.config.elite.gate;
+  }
   function keep(rec, def, vs) {
     if (!isArray(vs) || !vs.length) return vs;
-    var off = formsOff(rec, def);
-    if (!off.length) return vs;
-    var k = vs.filter(function (v) { return off.indexOf(v) < 0; });
-    return k.length ? k : vs;
+    var off = formsOff(rec, def), el = eliteOnly(def), ord = el ? PX.ex.dealtVariants(def) : null, joins = null;
+    if (!off.length && !el) return vs;
+    var k = vs.filter(function (v) {
+      if (off.indexOf(v) >= 0) return false;
+      if (!el || ord.indexOf(v) >= 0) return true;
+      if (!el[v]) return false;
+      if (joins === null) joins = eliteJoins(rec, def);
+      return joins;
+    });
+    return k.length && k.length < vs.length ? k : vs;
   }
 
   /* ---------- the guard ---------- */

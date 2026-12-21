@@ -61,6 +61,13 @@ Times are UTC.
   7); Rotate's elite labels in plain words. Final runs: rotate 312/0, rotate-kinds 437/0, elite-items 317/0, daily
   126/0, 12 more files 1,587/0, shards 900 s; browser harness_rotate 91/0, fit rotate 16/0, rotate_kinds 148/3 and
   elite 237/2 (both pre-existing, requests.md item 10).
+- 2026-12-21 22:52 UTC: **def.excludes built** (registry.js: excludes, excluded, nearestDealt, dealtVariants, enumerate's
+  `dealt`; read in select.js, daily.js, share.js, tools/online-verify.mjs, Free play's grid). Forms with nothing to deal:
+  trainmix.js keep(), three spots in plateau.js, fieldnotes.js. Spin's tutorial, page, Free play and How to play name its
+  ordinary form alone; the elite form has words of its own (`formName` in js/ui/library.js). Rotate's laptop fit
+  (css/ex.css). Tests: excludes.test.mjs (new, 42), plateau (a section of twins), game (weekly notes), online-verify,
+  daily and mix (the left-out cells put back: the old digests and picks hold), rotate-kinds (the item re-check's cell, new
+  branched caps). Runs: requests.md, RK 21 Dec, item 4.
 
 ## Design (decided 09:09 UTC; reasons below)
 
@@ -88,7 +95,5 @@ Times are UTC.
 3. **Train mix**: FORMS gains rotate:tubes, rotate:branched, rotate:balls; a form token names both its variants.
 
 ## Open
-- Rotate version 2 (requests.md, RK 18 Dec 15:38 UTC): the registry hook for the excluded pick cells; branched blocks'
-  same-or-mirror form at 20° about the horizontal axis; the pair structure a combined solver reads (and the measured
-  per-seed pair targets). The flip-comparison shortcut and the balls' generation cost at 20° (part 2 items 2 and 3) are
-  closed by version 2 (the "nearer or farther than its own flip" solvers; p95 at 20° within 43 ms).
+- Rotate version 2: the pair structure a combined solver reads (requests.md, RK 18 Dec 15:38 UTC, item 3; accepted, backlog).
+  The small open points of def.excludes: requests.md, RK 21 Dec, item 3.

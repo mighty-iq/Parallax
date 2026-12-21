@@ -2080,8 +2080,14 @@
   // a pick item lies about one axis in one direction (about the horizontal axis the other direction tips the view end-on;
   // at 160–180° both directions are one turn), so its two copies look alike and so do its two mirrors, and "the most
   // alike pair" finds the copies in 33–46 % of items (bound 26.7 %). Those cells deal the same-or-mirror form.
+  // Also never dealt (DECISIONS 18 Dec, lead, on RK's Rotate 2 report): branched blocks' same-or-mirror form at 20° about
+  // the horizontal axis, where about one branched figure in 45 allows a role-blind item (the rest fell back). The
+  // definition's excludes (js/ex/registry.js): no item choice, Free play grid, Daily, Climb or challenge code offers
+  // these cells; the generator still makes a valid item for them when asked directly.
   function excluded(p) {
-    if (!p || p.elite || !isPickV(p.variant)) return false;
+    if (!p || p.elite) return false;
+    if (p.variant === 'branched') return ANGLES[p.angle] === 20 && AXES[p.axis] === 'horizontal';
+    if (!isPickV(p.variant)) return false;
     return AXES[p.axis] === 'horizontal' || (AXES[p.axis] === 'vertical' && ANGLES[p.angle] >= 160);
   }
   function kindVariant(v) { return KIND_OF[v] || (VARIANTS.indexOf(v) >= 0 ? { kind: 'cube', base: v } : null); }
@@ -2311,6 +2317,7 @@
     chance: function (params) { return params && isPickV(params.variant) ? (eliteFive(eliteOf(params)) ? 1 / 25 : 1 / 6) : 0.5; },
     extraParams: ['elite'],
     elite: { base: { axis: 3, cubes: 3 }, levels: ELITE, show: eliteShow },
+    excludes: function (p) { return excluded(p); }, // 1.4: the cells above (lib.excluded)
     generate: generate,
     validate: validate,
     score: score,

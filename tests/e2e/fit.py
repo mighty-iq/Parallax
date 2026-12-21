@@ -84,7 +84,7 @@ COMBOS_JS = r'''(o) => {
   const top = {}, low = {};
   def.dims.forEach(d => { top[d.key] = d.levels.length - 1; low[d.key] = 0; });
   const out = [], seen = new Set();
-  function add(p, v) { const q = Object.assign({}, p); if (v !== undefined) q.variant = v; const k = JSON.stringify(q); if (!seen.has(k) && PX.ex.validParams(def, q) === true) { seen.add(k); out.push(q); } }
+  function add(p, v) { const q = Object.assign({}, p); if (v !== undefined) q.variant = v; const k = JSON.stringify(q); if (!seen.has(k) && PX.ex.validParams(def, q) === true && !(PX.ex.excluded && PX.ex.excluded(def, q))) { seen.add(k); out.push(q); } } // (1.4: only settings the exercise deals)
   vs.forEach(v => add(top, v));
   if (!o.quick) {
     vs.forEach(v => add(low, v));

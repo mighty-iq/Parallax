@@ -1191,3 +1191,28 @@
   a tall phone; side by side, half the width limits them and a taller stage gives 4–9 %). The layout is settled when an
   item is drawn, from the small viewport height, and never changes during it: a phone's address bar collapses on a
   scroll. The question no longer says left and right. Players answer the same items; only the pictures' size changes.
+- 2026-12-21 (RK, building def.excludes): the item pool keeps every cell, excluded ones too, and the places that choose or
+  build items skip them: item choice (js/engine/select.js), the Daily and the Climb (daily.js), Free play's grid, challenge
+  codes (share.js and the online verifier, where a result on such a code ends as `flagged`, "code: settings", like any code
+  the app cannot read). Taking the cells out of the pool itself would have moved the median guessing rate that sets the level
+  scale (1/3 to 1/2 for Rotate and Spin) and with it every player's level, and broken the look-ups by settings code.
+- 2026-12-21 (RK, with the lead): a form with no setting to deal is neither opened nor named. The Train mix's keep() drops it
+  for runs, filters, plateau changes and the weekly note "least-played version" (which now also leaves out forms the player
+  switched off); without it, a simulated player's next plateau change after 2,066 same-or-mirror Spin answers was "a new
+  version": Spin's pick form, which never comes. With Spin's elite levels on, from their gate (level 95), the form counts
+  again: a plateau change that names it then deals five-option items at the player's level (178 of 258 target items,
+  predicted success 0.2 points off the target).
+  The ceiling and the narrow-mix rule read only settings that are dealt.
+- 2026-12-21 (RK, with the lead): Spin's tutorial, the first thing a new player plays, has three Try items, all same or mirror;
+  the pick form is named only for the elite levels ("Pick every copy (elite levels only)" on Spin's page). A test holds every
+  exercise's demos, Try items and worked examples to settings its exercise deals.
+- 2026-12-21 (RK): the 1.2.0 Daily and Climb digests and the 1.3.0 Train picks are kept as they were, not written again: with
+  the left-out cells put back, all 979 compared Daily and Climb items of unchanged exercises and all 800 picks are still those
+  of the older versions, so nothing else changed. As the app deals them, 1,086 of the 1,168 compared Daily slots and Climb
+  rungs hold the same settings and 82 moved (54 of Spin, 28 of Rotate), each from a left-out cell, with its exercise and seed.
+- 2026-12-21 (RK): branched blocks' same-or-mirror caps at 20° and 40° are set again without the cell that is no longer dealt:
+  66–74 % at 20° (readings 60.4–68.6 %) instead of 73–91 %. The item re-check's cell (40° about the picture axis) reads
+  26.6, 29.9, 28.1 and 32.2 % for cubes, tubes, branched blocks and balls by the worst-placed cell and 25.9–29.4 % by the mean
+  distance (1,500 items a form), under its 33 % cap.
+- 2026-12-21 (RK): on a laptop (1366 × 768) the pick form's reference gives up 27 px while a tip or the new-kind line is up, so
+  Confirm is on screen at a first meeting too; the options keep their size.

@@ -9,7 +9,8 @@
      first     a first on a named exercise (a cell it has not handled) · a new first there
      best      beat your best block on any exercise · a new best block
      review    the Path recheck that is due on an exercise · the stage's recheck is no longer due
-     variant   the least-played version of an exercise · an answer on that version
+     variant   the least-played version of an exercise, among those Train may deal this player (1.4: E.trainmix.keep,
+               so never a form switched off in Your Train mix or one without a setting to deal) · an answer on it
      path      pass the Path stage an exercise is on · that stage passed
      climb     one rung higher than last week's best Climb · this week's best above it
      strategy  report a strategy after a session (the check-in) · a check-in this week
@@ -41,6 +42,11 @@
     }
     return out;
   }
+  // An answer's settings from its code, an elite item's too (its code lies past the ordinary ones: js/engine/elite.js),
+  // or null
+  function paramsOf(def, code) {
+    try { return E.elite ? E.elite.decode(def, code) : PX.ex.decodeParams(def, code); } catch (e) { return null; }
+  }
   // Answers per variant of each exercise (current version), from the latest 3,000 trial rows (recent play
   // decides which version is the least played; the scan stays short on a long record).
   function variantCounts(rec) {
@@ -49,7 +55,7 @@
       if (!id || (row[5] !== 0 && row[5] !== 1)) return;
       var def = defOf(id);
       if (!def || !def.variants || (def.version || 1) !== ver) return;
-      var p = E.log.rowParams(def, row, ver);
+      var p = paramsOf(def, row[E.log.COL.code]);
       if (!p) return;
       var m = out[id] || (out[id] = {});
       m[p.variant] = (m[p.variant] || 0) + 1;
@@ -72,6 +78,7 @@
     var vc = null;
     tr.forEach(function (d) {
       var tv = isArray(d.trainVariants) && d.trainVariants.length ? d.trainVariants : d.variants;
+      if (isArray(tv) && E.trainmix) tv = E.trainmix.keep(rec, d, tv);
       if (!isArray(tv) || tv.length < 2) return;
       vc = vc || variantCounts(rec);
       var m = vc[d.id] || {}, least = null;
@@ -131,7 +138,8 @@
         var dv = defOf(note.ex);
         return !!(dv && plan && isArray(plan.log) && plan.log.some(function (x) {
           if (x.exId !== note.ex || (x.oc !== 0 && x.oc !== 1)) return false;
-          try { var p = PX.ex.decodeParams(dv, x.code); return p && p.variant === note.v; } catch (e) { return false; }
+          var p = paramsOf(dv, x.code);
+          return !!p && p.variant === note.v;
         }));
       }
       case 'path': { var p = isObj(rec.path) ? rec.path[note.ex] : null; return isObj(p) && isObj(p.passed) && isObj(p.passed[note.s]); }

@@ -288,7 +288,7 @@
     first: function (n) { return 'A first on ' + nameOf(PX.ex.get(n.ex)) + ': a setting you had not handled yet.'; },
     best: function () { return 'Beat your best block on any exercise.'; },
     review: function (n) { return 'Do the review that is due: ' + nameOf(PX.ex.get(n.ex)) + ', Path stage ' + n.s + '.'; },
-    variant: function (n) { var d = PX.ex.get(n.ex), X = PX.ui.exinfo; return 'Play ' + nameOf(d) + '’s least-played version: ' + (X && X.variantName ? X.variantName(d, n.v) : n.v) + '.'; },
+    variant: function (n) { var d = PX.ex.get(n.ex), X = PX.ui.exinfo; return 'Play ' + nameOf(d) + '’s least-played version: ' + (X && X.formName ? X.formName(d, n.v) : n.v) + '.'; }, // (formName: 1.4, a form only the elite levels deal by what it asks there)
     path: function (n) { return 'Pass Path stage ' + n.s + ' on ' + nameOf(PX.ex.get(n.ex)) + '.'; },
     climb: function (n) { return 'Climb one rung higher than last week’s best (' + n.h + ').'; },
     strategy: function () { return 'Report how you solved it when a session asks (the strategy check-in).'; },

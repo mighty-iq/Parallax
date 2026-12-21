@@ -461,7 +461,7 @@ def shots(b, C):
             boot(page)
             seen_all(page)
             name = f'{w}_{theme}'
-            go(page, {'mode': 'free', 'exId': 'rotate', 'params': {'angle': 3, 'axis': 1, 'cubes': 1, 'variant': 'pick'}, 'trials': 2})
+            go(page, {'mode': 'free', 'exId': 'rotate', 'params': {'angle': 3, 'axis': 0, 'cubes': 1, 'variant': 'pick'}, 'trials': 2})
             wait_state(page, 'respond')
             page.wait_for_timeout(250)
             page.screenshot(path=str(OUT / f'item_{name}.png'))
@@ -1765,8 +1765,9 @@ def run_first2(b, C):
     close_walk(page)
     page.wait_for_function('__done === true', timeout=5000)
     page.evaluate('PX.debug.fast(true)')
-    # 5. Spin's tags under the figures (and Rotate's), tall shapes, after the reveal
-    for ex, params, fig in (('spin', {'angle': 0, 'cells': 2, 'variant': 'pick'}, '.ex-spin-svg--opt'), ('rotate', {'angle': 0, 'axis': 0, 'cubes': 0, 'variant': 'pick'}, '.ex-thumb')):
+    # 5. Rotate's tags under the figures after the reveal (Spin's, tall shapes: elite.py, on its five options, its only
+    # pick items since 1.4)
+    for ex, params, fig in (('rotate', {'angle': 0, 'axis': 0, 'cubes': 0, 'variant': 'pick'}, '.ex-thumb'),):
         go(page, {'mode': 'free', 'exId': ex, 'params': params, 'trials': 3})
         wait_state(page, 'respond')
         page.evaluate('__play.answer(true)')
@@ -2207,7 +2208,7 @@ def run_round9(b, C):
     con = Console(page)
     boot(page)
     seen_all(page)
-    for ex, params, where in (('fold', {'folds': 0, 'type': 0, 'punches': 0, 'idle': 0, 'variant': 'mark'}, 'above'), ('spin', {'angle': 0, 'cells': 0, 'variant': 'pick'}, 'under')):
+    for ex, params, where in (('fold', {'folds': 0, 'type': 0, 'punches': 0, 'idle': 0, 'variant': 'mark'}, 'above'), ('rotate', {'angle': 0, 'axis': 0, 'cubes': 0, 'variant': 'pick'}, 'under')):
         go(page, {'mode': 'free', 'exId': ex, 'params': params, 'trials': 3})
         wait_state(page, 'respond')
         page.wait_for_timeout(300)

@@ -413,12 +413,12 @@ export const WEIGHTS = {
   'centralpoint.test.mjs': 235, 'reckon.test.mjs': 140, 'glimpse.test.mjs': 90, 'routes.test.mjs': 25, 'penmind.test.mjs': 15, 'motiongraphs.test.mjs': 64, 'layers-centralpoint.test.mjs': 63,
   'layers-produce.test.mjs': 60, 'slice.test.mjs': 42, 'otherway.test.mjs': 39, 'angles.test.mjs': 32, 'fold.test.mjs': 30,
   'homing.test.mjs': 28, 'patviews.test.mjs': 494, 'track.test.mjs': 24, 'cubes.test.mjs': 20, 'form.test.mjs': 19,
-  'viewmatch.test.mjs': 19, 'rotate.test.mjs': 27, 'patfold.test.mjs': 112, 'views.test.mjs': 8, 'hidden.test.mjs': 7, // rotate: 1.4's version 2, 14,400 items and the picture solvers
+  'viewmatch.test.mjs': 19, 'rotate.test.mjs': 45, 'patfold.test.mjs': 112, 'views.test.mjs': 8, 'hidden.test.mjs': 7, // rotate: 1.4's version 2, 14,400 items and the picture solvers
   'firstband.test.mjs': 7, 'level.test.mjs': 14, 'wordlinks.test.mjs': 32,
   'mix.test.mjs': 6, // v1.3 "Your Train mix"
   'online-verify.test.mjs': 12, // v1.4 Parallax Online: the verify job re-scores simulated players' results
-  'elite-items.test.mjs': 230, 'elite.test.mjs': 5, 'elite-form.test.mjs': 310, 'elite-form-b.test.mjs': 210, // v1.4 elite levels: 10,000 items per elite level; the engine and simulations
-  'rotate-kinds.test.mjs': 190, 'rotate-kinds-deal.test.mjs': 2, // v1.4 Rotate's figure kinds: 10,080 items per kind and variant (three kinds); the dealing
+  'elite-items.test.mjs': 265, 'elite.test.mjs': 5, 'elite-form.test.mjs': 310, 'elite-form-b.test.mjs': 210, // v1.4 elite levels: 10,000 items per elite level; the engine and simulations
+  'rotate-kinds.test.mjs': 220, 'rotate-kinds-deal.test.mjs': 2, // v1.4 Rotate's figure kinds: 10,080 items per kind and variant (three kinds); the dealing
 };
 export function weightOf(f) { return Object.prototype.hasOwnProperty.call(WEIGHTS, f) ? WEIGHTS[f] : 2; }
 export function shardFiles(files, k, n) {

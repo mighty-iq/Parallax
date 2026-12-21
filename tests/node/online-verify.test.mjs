@@ -73,6 +73,20 @@ export async function run(t) {
   }
   for (const junk of ['', 'PXC-02', 'PXC-99-1-2-8X', 'pxc - 02 - 3m - 9f2k7qa - 8t', null, 42]) sameDecode(junk);
   t.eq(diff.slice(0, 3), [], 'encode and decode agree with share.js on ' + same + ' codes (canonical, lower case, O/I read as 0/1, a typo, another version, junk)');
+  // v1.4 (def.excludes): settings an exercise never deals are refused by both, and their results end as those of any code
+  // the app cannot read: flagged ('code: settings')
+  let refused = 0, n = 0;
+  for (const id of ['rotate', 'spin']) {
+    const def = PX.ex.get(id), out = PX.engine.model.pool(def).filter((c) => PX.ex.excluded(def, c.params));
+    for (let i = 0; i < out.length; i += 7) {
+      const code = V.encodeChallenge(PX, { exId: id, params: out[i].params, seed: 1000 + i, n: 8 }), a = S.share.decode(code), b = V.decodeChallenge(PX, code);
+      n++;
+      if (a.ok === false && /no longer deals/.test(a.error) && b.ok === false && b.why === 'settings') refused++;
+    }
+  }
+  t.eq([refused, n > 20], [n, true], `settings Rotate and Spin never deal: refused by the app and by the verifier (${n} codes)`);
+  const gone = rep.decisions.find((d) => d.id === 'g00000000007');
+  t.eq([gone && gone.status, gone && gone.reason], ['flagged', 'code: settings'], 'a result on such a code: flagged, as for a code with a wrong check letter');
   const vbody = V.encodeChallenge(PX, { exId: 'spin', params: PX.engine.model.pool(PX.ex.get('spin'))[2].params, seed: 77, n: 6 }).slice(0, -1).replace(/^PXC-(\d\d)/, 'PXC-$1V9');
   const vr = V.decodeChallenge(PX, vbody + '0123456789ABCDEFGHJKMNPQRSTVWXYZ'.charAt(PX.rng.hash('px-challenge-check', vbody) % 32));
   t.eq(S.share.decode(vbody + '0123456789ABCDEFGHJKMNPQRSTVWXYZ'.charAt(PX.rng.hash('px-challenge-check', vbody) % 32)).ok, false, 'share.js refuses it too (its items would differ)');

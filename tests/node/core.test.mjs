@@ -13,6 +13,7 @@ export async function run(t0) {
   testUtil(t);
   testRegistry(t);
   testParamsCodes(t);
+  testExcludes(t);
   testStore(t);
 }
 
@@ -422,6 +423,32 @@ function testParamsCodes(t) {
   t.ok([corner(0, 'a'), corner(1, 'a'), corner(0, 'b'), corner(1, 'b')].every((c) => sample.some((p) => deepDiff(p, c) === null)), 'the sample holds the easiest and hardest corners');
   t.eq(t.context().PX.ex.enumerate(huge).length, 400, 'enumerate() accepts definitions from another context');
   t.near(X.maxDifficulty(huge), -1.5 + 3 * 0.9 + 1.0, 1e-12, 'maxDifficulty of the large definition');
+}
+
+// 1.4 (DECISIONS 18 Dec, lead, on RK's Rotate 2 report): def.excludes(params), PX.ex.excluded, enumerate's dealt
+// option and nearestDealt (the cells an exercise never deals)
+function testExcludes(t) {
+  t.section('registry: excludes(params) (1.4)');
+  const X = t.context().PX.ex;
+  t.throws(() => X.define(sampleDef({ id: 'sx-bad', code: 'EX-91', excludes: 3 })), /excludes must be a function/, 'excludes must be a function');
+  const plain = X.define(sampleDef({ id: 'sx-none', code: 'EX-92' }));
+  t.ok(plain.excludes === null && X.excluded(plain, { size: 0, axis: 0, noise: 0, variant: 'pick1' }) === false, 'without excludes nothing is excluded');
+  // pick1 never about axis z; samediff never at the largest size
+  const def = X.define(sampleDef({ id: 'sx', code: 'EX-93', excludes: (p) => (p.variant === 'pick1' && p.axis === 2) || (p.variant === 'samediff' && p.size === 5) }));
+  t.ok(X.excluded(def, { size: 0, axis: 2, noise: 0, variant: 'pick1' }) && X.excluded('sx', { size: 5, axis: 0, noise: 1, variant: 'samediff' }), 'excluded() reads def.excludes (by definition or id)');
+  t.ok(!X.excluded(def, { size: 0, axis: 1, noise: 0, variant: 'pick1' }) && !X.excluded(def, null), 'other cells, and no params, are not excluded');
+  const thrower = X.define(sampleDef({ id: 'sx-throw', code: 'EX-94', excludes: () => { throw new Error('no'); } }));
+  t.eq(X.excluded(thrower, { size: 0, axis: 0, noise: 0 }), false, 'an excludes that throws excludes nothing');
+  const all = X.enumerate(def), dealt = X.enumerate(def, { dealt: true });
+  t.eq(all.length, 144, 'enumerate() still lists every combination (the pool, codes and the level scale use them all)');
+  t.eq(dealt.length, 144 - 24 - 12, 'enumerate(def, { dealt: true }) leaves out the excluded cells (24 pick1 about z, 12 samediff at size 7)');
+  t.ok(dealt.every((p) => !X.excluded(def, p)) && dealt.every((p, i) => i === 0 || X.paramsCode(def, p) > X.paramsCode(def, dealt[i - 1])), 'the dealt list is in code order and holds no excluded cell');
+  t.eq(X.count(def), 144, 'count() is unchanged (codes keep their meaning)');
+  t.eq(X.nearestDealt(def, { size: 3, axis: 2, noise: 1, variant: 'pick1' }), { size: 3, axis: 1, noise: 1, variant: 'pick1' }, 'nearestDealt: the same variant, one level step away');
+  const ok = { size: 1, axis: 0, noise: 0, variant: 'pick1' };
+  t.ok(X.nearestDealt(def, ok) === ok, 'nearestDealt: dealt params come back as they are');
+  const onlyV = X.define(sampleDef({ id: 'sx-v', code: 'EX-95', excludes: (p) => p.variant === 'samediff' }));
+  t.eq(X.nearestDealt(onlyV, { size: 2, axis: 1, noise: 3, variant: 'samediff' }), { size: 2, axis: 1, noise: 3, variant: 'pick1' }, 'nearestDealt: a variant never dealt gives the same levels in another');
 }
 
 /* ====================================================================== store */

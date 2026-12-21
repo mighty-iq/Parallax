@@ -473,6 +473,38 @@ function testNotes(t) {
   let done = false;
   for (let d = 1; d < 6 && !done; d++) { const r = playSession(PX, rec2, new Learner(PX, 9), 'train', { now: T0 + d * DAY, minutes: 12 }, d); done = r.fin.game.notes.length > 0; }
   t.ok(done && n2.done['0'] > 0, 'a kept note is done when the record shows it');
+  // 1.4 (DECISIONS 21 Dec): "the least-played version" is one Train may deal this player (E.trainmix.keep)
+  const versionNote = (r, now) => N.candidates(r, now, E.streak.weekKey(E.day(now))).find((x) => x.id === 'variant') || null;
+  const onlyPlayed = (id, days, change) => {
+    const r = newRecord(PX, T0 - 60 * DAY);
+    if (change) change(r);
+    for (let d = 0; d < days; d++) playSession(PX, r, new Learner(PX, 40 + d), 'path', { now: T0 - (days - d) * DAY, exId: id }, d);
+    return r;
+  };
+  const spinRec = onlyPlayed('spin', 2), knotsRec = onlyPlayed('knots', 2);
+  t.eq(versionNote(spinRec, T0), null, 'Spin only: no note about a version (its ordinary pick form is never dealt)');
+  const least = versionNote(knotsRec, T0);
+  t.ok(least && least.ex === 'knots' && PX.ex.get('knots').trainVariants.indexOf(least.v) >= 0, `Knots only: the note names one of Train's versions (${least && least.v})`);
+  // Knots with every version but the ring played, so the ring is the least played one: named, until it is switched off
+  const rows = knotsRec.trials.slice(), at = E.log.COL.code, kn = PX.ex.get('knots');
+  ['pull', 'untie', 'tie', 'link'].forEach((v) => { const c = E.model.pool(kn).find((x) => x.params.variant === v); for (let i = 0; i < 40; i++) { const r = rows[i % rows.length].slice(); r[at] = c.code; r[5] = 1; knotsRec.trials.push(r); } });
+  const before = versionNote(knotsRec, T0);
+  E.trainmix.setForm(knotsRec, 'knots', 'ring', false, T0, 'settings');
+  const after = versionNote(knotsRec, T0);
+  t.eq([before && before.v, !!after && after.v !== 'ring'], ['ring', true], 'a version switched off in Your Train mix is no note: the ring before, another version after');
+  // Spin's elite levels on and the level at their gate: its pick form is dealt again (five options), so the note may name it,
+  // and an answer on an elite item ends it
+  const sp = PX.ex.get('spin'), top = onlyPlayed('spin', 2);
+  let lo = -10, hi = 15;
+  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (E.elite.exactLevel(sp, { mu: m }) < E.config.elite.gate + 1) lo = m; else hi = m; }
+  top.ex.spin.mu = hi;
+  E.elite.set(top, 'spin', true, T0 - DAY, 'page');
+  const note = versionNote(top, T0);
+  t.eq(note, { id: 'variant', ex: 'spin', v: 'pick' }, 'Spin with its elite levels on, at their gate: the pick form, which they deal');
+  const five = E.elite.candidates(sp).find((c) => c.params.variant === 'pick'), entry = (code) => ({ log: [{ exId: 'spin', oc: 1, code }] });
+  t.eq([N._.doneNow(top, T0, note, entry(five.code), {}), N._.doneNow(top, T0, note, entry(0), {})], [true, false], 'done by an answer on a five-option item, not by a same-or-mirror one');
+  top.trials.push(...Array.from({ length: 400 }, () => { const r = top.trials[0].slice(); r[at] = five.code; r[5] = 1; return r; }));
+  t.eq((versionNote(top, T0) || {}).v, 'samediff', 'and its elite answers count, so the other form is the least played once they are the most');
 }
 
 /* ============================================================ the container: repair, merge */
