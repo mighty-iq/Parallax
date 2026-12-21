@@ -69,18 +69,19 @@
       // variants (v1.3): an epoch's own list of automatic variants for an exercise whose list grew later (null: none,
       // no draw), so a variant added to trainVariants never changes a begun epoch's items (variantsOf below)
       { n: 1, from: '2026-11-01', ramp: false, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots'],
-        variants: { orient: null, knots: ['pull', 'untie', 'tie', 'link'], spin: ['samediff', 'pick'] } },
+        variants: { orient: null, knots: ['pull', 'untie', 'tie', 'link'] } },
       // from: the release day of v1.2 ('YYYY-MM-DD'), set at release (a line of the release checklist);
       // null keeps the epoch off
       { n: 2, from: '2026-11-27', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
-        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'], spin: ['samediff', 'pick'] } },
+        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
       // v1.3: Central Point version 2 changes its items in this pool, so the rule and pool begin again from the release
       // day of v1.3 ('YYYY-MM-DD', set at release as epoch 2's was); null keeps the epoch off (test builds)
       { n: 3, from: '2026-12-16', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
-        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'], spin: ['samediff', 'pick'] } },
+        variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
       // v1.4: Rotate version 2 (role-blind options) changes its items in this pool, so the rule and pool begin again from
       // the release day of v1.4 ('YYYY-MM-DD', set at release as epoch 3's was); null keeps the epoch off (test builds).
-      // Spin's variants are its trainVariants here (same or mirror only, 1.4); epochs 1–3 keep both forms frozen above.
+      // Every epoch deals only the cells an exercise deals (def.excludes: Rotate's and Spin's cells without a fair item),
+      // so a day of epochs 1–3 replayed in 1.4 may hold another Rotate or Spin item than it did (DECISIONS 18 Dec).
       { n: 4, from: null, ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
         variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
     ],
@@ -141,9 +142,15 @@
   function fixedVariant(def, ep) {
     return frozen(def, ep) && !variantsOf(def, ep) && isArray(def.variants) && def.variants.length ? def.variants[0] : undefined;
   }
+  // 1.4: the cells an exercise never deals (def.excludes) are never drawn; with every cell of the drawn variant left
+  // out (Spin's ordinary pick form), the nearest dealt combination of another variant
+  function dealtOnly(def, f) {
+    if (!def || !def.excludes) return f || null;
+    return function (x) { return !PX.ex.excluded(def, x.params) && (!f || f(x)); };
+  }
   function nearestV1(def, aim, rng, ep) {
     var vs = variantsOf(def, ep), v = vs ? vs[rng.int(0, vs.length - 1)] : fixedVariant(def, ep);
-    return M.nearest(def, aim, v === undefined ? null : function (x) { return x.params.variant === v; }) || M.nearest(def, aim);
+    return M.nearest(def, aim, dealtOnly(def, v === undefined ? null : function (x) { return x.params.variant === v; })) || M.nearest(def, aim, dealtOnly(def, null));
   }
   // Ramps (epoch 2, the Climb): the variant is drawn among those whose combinations come within a twentieth
   // of the range of the aim, so a variant with a lower ceiling never flattens the top of a ramp.
@@ -152,12 +159,12 @@
     if (!vs) {
       rng.int(0, 0);
       var fv = fixedVariant(def, ep);
-      return fv === undefined ? M.nearest(def, aim) : M.nearest(def, aim, function (x) { return x.params.variant === fv; }) || M.nearest(def, aim);
+      return fv === undefined ? M.nearest(def, aim, dealtOnly(def, null)) : M.nearest(def, aim, dealtOnly(def, function (x) { return x.params.variant === fv; })) || M.nearest(def, aim, dealtOnly(def, null));
     }
-    var fits = vs.filter(function (v) { var c = M.nearest(def, aim, function (x) { return x.params.variant === v; }); return c && Math.abs(c.b - aim) <= tol; });
+    var fits = vs.filter(function (v) { var c = M.nearest(def, aim, dealtOnly(def, function (x) { return x.params.variant === v; })); return c && Math.abs(c.b - aim) <= tol; });
     var list = fits.length ? fits : vs, v = list[rng.int(0, list.length - 1)];
-    var c = M.nearest(def, aim, function (x) { return x.params.variant === v; });
-    return c && Math.abs(c.b - aim) <= tol ? c : M.nearest(def, aim, function (x) { return vs.indexOf(x.params.variant) >= 0; }) || c;
+    var c = M.nearest(def, aim, dealtOnly(def, function (x) { return x.params.variant === v; }));
+    return c && Math.abs(c.b - aim) <= tol ? c : M.nearest(def, aim, dealtOnly(def, function (x) { return vs.indexOf(x.params.variant) >= 0; })) || c || M.nearest(def, aim, dealtOnly(def, null));
   }
 
   // The seeds of a date's items, item i first: they come from the date alone (never from the epoch or its pool),

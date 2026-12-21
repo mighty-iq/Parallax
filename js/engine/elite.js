@@ -234,9 +234,7 @@
   // Plain words for ladder labels an exercise has not reworded yet (fix round 2: a fresh player read "equal end arms"
   // and "the copies among five" as jargon). Keyed exercise id + '.' + level key; names(), settingsAt() and the screens
   // use them. An entry goes once the exercise's own label says the same (requests.md: Rotate's and Form's gen.js).
-  var PLAIN = {
-    'rotate.oblique2': 'turns about axes tilted two ways', 'rotate.cubes14': '14 cubes', 'rotate.cubes16': '16 cubes',
-    'rotate.ends': 'end arms of the same length', 'rotate.five': 'five options with one to three turned copies',
+  var PLAIN = { // (Rotate's labels are plain words in its gen.js since Rotate version 2)
     'form.chain3': 'shaded marks 3 folds apart', 'form.chain4': 'shaded marks 4 folds apart', 'form.chain5': 'shaded marks 5 folds apart',
     'form.faces': 'prisms with more faces, some with notches or steps', 'form.compound': 'solids made of two parts',
   };
