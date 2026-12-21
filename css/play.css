@@ -643,6 +643,8 @@
 /* outside an answer the button keeps its place (nothing moves when the answer clock starts or the verdict comes) */
 .pl-player:not([data-state="respond"]) .pl-enlarge-btn { visibility: hidden; }
 .pl-player:not([data-state="respond"]) .pl-hud-tools .pl-enlarge-btn { display: none; }
+/* the sheet names an option by its number ("Option 3 of 5"), so the options show theirs on phones too (run f3) */
+:root .pl-player[data-enlarge-at] .pl-grid .px-choice-key { display: inline-block; }
 .pl-enlarge-cell { grid-column-end: -1; display: flex; align-items: flex-end; justify-content: flex-end; min-width: 0; }
 .pl-enlarge-strip { display: flex; justify-content: flex-end; margin-top: var(--s2); }
 .pl-confirm .pl-enlarge-btn { flex: 0 0 auto; margin-right: auto; }
