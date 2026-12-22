@@ -8,6 +8,7 @@ What's new:
 • **Elite levels**: Rotate, Spin and Form now go past level 100, with bigger figures, harder turns and folds, and (in Rotate and Spin) up to three right answers among five. Opt-in per exercise; the app offers it when you reach the top.
 • **Rotate in new shapes**: bent tubes, branched blocks, and balls on sticks, each with its own tutorial.
 • **Fairer Rotate**: picking the pictures that look most alike won't get you far anymore. Your level stays, and the Daily starts a new edition.
+• **Bigger on phones**: Rotate's two figures now stand one above the other, and Enlarge shows any picture answer large.
 
 **Come and sign in.** A board of three is a chat, a board of thirty is a game. Settings → Parallax Online (or the card on Today), pick a nickname and post today's Daily. Equal scores share a rank, speed isn't ranked, and Spatial Check results never go online.
 

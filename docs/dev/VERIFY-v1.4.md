@@ -1,7 +1,7 @@
 # VERIFY v1.4: the owner's asks, the standing rules, Parallax's rules and the parts' acceptance, checked against the built files
 
-**Draft: the rows marked "at the candidate" are filled when the release candidate's suites have run.** Fresh-player results
-come from agents that see only screenshots of the app; they cannot follow motion or hear.
+Release candidate 1, 2026-12-22: the app's code is commit 313327e, the pictures, PDF and single file 4864bd1. Fresh-player
+results come from agents that see only screenshots of the app; they cannot follow motion or hear.
 
 ## The owner's asks for 1.4 (BRIEF.md has his words; paraphrased here)
 | # | Ask | What was built | Evidence | Status |
@@ -20,22 +20,22 @@ come from agents that see only screenshots of the app; they cannot follow motion
 | Transfer by portfolio | variety is Rotate's bet; the kinds put different figures under the same transformation | Done |
 | Measurement | no Spatial Check result goes online; the near check Other Way Round is protected (ask 1) | Done |
 | Two-minute start, tested on fresh agents | the table below | Done |
-| Chimera | node chimera; the online screens and share texts included | At the candidate |
+| Chimera | node chimera; shell.py 274/0; the online screens and share texts included | Done |
 | Licences and originality | the Worker is MIT and uses no library; every new item is generated and checked | Done |
 | Data | everything stays on the device unless the player signs in; a record that never went online is exactly 1.3's; export and delete online | online-ui, RV-code-1.4 L2 | Done |
-| Interactive check-ins | the release checklist page | At the candidate |
+| Interactive check-ins | the release checklist page: eight taps before the release, two after it on the live site | Done |
 
 ## Parallax's rules (CLAUDE.md 1–16)
 | # | Rule | Evidence | Status |
 |---|---|---|---|
-| 1 | Chimera | node chimera; shell.py | At the candidate |
+| 1 | Chimera | node chimera; shell.py 274/0 (the welcome, the card, the links, the sandboxed frame) | Done |
 | 2 | Wording | RV-guide-1.4 (2 high, 8 medium, 13 low; all fixed) | Done |
 | 3 | Test hygiene | every item generated; the DAT-style formats follow the formats only, with the ADA line | Done |
 | 4 | Solver-verified items | RV-items-1.4 and its re-check with the reviewer's own code: 0 key errors, 0 achiral figures, 0 chirality failures in 57,600 Rotate, 6,000 elite Rotate, 16,200 Spin and 36,900 Form items | Done |
 | 5 | Shortcut solvers ≤ chance + 10 | the re-check: every dealt cell within bound or scoped with a cap (Rotate's same-or-mirror at 20° and 40°, its pick forms at 40° about the picture axis; Form's rules with a floor of a third); cells no fair item fills are never dealt (`def.excludes`): the reviewer's own simulated players got about 201,000 Rotate and Spin items in every mode, none in a left-out setting, and 12,000 replayed answers give the same records and levels as before | Done |
-| 6 | Runs everywhere | online parts only on the live site; file, single file and frames show one line with the address | At the candidate |
+| 6 | Runs everywhere | file://, a server with its service worker (sw.py 75/0), the single file (single.py), the sandboxed frame (shell, screens, play), five phone sizes; online parts only on the live site, elsewhere one line with the address (online.py 120/0) | Done |
 | 7 | Timing validity | the online layer sends and saves nothing while a session runs or starts (RV-code-1.4 M1, fixed) | At the candidate (long runs) |
-| 8 | Accessibility | Enlarge for options, by keyboard and touch; fit at the five sizes | At the candidate |
+| 8 | Accessibility | Enlarge for options, by keyboard and touch; every item fits at seven phone sizes and a laptop's (fit.py 31/0, phones.py 459/0); at 130 % text the answer strip leaves the marks in view | Done |
 | 9 | Track as attention practice | unchanged | Done |
 | 10 | Measurement | unchanged; the Check never deals elite items or the new kinds | Done |
 | 11 | Game layer | boards: top three and the neighbourhood, shared ranks, speed never ranked, most improved and a cooperative goal; DECISIONS names the harm each choice avoids | Done |
@@ -43,7 +43,7 @@ come from agents that see only screenshots of the app; they cannot follow motion
 | 13 | Privacy | RV-online-1.4: what is stored matches docs/privacy.md; the check runs on every push; `--history build main` | At the candidate (`--history`, `--tree`, the zip) |
 | 14 | Plateaus | a plateau and the weekly notes never name a form that is not dealt (excludes.test) | Done |
 | 15 | Transfer bets | unchanged | Done |
-| 16 | Two-minute start and modes | the table below; elite Spin names Speed mode first | At the candidate |
+| 16 | Two-minute start and modes | the table below; elite Spin names Speed mode first | Done |
 
 ## Two-minute start: fresh agents that see only the app (phone, 390 × 844)
 | Exercise | Result | Status |
@@ -68,9 +68,9 @@ come from agents that see only screenshots of the app; they cannot follow motion
 ## Deliverables
 | Deliverable | Where | Status |
 |---|---|---|
-| Repository ready for GitHub Pages | `build` | At the candidate |
-| One self-contained HTML file | dist/Parallax.html | At the candidate |
-| PDF guide | docs/Parallax-Guide.pdf (80 sheets in the source) | At the candidate |
+| Repository ready for GitHub Pages | `build`, a fast-forward of `main` | Done |
+| One self-contained HTML file | dist/Parallax.html (6,778 KiB) | Done |
+| PDF guide | docs/Parallax-Guide.pdf (80 pages, 133 links, no overflow; every changed picture looked at) | Done |
 | Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.4.md (1,786 characters) | Ready; needs online live, or its online part cut |
 | Build log and playbook lessons | project docs | At the release |
 
