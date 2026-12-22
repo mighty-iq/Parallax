@@ -1575,6 +1575,7 @@
         if (P.last === tr && P.state === 'reveal') {
           el.showBtn.firstChild.textContent = 'Show me again';
           el.showBtn.hidden = false;
+          marksIntoView(); // at large text sizes the button that comes back takes a row of its own (22 Dec: 130 % at 360 px)
         }
         return true;
       }, function (e) { log('show me failed', e); return false; });
@@ -3097,8 +3098,12 @@
       if (step.feedback !== false && (tr.outcome === 'right' || tr.outcome === 'wrong')) {
         hookCollect('item:reveal', { mode: mode, step: step, def: def, item: item, tr: tr, out: out, verdict: P.el.verdict, P: P });
       }
+      // the button's own word goes on first: "Next item" can wrap the strip's buttons at large text sizes, and a strip that
+      // grows after the scroll covered the marks (RK, 22 Dec: 130 % at 360 px)
+      var nextLabel = out.done || S.ended ? 'Finish' : 'Next item'; // round 3: not the walkthrough's "Next step"
+      if (P.state === 'reveal' || P.state === 'showme') P.el.nextBtn.firstChild.textContent = nextLabel;
       if (P.keepMarks) P.keepMarks(); // notes and reveal lines may have made the reading strip taller (round 5)
-      return P.waitNext({ label: out.done || S.ended ? 'Finish' : 'Next item' }).then(function (w) { // round 3: not the walkthrough's "Next step"
+      return P.waitNext({ label: nextLabel }).then(function (w) {
         if (w === 'end') S.ended = true; // End on a pause between items (O4)
         if (w !== 'abort') loop();
       });
