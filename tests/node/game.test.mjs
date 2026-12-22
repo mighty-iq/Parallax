@@ -18,8 +18,8 @@ function mk(t, ramp = true) {
   const c = t.context();
   if (c.loadErrors && c.loadErrors.length) throw new Error('load errors: ' + c.loadErrors.join('; '));
   const PX = c.PX || c.window.PX;
-  // these tests keep their own timeline on epoch 2: epoch 3 (dated on the 1.3 release day) is tested in daily.test.mjs
-  if (ramp) { PX.engine.config.daily2.epochs[1].from = RAMP; if (PX.engine.config.daily2.epochs[2]) PX.engine.config.daily2.epochs[2].from = null; }
+  // these tests keep their own timeline on epoch 2: epochs 3 and 4 (dated on the 1.3 and 1.4 release days) are tested in daily.test.mjs
+  if (ramp) { PX.engine.config.daily2.epochs[1].from = RAMP; PX.engine.config.daily2.epochs.slice(2).forEach((ep) => { ep.from = null; }); }
   return PX;
 }
 
@@ -271,7 +271,8 @@ function testDailyRelease(t) {
   const R3 = P0.engine.config.daily2.epochs[2] ? P0.engine.config.daily2.epochs[2].from : null;
   t.ok(R3 === null || (/^\d{4}-\d{2}-\d{2}$/.test(R3) && R3 > REL), 'epoch 3 ships off until the 1.3 release day, then starts on it (' + R3 + ')');
   const before3 = R3 ? new Date(Date.parse(R3 + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) : '2027-06-01';
-  if (R3) t.eq([D0.epoch(R3).n, D0.epoch('2027-06-01').n], [3, 3], 'from the 1.3 release day, epoch 3');
+  const R4 = P0.engine.config.daily2.epochs[3] ? P0.engine.config.daily2.epochs[3].from : null;
+  if (R3) t.eq([D0.epoch(R3).n, D0.epoch('2027-06-01').n], [3, R4 ? 4 : 3], 'from the 1.3 release day, epoch 3' + (R4 ? '; from the 1.4 release day, epoch 4 (' + R4 + ')' : ''));
   if (REL) t.eq([D0.epoch('2026-11-21').n, D0.epoch(REL).n, D0.epoch(before3).n], [1, 2, 2], 'dates before the release deal 1.1\'s challenge; from the release day, the ramp');
   else t.eq([D0.epoch('2026-11-21').n, D0.epoch('2027-06-01').n], [1, 1], 'until then every date deals 1.1\'s challenge, so one number means one challenge in 1.1 and 1.2');
   t.ok(D0.items('2026-11-21').every((x) => x.points === 0), 'no ramp points before the release');
@@ -600,7 +601,7 @@ function testPooled(t) {
   t.section('the pooled export: a summary without days');
   const e = t.env({ now: T0 }), PX = e.PX, S = PX.core.store, E = PX.engine;
   E.config.daily2.epochs[1].from = RAMP;
-  if (E.config.daily2.epochs[2]) E.config.daily2.epochs[2].from = null;
+  E.config.daily2.epochs.slice(2).forEach((ep) => { ep.from = null; });
   E.fields().forEach((f) => { try { S.field(f.key, f.def, f.fix); } catch (x) { /* registered */ } });
   S.load();
   const rec = S.state, L = new Learner(PX, 41);

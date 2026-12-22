@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 · unreleased
+## 1.4.0 · 2026-12-22
 
 The fourth update, built by the Chimera community on Discord (https://discord.gg/chmr). Two opt-in layers: Parallax
 Online, and elite levels past level 100. It also brings Rotate version 2 and new Rotate figures.

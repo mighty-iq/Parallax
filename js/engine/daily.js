@@ -82,7 +82,7 @@
       // the release day of v1.4 ('YYYY-MM-DD', set at release as epoch 3's was); null keeps the epoch off (test builds).
       // Every epoch deals only the cells an exercise deals (def.excludes: Rotate's and Spin's cells without a fair item),
       // so a day of epochs 1–3 replayed in 1.4 may hold another Rotate or Spin item than it did (DECISIONS 18 Dec).
-      { n: 4, from: null, ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
+      { n: 4, from: '2026-12-22', ramp: true, pool: ['rotate', 'spin', 'fold', 'nets', 'slice', 'views', 'orient', 'span', 'hidden', 'knots', 'centralpoint'],
         variants: { orient: ['map'], knots: ['pull', 'untie', 'tie', 'link'] } },
     ],
     max: 36,     // 1 + 2 + … + 8

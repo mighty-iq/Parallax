@@ -455,6 +455,7 @@ function testEpoch3(t) {
   const before = U.addDays(START, -1), days = [before, START, U.addDays(START, 7)];
   const off = days.map((d) => JSON.stringify(D.items(d)));
   E.config.daily2.epochs[2].from = START;
+  E.config.daily2.epochs.slice(3).forEach((ep) => { ep.from = null; }); // later epochs carry their release days by now
   t.eq(days.map((d) => D.epoch(d).n), [2, 3, 3], 'the day before is epoch 2; from the start day, epoch 3');
   t.eq(days.map((d) => JSON.stringify(D.items(d))), off, 'epoch 3 deals the same items as epoch 2 would on its dates (one rule, one pool): every unchanged exercise\'s item stays 1.2.0\'s');
   t.ok(D.number(START) === D.number(before) + 1 && D.number(days[2]) === D.number(START) + 7, 'the numbers run on across the change (#' + D.number(before) + ', #' + D.number(START) + ')');
