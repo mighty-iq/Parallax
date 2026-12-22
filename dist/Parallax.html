@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- Parallax 1.4.0, single-file build 2026-12-22. Built by the Chimera community on Discord: https://discord.gg/chmr. Source: index.html + tools/build-single.mjs. Code MIT; three.js MIT; IBM Plex SIL OFL 1.1. -->
+<!-- Parallax 1.4.1, single-file build 2026-12-22. Built by the Chimera community on Discord: https://discord.gg/chmr. Source: index.html + tools/build-single.mjs. Code MIT; three.js MIT; IBM Plex SIL OFL 1.1. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F2F4F3">
-<meta name="px-version" content="1.4.0"><!-- = PX.version in js/core/px.js: bump both (sw.js keeps a copy only when they agree) -->
+<meta name="px-version" content="1.4.1"><!-- = PX.version in js/core/px.js: bump both (sw.js keeps a copy only when they agree) -->
 <meta name="description" content="Parallax: a free, offline trainer for visuospatial ability, built by the Chimera community on Discord.">
 <title>Parallax</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 8.5 9.5 3.5M14.5 8.5l6-5M14.5 19.5l6-5' fill='none' stroke='%235D646C' stroke-width='1.3'/%3E%3Crect x='9.5' y='3.5' width='11' height='11' fill='none' stroke='%230B6A86' stroke-width='1.8' stroke-dasharray='2.2 1.8'/%3E%3Crect x='3.5' y='8.5' width='11' height='11' fill='%23F2F4F3' stroke='%231A1D21' stroke-width='1.8'/%3E%3C/svg%3E">
@@ -4036,6 +4036,32 @@ body.px-stim .on-result, body.px-stim .on-slot { visibility: hidden; }
   .pl-trial.ex-spin { --spin-cell5: min(calc((var(--pl-col) - 2 * var(--s2)) / 3), calc((var(--pl-avail) - var(--tap) - 2 * var(--s2)) / 2)); }
   .pl-trial.ex-spin .ex-spin-stem[data-variant="pick"][data-options="5"] .ex-spin-stage { height: var(--pl-avail); }
 }
+
+</style>
+<style data-src="css/install.css">
+/* Parallax as an app (1.4.1; js/ui/install.js): the screen #/install and the card on Today. Tokens come from base.css;
+   the panels and the slot are the app's own. */
+
+.in-page { display: grid; gap: var(--s4); max-width: 44rem; }
+.in-page .px-panel-body > p { max-width: var(--measure); }
+.in-page .px-panel-body > p + p { margin-top: var(--s2); }
+.in-page .px-slot-foot { margin-top: 0; padding-top: var(--s3); }
+.in-page .px-slot-foot .px-btn, .in-slot .px-slot-foot .px-btn { min-height: var(--tap); }
+
+/* the iPhone steps */
+.in-steps { display: grid; gap: var(--s3); margin: var(--s3) 0 0; padding-left: 1.5rem; max-width: var(--measure); }
+.in-steps > li { padding-left: var(--s1); }
+.in-steps > li::marker { font-family: var(--font-mono); color: var(--ink-3); }
+.in-steps .px-slot-foot { padding-top: var(--s2); }
+.in-page .px-panel-body > .in-steps + p { margin-top: var(--s4); }
+
+/* the website's address, to copy */
+.in-site { margin-top: var(--s3); }
+.in-address { font-family: var(--font-mono); font-size: var(--fs-sm); padding: var(--s2) var(--s3); border: 1px solid var(--rule); border-radius: var(--r-control); background: var(--surface-2); overflow-wrap: anywhere; user-select: all; }
+
+/* Today's card (after the session card; the wide layout puts it across the last row) */
+.in-note { margin-top: var(--s2); }
+@media (min-width: 720px) { .px-today > .in-slot { grid-column: 1 / -1; } }
 
 </style>
 
@@ -11450,7 +11476,7 @@ void main() {
 (function (win) {
   'use strict';
   var PX = win.PX || {};
-  PX.version = '1.4.0'; // test builds add -test.N
+  PX.version = '1.4.1'; // test builds add -test.N
   PX.core = PX.core || {};
   PX.engine = PX.engine || {};
   PX.ex = PX.ex || {};
@@ -88229,14 +88255,22 @@ void main() {
   // The storage hint: where a phone can lose a record (iOS clears a site's storage after seven days
   // of Safari use without a visit; an app's built-in browser keeps its own copy). Shown in the
   // welcome on iPhones and iPads and in recognisable in-app browsers, not from the home screen:
-  // before any practice, and later only while a backup is due, with a Back up button.
+  // before any practice, and later only while a backup is due, with a Back up button. The home-screen
+  // app on an iPhone or iPad says once, in its first welcome, how to bring progress over from Safari.
   // opts.dueOnly: only while a backup is due (Today's data slot; the welcome shows it before any
   // practice too).
   function storageHint(opts) {
     var d = device(), st = PX.core.store, rec = st && st.state;
     var framed = false;
     try { framed = !!(PX.ui.app && PX.ui.app.env && (PX.ui.app.env.framed || PX.ui.app.env.sandboxed)); } catch (e) { framed = false; }
-    if (framed || d.standalone || !(d.ios || d.inApp) || !rec) return null;
+    if (framed || !(d.ios || d.inApp) || !rec) return null;
+    // 1.4.1: the home-screen app on an iPhone or iPad starts with a record of its own, apart from Safari's. A player who
+    // trained in Safari would think the progress is gone, so the first welcome says where it is and how to bring it over.
+    if (d.standalone) {
+      if (!d.ios || (opts && opts.dueOnly) || (rec.sessions && rec.sessions.length) || (rec.trials && rec.trials.length)) return null;
+      return h('div.px-welcome-store', { 'data-welcome': 'import-hint' },
+        h('p', 'Trained in Safari before? This app keeps its own progress, so it starts empty. To bring yours over, open Parallax in Safari, go to More, Settings, and tap Back up now. Then import that file here, under More, Settings.'));
+    }
     // A home-screen app and an app's built-in browser each keep a record of their own, so the
     // advice says how to move progress (Back up, then Import), not only where to open Parallax.
     // Once before any practice, then only while a backup is due (none in the last 14 days).
@@ -88245,7 +88279,7 @@ void main() {
     if ((has || (opts && opts.dueOnly)) && !due) return null;
     var move = has ? ' and move your progress there: Back up here, then Import in Settings there.' : ' and practise there.';
     var text = d.ios
-      ? 'Your progress is saved in this browser only. Safari can clear it after seven days of use without a visit, and an app’s built-in browser (Discord’s too) keeps a copy of its own. For a lasting home, add Parallax to your home screen (Share, then Add to Home Screen)' + move
+      ? 'Your progress is saved in this browser only. Safari can clear it after seven days of use without a visit, and an app’s built-in browser (Discord’s too) keeps a copy of its own. For a lasting home, add Parallax to your home screen (Share, then Add to Home Screen), which keeps its own progress,' + move
       : 'Your progress is saved in this browser only, and an app’s built-in browser keeps a copy of its own. For a lasting home, open Parallax in your browser or add it to your home screen,' + move;
     var box = h('div.px-welcome-store', { 'data-welcome': 'storage' }, h('p', text));
     if (due && PX.ui.app && typeof PX.ui.app.backup === 'function') {
@@ -88957,8 +88991,8 @@ void main() {
    once). Every export also offers Copy, because downloads are blocked in sandboxed previews.
    v1.2: gentle motion (Homing and Reckon), Sharing and privacy (the nickname, the only name a card
    or an export may carry; device details in exports, off by default) and Playtest mode (its
-   switch, Copy playtest report, Clear the log). Your data has "Install Parallax on this device" while the
-   browser offers it (PX.ui.app.install; W3-misc).
+   switch, Copy playtest report, Clear the log). Your data has the way to "Parallax as an app"
+   (1.4.1, js/ui/install.js) and the import field, which settings?section=import opens at.
    Test hooks: [data-setting="<key>"] on each control, [data-action="…"] on each data button. */
 (function (PX) {
   'use strict';
@@ -89200,21 +89234,16 @@ void main() {
     });
     csv.setAttribute('data-action', 'export-csv');
     p.body.appendChild(h('div.px-setting', status, h('div.px-data-row', bk, csv),
-      h('p.px-field-hint', 'On iPhone and iPad, Safari may clear site data after 7 days without a visit. Adding Parallax to your home screen, or backing up, avoids losing progress.')));
+      h('p.px-field-hint', 'On iPhone and iPad, Safari may clear a website’s data after 7 days without a visit. Parallax on your home screen is safe from that, but it keeps its own progress, apart from Safari: back up here, then import the file there.')));
 
-    // Installing on this device (W3-misc, after O21): shown only while the browser offers it (PX.ui.app.install
-    // in js/ui/app.js, which holds the browser's own install bar so that it never covers an item)
-    var inst = ui.button('Install Parallax on this device', {
-      kind: 'secondary',
-      onClick: function () { var I = PX.ui.app && PX.ui.app.install; if (I) I.prompt(); },
-    });
+    // Parallax as an app (1.4.1, js/ui/install.js): always here, whatever this browser offers; the screen has the
+    // install button or the steps, and one line says what this device can do
+    var inst = ui.button('Parallax as an app', { kind: 'secondary', go: 'install' });
     inst.setAttribute('data-action', 'install');
-    var instRow = h('div.px-setting.px-install', inst,
-      h('p.px-field-hint', 'Puts Parallax on your home screen or app list. It opens in its own window and keeps the same progress.'));
-    p.body.appendChild(K.live(instRow, ['install:change'], function () {
-      var I = PX.ui.app && PX.ui.app.install;
-      instRow.hidden = !(I && I.available);
-    }));
+    var instLine = h('p.px-field-hint');
+    p.body.appendChild(h('div.px-setting.px-install', inst, K.live(instLine, ['install:change', 'install:state'], function () {
+      instLine.textContent = PX.ui.install ? PX.ui.install.summary() : '';
+    })));
 
     // import
     var msg = h('p.px-import-msg', { role: 'status', 'aria-live': 'polite' });
@@ -89241,6 +89270,9 @@ void main() {
     paste.setAttribute('data-action', 'import-text');
     var go = ui.button('Import pasted text', { kind: 'secondary', onClick: function () { doImport(paste.value); } });
     go.setAttribute('data-action', 'import-paste');
+    var linked = false; // the home-screen app's "Import a backup" opens Settings here (route settings?section=import)
+    try { linked = PX.core.router.current().params.section === 'import'; } catch (e) { linked = false; }
+    if (linked) window.setTimeout(function () { try { file.focus({ preventScroll: true }); file.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } }, 60);
     p.body.appendChild(h('div.px-setting',
       h('label.px-setting-label', { for: fileId }, 'Import a backup'),
       h('p.px-field-hint', 'Replaces the progress in this browser with the file’s. You can undo it once, until you close Parallax.'),
@@ -103997,6 +104029,309 @@ void main() {
 })(window.PX);
 
 </script>
+<script data-src="js/ui/install.js">
+/* PX.ui.install: "Parallax as an app" (1.4.1; DECISIONS 2026-12-22). The website's copy installs on a phone (and on a
+   computer) from the browser: free, with no app store. This file holds the permanent screen #/install (More → Parallax
+   as an app, the footer, Settings → Your data), Today's one offer and the note that a new version is ready. Under it
+   sit js/ui/app.js (the held install prompt PX.ui.app.install, the worker's registration PX.ui.app.sw) and sw.js (the
+   offline copy, the update check).
+
+     kindOf(facts) → what this copy can do about installing (pure):
+                     'installed' opened from the home screen, or installed in this visit | 'button' the browser offers
+                     its install prompt (Chrome and Edge) | 'ios' an iPhone or iPad browser: the Add to Home Screen
+                     steps | 'inapp' an app's built-in browser | 'menu' another browser on the website | 'elsewhere' a
+                     file, the single file or a frame
+     offerDue({ kind, touch, sessions, shown }) → bool (pure): Today's offer, on phones and tablets, where a tap or the
+                     iPhone steps install it, once OFFER_AFTER sessions that count are finished (PX.engine.streak.counts:
+                     10 answers or 5 minutes), and once: the setting installOffer is the time it was first shown
+     facts(), kind(), summary()   the facts here, their kind, and one line for Settings
+     update { ready, version }    a complete copy of another version waits (the worker's message 'sw-check'). It starts
+                     at the next launch, or on "Update now": applyUpdate() reloads the page, which the worker answers
+                     from the newest copy. An app left open asks the worker for a check when it comes back to the screen,
+                     at most every CHECK_EVERY
+   Nothing of this runs during a session: the offer and the update card are Today's (today:slots), the update's toast
+   waits for a screen outside the player, and applyUpdate() refuses while a session is open. */
+(function (PX) {
+  'use strict';
+
+  var ui = PX.ui, h = ui.h, bus = PX.bus, store = PX.core.store, router = PX.core.router;
+  var win = window, doc = win.document;
+  var SITE = (PX.core.net && PX.core.net.SITE) || 'https://mighty-iq.github.io/Parallax/';
+  var OFFER_AFTER = 2;        // finished sessions before Today's offer
+  var CHECK_EVERY = 6 * 36e5; // ms between two checks an app left open asks for
+
+  function log(what, e) { if (win.console) console.error('PX.ui.install: ' + what, e); }
+  if (router && Array.isArray(router.NAMES) && router.NAMES.indexOf('install') < 0) router.NAMES.push('install');
+  try { store.setting('installOffer', { def: 0, type: 'num', min: 0, max: 1e13 }); } catch (e) { log('the installOffer setting', e); }
+
+  function app() { return PX.ui.app || {}; }
+  function S() { return store.state.settings; }
+
+  /* ---------- the rules (pure; tests/node/install.test.mjs) ---------- */
+
+  function kindOf(f) {
+    if (f.standalone || f.installed) return 'installed';
+    if (!f.site) return 'elsewhere';
+    if (f.offered) return 'button';
+    if (f.inApp) return 'inapp';
+    return f.ios ? 'ios' : 'menu';
+  }
+  function offerDue(o) {
+    return !!o.touch && (o.kind === 'button' || o.kind === 'ios') && o.sessions >= OFFER_AFTER && !(o.shown > 0);
+  }
+  // The version in a copy's name ('parallax-1.4.2-k3j2@/Parallax/'), for a worker whose message does not name it.
+  function versionOf(name) { var m = /^parallax-(.+)-[a-z0-9.]+@/.exec(String(name || '')); return m ? m[1] : null; }
+
+  /* ---------- the facts here ---------- */
+
+  var installed = false; // installed in this visit
+  var saved = false;     // the worker is active, so a complete copy is on this device
+
+  function facts() {
+    var d = {}, why = 'frame', I = app().install;
+    try { d = PX.ui.welcome.device(); } catch (e) { d = {}; }
+    try { if (typeof app().swWhyNot === 'function') why = app().swWhyNot(); } catch (e) { why = 'frame'; }
+    return {
+      standalone: !!d.standalone, installed: installed, offered: !!(I && I.available), ios: !!d.ios, inApp: !!d.inApp, touch: !!d.touch,
+      site: why === null || why === 'unsupported', // the website's own page, with or without service workers
+    };
+  }
+  function kind() { return kindOf(facts()); }
+  function hasProgress() { var R = store.state; return !!((R.sessions && R.sessions.length) || (R.trials && R.trials.length)); }
+  function finished() {
+    var R = store.state, st = PX.engine && PX.engine.streak;
+    try { return (R.sessions || []).filter(function (s) { return st.counts(s); }).length; } catch (e) { return 0; }
+  }
+  function inSession() { var n = router.current().name; return n === 'play' || n === 'section' || !!(doc.body && doc.body.classList.contains('px-stim')); }
+
+  function summary() {
+    var f = facts(), k = kindOf(f);
+    if (k === 'installed') return 'Installed: Parallax opens from its own icon, with or without a connection.';
+    if (k === 'elsewhere') return 'This copy already works without a connection. The website’s copy installs as an app.';
+    if (k === 'ios') return 'Add it to your home screen: full screen, with or without a connection. The steps are inside.';
+    if (k === 'button') return 'Install it in one tap: full screen, with or without a connection, and with the progress you have here.';
+    return 'Opens full screen, with or without a connection. How to install it, and updates.';
+  }
+
+  /* ---------- installing ---------- */
+
+  // The browser's own prompt → 'accepted' | 'dismissed' | 'unavailable'.
+  function install() {
+    var I = app().install;
+    if (!I || !I.available) return Promise.resolve('unavailable');
+    return I.prompt().then(function (how) {
+      if (how === 'accepted') { installed = true; bus.emit('install:state', { installed: true }); }
+      return how;
+    });
+  }
+  try { win.addEventListener('appinstalled', function () { installed = true; bus.emit('install:state', { installed: true }); }); } catch (e) { /* no window events here */ }
+
+  function focusMain() { try { app().focusMain(); } catch (e) { /* no shell */ } }
+
+  /* ---------- a new version ---------- */
+
+  var update = { ready: false, version: null };
+  var later = false; // "Later" on Today's card, for this visit
+
+  function onWorker(e) {
+    var d = e && e.data;
+    if (!d || d.px !== 'sw-check' || d.outcome !== 'written') return;
+    var v = d.version || versionOf(d.name);
+    if (!v || v === PX.version) return; // the same version: the next launch takes the copy without a word
+    var first = !update.ready || update.version !== v;
+    update.ready = true;
+    update.version = v;
+    bus.emit('app:update', { version: v });
+    if (!first || later || inSession() || ui.modalOpen()) return; // Today's card says it after the session
+    ui.toast('Parallax ' + v + ' is ready. It starts the next time you open Parallax.', { ms: 10000, action: { label: 'Update now', onClick: applyUpdate } });
+  }
+  function applyUpdate() {
+    if (inSession()) return false;
+    try { store.flush(); } catch (e) { /* the page saves again as it goes */ }
+    try { win.location.reload(); } catch (e) { return false; }
+    return true;
+  }
+  var askedAt = Date.now(); // a launch checks by itself (sw.js)
+  function askWorker() {
+    try {
+      var c = win.navigator.serviceWorker && win.navigator.serviceWorker.controller;
+      if (!c || inSession() || Date.now() - askedAt < CHECK_EVERY) return false;
+      askedAt = Date.now();
+      c.postMessage({ px: 'check' });
+      return true;
+    } catch (e) { return false; }
+  }
+  try {
+    if (win.navigator && win.navigator.serviceWorker && typeof win.navigator.serviceWorker.addEventListener === 'function') {
+      win.navigator.serviceWorker.addEventListener('message', onWorker);
+      doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'visible') askWorker(); });
+    }
+  } catch (e) { /* no service workers here (a sandboxed frame throws on the property) */ }
+  bus.on('app:ready', function () {
+    if (!facts().site) return;
+    try { win.navigator.serviceWorker.ready.then(function () { saved = true; bus.emit('install:state', { saved: true }); }, function () { /* none */ }); } catch (e) { /* none */ }
+  });
+
+  /* ---------- Today: the update, else the one offer ---------- */
+
+  var showing = false; // this visit shows the offer, until it is answered or a session starts
+  bus.on('route', function (e) { var n = e && e.cur && e.cur.name; if (n === 'play' || n === 'section') showing = false; });
+
+  function card(what, title, text, foot, note) {
+    var p = PX.ui.kit.panel({ title: title, className: 'px-slot in-slot' });
+    p.el.setAttribute('data-install', what);
+    p.body.appendChild(h('p.px-slot-text', text));
+    if (note) p.body.appendChild(h('p.px-meta.in-note', note));
+    p.body.appendChild(h('div.px-slot-foot', foot));
+    return p;
+  }
+  function drop(el) { if (el && el.parentNode) el.parentNode.removeChild(el); focusMain(); }
+
+  function updateCard() {
+    var now = ui.button('Update now', { kind: 'secondary', onClick: applyUpdate });
+    var no = ui.button('Later', { kind: 'ghost', onClick: function () { later = true; drop(p.el); } });
+    var p = card('update', 'Parallax ' + update.version + ' is ready', 'It starts the next time you open Parallax, or now. Your progress stays as it is.', [now, no]);
+    return p.el;
+  }
+  function offerCard(k) {
+    var go = ui.button(k === 'ios' ? 'Show me the steps' : 'Install Parallax', {
+      kind: 'secondary',
+      onClick: function () {
+        showing = false;
+        if (k === 'ios') { router.go('install'); return; }
+        install().then(function (how) {
+          if (how === 'unavailable') { router.go('install'); return; }
+          if (how !== 'accepted') { drop(p.el); return; }
+          ui.clear(p.body);
+          p.body.appendChild(h('p.px-slot-text', { role: 'status' }, 'Installed. Open Parallax from your home screen: your progress is there too.'));
+        });
+      },
+    });
+    var no = ui.button('Not now', { kind: 'ghost', onClick: function () { showing = false; drop(p.el); } });
+    var p = card('offer', 'Parallax as an app', k === 'ios'
+      ? 'Add Parallax to your home screen and it opens like any other app: full screen, with or without a connection. A backup brings your progress along.'
+      : 'Install Parallax and it opens from your home screen like any other app: full screen, with or without a connection. Your progress comes along.',
+      [go, no], 'You see this once. It stays under More.');
+    return p.el;
+  }
+  function todaySlot() {
+    if (update.ready && !later) return { el: updateCard(), after: 'session', order: 10 };
+    var f = facts(), k = kindOf(f);
+    if (!showing) {
+      if (!offerDue({ kind: k, touch: f.touch, sessions: finished(), shown: S().installOffer })) return null;
+      showing = true;
+      S().installOffer = Date.now();
+      store.save();
+    } else if (k !== 'button' && k !== 'ios') return null;
+    return { el: offerCard(k), after: 'session', order: 44 };
+  }
+  if (PX.ui.hooks && typeof PX.ui.hooks.on === 'function') PX.ui.hooks.on('today:slots', todaySlot, { id: 'install.today', order: 44 });
+
+  /* ---------- the screen ---------- */
+
+  function siteRow() {
+    var said = h('span.px-meta', { role: 'status', 'aria-live': 'polite' });
+    var copy = ui.button('Copy the address', {
+      kind: 'secondary',
+      onClick: function () { ui.copyText(SITE).then(function (ok) { said.textContent = ok ? 'Copied.' : 'Copying is blocked here: select the address above.'; }); },
+    });
+    copy.setAttribute('data-install-copy', '');
+    return h('div.in-site', h('p.in-address', SITE), h('div.px-slot-foot', copy, said));
+  }
+  function backupButton() {
+    var b = ui.button('Back up now', { kind: 'secondary', onClick: function () { app().backup(); } });
+    b.setAttribute('data-install-backup', '');
+    return b;
+  }
+
+  function fillInstall(body) {
+    var f = facts(), k = kindOf(f), some = hasProgress();
+    ui.clear(body);
+    body.setAttribute('data-kind', k);
+    function p(t) { body.appendChild(h('p', t)); }
+    if (k === 'installed') {
+      p(f.standalone ? 'You are using the installed app.' : 'Parallax is installed. Open it from your home screen or your list of apps.');
+      if (f.ios && f.standalone) {
+        p('It keeps its own progress, apart from Safari. To bring over what you trained in Safari: open Parallax there, go to More, Settings, and tap Back up now. Then import that file here.');
+        body.appendChild(h('div.px-slot-foot', ui.button('Import a backup', { kind: 'secondary', go: 'settings?section=import' })));
+      } else p('It shares its progress with the browser you installed it from.');
+    } else if (k === 'button') {
+      p(f.touch ? 'Parallax gets its own icon on your home screen and opens full screen. Your progress comes along.'
+        : 'Parallax gets its own icon and window on this computer. Your progress comes along.');
+      var b = ui.button('Install Parallax', { kind: 'primary', onClick: function () { install().then(focusMain); } });
+      b.setAttribute('data-install-go', '');
+      body.appendChild(h('div.px-slot-foot', b));
+    } else if (k === 'ios') {
+      p('On iPhone and iPad you add it yourself, in ' + (some ? 'four' : 'three') + ' steps. The home-screen app keeps its own progress, apart from this browser' + (some ? ', so take a backup first.' : ', so train there from then on.'));
+      body.appendChild(h('ol.in-steps',
+        some ? h('li', 'Tap Back up now and save the file.', h('div.px-slot-foot', backupButton())) : null,
+        h('li', 'Tap Share. On newer iPhones it is behind the … button next to the address.'),
+        h('li', 'Choose Add to Home Screen. If you see Open as Web App, leave it on. Tap Add.'),
+        some ? h('li', 'Open Parallax from your home screen. There, go to More, then Settings, and use Import a backup with that file.')
+          : h('li', 'Open Parallax from your home screen.')));
+      // a link opened from Discord or another app may sit in that app's own browser, which iOS does not let us tell apart
+      p('No Add to Home Screen in the list? You may be in Discord’s own browser: open the website in Safari and come to this page there.');
+      body.appendChild(siteRow());
+    } else if (k === 'inapp') {
+      p('This page is open inside another app, which cannot install Parallax and keeps a copy of your progress of its own. Open the website in your phone’s browser (Chrome or Edge on Android, Safari on iPhone), then come back to this page there.');
+      if (some) { p('To take your progress along, back up here and import the file there, in Settings.'); body.appendChild(h('div.px-slot-foot', backupButton())); }
+      body.appendChild(siteRow());
+    } else if (k === 'menu') {
+      p('This browser shows no install button here. If Parallax is installed already, open it from its icon.');
+      p(f.touch ? 'On Android, open the browser’s menu and choose Install app or Add to Home screen; Chrome and Edge have it.'
+        : 'On a computer, Chrome and Edge install it from the address bar or their menu. On your phone, open the website and come to this page.');
+      body.appendChild(siteRow());
+    } else {
+      p('This copy of Parallax is a file or a preview: it works without a connection, and it cannot be installed. For the app, open the website in your phone’s browser and come to this page there.');
+      body.appendChild(siteRow());
+    }
+  }
+
+  function offlineText() {
+    var sw = app().sw || {};
+    if (saved) return 'Parallax is saved on this device and opens without a connection.';
+    if (sw.state === 'off' || sw.state === 'failed') return 'This browser does not let Parallax save itself here, so it needs a connection to open. A private window can be the reason.';
+    return 'Parallax is saving itself on this device. That happens once, after the first visit, and takes a moment.';
+  }
+
+  function render(host) {
+    var K = PX.ui.kit, live = ['install:change', 'install:state', 'app:ready'], site = facts().site;
+    host.appendChild(h('div.px-screen-head', h('h1', 'Parallax as an app'),
+      h('p.px-lead', 'Put Parallax on your home screen and it opens like any other app. It is free and comes straight from the website, with no app store.')));
+    var box = h('div.in-page');
+    var a = K.panel({ title: 'Install' });
+    a.el.setAttribute('data-install', 'page');
+    box.appendChild(K.live(a.el, live, function () { fillInstall(a.body); }));
+    if (site) {
+      var o = K.panel({ title: 'Without a connection' }), text = h('p', { role: 'status' });
+      o.el.setAttribute('data-install', 'offline');
+      o.body.appendChild(text);
+      box.appendChild(K.live(o.el, live, function () { text.textContent = offlineText(); }));
+      var u = K.panel({ title: 'Updates' });
+      u.el.setAttribute('data-install', 'updates');
+      box.appendChild(K.live(u.el, ['app:update'], function () {
+        ui.clear(u.body);
+        u.body.appendChild(h('p', 'New versions download by themselves and start the next time you open Parallax, never during a session.'));
+        if (!update.ready) { u.body.appendChild(h('p.px-meta', 'You have version ' + PX.version + '.')); return; }
+        var now = ui.button('Update now', { kind: 'secondary', onClick: applyUpdate });
+        now.setAttribute('data-install-update', '');
+        u.body.appendChild(h('p', { role: 'status' }, 'Version ' + update.version + ' is ready.'));
+        u.body.appendChild(h('div.px-slot-foot', now));
+      }));
+    }
+    host.appendChild(box);
+  }
+
+  PX.ui.install = {
+    kindOf: kindOf, offerDue: offerDue, versionOf: versionOf, facts: facts, kind: kind, summary: summary,
+    install: install, update: update, applyUpdate: applyUpdate, OFFER_AFTER: OFFER_AFTER, CHECK_EVERY: CHECK_EVERY,
+    _: { onWorker: onWorker, askWorker: askWorker, asked: function (t) { if (t !== undefined) askedAt = t; return askedAt; } },
+  };
+  PX.ui.screens = PX.ui.screens || {};
+  PX.ui.screens.install = { title: 'Parallax as an app', render: render };
+})(window.PX);
+
+</script>
 
 <script data-src="js/ui/playtest.js">
 /* PX.ui.playtest: playtest mode (v1.2 milestone 2; docs/dev/CONTRACT-v1.2.md G; the owner's
@@ -104899,12 +105234,15 @@ void main() {
     { route: 'log', label: 'Log', icon: 'log', main: true },
     // v1.4: Parallax Online, only where it can run (js/ui/online.js; PX.core.net.where)
     { route: 'online', label: 'Online', icon: 'progress', desc: 'Boards, profiles and challenges (optional)', when: function () { return !!(PX.ui.online && PX.ui.online.on); } },
+    // v1.4.1: installing, offline use and updates (js/ui/install.js), always in the sheet; wide screens have it in the
+    // footer and in Settings, where the header has no room for it
+    { route: 'install', label: 'Parallax as an app', icon: 'install', sheet: true, desc: 'Install it on your phone, use it offline, get updates' },
     { route: 'lab', label: 'Lab', icon: 'lab', desc: 'Protocols, data and how the engine works' },
     { route: 'settings', label: 'Settings', icon: 'settings', desc: 'Theme, text size, sessions and backups' },
     { route: 'about', label: 'About', icon: 'about', desc: 'Credits, licences, and what training can and cannot do' },
   ];
   // Which nav item a route belongs to.
-  var NAV_OF = { home: 'home', play: 'home', library: 'library', exercise: 'library', section: 'library', progress: 'progress', log: 'log', lab: 'lab', settings: 'settings', about: 'about', online: 'online', c: 'online' };
+  var NAV_OF = { home: 'home', play: 'home', library: 'library', exercise: 'library', section: 'library', progress: 'progress', log: 'log', lab: 'lab', settings: 'settings', about: 'about', online: 'online', c: 'online', install: 'install' };
   function shown(n) { try { return typeof n.when !== 'function' || !!n.when(); } catch (e) { return false; } }
 
   var shell = {};
@@ -104940,7 +105278,7 @@ void main() {
   function buildHeader() {
     var nav = h('nav.px-nav', { 'aria-label': 'Main' });
     NAV.forEach(function (n) {
-      if (!shown(n)) return;
+      if (n.sheet || !shown(n)) return;
       nav.appendChild(h('button', {
         type: 'button', 'data-go': n.route, 'data-nav': n.route,
         class: ['px-nav-item', n.main ? null : 'is-more', n.route === 'settings' ? 'px-nav-item--push' : null],
@@ -104992,6 +105330,7 @@ void main() {
   function buildFooter() {
     var about = ui.button('About Parallax', { kind: 'ghost', small: true, go: 'about' });
     var set = ui.button('Settings', { kind: 'ghost', small: true, go: 'settings' });
+    var inst = ui.button('Parallax as an app', { kind: 'ghost', small: true, go: 'install' });
     return h('footer.px-footer', h('div.px-wrap',
       h('div.px-footer-col',
         h('p.px-footer-title', 'Parallax ', h('span.px-num.px-meta', 'v' + PX.version)),
@@ -105002,7 +105341,7 @@ void main() {
         discordLink('px-footer-discord')),
       h('div.px-footer-col',
         h('p', 'Code under the MIT licence; the guide and texts CC BY-SA 4.0; fonts SIL OFL 1.1; three.js MIT.'),
-        h('p.px-footer-links', about, set))));
+        h('p.px-footer-links', about, set, inst))));
   }
 
   var bannerHidden = false;
@@ -105051,7 +105390,7 @@ void main() {
     if (name !== 'play' && cur) navFrom = cur;
     var els = shell.root.querySelectorAll('[data-nav]');
     for (var i = 0; i < els.length; i++) attr(els[i], 'aria-current', els[i].getAttribute('data-nav') === cur ? 'page' : null);
-    var inMore = cur === 'lab' || cur === 'settings' || cur === 'about' || cur === 'online';
+    var inMore = cur === 'lab' || cur === 'settings' || cur === 'about' || cur === 'online' || cur === 'install';
     var mores = shell.root.querySelectorAll('[data-more]');
     for (var j = 0; j < mores.length; j++) mores[j].classList.toggle('is-active', inMore);
   }
@@ -105504,8 +105843,8 @@ void main() {
 
   /* Installing on this device. Once the Pages copy is installable, Chrome may show its own install bar, which
      can cover the answer area at the bottom of a phone screen in the middle of a block. So the browser's
-     beforeinstallprompt is held (preventDefault) and kept, and offered in one quiet place only: the row
-     "Install Parallax on this device" in Settings → Your data, shown while PX.ui.app.install.available holds.
+     beforeinstallprompt is held (preventDefault) and kept for the screen "Parallax as an app" and Today's one offer
+     (js/ui/install.js, 1.4.1), which show an install button while PX.ui.app.install.available holds.
      PX.ui.app.install = { available, prompt() → Promise of 'accepted' | 'dismissed' | 'unavailable' }: a held
      event prompts once (from the row's tap); appinstalled clears it; bus 'install:change' { available }. */
   var held = null;
@@ -105605,6 +105944,7 @@ void main() {
     openMore: openMore,
     focusMain: focusMain,
     firstRun: firstRun,
+    swWhyNot: swWhyNot, // null on the website's own page, else why this copy has no worker (js/ui/install.js)
     NAV: NAV,
   };
   PX.ui.app = api;

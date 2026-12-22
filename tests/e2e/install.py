@@ -225,6 +225,7 @@ def part_ios(b, C):
     C.ok(page.evaluate('PX.ui.install.kind()') == 'ios' and page.locator('.in-steps > li').count() == 3 and page.locator('[data-install-backup]').count() == 0,
          f'{tag}: an iPhone without progress: three steps')
     C.ok(all(x in t for x in ('Share', 'Add to Home Screen', 'Open as Web App', 'keeps its own progress')), f'{tag}: Share, Add to Home Screen, and that the app keeps its own progress', t)
+    C.ok('open the website in Safari' in t and page.locator(f'{PAGE} .in-address').count() == 1, f'{tag}: a page opened inside Discord has no Add to Home Screen: it says to open the website in Safari, with the address')
     seed(page, 0); seed(page, 1)
     go(page, 'library'); go(page, 'home')
     C.ok(page.locator(CARD).count() == 1 and 'A backup brings your progress along' in text(page, CARD), f'{tag}: after two sessions Today\'s card offers the steps, and names the backup')

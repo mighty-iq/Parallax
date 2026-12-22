@@ -80,3 +80,6 @@ items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.
     bare "2" and "3" on phones, and "Parts" doesn't say what it opens; the first summary's range (1 to 80) and the word
     "bet" in the question after it; a 20-minute session shows no count, and ending it is inside Pause; the Help sheet
     covers the figures its tip is about.
+17. **The deadline bar on a slow frame (clock.py B11, 22 Dec):** the bar's countdown starts at the first paint after the answer
+    clock, so when that paint comes late, "Time is up" stops it a little short of empty (seen once at 11 % on a busy machine).
+    On a time-out, set the fill to empty instead of pausing it (js/ui/play.js, respond).

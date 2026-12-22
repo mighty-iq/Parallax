@@ -12,6 +12,7 @@
 .in-steps > li { padding-left: var(--s1); }
 .in-steps > li::marker { font-family: var(--font-mono); color: var(--ink-3); }
 .in-steps .px-slot-foot { padding-top: var(--s2); }
+.in-page .px-panel-body > .in-steps + p { margin-top: var(--s4); }
 
 /* the website's address, to copy */
 .in-site { margin-top: var(--s3); }

@@ -86,6 +86,27 @@ switched off. Fresh-player results come from agents that see only screenshots of
 | Local integration of the server | the Worker on this machine with the mock | 79/79 |
 | Privacy: `--history build main`, `--tree`, the release zip | row 13 above | clean |
 
+## 1.4.1, Parallax as an app
+The standing rules gained "Install on the phone" on 21 Dec, the evening before 1.4.0 went out; the table above was filled from
+an older copy of them, so it missed the line. 1.4.1 adds what was missing. The exercises, the engine and the player are those of
+1.4.0, file for file.
+
+| The rule | Where | Checked by |
+|---|---|---|
+| Installs from the web address, and the app offers it | manifest.webmanifest, icons/ and sw.js (since 1.2); js/ui/install.js | tests/e2e/install.py; on a real phone: open, below |
+| A permanent entry, with an install button where the browser provides one and the steps for iPhone | More → Parallax as an app, the footer, Settings → Your data; the screen `#/install` | install.py: entry, ios, elsewhere |
+| One offer between sessions after two finished sessions, never in a session, never a second time | Today's card on phones and tablets; the setting `installOffer` | install.py: offer; tests/node/install.test.mjs |
+| Works offline; a new version at the next launch or on "Update now", never during a session | sw.js; the toast, Today's card and the screen's Updates | sw.py; install.py: update; sw.test.mjs |
+| iPhone: storage of its own, apart from Safari, with the backup steps | the steps, Today's card, the home-screen app's first welcome, Settings | install.py: ios |
+| No store, no APK, no name of the owner | the manifest names the Chimera community | read |
+| Installing on a real phone is on the release checklist | the private checklist page, items 4 to 6 | the owner, after the release |
+
+| Suite | Result |
+|---|---|
+| Node, full (six CI shards) | green on efb9098 and on the candidate |
+| Browser: the 25 files that load the whole app (install.py is new) | 4,009 checks passed, one failed once: clock.py reads the deadline bar 200 ms after "Time is up", and on the busy machine the bar had stopped a little short of empty; alone it passes (32/0). The other files draw single exercises, which this version does not touch |
+| Guide: 80 pages, 133 links; pages 3, 8, 11, 12 and 71 read | fine |
+
 ## For the owner
 - The setup for Parallax Online (1.4.2).
-- What only a person can judge: figures and Enlarge on a real phone, Discord sign-in from the browser and from the home-screen app, Steer's motion, the sound.
+- What only a person can judge: installing on a real phone and opening it in airplane mode, the steps on an iPhone, figures and Enlarge on a real phone, Discord sign-in from the browser and from the home-screen app, Steer's motion, the sound.

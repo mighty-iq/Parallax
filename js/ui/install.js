@@ -237,6 +237,9 @@
         h('li', 'Choose Add to Home Screen. If you see Open as Web App, leave it on. Tap Add.'),
         some ? h('li', 'Open Parallax from your home screen. There, go to More, then Settings, and use Import a backup with that file.')
           : h('li', 'Open Parallax from your home screen.')));
+      // a link opened from Discord or another app may sit in that app's own browser, which iOS does not let us tell apart
+      p('No Add to Home Screen in the list? You may be in Discord’s own browser: open the website in Safari and come to this page there.');
+      body.appendChild(siteRow());
     } else if (k === 'inapp') {
       p('This page is open inside another app, which cannot install Parallax and keeps a copy of your progress of its own. Open the website in your phone’s browser (Chrome or Edge on Android, Safari on iPhone), then come back to this page there.');
       if (some) { p('To take your progress along, back up here and import the file there, in Settings.'); body.appendChild(h('div.px-slot-foot', backupButton())); }
