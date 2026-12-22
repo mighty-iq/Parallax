@@ -1,7 +1,8 @@
 # VERIFY v1.4: the owner's asks, the standing rules, Parallax's rules and the parts' acceptance, checked against the built files
 
-Release candidate 1, 2026-12-22: the app's code is commit 313327e, the pictures, PDF and single file 4864bd1. Fresh-player
-results come from agents that see only screenshots of the app; they cannot follow motion or hear.
+Release candidate 1, 2026-12-22: the suites ran on a copy of commit 313327e; the candidate is 56e04ae, which adds one shorter
+label in the Library, the pictures, the PDF and the rebuilt single file. Fresh-player results come from agents that see only
+screenshots of the app; they cannot follow motion or hear.
 
 ## The owner's asks for 1.4 (BRIEF.md has his words; paraphrased here)
 | # | Ask | What was built | Evidence | Status |
@@ -34,13 +35,13 @@ results come from agents that see only screenshots of the app; they cannot follo
 | 4 | Solver-verified items | RV-items-1.4 and its re-check with the reviewer's own code: 0 key errors, 0 achiral figures, 0 chirality failures in 57,600 Rotate, 6,000 elite Rotate, 16,200 Spin and 36,900 Form items | Done |
 | 5 | Shortcut solvers ≤ chance + 10 | the re-check: every dealt cell within bound or scoped with a cap (Rotate's same-or-mirror at 20° and 40°, its pick forms at 40° about the picture axis; Form's rules with a floor of a third); cells no fair item fills are never dealt (`def.excludes`): the reviewer's own simulated players got about 201,000 Rotate and Spin items in every mode, none in a left-out setting, and 12,000 replayed answers give the same records and levels as before | Done |
 | 6 | Runs everywhere | file://, a server with its service worker (sw.py 75/0), the single file (single.py), the sandboxed frame (shell, screens, play), five phone sizes; online parts only on the live site, elsewhere one line with the address (online.py 120/0) | Done |
-| 7 | Timing validity | the online layer sends and saves nothing while a session runs or starts (RV-code-1.4 M1, fixed) | At the candidate (long runs) |
+| 7 | Timing validity | the online layer sends and saves nothing while a session runs or starts (RV-code-1.4 M1, fixed); long runs with stimuli at their real speed: 2 of about 1,350 answers voided | Done |
 | 8 | Accessibility | Enlarge for options, by keyboard and touch; every item fits at seven phone sizes and a laptop's (fit.py 31/0, phones.py 459/0); at 130 % text the answer strip leaves the marks in view | Done |
 | 9 | Track as attention practice | unchanged | Done |
 | 10 | Measurement | unchanged; the Check never deals elite items or the new kinds | Done |
 | 11 | Game layer | boards: top three and the neighbourhood, shared ranks, speed never ranked, most improved and a cooperative goal; DECISIONS names the harm each choice avoids | Done |
 | 12 | Licences | unchanged files; the local test tools' LGPL library is a development dependency only (DECISIONS 17 Dec) | Done |
-| 13 | Privacy | RV-online-1.4: what is stored matches docs/privacy.md; the check runs on every push; `--history build main` | At the candidate (`--history`, `--tree`, the zip) |
+| 13 | Privacy | RV-online-1.4: what is stored matches docs/privacy.md; the check runs on every push; `--tree` and the release zip clean; `--history build main` finds only our own 1.3 release files, put back into the uploads folder by the platform (hashes compared) | Done |
 | 14 | Plateaus | a plateau and the weekly notes never name a form that is not dealt (excludes.test) | Done |
 | 15 | Transfer bets | unchanged | Done |
 | 16 | Two-minute start and modes | the table below; elite Spin names Speed mode first | Done |
@@ -77,11 +78,13 @@ results come from agents that see only screenshots of the app; they cannot follo
 ## Suites on the release candidate
 | Suite | Where | Result |
 |---|---|---|
-| Node, full (six CI shards) | | |
-| Browser, all files | | |
-| Long runs: phone, desktop with the sandboxed host | | |
-| Local integration of the server | | |
-| Privacy: `--history build main`, `--tree`, the release zip | | |
+| Node, full (six CI shards) | GitHub, on 313327e, 4864bd1 and ae42317 | green |
+| Browser, all 59 files beside the long runs and the online part | a copy of 313327e | 10,442 checks passed, 2 failed: rotate_kinds.py's Your Train mix check needed more Rotate items than the busy machine dealt; the check now waits for them, and the file passes (360/0) |
+| The online part in the browser (online.py) | the same copy, with a local Worker and a Discord mock | 120/0 |
+| A 1.3 record opened in 1.4 | every exercise rated in 1.3, exported, imported | every level and range the same, no errors |
+| Long runs: a bot in every mode | phone: 1,078 answers; desktop: 268 and two complete Spatial Checks; the sandboxed frame: Train, the Daily and Free play | no errors, no stalls, 2 answers voided; the export opens again unchanged. The sandboxed run first stood still because its bot pressed Escape before any click in the frame, which the new Chromium sends to the page around it; a player closes the welcome with a tap |
+| Local integration of the server | the Worker on this machine with the mock | 79/79 |
+| Privacy: `--history build main`, `--tree`, the release zip | row 13 above | clean |
 
 ## For the owner
 - The setup for Parallax Online (or a release with online off).

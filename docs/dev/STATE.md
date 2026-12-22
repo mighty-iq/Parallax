@@ -1,7 +1,7 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-22 01:33 UTC. **v1.3 is released** (16 Dec; `main` 606312b). **v1.4 is a release candidate** on `build`:
-the app's code is commit 313327e, the pictures, the guide PDF and the single file 4864bd1. It waits for the owner's yes.
+Updated 2026-12-22 03:41 UTC. **v1.3 is released** (16 Dec; `main` 606312b). **v1.4 is a release candidate** on `build`:
+the app's code, the pictures, the guide PDF and the single file are those of 56e04ae. It waits for the owner's yes.
 
 ## Phase
 - **Built and reviewed:** elite levels (Rotate, Spin, Form), Rotate version 2 with three new figure kinds, Form version 5,
@@ -23,8 +23,9 @@ the app's code is commit 313327e, the pictures, the guide PDF and the single fil
    deploy rule becomes main-only (DECISIONS).
 
 ## Verified on the candidate (docs/dev/VERIFY-v1.4.md has the table)
-- Node: CI on 313327e, six shards, green.
-- Browser: see the table; run on a copy of 313327e with the same dist/Parallax.html as 4864bd1.
+- Node: CI on ae42317, six shards, green.
+- Browser: all 59 files, 10,442 checks, on a copy of 313327e (the candidate adds one shorter label); the one file that failed
+  passes since its check waits for enough items. Long runs on a phone, a desktop and in a sandboxed frame: no errors.
 - Server: local integration 79/79; tests/e2e/online.py 120/0.
 - Privacy: `--tree` and the release zip clean; `--history build main` finds only the two files below.
 - Fresh players F1 to F3: every new form and the first session pass the two-minute start.

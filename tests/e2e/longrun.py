@@ -1034,11 +1034,17 @@ def run_srcdoc(b, C, rep, args):
     fr.evaluate('window.__bootMark = "b1"')
     bot = Bot(page, fr, name, rnd, False, con, C, rep)
     bot.install()
+    # a click in the frame first: Chromium since December 2026 refuses programmatic focus in a sandboxed frame before the
+    # first gesture there, so the bot's Escape went to the host page and the welcome stayed open
+    title = fr.locator('.px-modal[data-welcome] .px-welcome-title')
+    if title.count():
+        title.click()
     for _ in range(6):
         if not bot.ev('PX.ui.modalOpen()'):
             break
         page.keyboard.press('Escape')
         page.wait_for_timeout(250)
+    C.ok(not bot.ev('PX.ui.modalOpen()'), f'{name}: the welcome closes')
     C.ok(bot.ev('PX.core.store.volatile') is True, f'{name}: storage blocked, the record lives in memory')
     per = max(20, args.per // 6)
     bot.drive('train', per, lambda k: (k > 0 and bot.again()) or bot.today('train'))
