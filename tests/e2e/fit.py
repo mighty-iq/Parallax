@@ -15,7 +15,8 @@ At each item's answer state the test checks that
   3. the page itself cannot scroll (document height <= viewport height + 1 px).
 360 x 640 is the strict size (CONTRACT B2); 390 x 844, 412 x 915 and 844 x 390 (landscape) run
 fewer settings. A run without --sizes also plays the exercises of SIDEWAYS_SMALL_EX at 640 x 360 (v1.3 part 2:
-phones held sideways from 640 x 360). A control case must fail: one item with a stage forced taller than the screen.
+phones held sideways from 640 x 360) and Rotate at 390 x 664 and 384 x 700 (1.4: phones in a browser tab, TAB_SIZES).
+A control case must fail: one item with a stage forced taller than the screen.
 At 360 x 640 each training exercise's Watch, Try, Go is checked too: the demo's caption on the
 screen above the pinned controls with the stage in view, and the first Try item's stage in view
 as it plays. During items: no app header, overscroll none, body.px-item, touch-action manipulation.
@@ -40,6 +41,10 @@ EXTRA = {'375x548': (375, 548), '640x360': (640, 360), '1366x768': (1366, 768)} 
 # also plays these exercises at 640 x 360 (the others there on request)
 SIDEWAYS_SMALL = '640x360'
 SIDEWAYS_SMALL_EX = ['otherway', 'motiongraphs', 'span', 'reckon', 'homing', 'steer', 'orient', 'routes', 'penmind']  # P2-C's three; P2-R's: Reckon and Homing (75ff8bd), Steer (847d28d); P3-O's Orient (its 3D board); P3-S's Routes (its plate shrinks to the height); P3-I's Pen in mind (its dots shrink to the height)
+# 1.4: phones in a normal browser tab, whose bars take height. Rotate's same-or-mirror items stand in two rows or side by side
+# by that height (DECISIONS 22 Dec), so a run without --sizes also plays Rotate, tutorial included, at these two
+TAB_SIZES = {'390x664': ['rotate'], '384x700': ['rotate']}
+EXTRA.update({s: tuple(int(x) for x in s.split('x')) for s in TAB_SIZES})
 DESKTOP = {'1366x768'}  # a desktop: the item and its controls on the screen; the page itself may scroll (header, footer), and the phone rules (13 px, chrome) do not apply
 STRICT = '360x640'
 PROBES = ['wordlinks', 'cubematch', 'viewmatch', 'mechanisms', 'patterns', 'level', 'otherway', 'motiongraphs']  # the Spatial Check's probes ('balance' is the Lab's)
@@ -63,10 +68,12 @@ SIZES_GIVEN = args.sizes != ap.get_default('sizes')
 
 
 def only(size):
-    """The exercises a size plays: --ex, and at 640 x 360 in a run without --sizes the sideways set (None: every one)."""
+    """The exercises a size plays: --ex, and in a run without --sizes the sideways set at 640 x 360 and Rotate at the browser-tab
+    sizes (None: every one)."""
     names = [e for e in args.ex.split(',') if e] if args.ex else None
-    if size == SIDEWAYS_SMALL and not SIZES_GIVEN:
-        names = [e for e in SIDEWAYS_SMALL_EX if names is None or e in names]
+    here = None if SIZES_GIVEN else SIDEWAYS_SMALL_EX if size == SIDEWAYS_SMALL else TAB_SIZES.get(size)
+    if here:
+        names = [e for e in here if names is None or e in names]
     return names
 
 
@@ -442,8 +449,8 @@ def control_case(b):
 with sync_playwright() as p:
     b = launch(p)
     want = [s for s in args.sizes.split(',') if s]
-    if not SIZES_GIVEN and args.scale == 1 and SIDEWAYS_SMALL not in want and only(SIDEWAYS_SMALL):
-        want.append(SIDEWAYS_SMALL)
+    if not SIZES_GIVEN and args.scale == 1:
+        want += [s for s in [SIDEWAYS_SMALL, *TAB_SIZES] if s not in want and only(s)]
     for size in want:
         print(f'== {size}', flush=True)
         ctx, page, errs = phone(b, size)
@@ -453,7 +460,7 @@ with sync_playwright() as p:
             exs = [e for e in exs if e in only(size)]
         for ex in exs:
             try:
-                if (size == STRICT or args.wtg_all) and not args.no_wtg and args.scale == 1:
+                if (size == STRICT or size in TAB_SIZES or args.wtg_all) and not args.no_wtg and args.scale == 1:
                     run_wtg(page, size, ex, rows)
                 run_train(page, size, ex, rows)
             except Exception as e:  # one exercise's failure must not hide the others

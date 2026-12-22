@@ -25,8 +25,12 @@
       Metzler avoided end-on arms) and every bend is ≥ 40° from parallel (no L seen edge-on),
       no arm is longer than half the figure; framing (lib.outline, lib.frameTan) at desktop
       and phone stage shapes: zoom 1–3, pictures fill their frames (the four options at one
-      scale, samediff's two figures at one scale) and a show-me turn never leaves its frame */
-import { MANIFEST, deepDiff } from './run.mjs';
+      scale, samediff's two figures at one scale) and a show-me turn never leaves its frame
+   9. 1.4: a same-or-mirror item on an upright phone stands its figures in two rows only where that draws them at least a
+      tenth larger than side by side (view.js layOut, css/ex.css .ex-rotate-room), and no text of the form names a side */
+import fs from 'node:fs';
+import path from 'node:path';
+import { MANIFEST, ROOT, deepDiff } from './run.mjs';
 import { performance } from 'node:perf_hooks';
 import * as CUES from './rotate-cues.mjs';
 
@@ -55,6 +59,7 @@ export async function run(t) {
   testFallback(t, PX, def, L);
   testTiming(t, PX, def);
   testLearn(t, PX, def);
+  testPhoneLayout(t, PX, def, L);
 }
 
 /* ---------- 1. definition ---------- */
@@ -384,6 +389,47 @@ function testTiming(t, PX, def) {
     t.ok(q(cpu, 0.95) < 20, `hardest ${variant}: p95 CPU time ${q(cpu, 0.95).toFixed(1)} ms < 20 ms`);
   }
   console.log('       rotate generation at the hardest level: ' + out.join('; '));
+}
+
+/* ---------- 9. two rows on upright phones ---------- */
+
+function testPhoneLayout(t, PX, def, L) {
+  t.section('two rows on phones');
+  const src = fs.readFileSync(path.join(ROOT, 'js/ex/rotate/view.js'), 'utf8'), css = fs.readFileSync(path.join(ROOT, 'css/ex.css'), 'utf8');
+  const m = /ROWS_FROM = ([\d.]+), ROWS_MAX = ([\d.]+), SIDE = ([\d.]+);/.exec(src), c = /\.ex-rotate-room \{ height: calc\(var\(--rot-vh\) - (\d+)rem /.exec(css);
+  t.ok(m && c, 'the layout rule is where this test reads it');
+  if (!m || !c) return;
+  const [FROM, MAX, SIDE] = m.slice(1).map(Number), LESS = 16 * Number(c[1]);
+  const BAND = 29; // CSS px: a label's place, its line and 4 px (view.js labelBand at the usual text size)
+  const box = (it, s, q) => (it.kind ? L.outlineOf(it, s, q) : L.outline(it.shapes[s], q, it.radius));
+  const forms = { cubes: {}, tubes: { variant: 'tubes' }, branched: { variant: 'branched' }, balls: { variant: 'balls' }, elite: { elite: 1 } };
+  const items = {};
+  for (const [name, more] of Object.entries(forms)) {
+    items[name] = Array.from({ length: 72 }, (_, s) => {
+      const p = { angle: 2 + (s % 7), axis: name === 'elite' ? 3 : s % 4, cubes: name === 'elite' ? 3 : s % 4, variant: 'samediff', ...more };
+      if (name === 'elite') p.elite = 1 + (s % 4);
+      const it = def.generate(PX.rng(PX.rng.hash('rotate-rows', name, s)), p);
+      return [box(it, 0, it.ref.q), box(it, it.figs[0].s, it.figs[0].q)];
+    });
+  }
+  // how much larger two rows draw each pair than side by side, on a phone of this size (the picture's height over its tangent)
+  const gains = (vw, vh) => {
+    const W = vw - 34, room = vh - LESS, rows = Math.min(room, MAX * W) / 2 - BAND, side = Math.min(room, SIDE * W) - BAND;
+    const g = Object.fromEntries(Object.entries(items).map(([k, a]) => [k, a.map((b) => rows / L.frameTan(b, W / rows) / (side / L.frameTan(b, W / 2 / side)))]));
+    const med = (a) => PX.util.quantile(a, 0.5);
+    return { two: room - 2 * BAND >= FROM * W, all: med(Object.values(g).flat()), form: Math.min(...Object.values(g).map(med)) };
+  };
+  const pct = (x) => (100 * (x - 1)).toFixed(0) + ' %';
+  for (const [w, h] of [[360, 640], [390, 664], [384, 676], [384, 700], [412, 780], [360, 800], [390, 844], [412, 915]]) {
+    const r = gains(w, h);
+    t.ok(r.two && r.all >= 1.1 && r.form >= 1.07, `${w} x ${h}: two rows, figures ${pct(r.all)} larger than side by side at the median (every form at least ${pct(r.form)})`);
+  }
+  for (const [w, h] of [[375, 553], [320, 568]]) {
+    const r = gains(w, h);
+    t.ok(!r.two && r.all < 1.1, `${w} x ${h}: side by side; two rows would give ${pct(r.all)}`);
+  }
+  const LL = PX.ex.learn('rotate'), said = JSON.stringify([LL.goals.samediff, LL.goals.tubes, LL.goals.branched, LL.goals.balls, LL.parts, LL.captions, LL.tips, LL.strategies]);
+  t.ok(!/\b(right|left) (figure|tube|one|block)\b/i.test(said), 'no text of the same-or-mirror form says left or right figure (on a phone one stands above the other)');
 }
 
 /* ---------- 7. learn data ---------- */

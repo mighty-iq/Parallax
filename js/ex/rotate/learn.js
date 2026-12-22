@@ -19,15 +19,15 @@
   PX.ex.learn('rotate', {
     goal: 'Is it the same figure turned around, or its mirror image?',
     goals: {
-      samediff: 'Is the right figure the left one turned around, or its mirror image?',
+      samediff: 'Is the other figure the reference turned around, or its mirror image?', // (beside it, or under it on a phone)
       pick: 'Two options are the reference turned around and two are mirror images: pick the two turned copies.',
       pick5: 'One, two or three of the five options are the reference turned around, the rest mirror images: pick every turned copy.', // 1.4 elite
       // 1.4 figure kinds (docs/dev/v1.4/VARIETY.md): the same question about other figures
-      tubes: 'Bent tubes: is the right tube the left one turned around, or its mirror image?',
+      tubes: 'Bent tubes: is the other tube the reference turned around, or its mirror image?',
       'tubes-pick': 'Bent tubes: pick the two turned copies.',
-      branched: 'Branched blocks: is the right figure the left one turned around, or its mirror image?',
+      branched: 'Branched blocks: is the other figure the reference turned around, or its mirror image?',
       'branched-pick': 'Branched blocks: pick the two turned copies.',
-      balls: 'Balls and sticks: is the right figure the left one turned around, or its mirror image?',
+      balls: 'Balls and sticks: is the other figure the reference turned around, or its mirror image?',
       'balls-pick': 'Balls and sticks: pick the two turned copies.',
       // 1.4 elite levels: what is new about the item, then its question (gen.js eliteTask names the line; the five options
       // keep pick5). One short line each: on phones it shows once, above or under the figures
@@ -44,9 +44,9 @@
       { id: 'options', label: 'Options', variant: 'pick', text: 'Four figures: two are the reference turned, two are its mirror image turned.' },
       { id: 'answer', label: 'Answer', text: 'Tap Same or Mirror, or press 1 or 2. For “pick two”, choose two options (tap, or keys 1–4), then Confirm or press Enter.' },
       // 1.4 figure kinds: one part each, shown with that form (play.js filters parts by the item's variant)
-      { id: 'tubes', label: 'Bent tubes', variant: 'tubes', text: 'Each figure is one bent tube: arms and bends like the block figures, but no cubes to count. The right one is the same tube turned, or its mirror image turned.' },
-      { id: 'branched', label: 'Branched blocks', variant: 'branched', text: 'Block figures with a side branch, so three ends. The right one is the same figure turned, or its mirror image turned.' },
-      { id: 'balls', label: 'Balls and sticks', variant: 'balls', text: 'Balls joined by sticks, like a model of a molecule. In the harder ones the sticks meet at wider angles. The right one is the same figure turned, or its mirror image turned.' },
+      { id: 'tubes', label: 'Bent tubes', variant: 'tubes', text: 'Each figure is one bent tube: arms and bends like the block figures, but no cubes to count. The other one is the same tube turned, or its mirror image turned.' },
+      { id: 'branched', label: 'Branched blocks', variant: 'branched', text: 'Block figures with a side branch, so three ends. The other one is the same figure turned, or its mirror image turned.' },
+      { id: 'balls', label: 'Balls and sticks', variant: 'balls', text: 'Balls joined by sticks, like a model of a molecule. In the harder ones the sticks meet at wider angles. The other one is the same figure turned, or its mirror image turned.' },
     ],
     // Easy and clearly visible: a 40° turn about the vertical axis, 8 cubes. (Version 2, 1.4: seeds chosen again for
     // the role-blind items, each checked on screen; tests/node/rotate.test.mjs and rotate-kinds.test.mjs check what each
@@ -140,7 +140,7 @@
     ],
     captions: {
       reference: 'This is the reference figure.',
-      compare: 'The right figure is either the same figure turned, or its mirror image turned.',
+      compare: 'The other figure is either the same figure turned, or its mirror image turned.',
       options: 'Two options are the reference turned around; two are its mirror image.',
       turn: 'Watch the reference turn the way the other figure is turned.',
       turnTo: 'Turning the reference like option {n}.',
@@ -151,7 +151,7 @@
       mirrorOption: 'Option {n} is a mirror image: turned like this, the highlighted arm points the other way.',
       // 1.4 figure kinds: a caption key with '.<kind>' replaces the plain one for that kind (view.js cap)
       'reference.tubes': 'This is the reference tube.',
-      'compare.tubes': 'The right tube is either the same tube turned, or its mirror image turned.',
+      'compare.tubes': 'The other tube is either the same tube turned, or its mirror image turned.',
       'options.tubes': 'Two tubes are the reference turned around; two are its mirror image.',
       'same.tubes': 'Now they match exactly: it is the same tube.',
       'mirror.tubes': 'Turned like this, the highlighted part of the tube points the other way. No turn can fix that: it is the mirror image.',

@@ -94,6 +94,15 @@ Times are UTC.
    (else cubes), so an adaptive Free play is not three-quarters kinds; fixed settings pick any form.
 3. **Train mix**: FORMS gains rotate:tubes, rotate:branched, rotate:balls; a form token names both its variants.
 
+## Two rows on upright phones (22 Dec)
+- `js/ex/rotate/view.js` layOut picks the layout per item from the screen (constants ROWS_FROM, ROWS_MAX, SIDE); the room comes
+  from `.ex-rotate-room` in `css/ex.css`, a hidden element whose height is a CSS sum the view can read in px. The stage's
+  height is `--rot-h`, set once per item. DECISIONS 22 Dec has the numbers and the reasons.
+- Checks: tests/node/rotate.test.mjs "two rows on phones" (the limit against the figures' real sizes; no left or right in the
+  texts), tests/e2e/rotate_kinds.py section 6 (eight phone sizes: layout, labels, verdict, strip, solution, a window that
+  grows; `--layout` runs it alone), tests/e2e/fit.py (390 x 664 and 384 x 700 with every run), tests/e2e/elite.py kinds (the
+  Elite tag against the labels and the floating Pause).
+
 ## Open
 - Rotate version 2: the pair structure a combined solver reads (requests.md, RK 18 Dec 15:38 UTC, item 3; accepted, backlog).
   The small open points of def.excludes: requests.md, RK 21 Dec, item 3.

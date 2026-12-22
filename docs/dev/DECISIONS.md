@@ -1221,3 +1221,19 @@
   learn.goals has one line for each and for each answer format, shown as the goal and once as the new-kind line. Five
   options keep the line of their own question. The items are the same: shapes, turns and keys of 1,152 ordinary and 360
   elite items are identical with the new field set aside.
+- 2026-12-22 (RK, with the lead, on a fresh player's run): on an upright phone a same-or-mirror Rotate item stands its two
+  figures one above the other where that draws them at least a tenth larger (the median over items of every form), else side
+  by side as before. Side by side the width limits the figures, so a taller stage alone gives the median item nothing. The
+  limit: the pictures' share of the room (what the two labels leave) is 1.105 times the stage's width. The room is the small
+  viewport height, with the browser's bars out, less 13rem, so that the strip of a wrong answer leaves both figures in view.
+  In a browser tab, the median cube on the screen before and after, and an item's own gain (median): 390 × 664 31 to 37 px,
+  11 %; 384 × 676 30 to 38 px, 16 %; 384 × 700 30 to 41 px, 23 %; 412 × 780 33 to 48 px, 35 %; as an installed app at
+  390 × 844, 31 to 52 px, 61 % (1,440 items over all settings). No item is smaller than before. 375 × 553 and 320 × 568 stay
+  side by side. The layout goes by the screen, not by the item, so it stays the same through a session.
+- 2026-12-22 (RK): that layout is settled once, as the item is drawn, and the stage's height is pinned until the next item: a
+  browser bar that goes during the item, its solution or its reveal moves nothing. Only another width settles it again (a
+  phone turned after the answer, a foldable opened). The tutorial keeps the figures side by side on every phone (its goal and
+  tip share the screen, and Watch, Try and Go look the same), and side by side the stage is never lower than it was; sideways
+  phones, tablets and the desktop are as they were. The question names "the other figure" and "the reference" in place of
+  right and left. Left as it is: a strip that also holds a note (about one answer in six in Train) is taller than the room
+  kept for it, so it pushes the top of the reference off the screen; a scroll brings it back.

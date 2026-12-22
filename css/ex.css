@@ -149,6 +149,41 @@
   .pl-trial.ex-rotate .px-choice .ex-thumb { width: calc(min(var(--rot-cell) - 0.5rem - 2px, 100%) - 1.5rem); height: auto; max-width: 100%; }
   .pl-trial.ex-rotate .px-choice .ex-tag { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; }
 }
+/* v1.4 (DECISIONS 22 Dec): same or mirror on an upright phone. The room its stage may take, read once per item by
+   js/ex/rotate/view.js (layOut) from the small viewport height, the one with the browser's bars out: less 13rem for the
+   status strip (its row may scroll away after the answer), the gaps, the answers and the reading strip of a wrong answer, so
+   that strip leaves both figures in view. The view then stands the figures in two rows where that draws them larger, else
+   side by side, and pins the stage's height (--rot-h) until the next item. */
+:root { --rot-vh: 100vh; }
+@supports (height: 100svh) { :root { --rot-vh: 100svh; } }
+.ex-rotate-room { position: absolute; top: 0; left: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; }
+@media (max-width: 719px) and (min-height: 501px) {
+  .pl-trial.ex-rotate .ex-rotate-room { height: calc(var(--rot-vh) - 13rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  /* Watch, Try, Go: --pl-extra already holds the goal, its header and the strip's room (js/ui/play.js makeRoom) */
+  .is-wtg .pl-trial.ex-rotate .ex-rotate-room {
+    height: calc(var(--rot-vh) - var(--tap) - 0.25rem - 5 * var(--s2) - 3.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--pl-extra, 0px));
+  }
+}
+.pl-trial.ex-rotate .ex-rotate-stem.is-pinned .ex-rotate-stage { height: var(--rot-h); }
+/* two rows: the other figure's label and the divider go to the middle; the verdict takes the free end of that label's line,
+   so nothing moves when it comes */
+.ex-rotate .ex-rotate-stem { position: relative; }
+.ex-rotate .is-rows .ex-rotate-label--cmp { left: 0.625rem; top: calc(50% + 0.5rem); }
+.ex-rotate .is-rows .ex-rotate-divider {
+  top: 50%; bottom: auto; left: 0.625rem; right: 0.625rem; width: auto; height: 0;
+  border-left: 0; border-top: 1px dashed var(--rule-strong, #7B838A);
+}
+.ex-rotate .is-rows .ex-rotate-verdict {
+  position: absolute; right: 0.375rem; top: calc(var(--rot-h) / 2 + 0.25rem); margin: 0; padding: 0 8px; line-height: 1.5;
+  max-width: calc(100% - 5.25rem); font-size: min(var(--fs-sm, 0.875rem), max(14px, 3.7vw)); /* one line beside the label, also at 130 % text */
+}
+/* See solution on a phone folds the strip to one row under the answers; below two rows of figures the pinned caption would
+   leave a slice of it. The marks on the answers and the chip say the same, so the row steps back until the walkthrough ends
+   (and the strip's surface with it, unless a note stands there). */
+@media (max-width: 719px) and (min-height: 501px) {
+  .pl-player[data-state="showme"]:has(.ex-rotate-stem.is-rows) .pl-feedback > .pl-feedback-main { opacity: 0; }
+  .pl-player[data-state="showme"]:has(.ex-rotate-stem.is-rows) .pl-feedback:not(:has(> .pl-notes > :not(.pl-note--offer))) { border-color: transparent; background: none; }
+}
 /* sideways: the figures on the left at full height, the options right (css/play.css --pl-col) */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .pl-trial.ex-rotate { --rot-cell: min(calc((var(--pl-col) - var(--s2)) / 2), calc((var(--pl-avail) - var(--tap) - 2 * var(--s2)) / 2)); }

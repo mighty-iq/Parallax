@@ -280,7 +280,7 @@
   /* ---------- drawing ---------- */
 
   // The stage's labels sit over the top of its tiles: pictures are framed in the part below
-  // them (CSS px from the top; measured once per stage height).
+  // them (CSS px from the top; measured once per tile height).
   function labelBand(H) {
     if (st.bandH !== H) {
       var l = st.labels.ref;
@@ -290,6 +290,40 @@
     return st.band;
   }
 
+  // 1.4 (DECISIONS 22 Dec): a same-or-mirror item on an upright phone. Side by side each figure has half the width, and the
+  // width is what limits its size; one above the other each has all of it. Two rows start where the pictures' share of the
+  // stage (what the two labels leave) is ROWS_FROM times as high as it is wide: from there on they draw the figures at
+  // least a tenth larger, at the median over the forms (tests/node/rotate.test.mjs), and about 60 % larger on a tall phone.
+  // Below that the figures stand side by side, in a stage SIDE times as high as wide, past which few figures grow. The room
+  // comes from the small viewport height, with the browser's bars out (css/ex.css .ex-rotate-room, which also keeps the
+  // strip of a wrong answer off the figures). Settled here, once, as the item is drawn: an address bar that goes during the
+  // item, its reveal or its solution changes nothing (--rot-h); only another width does (redraw: a phone turned after the
+  // answer, a foldable opened). The tutorial (Watch, Try, Go) stands them side by side on every phone: its goal and tip
+  // share the screen, and its three steps look the same.
+  var ROWS_FROM = 1.105, ROWS_MAX = 1.9, SIDE = 0.8;
+  function layOut(item) {
+    st.root.classList.remove('is-rows', 'is-pinned');
+    var box = st.stage.getBoundingClientRect(), W = box.width, room = sd(item) ? st.room.getBoundingClientRect().height : 0, h = 0;
+    st.laidW = W;
+    st.rows = room > 0 && W > 0 && room - 2 * labelBand(room / 2) >= ROWS_FROM * W && !st.root.closest('.is-wtg');
+    if (room > 0 && W > 0) {
+      var nk = 0; // the new-kind line above the answers takes its height from the figures, never from the choice of layout
+      try { nk = parseFloat(window.getComputedStyle(st.root).getPropertyValue('--pl-nk')) || 0; } catch (e) { nk = 0; }
+      // side by side the stage is never lower than its usual height (a short phone's Try item, under its goal and tip)
+      h = 2 * Math.round((st.rows ? Math.min(room - nk, ROWS_MAX * W) : Math.max(box.height, Math.min(room - nk, SIDE * W))) / 2);
+      st.root.style.setProperty('--rot-h', h + 'px');
+    }
+    st.root.classList.toggle('is-rows', st.rows);
+    st.root.classList.toggle('is-pinned', h > 0);
+  }
+
+  // The renderer's own redraw: the stage's size or the theme changed.
+  function redraw() {
+    if (!st || !st.v3) return;
+    if (st.item && Math.abs(st.stage.getBoundingClientRect().width - st.laidW) > 1) { layOut(st.item); st.v3.resize(); }
+    render();
+  }
+
   // Trial: the reference centred and as large as its frame allows; samediff's two figures at
   // one scale. Show-me ('explain'): the frame of the whole turn, the compare figure at its scale.
   function render() {
@@ -297,6 +331,17 @@
     var v = st.v3, item = st.item, W = v.width, H = v.height, b = boxes(item);
     if (!W || !H) { v.resize(); W = v.width; H = v.height; }
     var left = st.mode === 'explain' ? b.turn : b.ref, tanV;
+    if (sd(item) && st.rows) { // the reference above, the other figure below, each under its label
+      var h2 = Math.floor(H / 2), band = labelBand(h2), hu = h2 - band;
+      tanV = lib.frameTan([left, b.figs[0]], W / hu) * h2 / hu;
+      place(st.tiles[0], item.radius, W / h2, tanV, left, -band / h2);
+      place(st.tiles[1], item.radius, W / h2, tanV, b.figs[0], -band / h2);
+      v.renderTiles([
+        { scene: st.tiles[0].scene, camera: st.tiles[0].cam, x: 0, y: 0, w: W, h: h2 },
+        { scene: st.tiles[1].scene, camera: st.tiles[1].cam, x: 0, y: h2, w: W, h: h2 },
+      ]);
+      return;
+    }
     var top = labelBand(H), Hu = H - top, dy = -top / H; // the frame below the labels
     if (sd(item)) {
       var w2 = Math.floor(W / 2);
@@ -348,9 +393,9 @@
     // 1.4: a figure kind says what it shows
     var what = item.kind === 'tubes' ? 'bent tube' : item.kind === 'branched' ? 'branched block of ' + item.n + ' cubes'
       : item.kind === 'balls' ? 'figure of ' + item.n + ' balls joined by sticks' : 'figure of ' + item.n + ' cubes';
-    var two = item.kind === 'tubes' ? 'bent tubes, one each side.' : item.kind === 'branched' ? 'branched blocks of ' + item.n + ' cubes each, three ends each.'
-      : item.kind === 'balls' ? 'figures of ' + item.n + ' balls joined by sticks.' : 'figures of ' + item.n + ' cubes each.';
-    if (sd(item)) return tag + 'Two ' + two + ' Is the right one the left one turned, or its mirror image?';
+    var two = item.kind === 'tubes' ? 'bent tubes' : item.kind === 'branched' ? 'branched blocks of ' + item.n + ' cubes each, three ends each'
+      : item.kind === 'balls' ? 'figures of ' + item.n + ' balls joined by sticks' : 'figures of ' + item.n + ' cubes each';
+    if (sd(item)) return tag + 'Two ' + two + ': the reference and one to compare. Is that one the reference turned, or its mirror image?';
     if (item.nOptions === 5) return tag + 'A reference ' + what + ' and five options. One to three options are the reference turned; the others are its mirror image. Pick every turned copy.';
     return tag + 'A reference ' + what + ' and four options. Two options are the reference turned; two are its mirror image.';
   }
@@ -375,8 +420,10 @@
     root.appendChild(stage);
     root.appendChild(h('div.ex-rotate-under', caption, verdict));
     root.appendChild(desc);
+    var room = h('span.ex-rotate-room', { 'aria-hidden': 'true' }); // no box to see: its height is the room layOut reads
+    root.appendChild(room);
     ctx.host.appendChild(root);
-    st = { ctx: ctx, root: root, stage: stage, labels: labels, verdict: verdict, caption: caption, desc: desc, eliteTag: eliteTag,
+    st = { ctx: ctx, root: root, stage: stage, labels: labels, verdict: verdict, caption: caption, desc: desc, eliteTag: eliteTag, room: room, rows: false, laidW: 0,
       v3: null, tiles: [], opt: null, item: null, optItem: null, opts: [], offs: [], mode: 'trial', boxItem: null, boxes: null,
       band: 0, bandH: -1, mats: null };
     if (!S3.available()) {
@@ -384,7 +431,7 @@
       return;
     }
     st.v3 = S3.attach(stage);
-    st.v3.redraw = render;
+    st.v3.redraw = redraw;
     st.tiles = [tile(), tile()];
     st.opt = tile();
     st.offs.push(PX.bus.on('stage3d:theme', themeChanged));
@@ -411,6 +458,7 @@
     st.desc.textContent = describe(item);
     st.labels.cmp.hidden = !sd(item);
     st.root.classList.remove('is-revealed');
+    layOut(item);
     if (!st.v3) return timing.nextPaint();
     fill(st.tiles[0], item);
     show(st.tiles[0], 0, item.ref.q);

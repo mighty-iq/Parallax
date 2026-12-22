@@ -2,7 +2,7 @@
    The reference exercise: later exercises copy this file's layout (docs/dev/EXERCISE-GUIDE.md).
 
    Variants (one rating):
-     samediff  two figures; is the right one the left one turned (same) or its mirror image?
+     samediff  two figures; is the second one the reference turned (same) or its mirror image?
                answer yesno (key 1 = same → true, key 2 = mirror → false); chance 0.5
      pick      a reference and 4 options: 2 turned copies and 2 turned mirror images; pick the
                two copies. answer multi, nCorrect 2, right only if exactly the two copies are

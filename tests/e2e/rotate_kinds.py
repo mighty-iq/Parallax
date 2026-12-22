@@ -15,6 +15,11 @@ Run:  tests/e2e/pwslot.sh python3 tests/e2e/rotate_kinds.py [--kinds tubes,branc
 5. Settings never dealt (def.excludes; DECISIONS 18 and 21 Dec) are not on offer: Free play's grid greys them out with
    "not offered" as the form and the other settings change, and starts on dealt ones; Spin has one form there, its page
    lists the other as its elite levels' own, and its How to play names two keys (390 x 844).
+6. Same or mirror on an upright phone (DECISIONS 22 Dec): two rows where they draw the figures larger, side by side on short
+   phones, in the tutorial, sideways and on wide screens; the item fits the screen; both labels in view and clear of the
+   verdict; after an answer, right or wrong, neither figure lies under the reading strip, nor under See solution's caption;
+   a window that grows during the item, its solution or its reveal changes nothing, and the next item takes the new room;
+   a phone turned after the answer gets the layout of its new width.
 Screenshots: tests/e2e/out/rotate_kinds/. Look at them. """
 import argparse, json, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -353,19 +358,178 @@ def grid(b):
     ctx.close()
 
 
+GEO_JS = """() => {
+  const q = (s) => { const e = [...document.querySelectorAll(s)].find((x) => !x.closest('[hidden]') && x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(10 * v) / 10); };
+  const t = document.querySelector('.ex-rotate-stem'), cap = document.querySelector('.pl-trial .ex-caption');
+  return { state: __play.state, rows: t.classList.contains('is-rows'), pinned: t.classList.contains('is-pinned'), stage: q('.ex-rotate-stage'), ref: q('.ex-rotate-stage .ex-label'), cmp: q('.ex-rotate-label--cmp'),
+    chip: q('.ex-rotate-verdict'), grid: q('.pl-grid'), strip: q('.pl-feedback'), cap: cap && cap.textContent && getComputedStyle(cap).position === 'fixed' ? q('.pl-trial .ex-caption') : null,
+    head: q('.pl-wtg'), goal: q('.pl-goal'), H: innerHeight, over: document.scrollingElement.scrollHeight - innerHeight }; }"""
+
+
+def layout(b, kinds):
+    """6. The two figures of a same-or-mirror item on phones: which layout, what stays in view, and that it holds still."""
+    def meet(page):  # every form met before: its first-meeting line is another section's business
+        page.evaluate("(vs) => { const s = PX.core.store.state.ui.seen = PX.core.store.state.ui.seen || {}; vs.forEach((v) => { s['kind:rotate:' + v] = 1; }); }", ['samediff', 'tubes', 'branched', 'balls'])
+
+    def apart(x, y):
+        return not x or not y or x[2] <= y[0] or y[2] <= x[0] or x[3] <= y[1] or y[3] <= x[1]
+
+    def clear(g):  # both figures' part of the stage in view, above whatever is pinned at the bottom
+        low = min([g['H']] + [z[1] for z in (g['cap'], None if g['state'] == 'showme' else g['strip']) if z])
+        return g['stage'][1] >= -0.5 and g['stage'][3] <= low + 0.5
+
+    def halves(page, g):  # a figure in each half of the stage, below its label
+        l, t, r, bt = g['stage']
+        if g['rows']:
+            m = (t + bt) / 2
+            boxes = [(l + 4, t + 30, r - 4, m - 4), (l + 4, m + 30, r - 4, bt - 4)]
+        else:
+            m = (l + r) / 2
+            boxes = [(l + 4, t + 30, m - 4, bt - 4), (m + 4, t + 30, r - 4, bt - 4)]
+        return [non_blank(page.screenshot(clip={'x': x0, 'y': y0, 'width': x1 - x0, 'height': y1 - y0}), min_distinct=3, max_top=0.99) for (x0, y0, x1, y1) in boxes]  # the ground, an edge and a face at least (a block may hide two of its three tones)
+
+    def both(page, g, msg):
+        hv = halves(page, g)
+        if not C.ok(all(ok for ok, _ in hv), f'{msg} ({[s for _, s in hv]})'):
+            page.screenshot(path=str(OUT / 'layout_failed.png'))
+
+    def ctx_page(w, h, touch=True):
+        ctx = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2 if touch else 1, has_touch=touch, is_mobile=touch)
+        page = ctx.new_page()
+        con = Console(page)
+        boot(page)
+        seen_all(page)
+        meet(page)
+        return ctx, page, con
+
+    def start(page, v, trials=4):
+        go(page, {'mode': 'free', 'exId': 'rotate', 'run': '1', 'trials': trials, 'params': {'angle': 6, 'axis': 3, 'cubes': 3, 'variant': v}})
+        past_cards(page, 30000)
+        wait_state(page, 'respond', 30000)
+        page.wait_for_timeout(250)
+
+    def close_solution(page):
+        page.evaluate("[...document.querySelectorAll('.pl-showme-buttons button')].filter((x) => /Close/.test(x.textContent)).forEach((x) => x.click())")
+        page.wait_for_function("__play.state === 'reveal'", timeout=10000)
+        page.wait_for_timeout(350)
+
+    all4 = ['samediff'] + kinds
+    for (w, h, rows, forms) in [(360, 640, True, all4), (390, 664, True, all4), (384, 676, True, ['samediff']), (384, 700, True, ['samediff']), (412, 780, True, ['samediff']),
+                                (390, 844, True, ['samediff']), (375, 553, False, all4), (320, 568, False, ['samediff'])]:
+        ctx, page, con = ctx_page(w, h)
+        for v in forms:
+            tag = f'layout {w}x{h} {v}'
+            page.evaluate('PX.debug.fast(true)')
+            start(page, v)
+            g = page.evaluate(GEO_JS)
+            C.ok(g['rows'] == rows and g['pinned'], f'{tag}: {"one figure above the other" if rows else "side by side"} ({g["stage"]})')
+            f = fits(page)
+            C.ok(f['scroll'] <= 1 and not f['off'], f'{tag}: the item fits the screen ({f})')
+            mid = (g['stage'][1] + g['stage'][3]) / 2 if rows else (g['stage'][0] + g['stage'][2]) / 2
+            C.ok((abs(g['cmp'][0] - g['ref'][0]) < 1 and mid < g['cmp'][1] < mid + 20) if rows else (abs(g['cmp'][1] - g['ref'][1]) < 1 and mid < g['cmp'][0] < mid + 20), f'{tag}: the other figure\'s label heads its own half ({g["ref"]}, {g["cmp"]})')
+            both(page, g, f'{tag}: a figure in each half of the stage')
+            page.screenshot(path=str(OUT / f'layout_{v}_{w}x{h}.png'))
+            # the browser's bars go while the item waits: nothing moves
+            page.set_viewport_size({'width': w, 'height': h + 90})
+            page.wait_for_timeout(250)
+            g2 = page.evaluate(GEO_JS)
+            C.ok(g2['stage'] == g['stage'] and g2['rows'] == rows, f'{tag}: the window grows during the item: the figures stay as they were ({g2["stage"]})')
+            page.set_viewport_size({'width': w, 'height': h})
+            page.wait_for_timeout(200)
+            # a wrong answer: its solution, played at its own pace, then the reveal
+            page.evaluate('PX.debug.fast(false)')
+            page.evaluate('__play.answer(false)')
+            page.wait_for_function("__play.state === 'reveal' || __play.state === 'showme'", timeout=10000)
+            page.wait_for_timeout(300)
+            if page.evaluate('__play.state') == 'reveal':  # it opens by itself only the first times
+                page.keyboard.press('s')
+            page.wait_for_function("__play.state === 'showme'", timeout=10000)
+            page.wait_for_timeout(1200)
+            g3 = page.evaluate(GEO_JS)
+            C.ok(g3['cap'] and clear(g3) and g3['rows'] == rows, f'{tag}: See solution: both figures above the caption ({g3["stage"]}, caption {g3["cap"]})')
+            C.ok(g3['chip'] and apart(g3['chip'], g3['cmp']) and apart(g3['chip'], g3['ref']), f'{tag}: the verdict is clear of both labels ({g3["chip"]}, {g3["cmp"]})')
+            page.screenshot(path=str(OUT / f'layout_{v}_{w}x{h}_solution.png'))
+            page.set_viewport_size({'width': w, 'height': h + 90})
+            page.wait_for_timeout(250)
+            g4 = page.evaluate(GEO_JS)
+            C.ok(abs((g4['stage'][3] - g4['stage'][1]) - (g['stage'][3] - g['stage'][1])) < 0.5 and g4['rows'] == rows, f'{tag}: the window grows during the solution: the same stage ({g4["stage"]})')
+            page.set_viewport_size({'width': w, 'height': h})
+            page.evaluate('PX.debug.fast(true)')
+            close_solution(page)
+            g5 = page.evaluate(GEO_JS)
+            C.ok(clear(g5) and g5['strip'], f'{tag}: a wrong answer\'s strip leaves both figures in view ({g5["stage"]}, strip from {g5["strip"] and g5["strip"][1]})')
+            page.evaluate('__play.next()')
+            wait_state(page, 'respond')
+            page.evaluate('__play.answer(true)')
+            page.wait_for_function("__play.state === 'reveal'", timeout=10000)
+            page.wait_for_timeout(350)
+            g6 = page.evaluate(GEO_JS)
+            C.ok(clear(g6) and apart(g6['chip'], g6['cmp']), f'{tag}: so does a right answer\'s ({g6["stage"]}, strip from {g6["strip"] and g6["strip"][1]})')
+            page.screenshot(path=str(OUT / f'layout_{v}_{w}x{h}_right.png'))
+        if (w, h) == (390, 664):  # turned while the answer shows: another width settles the layout again, both ways
+            page.set_viewport_size({'width': h, 'height': w})
+            page.wait_for_timeout(500)
+            t1 = page.evaluate(GEO_JS)
+            C.ok(not t1['rows'] and not t1['pinned'], f'layout {h}x{w}: turned after the answer: side by side, sized for the turned screen ({t1["stage"]})')
+            both(page, t1, f'layout {h}x{w}: turned after the answer: a figure in each half')
+            page.screenshot(path=str(OUT / f'layout_turned_{h}x{w}.png'))
+            page.set_viewport_size({'width': w, 'height': h})
+            page.wait_for_timeout(500)
+            t2 = page.evaluate(GEO_JS)
+            C.ok(t2['rows'] and abs(t2['stage'][3] - t2['stage'][1] - (h - 208)) <= 2.5, f'layout {w}x{h}: and turned back: two rows again ({t2["stage"]})')
+            both(page, t2, f'layout {w}x{h}: turned back: a figure in each half')
+        # the next item takes the room the window has then: short phones go from side by side to two rows
+        page.set_viewport_size({'width': w, 'height': h + 130})
+        page.evaluate('__play.next()')
+        wait_state(page, 'respond')
+        page.wait_for_timeout(250)
+        g7 = page.evaluate(GEO_JS)
+        want = min(h + 130 - 208, 1.9 * (w - 32))  # the room css/ex.css gives, up to view.js's ROWS_MAX
+        C.ok(g7['rows'] and abs(g7['stage'][3] - g7['stage'][1] - want) <= 2.5, f'layout {w}x{h}: with 130 px more, the next item has two larger rows ({g7["stage"]}, {want:.0f} px)')
+        C.ok(not con.errors(), f'layout {w}x{h}: no console errors {con.errors()[:3]}')
+        ctx.close()
+    # sideways, and on wide screens, nothing changes
+    for (w, h, touch) in [(844, 390, True), (768, 1024, True), (1366, 768, False)]:
+        ctx, page, con = ctx_page(w, h, touch)
+        page.evaluate('PX.debug.fast(true)')
+        start(page, 'samediff', 2)
+        g = page.evaluate(GEO_JS)
+        C.ok(not g['rows'] and not g['pinned'], f'layout {w}x{h}: side by side, sized as before ({g["stage"]})')
+        ctx.close()
+    # the tutorial: side by side from Watch to Try, its goal in view with the demo; the first scored item then has two rows
+    ctx, page, con = ctx_page(390, 664)
+    page.evaluate("PX.core.store.state.tour.seen['rotate'] = false; PX.debug.fast(false)")
+    go(page, {'mode': 'watch', 'exId': 'rotate'})
+    for _ in range(80):
+        if page.locator('[data-card-box] .px-btn--primary').count():
+            page.locator('[data-card-box] .px-btn--primary').first.click()
+        if page.evaluate("__play.state === 'showme' && !!(document.querySelector('.pl-trial .ex-caption') || {}).textContent"):
+            break
+        page.wait_for_timeout(100)
+    page.wait_for_timeout(600)
+    g = page.evaluate(GEO_JS)
+    C.ok(not g['rows'] and g['goal'] and g['goal'][1] >= 0 and g['cap'] and g['stage'][3] <= g['cap'][1] and g['grid'][3] <= g['cap'][1] + 2, f'layout: the tutorial\'s demo at 390 x 664: side by side, goal, figures and answers on one screen above the caption ({g})')
+    page.screenshot(path=str(OUT / 'layout_watch_390x664.png'))
+    C.ok(not con.errors(), f'layout: the tutorial: no console errors {con.errors()[:3]}')
+    ctx.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--kinds', default='tubes,branched,balls')
     ap.add_argument('--skip-harness', action='store_true')
+    ap.add_argument('--layout', action='store_true', help='section 6 alone (a development run)')
     a = ap.parse_args()
     kinds = [k for k in a.kinds.split(',') if k]
     with sync_playwright() as p:
         b = launch(p)
-        if not a.skip_harness:
-            harness(b, kinds)
-        app(b, kinds)
-        desk_fit(b, kinds)
-        grid(b)
+        if not a.layout:
+            if not a.skip_harness:
+                harness(b, kinds)
+            app(b, kinds)
+            desk_fit(b, kinds)
+            grid(b)
+        layout(b, kinds)
         b.close()
     sys.exit(C.summary())
 

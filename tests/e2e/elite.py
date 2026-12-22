@@ -258,8 +258,10 @@ def run_offer(b, C):
     end_session(page)
     C.ok(page.locator('[data-elite-offer]').count() == 0, f'{tag}: no offer below the top (level 85)')
     seed(page, 'rotate', 108, False, 0.25)  # a rating above the top: the shown level 100, its range 96–100
+    # every answer right from here: with one in twenty wrong, the range's low end fell under the offer's 90 by the third
+    # session in 4 of 400 simulated runs, and the last offer never came
     go(page, {'mode': 'train', 'exId': 'rotate'})
-    end_session(page)
+    end_session(page, right=1)
     off = page.locator('[data-elite-offer="rotate"]')
     C.ok(off.count() == 1 and 'Rotate: the top of the ladder' in off.inner_text(), f'{tag}: at the top, the summary offers Rotate\'s elite levels')
     btns = [x for x in off.locator('button:visible').all_inner_texts()]
@@ -288,12 +290,12 @@ def run_offer(b, C):
       r.elite.rotate.later = Date.now() + 28 * 86400000; PX.core.store.save(); return out; })()''')
     C.ok(l3 == {'a': True, 'b': True, 'same': True, 'c': False}, f'{tag}: the same summary drawn again keeps the offer; another one does not ask (RV-code-1.4 L3) {l3}')
     go(page, {'mode': 'train', 'exId': 'rotate'})
-    end_session(page)
+    end_session(page, right=1)
     C.ok(page.locator('[data-elite-offer]').count() == 0, f'{tag}: the next summary does not ask again')
     # four weeks later (the Not now moved back): Switch on
     page.evaluate('(() => { const r = PX.core.store.state; r.elite.rotate.later = Date.now() - 1000; PX.core.store.save(); })()')
     go(page, {'mode': 'train', 'exId': 'rotate'})
-    end_session(page)
+    end_session(page, right=1)
     page.locator('[data-elite-offer="rotate"] [data-elite-answer="on"]').click()
     page.wait_for_timeout(200)
     s = page.evaluate(STATE_JS, 'rotate')
@@ -335,7 +337,7 @@ def run_offer(b, C):
     # Spin: Speed first; Don't ask again
     seed(page, 'spin', 108, False, 0.25)
     go(page, {'mode': 'train', 'exId': 'spin'})
-    end_session(page)
+    end_session(page, right=1)
     sp = page.locator('[data-elite-offer="spin"]')
     sb = sp.locator('button').all_inner_texts() if sp.count() else []
     C.ok(sp.count() == 1 and sb[:2] == ['Start Speed', 'Switch on elite levels'] and 'Speed mode is the first way past the top' in sp.inner_text(),
@@ -347,7 +349,7 @@ def run_offer(b, C):
     C.ok(s['st']['never'] and s['ev'][-1] == {'offer': 'never'}, f'{tag}: Don\'t ask again: stored and logged')
     page.evaluate('(() => { const r = PX.core.store.state; r.elite.spin.later = Date.now() - 1000; PX.core.store.save(); })()')
     go(page, {'mode': 'train', 'exId': 'spin'})
-    end_session(page)
+    end_session(page, right=1)
     C.ok(page.locator('[data-elite-offer]').count() == 0, f'{tag}: never again, even after four weeks')
     page.evaluate("PX.ui.hooks.mute(true)")
     C.ok(not con.errors(), f'{tag}: no console errors {con.errors()[:3]}')
@@ -471,6 +473,12 @@ LINE_JS = '''(task) => { const g = PX.ex.learn('rotate').goals[task], say = 'New
   const inView = (e) => { if (!e || e.hidden) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && r.height > 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5; };
   return { line: inView(l) && l.textContent === say, marked: p.hasAttribute('data-newkind-goal') && inView(goal) && goal.textContent === g, any: inView(l) || p.hasAttribute('data-newkind-goal'), text: l ? l.textContent : null }; }'''
 
+# the Elite tag on a same-or-mirror item, now and once the title row has scrolled away (its copy of Pause floats at the corner)
+TAG_JS = '''() => { const q = (s) => { const e = document.querySelector(s); if (!e || e.closest('[hidden]') || !e.getClientRects().length || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+  const t = q('.ex-elite-tag'), away = (b) => !b || !t || t[2] <= b[0] || b[2] <= t[0] || t[3] <= b[1] || b[3] <= t[1];
+  const ref = q('.ex-rotate-stage .ex-label'), cmp = q('.ex-rotate-label--cmp'), pause = q('.pl-float-pause');
+  return { tag: t, ref, cmp, pause, clear: away(ref) && away(cmp) && away(pause) }; }'''
+
 
 def find_first(page, pred_js, limit=500):
     """find_item for a first meeting: looking at an item and answering it are one call, so no item goes by unlooked at."""
@@ -508,8 +516,15 @@ def run_kinds(b, C, w, hgt, touch):
         x = page.evaluate(LINE_JS, task)
         C.ok(x['line'] if touch else x['marked'], f'{tag}: {task}: its first item says what is new, in view ({x})')
         check_item(page, C, tag, touch, f'kind {task}')
+        if not task.endswith('-pick'):  # beside the labels in both layouts of the two figures (DECISIONS 22 Dec)
+            tg = page.evaluate(TAG_JS)
+            C.ok(tg['tag'] and tg['ref'] and tg['cmp'] and tg['clear'], f'{tag}: {task}: the Elite tag is clear of both labels ({tg})')
         page.evaluate('__play.answer(true)')
         page.wait_for_function('__play.state === "reveal" || __play.state === "showme"', timeout=8000)
+        if not task.endswith('-pick'):
+            page.wait_for_timeout(250)
+            tg = page.evaluate(TAG_JS)
+            C.ok(tg['tag'] and tg['clear'], f'{tag}: {task}: and after the answer, clear of the floating Pause too ({tg})')
         page.evaluate('__play.next()')
         if find_first(page, pred):
             C.ok(not page.evaluate(LINE_JS, task)['any'], f'{tag}: {task}: the next such item has no line')
