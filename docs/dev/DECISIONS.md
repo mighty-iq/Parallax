@@ -1237,3 +1237,4 @@
   phones, tablets and the desktop are as they were. The question names "the other figure" and "the reference" in place of
   right and left. Left as it is: a strip that also holds a note (about one answer in six in Train) is taller than the room
   kept for it, so it pushes the top of the reference off the screen; a scroll brings it back.
+- 2026-12-22 09:37 UTC (lead): 1.4.0 is released on the owner's go, with Parallax Online switched off: its server needs his Cloudflare and Discord setup, and the rest of 1.4 should not wait for it. js/core/net.js `ADDRESS` stays empty, so the app shows none of the online part; the server workflow's jobs pass with a note while the secrets are missing. Online opens in 1.4.1. The merge day is the day the candidate carries (Daily epoch 4 and the CHANGELOG, 2026-12-22), so no date moved.
