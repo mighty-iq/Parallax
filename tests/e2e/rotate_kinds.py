@@ -120,12 +120,14 @@ def season(page):
       PX.core.store.save(); })()""")
 
 
-def train_variants(page, n):
-    """Plays a Train session pinned on Rotate and returns the variants of its Rotate items (up to n items)."""
+def train_variants(page, n, until=None, secs=240):
+    """Plays Train sessions pinned on Rotate and returns the variants of their Rotate items: up to n items, or until one
+    that until() accepts, within secs (Train's other exercises take their own time: a walk of Homing half a minute)."""
     page.evaluate('PX.ui.play.config.budgetMs = 600000')
     go(page, {'mode': 'train', 'exId': 'rotate', 'pin': 'rotate'})
     seen, other = [], []
-    for _ in range(n * 6):
+    end = time.time() + secs
+    while time.time() < end:
         st = page.evaluate('window.__play ? __play.state : null')
         if st in (None, 'done', 'summary') and page.evaluate("PX.core.router.current().name !== 'play' || !!document.querySelector('.pl-summary')"):
             go(page, {'mode': 'train', 'exId': 'rotate', 'pin': 'rotate'})  # the session ended: another one
@@ -143,7 +145,7 @@ def train_variants(page, n):
             page.evaluate('__play.answer(Math.random() < 0.75).catch(() => 0)')
         elif st in ('reveal', 'showme'):
             page.evaluate('__play.next()')
-        if len(seen) >= n:
+        if len(seen) >= n or (until and seen and until(seen[-1])):
             break
         page.wait_for_timeout(60)
     return seen
@@ -266,7 +268,8 @@ def app(b, kinds):
     seen = train_variants(page, 40)
     C.ok(len(seen) >= 20 and not any(v in (first, first + '-pick') for v in seen), f'Train with {first} off: none of {len(seen)} Rotate items is one ({sorted(set(seen))})')
     page.evaluate(f'PX.engine.trainmix.setForm(PX.core.store.state, "rotate", "{first}", true, Date.now(), "test"); PX.core.store.save()')
-    seen = train_variants(page, 60)
+    # a kind is one Rotate item in four and each of the three kinds a third of those: no such kind in 200 items would be about one run in half a million
+    seen = train_variants(page, 200, until=lambda v: v in (first, first + '-pick'))
     C.ok(any(v in (first, first + '-pick') for v in seen), f'Train with {first} on: kind items come up ({sum(1 for v in seen if v in (first, first + "-pick"))} of {len(seen)} Rotate items)')
     errs = con.errors()
     C.ok(not errs, f'app: no console errors {errs[:3]}')
