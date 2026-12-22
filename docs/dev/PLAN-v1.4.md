@@ -4,7 +4,7 @@ Started 2026-12-15 at the v1.3 release candidate. Add each item the moment it is
 The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the rest shipped in 1.3: see CHANGELOG 1.3.0).
 
 **After the 1.4.0 release (22 Dec 2026)** this file is the backlog for the next version: the table's rows without "done", and
-items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.1).
+items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.2; 1.4.1 is Parallax as an app).
 
 | Item | Source | Why deferred | Size |
 |---|---|---|---|

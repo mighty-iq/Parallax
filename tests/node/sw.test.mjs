@@ -9,6 +9,7 @@
      (ETags, or bytes without them) or index.html lists another file, drops the old one, and keeps the copy when
      nothing changed or when the host fails part-way; a copy without its mark, of another format or of another
      scope is never used, and only this scope's copies are ever deleted;
+   - a page may ask for a check without a launch ({ px: 'check' }), and hears the copy's version;
    - a new worker keeps the complete copy it finds;
    - a copy is written only when its files belong to one version (RV-code-1.2 L6): index.html's px-version stamp
      equals px.js's PX.version, and a second read finds every file unchanged (a deploy landing part-way is caught). */
@@ -213,6 +214,18 @@ export async function run(t) {
   await launch(w);
   t.eq((await copies(E)).map((c) => c.name), [before], 'nothing changed: the copy stays');
   t.eq(w.last() && w.last().outcome, 'same', '... and told so');
+  // an app left open for hours asks for a check without a launch (js/ui/install.js); anything else said to it is ignored
+  E.host.edit('js/ui/about.js', (x) => x + '\n// while the app was open\n');
+  E.clock += 11000;
+  const told = [];
+  w.handlers.message({ data: { px: 'other' }, waitUntil: (p) => told.push(p) });
+  w.handlers.message({ data: null, waitUntil: (p) => told.push(p) });
+  t.eq(told.length, 0, 'a message that is not { px: "check" } is ignored');
+  w.handlers.message({ data: { px: 'check' }, waitUntil: (p) => told.push(p) });
+  await Promise.all(told);
+  t.ok(told.length === 1 && w.last().outcome === 'written' && w.last().version === version && w.last().name !== before && (await copies(E)).length === 1,
+    'asked for a check: the change is kept, and the page is told the copy\'s name and version');
+  before = w.last().name;
   E.host.edit('js/core/px.js', (s) => s + '\n// twice\n');
   E.clock += 3000;
   await launch(w);

@@ -1238,3 +1238,20 @@
   right and left. Left as it is: a strip that also holds a note (about one answer in six in Train) is taller than the room
   kept for it, so it pushes the top of the reference off the screen; a scroll brings it back.
 - 2026-12-22 09:37 UTC (lead): 1.4.0 is released on the owner's go, with Parallax Online switched off: its server needs his Cloudflare and Discord setup, and the rest of 1.4 should not wait for it. js/core/net.js `ADDRESS` stays empty, so the app shows none of the online part; the server workflow's jobs pass with a note while the secrets are missing. Online opens in 1.4.1. The merge day is the day the candidate carries (Daily epoch 4 and the CHANGELOG, 2026-12-22), so no date moved.
+- 2026-12-22 11:35 UTC (lead): 1.4.1 is "Parallax as an app", because the owner's standing rules gained "Install on the phone" on 21 Dec
+  and 1.4.0 was checked against an older copy of them. The rules are compared with the project's copy before every release from
+  now on. Parallax Online moves to 1.4.2.
+- 2026-12-22 11:35 UTC (lead): one screen, #/install, holds everything about installing (js/ui/install.js), and it is always there: in the
+  More sheet, in the footer (wide screens have no room for it in the header's row) and in Settings. The button that came and
+  went with the browser's prompt is gone, because an iPhone never showed it and nobody could tell why.
+- 2026-12-22 11:35 UTC (lead): Today's offer counts sessions as the weekly goal does (10 answers or 5 minutes; a Spatial Check is not
+  practice), so "two finished sessions" means two real ones. It counts as made when it is first shown, stays for that visit
+  until it is answered or a session starts, and never comes back: the reference build keeps its notice until it is closed, which
+  can read as a second time. Phones and tablets only: the rule is about phones, and a computer has the footer and Settings.
+- 2026-12-22 11:35 UTC (lead): a new version is announced only when its number differs from the running one (every release bumps it); other
+  changes start at the next launch without a word, as before. The note is a toast on a quiet screen and a card on Today, never
+  in the player, and "Update now" is a reload that the worker answers from the newest complete copy. An app left open asks for a
+  check when it comes back to the screen, at most every six hours, because a phone can keep it for days without a launch.
+- 2026-12-22 11:35 UTC (lead): on an iPhone the home-screen app has storage of its own (WebKit keeps it apart from Safari by design), so the
+  steps begin with a backup, the app's first welcome says how to bring progress over, and the old Settings line that read as if
+  adding Parallax to the home screen kept the progress is corrected.

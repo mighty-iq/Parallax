@@ -322,14 +322,22 @@
   // The storage hint: where a phone can lose a record (iOS clears a site's storage after seven days
   // of Safari use without a visit; an app's built-in browser keeps its own copy). Shown in the
   // welcome on iPhones and iPads and in recognisable in-app browsers, not from the home screen:
-  // before any practice, and later only while a backup is due, with a Back up button.
+  // before any practice, and later only while a backup is due, with a Back up button. The home-screen
+  // app on an iPhone or iPad says once, in its first welcome, how to bring progress over from Safari.
   // opts.dueOnly: only while a backup is due (Today's data slot; the welcome shows it before any
   // practice too).
   function storageHint(opts) {
     var d = device(), st = PX.core.store, rec = st && st.state;
     var framed = false;
     try { framed = !!(PX.ui.app && PX.ui.app.env && (PX.ui.app.env.framed || PX.ui.app.env.sandboxed)); } catch (e) { framed = false; }
-    if (framed || d.standalone || !(d.ios || d.inApp) || !rec) return null;
+    if (framed || !(d.ios || d.inApp) || !rec) return null;
+    // 1.4.1: the home-screen app on an iPhone or iPad starts with a record of its own, apart from Safari's. A player who
+    // trained in Safari would think the progress is gone, so the first welcome says where it is and how to bring it over.
+    if (d.standalone) {
+      if (!d.ios || (opts && opts.dueOnly) || (rec.sessions && rec.sessions.length) || (rec.trials && rec.trials.length)) return null;
+      return h('div.px-welcome-store', { 'data-welcome': 'import-hint' },
+        h('p', 'Trained in Safari before? This app keeps its own progress, so it starts empty. To bring yours over, open Parallax in Safari, go to More, Settings, and tap Back up now. Then import that file here, under More, Settings.'));
+    }
     // A home-screen app and an app's built-in browser each keep a record of their own, so the
     // advice says how to move progress (Back up, then Import), not only where to open Parallax.
     // Once before any practice, then only while a backup is due (none in the last 14 days).
@@ -338,7 +346,7 @@
     if ((has || (opts && opts.dueOnly)) && !due) return null;
     var move = has ? ' and move your progress there: Back up here, then Import in Settings there.' : ' and practise there.';
     var text = d.ios
-      ? 'Your progress is saved in this browser only. Safari can clear it after seven days of use without a visit, and an app’s built-in browser (Discord’s too) keeps a copy of its own. For a lasting home, add Parallax to your home screen (Share, then Add to Home Screen)' + move
+      ? 'Your progress is saved in this browser only. Safari can clear it after seven days of use without a visit, and an app’s built-in browser (Discord’s too) keeps a copy of its own. For a lasting home, add Parallax to your home screen (Share, then Add to Home Screen), which keeps its own progress,' + move
       : 'Your progress is saved in this browser only, and an app’s built-in browser keeps a copy of its own. For a lasting home, open Parallax in your browser or add it to your home screen,' + move;
     var box = h('div.px-welcome-store', { 'data-welcome': 'storage' }, h('p', text));
     if (due && PX.ui.app && typeof PX.ui.app.backup === 'function') {

@@ -1,9 +1,9 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-22 09:51 UTC. **v1.4 is released** (22 Dec 2026, on the owner's go, with Parallax Online
+Updated 2026-12-22 11:24 UTC. **v1.4 is released** (22 Dec 2026, on the owner's go, with Parallax Online
 switched off): `main` went from 606312b to b2db4fb as a fast-forward, and GitHub Pages serves 1.4.0. The released app is that
-of 56e04ae; the commits after it are tests and docs. Nothing is being built. Next is 1.4.1: Parallax Online opens once its
-server is set up.
+of 56e04ae; the commits after it are tests and docs. 1.4.1 (Parallax as an app) is being built;
+Parallax Online opens in 1.4.2, once its server is set up.
 
 ## Phase
 - **1.4.0 holds:** elite levels (Rotate, Spin, Form), Rotate version 2 with three new figure kinds, Form version 5, Enlarge,
@@ -13,6 +13,16 @@ server is set up.
   only the privacy sentence in the footer and at the end of Settings names it. The guide, README and CHANGELOG say that it
   shows once its server is open.
 - No builder or reviewer is running.
+
+## In progress: 1.4.1, Parallax as an app (from 22 Dec 11:25 UTC, the lead alone)
+- Why: the standing rules gained "Install on the phone" on 21 Dec; the 1.4.0 release was checked against an older copy. The
+  rule: a permanent entry with an install button or the iPhone steps; one offer after two finished sessions, never in a
+  session and never twice; offline, a new version at the next launch or on "Update now"; the home-screen app's own storage on
+  iPhone, with the backup steps; installing on a real phone on the release checklist. Reference: Machi 2.0.1.
+- Files: js/ui/install.js + css/install.css (new: the screen `#/install`, Today's offer, the update), js/ui/app.js (More,
+  footer), js/ui/settings.js (Your data), js/ui/welcome.js (the hint in a fresh home-screen app), sw.js (a check on request,
+  the version in its message), js/core/router.js; tests/e2e/sw.py, tests/node/install.test.mjs; guide, README, CHANGELOG.
+- Then: tests, a release candidate, the checklist page, and the owner's yes for `main`. Online moves to 1.4.2.
 
 ## Release (22 Dec)
 - The owner's yes at 09:36 UTC (the 1.4 checklist was not answered). `main` was pushed at 09:39 UTC through the pre-push

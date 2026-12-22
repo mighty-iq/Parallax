@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.1 · 2026-12-22
+
+Parallax as an app: put it on your home screen, free and with no app store.
+
+- **Parallax as an app**, under More (on a computer, at the foot of every page; also in Settings): an Install button in
+  Chrome and Edge, the Add to Home Screen steps for iPhone and iPad, and where to go from a file, a preview or an app's
+  built-in browser. Installed, Parallax has its own icon, opens full screen and starts without a connection.
+- **One offer:** on a phone or tablet, Today offers it once, after two finished sessions, and never again.
+- **Update now:** when a new version has been downloaded, a note says so between sessions. It starts at the next launch,
+  or at once with Update now, never during a session. An app left open for hours checks for a new version too.
+- **iPhone and iPad:** the home-screen app keeps its own progress, apart from Safari. The steps start with a backup, the
+  app's first welcome says how to bring progress over, and Settings no longer suggests that adding Parallax to the home
+  screen moves it.
+
 ## 1.4.0 · 2026-12-22
 
 The fourth update, built by the Chimera community on Discord (https://discord.gg/chmr). Two opt-in layers: Parallax

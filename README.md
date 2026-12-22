@@ -63,7 +63,7 @@ Goals you see at once and growth you can watch, without paying for time: grades 
 ## Runs everywhere, and your data stays yours
 
 - From a file, on GitHub Pages, in sandboxed previews and on phones. Every scored item fits a 360 × 640 screen; held sideways, items switch to two columns. Keyboard everywhere, 44-pixel touch targets, colour never the only cue, reduced motion respected.
-- On GitHub Pages, Parallax keeps a copy of itself after the first visit, so the app and its home-screen icon start without a connection. A change reaches you at the launch after the one that finds it, and a copy is kept only when all its files belong to one version. Where the browser offers it, Settings can install Parallax on the device.
+- On GitHub Pages, Parallax keeps a copy of itself after the first visit, so the app and its home-screen icon start without a connection. A change reaches you at the launch after the one that finds it, and a copy is kept only when all its files belong to one version. It installs as an app from its web address, free and with no app store: More → Parallax as an app has the install button (Chrome, Edge) or the steps (iPhone, iPad), and Today offers it once, after two sessions. A new version starts at the next launch or on "Update now", never during a session.
 - One active-time clock: it stops for the pause sheet, any open sheet or dialog, a hidden tab and after 60 seconds without input, and every screen shows the same minutes. A session the phone closes in the background is saved as it stood and counted once at the next start.
 - No account is needed, and there are no analytics and no ads; the optional Parallax Online (above) is the only thing that sends anything, and only once you sign in (signed out, the app only reads public pages: boards, profiles, challenges). Back up and restore as JSON, export trials as CSV, and share a community export from the Lab that carries no name unless you add your nickname, and no device details, screen sizes included, unless you tick them. A record from version 1.0 or 1.1 upgrades by itself, with nothing lost.
 
@@ -77,7 +77,7 @@ Practising a kind of puzzle raises scores on tests that use it. So exercises who
 - **The repository:** clone or download it and open `index.html`. There is nothing to build.
 - **GitHub Pages:** push the repository to GitHub, then in the repository's **Settings → Pages** choose **Deploy from a branch**, the main branch and the root folder.
 
-On the first open the Chimera welcome appears, then one short tutorial, then your starting point (or Later), then training. Later opens show a one-tap Chimera note under the header instead. The default routine is about 20 minutes, three times a week. On iPhone and iPad, Safari may clear site data after seven days without a visit: add Parallax to the home screen or back up.
+On the first open the Chimera welcome appears, then one short tutorial, then your starting point (or Later), then training. Later opens show a one-tap Chimera note under the header instead. The default routine is about 20 minutes, three times a week. On iPhone and iPad, Safari may clear site data after seven days without a visit: back up, or add Parallax to the home screen. That app keeps its own progress, apart from Safari, so import your backup there.
 
 ## Running the tests
 
@@ -114,7 +114,8 @@ tests/e2e/pwslot.sh python3 tests/e2e/section.py          # Section practice, ph
 tests/e2e/pwslot.sh python3 tests/e2e/overlap.py          # test hygiene: notes, helper, check question
 tests/e2e/pwslot.sh python3 tests/e2e/harness_rotate.py   # one exercise in the dev harness (any id)
 tests/e2e/pwslot.sh python3 tests/e2e/single.py           # the single-file build
-tests/e2e/pwslot.sh python3 tests/e2e/sw.py               # the service worker: offline start, updates, install
+tests/e2e/pwslot.sh python3 tests/e2e/sw.py               # the service worker: offline start, updates
+tests/e2e/pwslot.sh python3 tests/e2e/install.py          # Parallax as an app: install, the offer, iPhone steps, Update now
 tests/e2e/pwslot.sh python3 tests/e2e/longrun.py          # a bot plays 300 trials in each mode
 ```
 

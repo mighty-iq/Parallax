@@ -6,8 +6,8 @@
    once). Every export also offers Copy, because downloads are blocked in sandboxed previews.
    v1.2: gentle motion (Homing and Reckon), Sharing and privacy (the nickname, the only name a card
    or an export may carry; device details in exports, off by default) and Playtest mode (its
-   switch, Copy playtest report, Clear the log). Your data has "Install Parallax on this device" while the
-   browser offers it (PX.ui.app.install; W3-misc).
+   switch, Copy playtest report, Clear the log). Your data has the way to "Parallax as an app"
+   (1.4.1, js/ui/install.js) and the import field, which settings?section=import opens at.
    Test hooks: [data-setting="<key>"] on each control, [data-action="…"] on each data button. */
 (function (PX) {
   'use strict';
@@ -249,21 +249,16 @@
     });
     csv.setAttribute('data-action', 'export-csv');
     p.body.appendChild(h('div.px-setting', status, h('div.px-data-row', bk, csv),
-      h('p.px-field-hint', 'On iPhone and iPad, Safari may clear site data after 7 days without a visit. Adding Parallax to your home screen, or backing up, avoids losing progress.')));
+      h('p.px-field-hint', 'On iPhone and iPad, Safari may clear a website’s data after 7 days without a visit. Parallax on your home screen is safe from that, but it keeps its own progress, apart from Safari: back up here, then import the file there.')));
 
-    // Installing on this device (W3-misc, after O21): shown only while the browser offers it (PX.ui.app.install
-    // in js/ui/app.js, which holds the browser's own install bar so that it never covers an item)
-    var inst = ui.button('Install Parallax on this device', {
-      kind: 'secondary',
-      onClick: function () { var I = PX.ui.app && PX.ui.app.install; if (I) I.prompt(); },
-    });
+    // Parallax as an app (1.4.1, js/ui/install.js): always here, whatever this browser offers; the screen has the
+    // install button or the steps, and one line says what this device can do
+    var inst = ui.button('Parallax as an app', { kind: 'secondary', go: 'install' });
     inst.setAttribute('data-action', 'install');
-    var instRow = h('div.px-setting.px-install', inst,
-      h('p.px-field-hint', 'Puts Parallax on your home screen or app list. It opens in its own window and keeps the same progress.'));
-    p.body.appendChild(K.live(instRow, ['install:change'], function () {
-      var I = PX.ui.app && PX.ui.app.install;
-      instRow.hidden = !(I && I.available);
-    }));
+    var instLine = h('p.px-field-hint');
+    p.body.appendChild(h('div.px-setting.px-install', inst, K.live(instLine, ['install:change', 'install:state'], function () {
+      instLine.textContent = PX.ui.install ? PX.ui.install.summary() : '';
+    })));
 
     // import
     var msg = h('p.px-import-msg', { role: 'status', 'aria-live': 'polite' });
@@ -290,6 +285,9 @@
     paste.setAttribute('data-action', 'import-text');
     var go = ui.button('Import pasted text', { kind: 'secondary', onClick: function () { doImport(paste.value); } });
     go.setAttribute('data-action', 'import-paste');
+    var linked = false; // the home-screen app's "Import a backup" opens Settings here (route settings?section=import)
+    try { linked = PX.core.router.current().params.section === 'import'; } catch (e) { linked = false; }
+    if (linked) window.setTimeout(function () { try { file.focus({ preventScroll: true }); file.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } }, 60);
     p.body.appendChild(h('div.px-setting',
       h('label.px-setting-label', { for: fileId }, 'Import a backup'),
       h('p.px-field-hint', 'Replaces the progress in this browser with the file’s. You can undo it once, until you close Parallax.'),

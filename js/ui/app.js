@@ -334,12 +334,15 @@
     { route: 'log', label: 'Log', icon: 'log', main: true },
     // v1.4: Parallax Online, only where it can run (js/ui/online.js; PX.core.net.where)
     { route: 'online', label: 'Online', icon: 'progress', desc: 'Boards, profiles and challenges (optional)', when: function () { return !!(PX.ui.online && PX.ui.online.on); } },
+    // v1.4.1: installing, offline use and updates (js/ui/install.js), always in the sheet; wide screens have it in the
+    // footer and in Settings, where the header has no room for it
+    { route: 'install', label: 'Parallax as an app', icon: 'install', sheet: true, desc: 'Install it on your phone, use it offline, get updates' },
     { route: 'lab', label: 'Lab', icon: 'lab', desc: 'Protocols, data and how the engine works' },
     { route: 'settings', label: 'Settings', icon: 'settings', desc: 'Theme, text size, sessions and backups' },
     { route: 'about', label: 'About', icon: 'about', desc: 'Credits, licences, and what training can and cannot do' },
   ];
   // Which nav item a route belongs to.
-  var NAV_OF = { home: 'home', play: 'home', library: 'library', exercise: 'library', section: 'library', progress: 'progress', log: 'log', lab: 'lab', settings: 'settings', about: 'about', online: 'online', c: 'online' };
+  var NAV_OF = { home: 'home', play: 'home', library: 'library', exercise: 'library', section: 'library', progress: 'progress', log: 'log', lab: 'lab', settings: 'settings', about: 'about', online: 'online', c: 'online', install: 'install' };
   function shown(n) { try { return typeof n.when !== 'function' || !!n.when(); } catch (e) { return false; } }
 
   var shell = {};
@@ -375,7 +378,7 @@
   function buildHeader() {
     var nav = h('nav.px-nav', { 'aria-label': 'Main' });
     NAV.forEach(function (n) {
-      if (!shown(n)) return;
+      if (n.sheet || !shown(n)) return;
       nav.appendChild(h('button', {
         type: 'button', 'data-go': n.route, 'data-nav': n.route,
         class: ['px-nav-item', n.main ? null : 'is-more', n.route === 'settings' ? 'px-nav-item--push' : null],
@@ -427,6 +430,7 @@
   function buildFooter() {
     var about = ui.button('About Parallax', { kind: 'ghost', small: true, go: 'about' });
     var set = ui.button('Settings', { kind: 'ghost', small: true, go: 'settings' });
+    var inst = ui.button('Parallax as an app', { kind: 'ghost', small: true, go: 'install' });
     return h('footer.px-footer', h('div.px-wrap',
       h('div.px-footer-col',
         h('p.px-footer-title', 'Parallax ', h('span.px-num.px-meta', 'v' + PX.version)),
@@ -437,7 +441,7 @@
         discordLink('px-footer-discord')),
       h('div.px-footer-col',
         h('p', 'Code under the MIT licence; the guide and texts CC BY-SA 4.0; fonts SIL OFL 1.1; three.js MIT.'),
-        h('p.px-footer-links', about, set))));
+        h('p.px-footer-links', about, set, inst))));
   }
 
   var bannerHidden = false;
@@ -486,7 +490,7 @@
     if (name !== 'play' && cur) navFrom = cur;
     var els = shell.root.querySelectorAll('[data-nav]');
     for (var i = 0; i < els.length; i++) attr(els[i], 'aria-current', els[i].getAttribute('data-nav') === cur ? 'page' : null);
-    var inMore = cur === 'lab' || cur === 'settings' || cur === 'about' || cur === 'online';
+    var inMore = cur === 'lab' || cur === 'settings' || cur === 'about' || cur === 'online' || cur === 'install';
     var mores = shell.root.querySelectorAll('[data-more]');
     for (var j = 0; j < mores.length; j++) mores[j].classList.toggle('is-active', inMore);
   }
@@ -939,8 +943,8 @@
 
   /* Installing on this device. Once the Pages copy is installable, Chrome may show its own install bar, which
      can cover the answer area at the bottom of a phone screen in the middle of a block. So the browser's
-     beforeinstallprompt is held (preventDefault) and kept, and offered in one quiet place only: the row
-     "Install Parallax on this device" in Settings → Your data, shown while PX.ui.app.install.available holds.
+     beforeinstallprompt is held (preventDefault) and kept for the screen "Parallax as an app" and Today's one offer
+     (js/ui/install.js, 1.4.1), which show an install button while PX.ui.app.install.available holds.
      PX.ui.app.install = { available, prompt() → Promise of 'accepted' | 'dismissed' | 'unavailable' }: a held
      event prompts once (from the row's tap); appinstalled clears it; bus 'install:change' { available }. */
   var held = null;
@@ -1040,6 +1044,7 @@
     openMore: openMore,
     focusMain: focusMain,
     firstRun: firstRun,
+    swWhyNot: swWhyNot, // null on the website's own page, else why this copy has no worker (js/ui/install.js)
     NAV: NAV,
   };
   PX.ui.app = api;

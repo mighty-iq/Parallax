@@ -1,0 +1,22 @@
+/* Parallax as an app (1.4.1; js/ui/install.js): the screen #/install and the card on Today. Tokens come from base.css;
+   the panels and the slot are the app's own. */
+
+.in-page { display: grid; gap: var(--s4); max-width: 44rem; }
+.in-page .px-panel-body > p { max-width: var(--measure); }
+.in-page .px-panel-body > p + p { margin-top: var(--s2); }
+.in-page .px-slot-foot { margin-top: 0; padding-top: var(--s3); }
+.in-page .px-slot-foot .px-btn, .in-slot .px-slot-foot .px-btn { min-height: var(--tap); }
+
+/* the iPhone steps */
+.in-steps { display: grid; gap: var(--s3); margin: var(--s3) 0 0; padding-left: 1.5rem; max-width: var(--measure); }
+.in-steps > li { padding-left: var(--s1); }
+.in-steps > li::marker { font-family: var(--font-mono); color: var(--ink-3); }
+.in-steps .px-slot-foot { padding-top: var(--s2); }
+
+/* the website's address, to copy */
+.in-site { margin-top: var(--s3); }
+.in-address { font-family: var(--font-mono); font-size: var(--fs-sm); padding: var(--s2) var(--s3); border: 1px solid var(--rule); border-radius: var(--r-control); background: var(--surface-2); overflow-wrap: anywhere; user-select: all; }
+
+/* Today's card (after the session card; the wide layout puts it across the last row) */
+.in-note { margin-top: var(--s2); }
+@media (min-width: 720px) { .px-today > .in-slot { grid-column: 1 / -1; } }

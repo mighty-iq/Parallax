@@ -15,12 +15,13 @@
    complete by one last entry (MARK); a copy without its mark is never used and is deleted. The app is answered
    from the newest complete copy (cache first), so a launch always runs on one version's files, online or not.
 
-   Updates: a few seconds after each launch (a navigation to the app) the worker asks the network for every file
-   again (conditional requests: an unchanged file costs a 304). When index.html lists other files or any file
-   changed, it writes a new complete copy from those answers, and the older copies are deleted; the next launch
-   runs on it. So any change on the server, with or without a new version number, reaches the player at the
-   launch after the one that fetched it, and nothing half-updated is ever served. A copy is written only when
-   its files belong to one version (verify): index.html's px-version stamp names the version px.js declares,
+   Updates: a few seconds after each launch (a navigation to the app), and when an app left open for hours asks
+   for it (a message { px: 'check' }, js/ui/install.js), the worker asks the network for every file again
+   (conditional requests: an unchanged file costs a 304). When index.html lists other files or any file changed,
+   it writes a new complete copy from those answers, and the older copies are deleted; the next launch, or
+   "Update now" (a reload), runs on it. So any change on the server, with or without a new version number,
+   reaches the player at the launch after the one that fetched it, and nothing half-updated is ever served. A
+   copy is written only when its files belong to one version (verify): index.html's px-version stamp names the version px.js declares,
    and a second read of every file a few seconds later finds nothing changed, so a deploy still reaching the
    CDN (some files old, some new) is never kept; the next launch checks again. A new sw.js is found by the
    browser itself (it compares the script with the network at navigations), installs, keeps the current copy
@@ -221,9 +222,10 @@
 
   // The update check: one at a time, not twice within CHECK_GAP; failures (offline) change nothing. Its outcome
   // goes to this scope's open pages as a message { px: 'sw-check', outcome: 'same' | 'written' | 'refused' |
-  // 'failed', name, why } (the app ignores it; tests/e2e/sw.py waits for it).
+  // 'failed', name, version, why }: on 'written' with another version than its own the app says that a new version
+  // is ready and offers "Update now" (js/ui/install.js); tests/e2e/sw.py waits for it.
   var checking = null, checkedAt = 0;
-  function outcome(kind, name, why) { return { px: 'sw-check', outcome: kind, name: name || null, why: why ? String(why).slice(0, 200) : null }; }
+  function outcome(kind, copy, why) { return { px: 'sw-check', outcome: kind, name: (copy && copy.name) || null, version: (copy && copy.version) || null, why: why ? String(why).slice(0, 200) : null }; }
   function tell(msg) {
     try {
       if (!self.clients || typeof self.clients.matchAll !== 'function') return Promise.resolve(msg);
@@ -240,10 +242,10 @@
     checking = gather().then(function (got) {
       return current(true).then(function (copy) {
         return changed(copy, got).then(function (yes) {
-          if (!yes) return outcome('same', copy && copy.name);
+          if (!yes) return outcome('same', copy);
           return verify(got).then(function () {
-            return write(got).then(function (c) { return outcome('written', c.name); });
-          }, function (e) { return outcome('refused', copy && copy.name, e && e.message); });
+            return write(got).then(function (c) { return outcome('written', c); });
+          }, function (e) { return outcome('refused', copy, e && e.message); });
         });
       });
     }).then(null, function (e) { return outcome('failed', null, e && e.message); }).then(function (msg) {
@@ -276,6 +278,9 @@
   });
   self.addEventListener('activate', function (event) {
     event.waitUntil(current(true).then(function (copy) { return copy ? cleanup(copy.name) : null; }).then(null, function () { /* nothing to drop */ }));
+  });
+  self.addEventListener('message', function (event) {
+    if (event.data && event.data.px === 'check') event.waitUntil(check().then(null, function () { /* offline: the next launch checks */ }));
   });
   self.addEventListener('fetch', function (event) {
     var req = event.request, kind = null;
