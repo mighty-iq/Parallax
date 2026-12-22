@@ -1,15 +1,15 @@
 # VERIFY v1.4: the owner's asks, the standing rules, Parallax's rules and the parts' acceptance, checked against the built files
 
 Release candidate 1, 2026-12-22: the suites ran on a copy of commit 313327e; the candidate is 56e04ae, which adds one shorter
-label in the Library, the pictures, the PDF and the rebuilt single file. Fresh-player results come from agents that see only
-screenshots of the app; they cannot follow motion or hear.
+label in the Library, the pictures, the PDF and the rebuilt single file. **Released on 2026-12-22 as 1.4.0** with Parallax Online
+switched off. Fresh-player results come from agents that see only screenshots of the app; they cannot follow motion or hear.
 
 ## The owner's asks for 1.4 (BRIEF.md has his words; paraphrased here)
 | # | Ask | What was built | Evidence | Status |
 |---|---|---|---|---|
 | 1 | 17 Dec: ideas for 1.4, with his hunch that Rotate and Form need more variety | Rotate: three new figure kinds (bent tubes, branched blocks, balls and sticks), each with its own Watch and Try, dealt as one item in four once a player's level has settled. Form: solids with more faces, notched and two-part solids, pictures from below (elite). Asking to turn a figure the same way, and Form's reverse question, were left out: they train what the held-out check Other Way Round tests | R-items.md, VARIETY.md, rotate-kinds and elite-form tests | Done; two ideas overruled, with the reason |
 | 2 | 17 Dec: higher levels, perhaps an "elite level" mode switched on per exercise | elite levels for Rotate, Spin and Form: a switch under the level on the exercise page, an offer at the top of the ladder, levels shown as "100 + n" after ten rated elite answers | ELITE.md, elite, elite-items and elite-form tests, elite.py, form_elite.py | Done |
-| 3 | 17 Dec: make Parallax online: a leaderboard, profiles, challenges, stats | Parallax Online: sign-in with Discord, Daily and Climb boards, most improved, a community goal, profiles, challenge links, reports; results re-scored with the app's own engine | ONLINE.md, RV-online-1.4 and its re-check, the local integration, online.py | Built; live after his setup |
+| 3 | 17 Dec: make Parallax online: a leaderboard, profiles, challenges, stats | Parallax Online: sign-in with Discord, Daily and Climb boards, most improved, a community goal, profiles, challenge links, reports; results re-scored with the app's own engine | ONLINE.md, RV-online-1.4 and its re-check, the local integration, online.py | Built and tested; off in 1.4.0, opens in 1.4.1 after his setup |
 | 4 | 17 Dec: the online layer inside 1.4; start; simple steps for his part; encourage people to sign up | the steps were sent on 17 Dec; one card on Today, a line on Daily and Climb results that shows the rank a result would share, the announcement's call to sign in; every invitation has "Don't ask again" | online-ui tests, DISCORD-v1.4.md | Done; the setup is his |
 
 ## The standing rules (RULES.md)
@@ -69,11 +69,11 @@ screenshots of the app; they cannot follow motion or hear.
 ## Deliverables
 | Deliverable | Where | Status |
 |---|---|---|
-| Repository ready for GitHub Pages | `build`, a fast-forward of `main` | Done |
+| Repository ready for GitHub Pages | `main` = `build` (fast-forward 606312b -> b2db4fb on 22 Dec after the owner's yes) | Released; Pages deployed b2db4fb, the live site reports 1.4.0 |
 | One self-contained HTML file | dist/Parallax.html (6,778 KiB) | Done |
 | PDF guide | docs/Parallax-Guide.pdf (80 pages, 133 links, no overflow; every changed picture looked at) | Done |
-| Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.4.md (1,786 characters) | Ready; needs online live, or its online part cut |
-| Build log and playbook lessons | project docs | At the release |
+| Discord announcement under 2,000 characters | docs/dev/DISCORD-v1.4-offline.md (1,329 characters); docs/dev/DISCORD-v1.4.md (1,786) for the day online opens | Given to the owner at the release |
+| Build log and playbook lessons | project docs | Written at the release |
 
 ## Suites on the release candidate
 | Suite | Where | Result |
@@ -87,5 +87,5 @@ screenshots of the app; they cannot follow motion or hear.
 | Privacy: `--history build main`, `--tree`, the release zip | row 13 above | clean |
 
 ## For the owner
-- The setup for Parallax Online (or a release with online off).
+- The setup for Parallax Online (1.4.1).
 - What only a person can judge: figures and Enlarge on a real phone, Discord sign-in from the browser and from the home-screen app, Steer's motion, the sound.

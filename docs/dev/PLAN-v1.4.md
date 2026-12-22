@@ -3,6 +3,9 @@
 Started 2026-12-15 at the v1.3 release candidate. Add each item the moment it is deferred, with its reason and source.
 The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the rest shipped in 1.3: see CHANGELOG 1.3.0).
 
+**After the 1.4.0 release (22 Dec 2026)** this file is the backlog for the next version: the table's rows without "done", and
+items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.1).
+
 | Item | Source | Why deferred | Size |
 |---|---|---|---|
 | Word Links: a larger word table, so a player's checks over 12 weeks stop meeting the same questions about half the time (pools of 6 to 27 questions per setting) | F-probes M5; DECISIONS 15 Dec | repeats can only lift the control, the safe direction; the stemKey keeps a question from repeating inside one check | M |
@@ -27,8 +30,8 @@ The items of PLAN-v1.3.md that 1.3 did not build are carried over below (the res
 | Try after a wrong answer: the solution plays at once and its bar (Replay, Close, Auto-play, Next step) stands where the result buttons were; the last Next step runs on into the next practice item with no clear stop, and a worked example between Try items says "practice item 2 of 4" though it does not count | fresh-player runs g10 (Form) and g11 (Knots), 15 Dec | js/ui/play.js; pairs with the Try's direct Next above | S |
 | Watch: Close in the walkthrough bar goes on to "Your turn" instead of leaving (Skip leaves) | fresh-player run g11 (Orient), 15 Dec | js/ui/play.js | S |
 | Orient's 3D board: the "point to" tag hides while the camera rises; in some solutions the names and the you, facing and point-to tags crowd | fresh-player run g11, 15 Dec | P3-O's fix round thinned them; a few items remain | S |
-| Form's show me: the last caption ("the face marked x cannot look like that") is hard to tie to a face of the pattern | fresh-player run g10, 15 Dec | js/ex/form/learn.js | S |
-| Form on phones: proportion-only choices (a wrong size about a third off in one direction) are hard to judge at 390 px even in isometric pictures; an Enlarge sheet as in Openings, or larger option drawings | fresh-player run g12, 15 Dec (2/4 practice, 4/5 scored) | the format's distinctions are fine at phone width | S |
+| Form's show me: the last caption ("the face marked x cannot look like that") is hard to tie to a face of the pattern | fresh-player run g10, 15 Dec | done in 1.4.0: the demo's caption says what each cross means | S |
+| Form on phones: proportion-only choices (a wrong size about a third off in one direction) are hard to judge at 390 px even in isometric pictures; an Enlarge sheet as in Openings, or larger option drawings | fresh-player run g12, 15 Dec (2/4 practice, 4/5 scored) | done in 1.4.0: Enlarge | S |
 | A form's own tutorial (Knots' ring, Orient's board): its Go screen names the exercise, not the form, and Free play from it opens on the first form | fresh-player run g12, 15 Dec | js/ui/play.js watch end | S |
 | Knots' ring: a stated rule for "caught" beyond "winds round the ring in a way nothing undoes" (practice 2/3 after its tutorial), if one can be taught without a wrong rule for knotted cases; the Watch's lettered-items caption shows while the buttons are still Knot / No knot | fresh-player run g12, 15 Dec | needs P3-K's check that a counting rule holds for every generated ring item | S |
 | Your Train mix: a locked switch (the last three) is disabled, so Tab skips it; an aria-disabled switch that stays focusable would let keyboard users hear why | MIX builder, 16 Dec | the line under the summary says why for everyone | S |
