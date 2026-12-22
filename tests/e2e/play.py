@@ -1736,13 +1736,19 @@ def run_first2(b, C):
     seen_all(page)
     # 1. key hints: none on a phone (boot's Escape counts as a key press, so it is forgotten first)
     page.evaluate('PX.core.keys.typed(false)')
-    go(page, {'mode': 'free', 'exId': 'rotate', 'params': {'angle': 0, 'axis': 0, 'cubes': 0, 'variant': 'pick'}, 'trials': 3})
+    go(page, {'mode': 'free', 'exId': 'rotate', 'params': {'angle': 0, 'axis': 0, 'cubes': 0, 'variant': 'samediff'}, 'trials': 3})
     wait_state(page, 'respond')
-    kh = """() => ({ attr: document.documentElement.hasAttribute('data-keys'), present: PX.core.keys.present(), hints: PX.ui.play.current().ctx.settings.keyHints,
+    kh = """() => ({ enlarge: !!document.querySelector('[data-enlarge]'), attr: document.documentElement.hasAttribute('data-keys'), present: PX.core.keys.present(), hints: PX.ui.play.current().ctx.settings.keyHints,
       badge: [...document.querySelectorAll('.pl-grid .px-choice-key')].map((k) => getComputedStyle(k).display), n: document.querySelectorAll('.pl-grid .px-choice-key').length })"""
     k1 = page.evaluate(kh)
-    C.ok(not k1['attr'] and not k1['present'] and k1['hints'] is False and k1['n'] >= 4 and all(d == 'none' for d in k1['badge']),
+    C.ok(not k1['attr'] and not k1['present'] and k1['hints'] is False and k1['n'] >= 2 and not k1['enlarge'] and all(d == 'none' for d in k1['badge']),
          f'{tag}: a phone shows no key hints (no data-keys, ctx keyHints off, the option numbers hidden) ({k1})')
+    # 1.4 (fresh-player run f3): picture options with Enlarge keep their numbers, the names the sheet uses ("Option 3 of 5")
+    go(page, {'mode': 'free', 'exId': 'rotate', 'params': {'angle': 0, 'axis': 0, 'cubes': 0, 'variant': 'pick'}, 'trials': 3})
+    wait_state(page, 'respond')
+    k2 = page.evaluate(kh)
+    C.ok(not k2['attr'] and k2['hints'] is False and k2['enlarge'] and k2['n'] == 4 and all(d != 'none' for d in k2['badge']),
+         f'{tag}: where Enlarge names the options, their numbers show on a phone too ({k2})')
     page.keyboard.press('F2')  # a keyboard on the tablet: the hints come back
     page.wait_for_timeout(100)
     k2 = page.evaluate(kh)
