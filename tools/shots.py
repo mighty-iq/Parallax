@@ -283,7 +283,8 @@ def shoot_exercise(page, ex, code, seed, params, variant, second, name=None):
             page.wait_for_function(STATE, arg='respond', timeout=120000)
         elif ex == 'steer':                 # the flag shows for one second: shoot it, then steer and miss a little
             page.wait_for_function("() => window.__harness && __harness.state !== 'loading'", timeout=30000)
-            page.wait_for_timeout(450)
+            page.wait_for_function("() => { const s = PX.ex.view('steer').state(); return !!s && s.flag; }", timeout=15000)
+            page.wait_for_timeout(250)
             save(page, name)
             steer_miss(page)
             if voided(page) and attempt < tries - 1:
@@ -682,14 +683,19 @@ def shoot_v11_screens(b, want):
         c, page = phone()
         if free_play(page, 'homing', {'route': 2, 'landmarks': 0, 'tolerance': 1}, fast=True):
             page.wait_for_timeout(600)
-            turn_keys(page, 60)
+            # turned until a landmark stands a little right of the middle, and not onto the answer (Free play draws the
+            # item, so its landmarks differ from run to run: the guide's caption names no angle)
+            t = page.evaluate('''() => { const it = __play.item, w = (d) => ((d % 360) + 540) % 360 - 180;
+              const c = it.landmarks.map((l) => 5 * Math.round(w(l.bearing - it.heading - 14) / 5)).filter((d) => Math.abs(d) >= 15 && Math.abs(w(d - it.key)) >= 15);
+              return c.sort((a, b) => Math.abs(a) - Math.abs(b))[0]; }''')
+            turn_keys(page, 60 if t is None else t)
             save(page, 'app-homing-phone', viewport(page))
         else:
             print('  homing phone: no item came up', flush=True)
         c.close()
     if 'app-reckon-phone' in want:                  # Reckon's walk back: turned to the start, part of the way walked
         c, page = phone()
-        if free_play(page, 'reckon', {'variant': 'return', 'route': 1, 'flow': 0, 'speed': 1, 'tolerance': 1, 'legs': 0}, fast=True):
+        if free_play(page, 'reckon', {'variant': 'return', 'route': 1, 'flow': 0, 'speed': 1, 'tolerance': 1, 'legs': 0, 'rung': 0}, fast=True):
             page.wait_for_timeout(600)
             it = page.evaluate('() => ({ key: __play.item.keyDeg, d: __play.item.distance, v: __play.item.walkSpeed })')
             turn_keys(page, it['key'])
