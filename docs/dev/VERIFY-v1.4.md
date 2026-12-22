@@ -89,7 +89,8 @@ switched off. Fresh-player results come from agents that see only screenshots of
 ## 1.4.1, Parallax as an app
 The standing rules gained "Install on the phone" on 21 Dec, the evening before 1.4.0 went out; the table above was filled from
 an older copy of them, so it missed the line. 1.4.1 adds what was missing. The exercises, the engine and the player are those of
-1.4.0, file for file.
+1.4.0, file for file. **Released on 2026-12-22** (`main` 8f42de3 -> 7d55975 after the owner's yes); the live site reports 1.4.1, and
+Chrome offers the install there.
 
 | The rule | Where | Checked by |
 |---|---|---|

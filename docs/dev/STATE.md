@@ -1,9 +1,8 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-22 12:46 UTC. **v1.4 is released** (22 Dec 2026, on the owner's go, with Parallax Online
-switched off): `main` went from 606312b to b2db4fb as a fast-forward, and GitHub Pages serves 1.4.0. The released app is that
-of 56e04ae; the commits after it are tests and docs. 1.4.1 (Parallax as an app) is a release candidate;
-Parallax Online opens in 1.4.2, once its server is set up.
+Updated 2026-12-22 12:52 UTC. **v1.4.1 is released** (22 Dec 2026, on the owner's go): `main` went from 8f42de3 to 7d55975 as a
+fast-forward, and GitHub Pages serves 1.4.1. The released app is that of c252c34; the commits after it are docs. Nothing is
+being built. Next is 1.4.2: Parallax Online opens once its server is set up.
 
 ## Phase
 - **1.4.0 holds:** elite levels (Rotate, Spin, Form), Rotate version 2 with three new figure kinds, Form version 5, Enlarge,
@@ -14,40 +13,33 @@ Parallax Online opens in 1.4.2, once its server is set up.
   shows once its server is open.
 - No builder or reviewer is running.
 
-## 1.4.1, Parallax as an app: a release candidate on `build`, waiting for the owner's yes
-- Why: the standing rules gained "Install on the phone" on 21 Dec; the 1.4.0 release was checked against an older copy of
-  them. Compare the project's copy with RULES.md before every release.
-- What: js/ui/install.js + css/install.css (the screen `#/install`, Today's one offer, the toast and card for a new version,
-  Update now), the entries in More, the footer and Settings, the hint in a fresh home-screen app on an iPhone, a check on
-  request in sw.js. DECISIONS 22 Dec has the choices; VERIFY-v1.4.md ends with the rule, line by line. No file of the
-  exercises, the engine or the player changed.
-- Rebuilt: the guide (80 pages), dist/Parallax.html. The post is docs/dev/DISCORD-v1.4.1.md. The checklist page has the phone
-  install, which works only on the live site.
-- On his yes: if the UTC day is no longer 2026-12-22, move the date in the CHANGELOG (1.4.1) and rebuild nothing else; then
-  `git push origin build:main`, check Pages, CI and the live site (`#/install` shows an Install button or the browser's menu
-  words), send the single file, the PDF and the post, add a line to the build log.
-
-## Release (22 Dec)
-- The owner's yes at 09:36 UTC (the 1.4 checklist was not answered). `main` was pushed at 09:39 UTC through the pre-push
-  check; Pages deployed b2db4fb; the live site reports 1.4.0, and its welcome, Today, Library and footer were looked at. The
-  merge day is the one the candidate carries (Daily epoch 4 and the CHANGELOG, 2026-12-22), so no date moved.
-- The owner has dist/Parallax.html, docs/Parallax-Guide.pdf and the post (docs/dev/DISCORD-v1.4-offline.md). The build log
-  and the playbook's lessons are in the project.
+## Releases (both 22 Dec, both on the owner's yes)
+- **1.4.0** at 09:39 UTC (b2db4fb), with Parallax Online switched off.
+- **1.4.1, Parallax as an app,** at 12:50 UTC (7d55975). It brings the standing rule "Install on the phone" (added 21 Dec; the
+  1.4.0 release was checked against an older copy of the rules: compare the project's copy before every release). js/ui/install.js
+  and css/install.css hold the screen `#/install`, Today's one offer, the toast and card for a new version and Update now; the
+  entries are in More, the footer and Settings; a fresh home-screen app on an iPhone says how to bring progress over; sw.js
+  checks on request. No file of the exercises, the engine or the player changed. DECISIONS 22 Dec has the choices, and
+  VERIFY-v1.4.md ends with the rule, line by line.
+- Looked at on the live site after the deploy: version 1.4.1, the browser's own install offer held and shown as the Install
+  button, "saved on this device" after the first visit. The checklists were not answered; the phone install is on the 1.4.1 one.
+- The owner has the single file, the guide and the posts (docs/dev/DISCORD-v1.4.1.md; DISCORD-v1.4.1-both.md covers 1.4.0
+  too). The build log and the playbook's lessons are in the project.
 
 ## Next three steps
-1. **1.4.1:** the owner's yes, then the steps above.
-2. **1.4.2, online live**, when the owner says his setup is done and gives the Worker's address: fill `ADDRESS` (no trailing
+1. **1.4.2, online live**, when the owner says his setup is done and gives the Worker's address: fill `ADDRESS` (no trailing
    slash), bump the version, push `build`, watch the deploy job, check /v1/health and the X-Parallax-Cache header, take the
    "once its server is open" sentences out of the texts, rebuild the PDF and the single file. Then his yes for `main`; his
    sign-in on the live site and from the home-screen app; his admin flag through the workflow's `player` input; the deploy
    rule becomes main-only (DECISIONS); the post is docs/dev/DISCORD-v1.4.md.
-3. Players' feedback that the owner forwards: small fixes go on `build` and reach `main` only with his yes.
-   The next version waits for his word. Backlog: docs/dev/PLAN-v1.4.md, its table and items 7 to 17.
+2. Players' feedback that the owner forwards: small fixes go on `build` and reach `main` only with his yes.
+3. The next version waits for his word. Backlog: docs/dev/PLAN-v1.4.md, its table and items 7 to 17.
 
-## Verified on the release (docs/dev/VERIFY-v1.4.md has the table)
+## Verified on the releases (docs/dev/VERIFY-v1.4.md has the tables)
 - Node: CI's six shards green on every pushed candidate commit.
 - Browser: all 59 files, 10,442 checks, on a copy of 313327e (the candidate adds one shorter label); the one file that failed
   passes since its check waits for enough items. Long runs on a phone, a desktop and in a sandboxed frame: no errors.
+- 1.4.1: the 25 files that load the whole app, 4,009 checks; one timer check failed once on a busy machine and passes alone.
 - Server: local integration 79/79; tests/e2e/online.py 120/0.
 - Privacy: `--tree` and the release zip clean; `--history build main` finds only the two files below.
 - Fresh players F1 to F3: every new form and the first session pass the two-minute start.
@@ -60,7 +52,7 @@ Parallax Online opens in 1.4.2, once its server is set up.
 
 ## Open owner items
 - Parallax Online's setup (Cloudflare, Discord, four GitHub secrets): asked on 17, 18, 21 and 22 Dec.
-- Tags v1.1.0 to v1.4.0 (his taps under Releases; the proxy refuses tags); the GitHub Support purge of the old commits; the
+- Tags v1.1.0 to v1.4.1 (his taps under Releases; the proxy refuses tags); the GitHub Support purge of the old commits; the
   side branches rk-v2-wip, wip-online-round and excludes-wip (the proxy cuts branch deletes).
 - No person has checked: installing on a real phone, figures and Enlarge on one, Steer's motion, the sound.
 

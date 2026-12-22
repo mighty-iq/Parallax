@@ -1255,3 +1255,5 @@
 - 2026-12-22 11:35 UTC (lead): on an iPhone the home-screen app has storage of its own (WebKit keeps it apart from Safari by design), so the
   steps begin with a backup, the app's first welcome says how to bring progress over, and the old Settings line that read as if
   adding Parallax to the home screen kept the progress is corrected.
+- 2026-12-22 12:52 UTC (lead): 1.4.1 is released on the owner's go. Two posts go with it, because it is unknown whether the 1.4.0 text was
+  already posted: a short one for 1.4.1 alone and one that covers both (docs/dev/DISCORD-v1.4.1.md, DISCORD-v1.4.1-both.md).
