@@ -1,6 +1,6 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-22 12:27 UTC. **v1.4 is released** (22 Dec 2026, on the owner's go, with Parallax Online
+Updated 2026-12-22 12:46 UTC. **v1.4 is released** (22 Dec 2026, on the owner's go, with Parallax Online
 switched off): `main` went from 606312b to b2db4fb as a fast-forward, and GitHub Pages serves 1.4.0. The released app is that
 of 56e04ae; the commits after it are tests and docs. 1.4.1 (Parallax as an app) is a release candidate;
 Parallax Online opens in 1.4.2, once its server is set up.

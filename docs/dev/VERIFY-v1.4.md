@@ -103,8 +103,9 @@ an older copy of them, so it missed the line. 1.4.1 adds what was missing. The e
 
 | Suite | Result |
 |---|---|
-| Node, full (six CI shards) | green on efb9098 and on the candidate |
+| Node, full (six CI shards) | green on efb9098 and on the candidate c252c34 |
 | Browser: the 25 files that load the whole app (install.py is new) | 4,009 checks passed, one failed once: clock.py reads the deadline bar 200 ms after "Time is up", and on the busy machine the bar had stopped a little short of empty; alone it passes (32/0). The other files draw single exercises, which this version does not touch |
+| The update players will get: the files of the live 1.4.0, then these, on one site | the first launch after it still runs 1.4.0 and fetches 1.4.1, the next runs 1.4.1, also offline; the saved record is the same except for the new setting and the version stamp |
 | Guide: 80 pages, 133 links; pages 3, 8, 11, 12 and 71 read | fine |
 
 ## For the owner
