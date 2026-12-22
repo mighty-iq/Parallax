@@ -6,9 +6,9 @@ The fourth update, built by the Chimera community on Discord (https://discord.gg
 Online, and elite levels past level 100. It also brings Rotate version 2 and new Rotate figures.
 
 - **Parallax Online (optional):** sign in with Discord (the `identify` permission only) to post your Daily and weekly
-  Climb results to boards, show a profile and challenge friends. It works on the live site
-  (https://mighty-iq.github.io/Parallax/) and the app installed from it; from a file, the single-file build or a
-  preview, Settings shows one line with that address instead. Signed out, Parallax sends nothing about you; the
+  Climb results to boards, show a profile and challenge friends. It shows in the app once its server is open, and works
+  on the live site (https://mighty-iq.github.io/Parallax/) and the app installed from it; from a file, the single-file
+  build or a preview, Settings shows one line with that address instead. Signed out, Parallax sends nothing about you; the
   Daily and Climb result screens and the Boards screen read the public boards (a request that carries nothing about
   you), and Don't ask again on an invitation stops the reads on result screens. Training works the same either way.
 - **Nickname first:** after signing in you pick a nickname (3 to 20 letters, digits, spaces and `_ - .`); nothing is
