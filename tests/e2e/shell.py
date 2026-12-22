@@ -71,7 +71,14 @@ def welcome_checks(t, tag):
     vis = t.evaluate('''() => { const m = document.querySelector('.px-modal[data-welcome]'), b = m.querySelector('[data-welcome="start"]').getBoundingClientRect();
       return { top: Math.round(b.top), bottom: Math.round(b.bottom), vh: innerHeight, w: Math.round(b.width), mw: m.clientWidth }; }''')
     R.check(f'{tag}: Continue is full width and on the screen without scrolling', vis['top'] >= 0 and vis['bottom'] <= vis['vh'] and vis['w'] >= vis['mw'] - 48, str(vis))
-    R.check(f'{tag}: focus starts inside the pop-up', t.evaluate(f'!!document.activeElement.closest("{w}")'))
+    inside = t.evaluate(f'!!document.activeElement.closest("{w}")')
+    if not inside and tag.startswith('srcdoc') and t.evaluate('document.activeElement === document.body'):
+        # Chromium since December 2026 refuses programmatic focus in a sandboxed frame before the first gesture there
+        # (its console says focus-without-user-activation): after a tap in the pop-up, Tab must stay in it
+        t.locator(f'{w} .px-welcome-title').click()
+        t.page.keyboard.press('Tab')
+        inside = t.evaluate(f'!!document.activeElement.closest("{w}")')
+    R.check(f'{tag}: focus starts inside the pop-up', inside)
     plate_checks(t, tag, f'{w} .px-plate-fig')
 
 
