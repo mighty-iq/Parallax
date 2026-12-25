@@ -83,3 +83,21 @@ items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.
 17. **The deadline bar on a slow frame (clock.py B11, 22 Dec):** the bar's countdown starts at the first paint after the answer
     clock, so when that paint comes late, "Time is up" stops it a little short of empty (seen once at 11 % on a busy machine).
     On a time-out, set the fill to empty instead of pausing it (js/ui/play.js, respond).
+18. **Too light for strong players (players' feedback, 25 Dec; nothing built yet).** A strong player finds most sessions
+    light, and elite items that were switched on did not come up. Checked in the code and with simulated players on the real
+    exercises (fixed ability, 3 % slips, 20-minute Train sessions, 50 to 100 players per line):
+    - **No screen changes the difficulty style.** The engine has Comfortable, Balanced and Stretch (success above chance 0.85,
+      0.70, 0.55) since 1.0, the Lab and the guide say that the player's style sets the target, and the plan's note asked for
+      it "once in settings" (docs/research/v1.0/C-progression.md, §9b), but `rec.train.style` has no writer. A gap, not a choice.
+    - **Elite items are rare in ordinary sessions.** They need Rotate among the session's three exercises (about 4 sessions in
+      30 for a settled player: its reviews are 30 days apart and its learning progress is near zero) and a level of 95. With
+      Rotate alone switched on at the top, the first one came in session 6 (median; a quarter waited 10 or more); at level 80,
+      62 % of players met none in 30 sessions. Train with Rotate as its focus gave about 14 in one session at the top.
+    - **Every exercise starts at the bottom.** Players with a true level near 90 were right 91 to 93 % of the time in sessions
+      1 to 10, and about 71 % of their items were light (true success above chance over 0.85). A fast start (the rating stays
+      wide until an exercise's first miss; a new exercise starts a little below the player's average level on the others) gave
+      35 %, and with Stretch 10 %; players near level 20 saw no difference (3 % of items too hard, 2 % before).
+    - **Slips hold a level back:** with 8 % slips a strong player still sat about 8 levels low after 40 sessions (item 11).
+    - Proposal: a Hard setting (the Stretch target, fewer easy items) in Settings and on Today, off by default; the fast start
+      for everyone; an exercise with its elite switch on comes up often and has a button that plays it now, and in Hard its
+      elite items come from about level 80, where Stretch aims past 100 already.
