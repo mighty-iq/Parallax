@@ -69,9 +69,10 @@
     // others with minN answers (at least others of them), margin of the range and marginB logits below their mean, as wide;
     // one rated per screen class starts display logits below its other class
     start: { on: true, sd: 1.4, misses: 1, until: 30, minN: 20, others: 3, margin: 0.15, marginB: 0.63, display: 0.5 },
-    // v1.4.2: a best never falls, so while a rating is wider than sd (the first 40 answers or so, or after weeks away) a
-    // block of ten counts for no more than the level of its own items (modes.js bestLevel)
-    best: { sd: 0.5 },
+    // v1.4.2: a best never falls, so after the big steps, while the rating is wider than sd and within its first until
+    // answers, a block of ten counts for no more than the level of its own items (modes.js bestLevel). Later a wide
+    // rating is ordinary (weeks away, yes/no items, Relaxed's easier ones), and blocks count as they always did
+    best: { sd: 0.5, until: 50 },
     noise: { trial: 0.002, day: 0.01, maxVar: 1.0 }, // process noise (variance) per trial, per day; cap
     grid: { lo: -8, hi: 8, points: 121, width: 6 },  // moment matching on μ ± 6σ inside −8..+8
     // noRepeat: dimensions whose level never repeats on consecutive items while another level is

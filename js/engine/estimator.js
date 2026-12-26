@@ -23,6 +23,7 @@
      startOf(rec, def, opts)       { mu, sd, from }: the belief an exercise's first rated answer updates (v1.4.2, the
                                    faster climb; docs/dev/v1.4/HARD.md A): 'prior', 'others' (a little below the player's
                                    level on the other exercises) or 'display' (below the other screen class's rating)
+     starts(def, opts)             whether the faster climb applies: a training exercise's untimed rating
      climbing(def, st, opts)       true while the rating takes big steps: at most one miss, under 30 rated answers
      displayClass(w, h)            'small' when the short side is under 600 CSS px
    Stuttered or skipped trials never reach rate(): the callers (modes, assess) skip them. */
@@ -399,6 +400,6 @@
     prior: prior, fresh: fresh, clean: clean, drift: drift, post: post, update: update,
     predict: predict, level: level, levelOf: levelOf, bOfLevel: bOfLevel, bRef: bRef,
     settingsAt: settingsAt, displayClass: displayClass, slot: slot, peek: peek, get: get, shown: shown, rate: rate,
-    exEntry: exEntry, starter: starter, startOf: startOf, climbing: climbing,
+    exEntry: exEntry, starter: starter, starts: starts, startOf: startOf, climbing: climbing,
   };
 })(window.PX);

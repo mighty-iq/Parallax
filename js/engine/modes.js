@@ -487,12 +487,12 @@
   // The last n rated answers of an exercise in this plan (its latest block). Fluency items (milestone 7)
   // run on the timed rating, so they are not part of a block (W2-progress's request, conflict 2).
   // v1.4.2: the level a block of ten counts with for a personal best (stats.bests; grades and Reach follow, and none of them
-  // ever falls): the level shown at its end, or, while the rating is still wide (config.best.sd), the mean level of the
-  // block's own items where that is lower. In the big steps at an exercise's start a lucky block leaves the rating far
-  // above the player; the items it held are what the player has shown.
+  // ever falls): the level shown at its end, or, within the first config.best.until answers of a rating that the faster
+  // climb moves, while it is still wide (config.best.sd), the mean level of the block's own items where that is lower. In
+  // the big steps a lucky block leaves the rating far above the player; the items it held are what the player has shown.
   function bestLevel(plan, rec, def, after, blk) {
-    var st = E.est.get(rec, def, { display: plan.display, timed: plan.mode === 'speed' }), r = M.range(def), w = r.max - r.min;
-    if (!(st.sd > C.best.sd) || !(w > 1e-6) || !blk.length) return after.level;
+    var o = { display: plan.display, timed: plan.mode === 'speed' }, st = E.est.get(rec, def, o), r = M.range(def), w = r.max - r.min;
+    if (!E.est.starts(def, o) || st.n > C.best.until || !(st.sd > C.best.sd) || !(w > 1e-6) || !blk.length) return after.level;
     return Math.min(after.level, Math.max(1, Math.round(1 + 99 * (U.mean(blk.map(function (x) { return x.b; })) - r.min) / w)));
   }
 

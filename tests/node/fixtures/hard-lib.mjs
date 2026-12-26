@@ -14,12 +14,14 @@ const T0 = Date.UTC(2026, 11, 20, 9, 0, 0);
 const sig = (x) => 1 / (1 + Math.exp(-x));
 export const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hard-141.json');
 
-// A record whose exercises are all settled: levels spread over the range by a seeded draw, 60 to 400 answers each.
-export function settledRecord(PX, seed, style) {
+// A record whose exercises are all settled: levels spread over the range by a seeded draw, 60 to 400 answers each. o: { sd,
+// away } a wider belief, and days since the last answers (both are ordinary for a settled player: weeks between two
+// sessions of one exercise, and items that tell little).
+export function settledRecord(PX, seed, style, o = {}) {
   const E = PX.engine, rec = newRecord(PX, T0 - 200 * DAY), r = PX.rng(PX.rng.hash('hard-settled', seed));
   for (const d of PX.ex.list('train')) {
     const g = E.model.range(d), n = r.int(60, 400);
-    const st = () => ({ mu: Math.round((g.min + (0.15 + 0.8 * r.next()) * (g.max - g.min) + 1) * 1e4) / 1e4, sd: 0.35, n, nRight: Math.round(0.78 * n), last: T0 - r.int(1, 9) * DAY });
+    const st = () => ({ mu: Math.round((g.min + (0.15 + 0.8 * r.next()) * (g.max - g.min) + 1) * 1e4) / 1e4, sd: o.sd || 0.35, n, nRight: Math.round(0.78 * n), last: T0 - ((o.away || 0) + r.int(1, 9)) * DAY });
     rec.ex[d.id] = Object.assign(st(), { seen: {}, best: {}, hist: [], snap: [] });
     if (d.perDisplay) rec.ex[d.id].small = Object.assign(st(), { hist: [], snap: [] });
   }
@@ -39,9 +41,12 @@ export const CASES = [
   { id: 'train-relaxed', mode: 'train', seed: 3, sessions: 4, style: 'comfortable' }, { id: 'train-pin', mode: 'train', seed: 4, sessions: 3, opts: { pin: 'rotate' } },
   { id: 'path', mode: 'path', seed: 5, sessions: 3, opts: { exId: 'fold' } }, { id: 'speed', mode: 'speed', seed: 6, sessions: 3, opts: { exId: 'spin' } },
   { id: 'free', mode: 'free', seed: 7, sessions: 3, opts: { exId: 'nets' } },
+  // wide beliefs of settled players (the check of 1.4.2's fixes: their bests must count as they did)
+  { id: 'train-away', mode: 'train', seed: 8, sessions: 6, rec: { away: 60 } }, { id: 'train-wide', mode: 'train', seed: 9, sessions: 6, rec: { sd: 0.65 } },
+  { id: 'relaxed-wide', mode: 'train', seed: 10, sessions: 6, style: 'comfortable', rec: { sd: 0.65 } }, { id: 'path-wide', mode: 'path', seed: 11, sessions: 4, opts: { exId: 'rotate' }, rec: { sd: 0.6 } },
 ];
 export function dealt(PX, c) {
-  const E = PX.engine, rec = settledRecord(PX, c.seed, c.style), respond = answers(PX, c.seed, rec), rows = [];
+  const E = PX.engine, rec = settledRecord(PX, c.seed, c.style, c.rec), respond = answers(PX, c.seed, rec), rows = [];
   for (let s = 0; s < c.sessions; s++) {
     let now = T0 + s * DAY;
     const plan = E.modes.start(rec, c.mode, Object.assign({ now, minutes: 8, display: c.display || 'small' }, c.opts || {}));

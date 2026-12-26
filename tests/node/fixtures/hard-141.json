@@ -33,5 +33,25 @@
   "n": 230,
   "hash": 3782735662,
   "elite": 0
+ },
+ "train-away": {
+  "n": 451,
+  "hash": 1875616912,
+  "elite": 0
+ },
+ "train-wide": {
+  "n": 453,
+  "hash": 4245912040,
+  "elite": 0
+ },
+ "relaxed-wide": {
+  "n": 448,
+  "hash": 1446781931,
+  "elite": 0
+ },
+ "path-wide": {
+  "n": 303,
+  "hash": 2588708260,
+  "elite": 0
  }
 }
