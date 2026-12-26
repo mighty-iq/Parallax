@@ -124,21 +124,27 @@ did not come up; the owner thought of a faster progression or a tough mode, saw 
 | Standing rule or Parallax rule touched | Evidence |
 |---|---|
 | Fast progress; the default holds difficulty at the edge | the climb above; ranges hold the true ability 96.9 % (Normal), 96.8 % (Hard), 96.5 % (Relaxed) of the time |
-| Fun without harm (rule 11) | off by default, never asked about, offered once to a player far above Normal's aim, one tap back; bests stay as reachable; DECISIONS 26 Dec names the harm |
+| Fun without harm (rule 11) | off by default, never asked about, named only on the results of a session far above Normal's aim, one tap back; bests stay as reachable; DECISIONS 26 Dec names the harm |
 | Wording (rule 2) | review of texts and claims: 18 findings, all fixed; no outcome promised; numbers from the scripts named in ENGINE.md §16 |
 | Two-minute start (rule 16) | fresh players below |
-| Privacy | nothing new is stored but the style, its changes and two marks on a session, all without text; the check runs on every push |
+| Privacy | nothing new is stored but the style, its changes, two marks on a session and one on a best, all without text; the check runs on every push |
 | Phone install (1.4.1) | the update path below |
 
 | Fresh player (sees only screenshots) | Result |
 |---|---|
-| FP1, a newcomer, 390 × 844 | first session: Spin right from the first item after the lesson, 19 of 20; level 16 to 54 after ten items; found the Hard mode switch by himself. Found: grade 3 (levels 21–30) under level 54, fixed (fix round 3) |
-| FP2 as a strong returner (Rotate at 100, 390 × 844) | found the elite switch on Rotate's page, said in his own words what it adds and how often it comes, and it came out so; Play elite now dealt elite items after the warm-up (1 of 6 right). Found: a baseline card came before them; fixed |
+| FP1, a newcomer, 390 × 844 | first session: Spin right from the first item after the lesson, 19 of 20; level 16 to 54 after ten items; found the Hard mode switch without help. Found: grade 3 (levels 21–30) under level 54, fixed (fix round 3) |
+| FP2 as a strong returner (Rotate at 100, 390 × 844) | found the elite switch on Rotate's page, said in its own words what it adds and how often it comes, and it came out so; Play elite now dealt elite items after the warm-up (1 of 6 right). Found: a baseline card came before them; fixed |
 | FP2 as a newcomer | Spin 9 of 12 in the first session; before touching the switch: "harder items, no easy ones, more misses"; in Hard mode 6 of 6 right on new exercises under "misses are part of the plan"; the line now says that a new exercise starts easy |
 
 | Suite | Result |
 |---|---|
-<SUITES>
+| Node, full (six CI shards) | green on every pushed commit of the version (the last three runs before the candidate too) |
+| Browser: the 26 files that load the whole app, on 2d869bb | 4,218 checks passed, 2 failed: both still asked for wording that a fix round had changed; updated |
+| Browser: the 14 files that show what fix round 3 changed, on 8a9f910; 13 files again on the candidate a9a084e | 2,765 and 1,743 checks, none failed |
+| Browser: the two timing files, alone, on the candidate | 78 checks, none failed |
+| A long run at real speed as a strong player in Hard mode, elite on (phone, 412 × 880) | 355 answers in Train and Path, 0 voided, no stall, no error |
+| The update players will get: the files of the live 1.4.1, then these, on one site | the first launch after it still runs 1.4.1 and fetches 1.4.2, the next runs it, also offline; the saved record is the same but for the version stamp |
+| Privacy | `--tree` and the release zip clean; `--history build main` finds only our own two 1.3 files, as before |
 
 ## For the owner
 - The setup for Parallax Online (the update after 1.4.2).

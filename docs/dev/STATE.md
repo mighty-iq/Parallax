@@ -1,8 +1,8 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-26 03:30 UTC. **v1.4.1 is live** (22 Dec 2026; `main` = e228236). **1.4.2 is a release candidate on `build`**: Hard
-mode, the faster climb, elite that shows up. The owner said go to building it on 25 Dec; **releasing it needs his yes**. Parallax
-Online opens in the update after it.
+Updated 2026-12-26 04:34 UTC. **v1.4.1 is live** (22 Dec 2026; `main` = e228236). **1.4.2 is a tested release candidate on `build`**
+(app code a9a084e): Hard mode, the faster climb, elite that shows up. The owner said go to building it on 25 Dec; **releasing it
+needs his yes**, asked in the chat on 26 Dec. Nothing is running. Parallax Online opens in the update after it.
 
 ## 1.4.2 in short (contract docs/dev/v1.4/HARD.md; checks in docs/dev/VERIFY-v1.4.md)
 - **Hard mode:** the engine's three styles got a control: Relaxed, Normal, Hard (Settings, "How hard") and a Hard mode switch on
