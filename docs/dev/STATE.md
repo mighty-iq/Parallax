@@ -1,8 +1,7 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-26 04:34 UTC. **v1.4.1 is live** (22 Dec 2026; `main` = e228236). **1.4.2 is a tested release candidate on `build`**
-(app code a9a084e): Hard mode, the faster climb, elite that shows up. The owner said go to building it on 25 Dec; **releasing it
-needs his yes**, asked in the chat on 26 Dec. Nothing is running. Parallax Online opens in the update after it.
+Updated 2026-12-26 04:40 UTC. **v1.4.2 is live** (26 Dec 2026, on the owner's yes; `main` = 7ffd1bf, app code a9a084e): Hard mode,
+the faster climb, elite that shows up. Nothing is being built. Parallax Online opens in the update after it.
 
 ## 1.4.2 in short (contract docs/dev/v1.4/HARD.md; checks in docs/dev/VERIFY-v1.4.md)
 - **Hard mode:** the engine's three styles got a control: Relaxed, Normal, Hard (Settings, "How hard") and a Hard mode switch on
@@ -18,29 +17,27 @@ needs his yes**, asked in the chat on 26 Dec. Nothing is running. Parallax Onlin
 - The standing rules changed on 24 Dec (reviews, models per role, fix rounds): 1.4.2 follows the new ones.
 
 ## Next three steps
-1. **The owner's yes for 1.4.2.** Then: the release day in CHANGELOG.md (and nothing else dated: the Daily's epochs do not
-   change), `node tools/build-single.mjs`, `node tests/node/run.mjs daily game excludes`, push `build` to `main`, look at the live
-   site (version, Today's switch, a session in Hard mode), send dist/Parallax.html, the PDF and docs/dev/DISCORD-v1.4.2.md, write
-   the build log, the playbook and the status note. Compare the project's standing rules with the local copy first.
+1. **Players' word on 1.4.2** that the owner forwards: does Parallax still feel light, does Hard mode feel fair. Small fixes go on
+   `build` and reach `main` only with his yes.
 2. **The next update, Parallax Online live**, when the owner says his setup is done and gives the Worker's address: fill `ADDRESS`
    in js/core/net.js (no trailing slash), bump the version, push `build`, watch the deploy job, check /v1/health and the
    X-Parallax-Cache header, take the "once its server is open" sentences out of the texts, rebuild the PDF and the single file.
    Then his yes for `main`; his sign-in on the live site and from the home-screen app; his admin flag through the workflow's
    `player` input; the deploy rule becomes main-only (DECISIONS); the post is docs/dev/DISCORD-v1.4.md.
-3. Players' feedback that the owner forwards: small fixes go on `build` and reach `main` only with his yes. The backlog is
-   docs/dev/PLAN-v1.4.md, its table and items 7 to 20; item 19 (elite ladders for more exercises) is the answer to players at the
-   top of the other exercises.
+3. The next version waits for his word. The backlog is docs/dev/PLAN-v1.4.md, its table and items 7 to 20; item 19 (elite ladders
+   for more exercises) is the answer to players at the top of the other exercises.
 
-## What is live (1.4.0 and 1.4.1, both 22 Dec)
+## Live before it (1.4.0 and 1.4.1, both 22 Dec)
 - **1.4.0:** elite levels (Rotate, Spin, Form), Rotate version 2 with three new figure kinds, Form version 5, Enlarge, settings never
   dealt (`def.excludes`). **1.4.1:** Parallax as an app (js/ui/install.js; the standing rule "Install on the phone").
 - **Parallax Online** (docs/dev/v1.4/ONLINE.md) is built, reviewed and tested against a local Worker, and **off**: the
   repository secrets are missing and js/core/net.js `ADDRESS` is empty. The app then shows no online screen, card or button.
 
 ## Open owner items
-- His yes for 1.4.2, with the checklist page (how Hard mode feels is for a person to say).
+- The checklist page of 1.4.2 (not answered; how Hard mode feels is for a person to say) and the Discord post
+  (docs/dev/DISCORD-v1.4.2.md).
 - Parallax Online's setup (Cloudflare, Discord, four GitHub secrets): asked on 17, 18, 21 and 22 Dec.
-- Tags v1.1.0 to v1.4.1 (his taps under Releases; the proxy refuses tags); the GitHub Support purge of the old commits; the
+- Tags v1.1.0 to v1.4.2 (his taps under Releases; the proxy refuses tags); the GitHub Support purge of the old commits; the
   side branches rk-v2-wip, wip-online-round and excludes-wip (the proxy cuts branch deletes).
 - No person has checked: installing on a real phone, figures and Enlarge on one, Steer's motion, the sound.
 

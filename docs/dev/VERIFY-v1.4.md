@@ -112,6 +112,8 @@ Chrome offers the install there.
 ## 1.4.2, Hard mode, the faster climb, elite that shows up
 Asked for on 25 December: a player had said that Parallax feels light most of the time and that elite levels he had switched on
 did not come up; the owner thought of a faster progression or a tough mode, saw the proposal of three parts and said go.
+**Released on 2026-12-26** (`main` e228236 -> 7ffd1bf after the owner's yes); the live site reports 1.4.2, How hard is in Settings,
+and choosing Hard there puts the switch on Today.
 
 | What was promised | What was built | Checked by |
 |---|---|---|
