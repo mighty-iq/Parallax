@@ -97,12 +97,19 @@
   // names what elite adds; on, it keeps to when it comes (a phone showed ten lines).
   function pageText(def) {
     var why = leftOut(def), from = 'from about level ' + gateWords();
-    var own = ' when you practise ' + nameOf(def) + ' yourself, ' + from + (why ? ' (' + why + ')' : ''), often = ' in about every second session, and elite items join ' + from;
+    var own = ' when you practise ' + nameOf(def) + ' yourself, ' + from + (why ? ' (' + why + ')' : ''), often = ' ' + oftenWords(def) + ', and elite items join ' + from;
     if (!on(def)) {
       return (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
         '. Switched on, ' + (why ? 'they join' + own : nameOf(def) + ' comes up' + often) + '. Switched off again, you are back to levels 1–100 at once, nothing lost.';
     }
     return (why ? 'Elite items join' + own : nameOf(def) + ' now comes up' + often) + (there(def) ? ': your level is there' : '') + '. Off: back to levels 1–100 at once, nothing lost.';
+  }
+  // How often a session holds the exercise with its switch on: one takes every second session, two take turns, and with
+  // three on each waits for the two others (schedule.choose: one slot a session).
+  function oftenWords(def) {
+    var n = 1;
+    EL().ids().forEach(function (id) { var d = PX.ex.get(id); if (d && id !== def.id && on(d) && !leftOut(d)) n++; });
+    return n > 2 ? 'in about every third session' : 'in about every second session';
   }
   // Why Train never picks the exercise as the settings are (Form without the DAT-style focus; Your Train mix), or null.
   // A test pause and a rest pass by themselves.
@@ -223,7 +230,7 @@
     if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
     p.body.appendChild(h('p', 'Elite levels go on past 100, one new setting at a time: ' + ladderWords(def) +
       '. Switched on, ' + (leftOut(def) ? 'they come when you practise ' + nameOf(def) + ' yourself (' + leftOut(def) + '), mixed with others' :
-        nameOf(def) + ' comes up in about every second session, its elite items mixed with others') + '. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
+        nameOf(def) + ' comes up ' + oftenWords(def) + ', its elite items mixed with others') + '. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
     var row = h('div.px-data-row.px-elite-actions');
     var buttons = [];
     var page = ui.button('Open ' + nameOf(def) + '’s page', { kind: 'ghost', small: true, go: 'exercise/' + def.id });
@@ -253,7 +260,7 @@
     }
     var yes = ui.button('Switch on elite levels', { kind: 'primary', small: true, onClick: function () {
       var res = E.set(rec(), def.id, true, Date.now(), 'offer');
-      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + (leftOut(def) ? '. Its elite items come when you practise it yourself (' + leftOut(def) + ')' : ', which now comes up in about every second session') +
+      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + (leftOut(def) ? '. Its elite items come when you practise it yourself (' + leftOut(def) + ')' : ', which now comes up ' + oftenWords(def)) +
         '. Your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
     } });
     var later = ui.button('Not now', { kind: 'ghost', small: true, onClick: function () {

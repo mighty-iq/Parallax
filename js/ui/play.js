@@ -2795,7 +2795,8 @@
         var act = S.clock ? S.clock.activeMs() : pl.activeMs || 0;
         // round 9 (fresh-player batch: "Train · about 19 min left" and its bar did not say what they measure): the
         // label names the session's time ("Today’s session · about 19 min left"); the bar is that time used
-        txt = (mode === 'train' ? 'Today’s session' : MODE_NAMES[mode] + ' session') + ' · ' + (pl.lastServed ? 'last item' : CK.fmtLeft(pl.budgetMs - act));
+        // 1.4.2: "Hard mode" and "Elite session" in its place (on a phone the session's first line is hidden during items)
+        txt = (mode === 'train' ? (pl.eliteNow ? 'Elite session' : (PX.ui.hard && PX.ui.hard.stripLabel(pl)) || 'Today’s session') : MODE_NAMES[mode] + ' session') + ' · ' + (pl.lastServed ? 'last item' : CK.fmtLeft(pl.budgetMs - act));
         P.setProgress(Math.round(Math.min(act, pl.budgetMs) / 1000), Math.round(pl.budgetMs / 1000));
         P.el.bar.setAttribute('aria-valuetext', 'Session time: ' + CK.fmtMinutes(act) + ' of ' + CK.fmtMinutes(pl.budgetMs) + ' used');
         P.setMeta(txt, shortMeta(txt));

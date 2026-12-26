@@ -1308,3 +1308,8 @@
   far too hard before the level finds them (review B); at like levels the start saves about ten light items an exercise (level
   85: within ten levels after 5 answers with it, 19 with the big steps alone). Asking for two or three right answers first
   changed neither number much.
+- 2026-12-26 02:40 UTC (lead): **1.4.2, fix round 2**, the play-through's last seven small points, screens only. Today's hint is "Harder
+  questions, fewer easy ones." without a share, because "about 2 in 3" holds for four options only (Nets and same-or-mirror items
+  aim higher); Settings says "with four options", and a session names its own aim. The strip above an item says Hard mode or
+  Elite session, since phones hide the session's first line. Today keeps its place when the switch is tapped, and switching off
+  returns to Relaxed also after a reload. The Library's "New in 1.4" row drops 1.4.0's figures so that it stays on one line.

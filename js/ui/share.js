@@ -67,9 +67,10 @@
     return Promise.race([Promise.all(all), new Promise(function (r) { window.setTimeout(r, 1500); })]);
   }
 
-  // Lines of text that fit maxW, at most max lines (the last one shortened with an ellipsis).
+  // Lines of text that fit maxW, at most max lines (the last one shortened with an ellipsis). A no-break space keeps
+  // its two words together.
   function wrap(ctx, text, maxW, max) {
-    var words = String(text == null ? '' : text).split(/\s+/).filter(Boolean), lines = [], cur = '';
+    var words = String(text == null ? '' : text).split(/[^\S\u00a0]+/).filter(Boolean), lines = [], cur = '';
     words.forEach(function (w) {
       var t = cur ? cur + ' ' + w : w;
       if (!cur || ctx.measureText(t).width <= maxW) cur = t;
@@ -305,7 +306,7 @@
     var y = M + (sq ? 170 : 128), bottom = footY - (sq ? 120 : 90);
     var tSize = sq ? 76 : 62;
     ctx.font = '600 ' + tSize + 'px ' + SANS; ctx.fillStyle = c.ink;
-    wrap(ctx, o.title || 'Parallax', maxW, 2).forEach(function (l) { ctx.fillText(l, M, y + tSize * 0.8); y += tSize * 1.12; });
+    wrap(ctx, String(o.title || 'Parallax').replace('Hard mode', 'Hard\u00a0mode'), maxW, 2).forEach(function (l) { ctx.fillText(l, M, y + tSize * 0.8); y += tSize * 1.12; });
     y += sq ? 30 : 18;
     var lSize = sq ? 38 : 32, lh = lSize * 1.34;
     if (o.marks && o.marks.length) {

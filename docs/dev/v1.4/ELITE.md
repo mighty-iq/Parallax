@@ -24,7 +24,7 @@ those sections; this file fixes the decisions, the files and the acceptance. DEC
   operation the near probe Other Way Round tests (R-items §8); 1.4 keeps the probe clean instead of adding strand marks.
 
 ## Changed in 1.4.2 (HARD.md C)
-- An exercise with the switch on takes a place in about every second Train session, whatever its level.
+- An exercise with the switch on takes a place in about every second Train session (every third with all three on), whatever its level.
 - Play elite now, from level 60: ten minutes of the exercise alone, elite items from the first.
 - In Hard mode the gate is 80 and the offer comes at 80 with the low end of the range at 75 (95 and 90 otherwise).
 

@@ -60,7 +60,7 @@
 
   /* ---------- the difficulty style (v1.4.2; docs/dev/v1.4/HARD.md B) ----------
      'comfortable', 'balanced' (the default) and 'stretch' set how often items aim to be answered right (config.styles);
-     the screens call them Relaxed, Normal and Hard (js/ui/hard.js). Levels never depend on it. */
+     the screens call them Relaxed, Normal and Hard (js/ui/hard.js). The level is measured the same way in each. */
   function styleOf(rec) {
     var s = rec && isObj(rec.train) ? rec.train.style : null;
     return typeof s === 'string' && hasOwn.call(C.styles, s) ? s : C.style;

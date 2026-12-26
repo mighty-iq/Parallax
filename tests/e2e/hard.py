@@ -2,11 +2,13 @@
 
 At 390 x 844 and 360 x 640 (touch) and 1366 x 768:
 - Today: no switch before a first finished session; then the Hard mode switch at the top of the session card, on the first
-  screen, off by default, at least 44 px, one short line under it; switched on it is stored and logged (via today), the card's line reads "Hard mode", the focus stays on it,
-  and Settings shows Hard; switched off it goes back to what it replaced (Relaxed stays Relaxed).
+  screen, off by default, at least 44 px, one short line under it; switched on it is stored and logged (via today), the
+  page and the switch stay where they are, the focus stays on it, and Settings shows Hard; switched off it goes back to
+  what it replaced (Relaxed stays Relaxed, also after a reload). A newcomer who chose Hard in Settings keeps the switch.
 - Settings: "How hard" with Relaxed, Normal and Hard, by touch and by keyboard; Today follows; the Lab's table names the
   three with the engine's numbers.
-- a Hard session opens with its line (one warm-up, no easy item after it), and the results say what the aim was; a Normal
+- a Hard session opens with its line (one warm-up, no easy item after it), its strip says "Hard mode" during the items
+  (Play elite now: "Elite session"), and the results say what the aim was; a Normal
   session far above its aim names Hard mode with a button that switches it on; one near its aim does not.
 - the Log and the share card name the style; the Library's "New in 1.4" row leads to How hard in Settings.
 - Rotate's page: Play elite now under the switch from level 60, a line instead below it, what to expect below the gate, and
@@ -37,6 +39,7 @@ PLAYER = '''() => { const E = PX.engine, r = PX.core.store.state, t = Date.now()
   r.settings.measureOffers = false; r.settings.sessionMin = 20; PX.core.store.save(); }'''
 STYLE = '''() => { const r = PX.core.store.state; return { style: r.train.style, ev: PX.engine.events.list(r, { kind: 'style' }).map((e) => e.data) }; }'''
 FOCUS = '''(sel) => !!document.activeElement && !!document.activeElement.closest(sel)'''
+STRIP = '''() => { const el = document.querySelector('.pl-hud-meta'), r = el.getBoundingClientRect(); return { text: el.textContent, shown: r.width > 20 && r.height > 8 && getComputedStyle(el).visibility !== 'hidden' }; }'''
 SIDE = '''() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) > innerWidth + 1'''
 
 
@@ -61,6 +64,12 @@ def run_today(b, C, w, h, touch):
     boot(page)
     to_route(page, 'home')
     C.ok(page.locator('.px-slot--session').count() == 1 and page.locator('.px-hard-today').count() == 0, f'{tag}: a newcomer sees the plan without the switch')
+    page.evaluate("PX.ui.hard.set('stretch', 'settings')")
+    to_route(page, 'home')
+    page.locator('.px-hard-today .px-switch').click()
+    page.wait_for_timeout(250)
+    C.ok(page.evaluate(STYLE)['style'] == 'balanced' and page.locator('.px-hard-today').count() == 1 and page.evaluate(FOCUS, '.px-hard-today'),
+         f'{tag}: a newcomer who chose Hard in Settings switches it off here, and the switch stays under the finger')
     ctx.close()
     ctx, page, con = mk(b, w, h, touch)
     to_route(page, 'home')
@@ -70,14 +79,20 @@ def run_today(b, C, w, h, touch):
     first = page.evaluate('''() => { const c = document.querySelector('.px-slot--session .px-panel-body'), r = c.querySelector('.px-hard-today'), l = c.querySelector('.px-protocol'); return !!(r.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); }''')
     C.ok(row.count() == 1 and first and not row.locator('input').is_checked(), f'{tag}: the Hard mode switch above the plan, off')
     C.ok(box['height'] >= 43.5 and box['y'] + box['height'] <= h, f'{tag}: at least 44 px tall, on the first screen (top {box["y"]:.0f})')
-    C.ok(hint.inner_text() == 'About 2 in 3 right, fewer easy questions.' and hint.bounding_box()['height'] < 30, f'{tag}: one short line under it')
+    C.ok(hint.inner_text() == 'Harder questions, fewer easy ones.' and hint.bounding_box()['height'] < 30, f'{tag}: one short line under it')
     C.ok('Hard' not in aside(page) and 'Balanced' not in aside(page), f'{tag}: a Normal plan names no style ({aside(page)})')
     page.screenshot(path=str(OUT / f'today_off_{w}.png'))
+    WHERE = "() => [Math.round(scrollY), Math.round(document.querySelector('.px-hard-today .px-switch').getBoundingClientRect().top)]"
+    page.evaluate('window.scrollTo(0, 90)')
+    page.wait_for_timeout(150)
+    at = page.evaluate(WHERE)
     row.locator('.px-switch').click()
     page.wait_for_timeout(300)
     s = page.evaluate(STYLE)
+    C.ok(at[0] > 0 and page.evaluate(WHERE) == at, f'{tag}: the page and the switch stay where they were ({at} -> {page.evaluate(WHERE)})')
+    page.evaluate('window.scrollTo(0, 0)')
     C.ok(s == {'style': 'stretch', 'ev': [{'to': 'stretch', 'from': 'balanced', 'via': 'today'}]}, f'{tag}: switched on: stored and logged ({s})')
-    C.ok(aside(page).endswith('Hard mode') and page.evaluate(FOCUS, '.px-hard-today') and page.locator('.px-hard-today input').is_checked(), f'{tag}: the card says Hard mode, the focus stays on the switch ({aside(page)})')
+    C.ok(aside(page).endswith('Train') and page.evaluate(FOCUS, '.px-hard-today') and page.locator('.px-hard-today input').is_checked(), f'{tag}: the switch says Hard mode, the focus stays on it ({aside(page)})')
     page.screenshot(path=str(OUT / f'today_on_{w}.png'))
     to_route(page, 'settings')
     C.ok(page.locator('[data-setting="style"] input[value="stretch"]').is_checked(), f'{tag}: Settings shows Hard')
@@ -87,9 +102,14 @@ def run_today(b, C, w, h, touch):
     C.ok(aside(page).endswith('Relaxed') and not page.locator('.px-hard-today input').is_checked(), f'{tag}: a Relaxed plan says so ({aside(page)})')
     page.locator('.px-hard-today .px-switch').click()
     page.wait_for_timeout(250)
+    page.reload()
+    page.wait_for_function('window.PX && PX.ui && PX.ui.app && PX.ui.app.ready', timeout=20000)
+    page.evaluate('() => { if (PX.ui.welcome.cardShown()) PX.ui.welcome.closeCard("test"); }')
+    to_route(page, 'home')
+    C.ok(page.locator('.px-hard-today input').is_checked(), f'{tag}: a reload keeps Hard mode on')
     page.locator('.px-hard-today .px-switch').click()
     page.wait_for_timeout(250)
-    C.ok(page.evaluate(STYLE)['style'] == 'comfortable', f'{tag}: on and off again: Relaxed, as before')
+    C.ok(page.evaluate(STYLE)['style'] == 'comfortable', f'{tag}: off again after the reload: Relaxed, as before')
     # why an exercise with elite levels on is in the plan
     ex = page.evaluate('''() => { const t = document.querySelector('.px-slot--session .px-protocol').innerText, id = ['rotate', 'spin'].find((x) => !t.includes(PX.ex.get(x).short));
       const r = PX.core.store.state; PX.engine.elite.set(r, id, true, Date.now(), 'page'); PX.core.store.save(); return PX.ex.get(id).short; }''')
@@ -149,6 +169,8 @@ def run_session(b, C, w, h, touch):
     line = page.evaluate('(document.querySelector(".pl-session-line") || {}).textContent')
     aim = re.search(r'Hard mode aims for (about \d+ % right)\.', line or '')
     C.ok(bool(aim) and 'deadline' not in line, f'{tag}: the session\'s line says what Hard aims for on its exercises ({line!r})')
+    strip = page.evaluate(STRIP)
+    C.ok(strip['shown'] and strip['text'].startswith('Hard mode · ') and 'min left' in strip['text'], f'{tag}: the strip above the item says Hard mode and the time left ({strip})')
     end_session(page, answers=24, right=0.66)
     kinds = page.evaluate('''() => { const r = PX.core.store.state, k = PX.engine.log.COL.kind; return r.trials.map((x) => PX.engine.log.KINDS[x[k]]); }''')
     C.ok(kinds[0] == 'warmup' and kinds.count('warmup') == 1 and 'easy' not in kinds, f'{tag}: one warm-up, no easy item ({ {k: kinds.count(k) for k in set(kinds)} })')
@@ -160,6 +182,11 @@ def run_session(b, C, w, h, touch):
     page.wait_for_timeout(500)
     share = page.evaluate('() => [...document.querySelectorAll("textarea")].map((t) => t.value).join(" | ")')
     C.ok('Train session · Hard mode' in share, f'{tag}: the shared text says Hard mode ({share[:80]!r})')
+    drawn = page.evaluate('''async () => { const P = CanvasRenderingContext2D.prototype, f = P.fillText, out = [];
+      P.fillText = function (t) { out.push(String(t)); return f.apply(this, arguments); };
+      try { await PX.ui.share.card({ kind: 'session', size: 'square', title: 'Train session · Hard mode · Elite', lines: [] }); } finally { P.fillText = f; }
+      return out; }''')
+    C.ok(any('Hard\u00a0mode' in x for x in drawn) and not any(x.endswith('Hard') for x in drawn), f'{tag}: a square card does not break "Hard mode" ({[x for x in drawn if "Hard" in x or "session" in x]})')
     page.keyboard.press('Escape')
     to_route(page, 'log')
     page.wait_for_selector('details.px-sess', timeout=8000)
@@ -247,6 +274,8 @@ def run_elite(b, C, w, h, touch):
     wait_state(page, 'respond')
     line = page.evaluate('(document.querySelector(".pl-session-line") || {}).textContent')
     C.ok(bool(line) and line.startswith('This session: Rotate, elite items right after the warm-up, about 10 min'), f'{tag}: it opens Rotate alone ({line!r})')
+    strip = page.evaluate(STRIP)
+    C.ok(strip['shown'] and strip['text'].startswith('Elite session · '), f'{tag}: the strip above the item says so too ({strip})')
     seen = []
     for _ in range(200):
         if len(seen) >= 8 or page.locator('.pl-summary').count():
@@ -263,6 +292,13 @@ def run_elite(b, C, w, h, touch):
     end_session(page, answers=3)
     last = page.evaluate('() => { const r = PX.core.store.state, s = r.sessions[r.sessions.length - 1]; return { elite: s.elite, exs: s.exs, n: r.elite.rotate.n, trials: s.trials }; }')
     C.ok(last['elite'] is True and last['exs'] == ['rotate'] and last['n'] >= 3, f'{tag}: the session is marked, its elite answers count ({last})')
+    # one or two switches: every second session; with a third the three take turns
+    says = page.evaluate('''() => { const r = PX.core.store.state, E = PX.engine, at = () => { PX.ui.app.rerender(); return document.querySelector('[data-elite="page"] .px-field-hint').textContent; };
+      const was = r.settings.patFocus, set = (id, v) => E.elite.set(r, id, v, Date.now(), 'page'); PX.core.router.go('exercise/rotate');
+      set('rotate', true); set('spin', true); const two = at();
+      r.settings.patFocus = true; set('form', true); const three = at();
+      set('spin', false); set('form', false); r.settings.patFocus = was; return [two, three]; }''')
+    C.ok('about every second session' in says[0] and 'about every third session' in says[1], f'{tag}: how often it comes, by how many switches are on ({[x[:60] for x in says]})')
     # the offer's answer: the same button
     page.evaluate("PX.ui.hooks.mute((id) => id === 'elite.offer')")
     seed(page, 'rotate', 108, False, 0.25)

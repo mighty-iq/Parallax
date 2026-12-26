@@ -19,7 +19,10 @@ fixes the decisions, the files and the acceptance; DECISIONS 25 Dec has the reas
 
 ## B. Hard mode (`rec.train.style` = 'stretch'; words in js/ui/hard.js)
 - The engine's three styles get a control: Settings, Training, "How hard": Relaxed (0.85), Normal (0.70, the default), Hard (0.55);
-  and a "Hard mode" switch on Today. The names on screen are Relaxed, Normal and Hard; the stored keys stay.
+  and a "Hard mode" switch on Today, once a first session is finished or the style was ever changed; switched off it goes back to
+  the style it replaced (read from the `style` events, so also days later). The names on screen are Relaxed, Normal and Hard; the
+  stored keys stay. During a Train session the strip above the item reads "Hard mode · about 19 min left" (Play elite now:
+  "Elite session"), because a phone hides the session's first line while an item shows.
 - In Hard: targets at 0.55 above chance (66 % right with four options), one warm-up instead of two, the deck's easy item becomes a
   target item (a timed fluency item stays), stretch items at 0.40, more mixing from the start (stage 3, as before).
 - Stretch items sit at least 0.15 below the target in every style (0.50 at Normal, as before).
@@ -35,7 +38,8 @@ fixes the decisions, the files and the acceptance; DECISIONS 25 Dec has the reas
 ## C. Elite that shows up (js/engine/elite.js, schedule.js, js/ui/elite.js)
 - **A regular place.** An exercise with its elite switch on that the last Train session did not hold takes a slot of the next one
   (the longest rested first; never a pinned slot nor the only DAT-style format under that focus; where one slot is left free, not
-  in two sessions running), whatever its level. One exercise: about every second session.
+  in two sessions running), whatever its level. One exercise: about every second session; two take turns; three: every third
+  session each, and the page says so.
 - **Play elite now.** A button beside the switch and in the offer's answer: a rated Train session of that exercise alone, 10
   minutes, its target items elite from the first (one in seven ordinary at the gate, every second one below it). From level 60, or
   where the easiest elite item is still predicted 0.30 above guessing (Form: 70). Below the gate this departs from R-items §6.2
@@ -61,4 +65,4 @@ js/core/store.js (session.style); index.html; the texts (guide, README, CHANGELO
   learners' easiest items give), 95 % ranges hold the true ability 93 to 98 %.
 - Hard: target items 63 to 69 % right with four options in the simulation; bests per block within a third of Normal's rate.
 - Elite: one exercise switched on comes in every second Train session; Play elite now deals elite target items in its first ten.
-- Browser: the control and the switch agree, Today says Hard mode, the button starts the session, phone 360 × 640 and desktop.
+- Browser: the control and the switch agree, Today and the strip say Hard mode, the button starts the session, phone 360 × 640 and desktop.

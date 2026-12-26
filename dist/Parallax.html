@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- Parallax 1.4.1, single-file build 2026-12-22. Built by the Chimera community on Discord: https://discord.gg/chmr. Source: index.html + tools/build-single.mjs. Code MIT; three.js MIT; IBM Plex SIL OFL 1.1. -->
+<!-- Parallax 1.4.2, single-file build 2026-12-26. Built by the Chimera community on Discord: https://discord.gg/chmr. Source: index.html + tools/build-single.mjs. Code MIT; three.js MIT; IBM Plex SIL OFL 1.1. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F2F4F3">
-<meta name="px-version" content="1.4.1"><!-- = PX.version in js/core/px.js: bump both (sw.js keeps a copy only when they agree) -->
+<meta name="px-version" content="1.4.2"><!-- = PX.version in js/core/px.js: bump both (sw.js keeps a copy only when they agree) -->
 <meta name="description" content="Parallax: a free, offline trainer for visuospatial ability, built by the Chimera community on Discord.">
 <title>Parallax</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 8.5 9.5 3.5M14.5 8.5l6-5M14.5 19.5l6-5' fill='none' stroke='%235D646C' stroke-width='1.3'/%3E%3Crect x='9.5' y='3.5' width='11' height='11' fill='none' stroke='%230B6A86' stroke-width='1.8' stroke-dasharray='2.2 1.8'/%3E%3Crect x='3.5' y='8.5' width='11' height='11' fill='%23F2F4F3' stroke='%231A1D21' stroke-width='1.8'/%3E%3C/svg%3E">
@@ -995,6 +995,14 @@ a:hover { color: var(--signal-strong); text-decoration-thickness: 2px; }
 /* session: the protocol card */
 .px-slot--session { padding: var(--s5) var(--s5) var(--s5); border-color: var(--rule-strong); }
 .px-session-title { font-size: var(--fs-2xl); letter-spacing: -0.015em; }
+/* the Hard mode switch at the top of Today's card (1.4.2): one row and one short line */
+.px-hard-today { gap: 0; margin-top: calc(-1 * var(--s1)); }
+.px-hard-today .px-field-hint { margin: calc(-1 * var(--s1)) 0 0 calc(2.75rem + var(--s3)); }
+.px-hard-today + .px-protocol { margin-top: var(--s3); }
+@media (max-width: 380px) { .px-hard-today .px-field-hint { margin-left: 0; } } /* one line on the narrowest phones too */
+.px-hard-line { margin-top: var(--s2); }
+.px-hard-line .px-data-row { margin-top: var(--s2); }
+.px-hard-line .px-btn { min-height: var(--tap); }
 .px-protocol { margin: var(--s4) 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
 .px-protocol-step {
   display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) auto; align-items: start;
@@ -3994,6 +4002,12 @@ body.px-stim .on-result, body.px-stim .on-slot { visibility: hidden; }
 /* fix round 3: how many of the 10 elite answers that move the level past 100 are in (the page and the summary) */
 .px-elite-count { margin: 0; color: var(--ink); }
 .px-elite-summary .px-elite-count-line { margin: 0; }
+/* "Play elite now" (1.4.2): the button, then what the session holds */
+.px-elite-now { margin: 0; display: grid; justify-items: start; gap: var(--s2, 0.5rem); }
+.px-elite-now .px-btn, .px-elite-page-go .px-btn { min-height: var(--tap); }
+.px-elite-now p { margin: 0; max-width: var(--measure, 40rem); }
+.px-elite-offer .px-elite-page-go { display: flex; flex-wrap: wrap; gap: var(--s2, 0.5rem); }
+.px-elite-offer .px-elite-page-go[hidden] { display: none; }
 .px-elite-summary .px-elite-count-line + .px-elite-count-line { margin-top: var(--s2); }
 
 /* ---------- the offer on the summary ---------- */
@@ -11476,7 +11490,7 @@ void main() {
 (function (win) {
   'use strict';
   var PX = win.PX || {};
-  PX.version = '1.4.1'; // test builds add -test.N
+  PX.version = '1.4.2'; // test builds add -test.N
   PX.core = PX.core || {};
   PX.engine = PX.engine || {};
   PX.ex = PX.ex || {};
@@ -12764,6 +12778,9 @@ void main() {
       if (rs && Object.keys(rs).length) out.rounds = rs;
     }
     if (x.gentle === true) out.gentle = true;
+    // Optional (v1.4.2, Hard mode): the difficulty style where it was not Normal, and a "Play elite now" session
+    if (typeof x.style === 'string' && /^[a-z]{1,16}$/.test(x.style)) out.style = x.style;
+    if (x.elite === true) out.elite = true;
     // Optional (v1.2 wave 2, CONTRACT-v1.2 M): a kind (a token: W2-measure marks its check sessions
     // block, week, baseline or check) and ext, one small open object per owner (at most 4 KB)
     if (typeof x.kind === 'string' && /^[a-z0-9-]{1,16}$/.test(x.kind)) out.kind = x.kind;
@@ -15507,8 +15524,12 @@ void main() {
      bAt(theta, p, g, ...)       the difficulty answered right with probability p
      target(g, k)                g + (1 − g) · k   (k is success above chance, 0..1)
      styleK(style)               0.85 comfortable / 0.70 balanced / 0.55 stretch
-     kindTarget(kind, k, g)      raw target of an item kind: target, easy (warmup, last), stretch, stretch1
+     kindTarget(kind, k, g, own) raw target of an item kind: target, easy (warmup, last), stretch, stretch1; own (v1.4.2):
+                                 the style's k where a plateau change set another k (the stretch gap is the style's)
                                  (v1.2: an exercise's early stretch, one setting moved from the item before)
+     isHard(style)               v1.4.2: the style on screen as Hard mode ('stretch'); docs/dev/v1.4/HARD.md
+     reachK(k)                   v1.4.2: the success above chance a block of ten needs to count for a best
+     timedK()                    v1.4.2: the success above chance of every deadline staircase, the same in all styles
      pool(def)                   every params combination: { params, key, code, b, g, lv, v } (cached)
      range(def) → {min, max}     refChance(def): median guessing rate over the pool
      nearest(def, b, filter?)    the pool entry whose difficulty is closest to b
@@ -15546,8 +15567,23 @@ void main() {
     z: 1.96,                                       // 95 % ranges
     // noStretchBefore (v1.2, note D2 §3.0 B2): among an exercise's first 10 rated answers a stretch item
     // moves one setting only from the item before (modes.js earlyStretch), aimed at g + (1 − g)·earlyStretchK
-    mix: { easy: 0.10, stretch: 0.10, easyUp: 0.10, easyCap: 0.95, stretchK: 0.50, noStretchBefore: 10, earlyStretchK: 0.65 },
+    // v1.4.2: a stretch item lies at least stretchGap (an early one earlyGap) below the target in every style, so
+    // Hard's sit at 0.40 (0.50); Balanced's stay at 0.50 (0.65)
+    mix: { easy: 0.10, stretch: 0.10, easyUp: 0.10, easyCap: 0.95, stretchK: 0.50, noStretchBefore: 10, earlyStretchK: 0.65, stretchGap: 0.15, earlyGap: 0.05 },
+    // v1.4.2, Hard mode (docs/dev/v1.4/HARD.md B): the style 'stretch' opens with one warm-up and deals its deck's easy
+    // item as a target item. timed: near the top of an exercise even its hardest item is easier than Hard aims (predicted
+    // more than gap above the target, before elite levels join), so share of its Train items come with Speed's deadline
+    // where Speed is open (dims.js startHook)
+    hard: { style: 'stretch', warmup: 1, easy: false, timed: { gap: 0.05, share: 0.4 } },
     prior: { offset: 1.0, sd: 1.5 },               // μ0 = easiest item + 1.0 logit, σ0 = 1.5 (v1.2, note D2 §3.0 B1; 1.0 before)
+    // v1.4.2, the faster climb (HARD.md A; estimator.js startOf and rate): an exercise's untimed rating updates from a
+    // belief at least sd wide until its second miss (misses: 1) or its until-th answer; a new exercise starts from the
+    // others with minN answers (at least others of them), margin of the range and marginB logits below their mean, as wide;
+    // one rated per screen class starts display logits below its other class
+    start: { on: true, sd: 1.4, misses: 1, until: 30, minN: 20, others: 3, margin: 0.15, marginB: 0.63, display: 0.5 },
+    // v1.4.2: a best never falls, so while a rating is wider than sd (the first 40 answers or so, or after weeks away) a
+    // block of ten counts for no more than the level of its own items (modes.js bestLevel)
+    best: { sd: 0.5 },
     noise: { trial: 0.002, day: 0.01, maxVar: 1.0 }, // process noise (variance) per trial, per day; cap
     grid: { lo: -8, hi: 8, points: 121, width: 6 },  // moment matching on μ ± 6σ inside −8..+8
     // noRepeat: dimensions whose level never repeats on consecutive items while another level is
@@ -15688,13 +15724,30 @@ void main() {
 
   // Raw success target for an item kind (PLAN §5): target p*; easy p* + 0.10 capped at
   // g + (1 − g)·0.95 (also warm-up and the last item); stretch g + (1 − g)·0.5.
-  function kindTarget(kind, k, g) {
+  function kindTarget(kind, k, g, own) {
     var m = config.mix, ps = target(g, k);
+    if (typeof own !== 'number') own = k;
     if (kind === 'easy' || kind === 'warmup' || kind === 'last') return mmin(ps + m.easyUp, target(g, m.easyCap));
-    if (kind === 'stretch') return target(g, m.stretchK);
-    if (kind === 'stretch1') return target(g, typeof m.earlyStretchK === 'number' ? m.earlyStretchK : m.stretchK); // v1.2: an early stretch, one setting moved
+    if (kind === 'stretch') return target(g, below(m.stretchK, own, m.stretchGap));
+    if (kind === 'stretch1') return target(g, below(typeof m.earlyStretchK === 'number' ? m.earlyStretchK : m.stretchK, own, m.earlyGap)); // v1.2: an early stretch, one setting moved
     return ps;
   }
+  // v1.4.2: the stretch's own success, or the target's less the gap where that is lower (Hard: 0.40 under 0.55)
+  function below(own, k, gap) { return typeof gap === 'number' ? mmin(own, mround((k - gap) * 1e6) / 1e6) : own; }
+
+  // v1.4.2 (HARD.md B): the style shown as Hard mode; the success above chance at which a block of ten counts for a
+  // personal best: the level reference, or 0.05 above the target where that is lower (Hard: 0.60). A harder target must
+  // not make bests, grades and Reach rarer; Balanced and Comfortable keep the reference.
+  function isHard(style) { return style === config.hard.style; }
+  function reachK(k) {
+    var up = mround((config.levelRef - config.styles.balanced + k) * 1e6) / 1e6;
+    return typeof k === 'number' && isFin(k) ? mmin(config.levelRef, up) : config.levelRef;
+  }
+
+  // v1.4.2: Speed's deadlines, Train's timed items and Threshold's deadline settle at Normal's success (capped by speed.maxK)
+  // in every style: the timed level and its balanced score fall with the deadline, so a harder target would read as a
+  // player getting slower.
+  function timedK() { return mmin(styleK(config.style), config.speed.maxK); }
 
   /* ---------- the params pool of an exercise ---------- */
 
@@ -16009,7 +16062,7 @@ void main() {
   }
 
   E.model = {
-    sig: sig, copyParams: copyParams, answerOf: answerOf, p: p, pExp: pExp, bAt: bAt, bAtExp: bAtExp, target: target, styleK: styleK, kindTarget: kindTarget,
+    sig: sig, copyParams: copyParams, answerOf: answerOf, p: p, pExp: pExp, bAt: bAt, bAtExp: bAtExp, target: target, styleK: styleK, kindTarget: kindTarget, isHard: isHard, reachK: reachK, timedK: timedK,
     pool: pool, poolEntry: poolEntry, byKey: byKey, refChance: refChance, range: range, nearest: nearest,
   };
   E.field = field;
@@ -16051,6 +16104,10 @@ void main() {
                                    idle drift, so a level and its range change only with answers.
                                    Every level a session shows (block ends, summary, bests) is this.
      rate(rec, def, params, correct, now, opts)  drift + update + history; returns before/after
+     startOf(rec, def, opts)       { mu, sd, from }: the belief an exercise's first rated answer updates (v1.4.2, the
+                                   faster climb; docs/dev/v1.4/HARD.md A): 'prior', 'others' (a little below the player's
+                                   level on the other exercises) or 'display' (below the other screen class's rating)
+     climbing(def, st, opts)       true while the rating takes big steps: at most one miss, under 30 rated answers
      displayClass(w, h)            'small' when the short side is under 600 CSS px
    Stuttered or skipped trials never reach rate(): the callers (modes, assess) skip them. */
 (function (PX) {
@@ -16070,6 +16127,52 @@ void main() {
   function prior(def) {
     var r = M.range(def);
     return { mu: r.min + C.prior.offset, sd: C.prior.sd };
+  }
+
+  /* ---------- the faster climb (v1.4.2; docs/dev/v1.4/HARD.md A) ----------
+     Every exercise used to start at its easiest items, and the belief narrowed at once, so a strong player met items far
+     below them for hours (PLAN-v1.4.md item 18). Two rules, both read from what the record holds already:
+     - climbing: until the second miss, or the 30th rated answer, each update starts from a belief at least config.start.sd
+       wide, so right answers move the rating in big steps (Levitt 1971: begin with large steps, halve them once the
+       level is met; note C §2). One slip does not end it.
+     - startOf: a new exercise's belief at its first rated answer is a little below the player's level on the others: the
+       mean place on their ranges less a margin, and no more than the mean height above their easiest items less a margin
+       (ranges differ in width). The first item is still picked from the plain prior, so it is an easy one.
+     Untimed ratings of training exercises only: Speed's rating and the check tasks start as before. */
+  function starts(def, opts) { var S = C.start; return !!S && S.on !== false && !!def && def.role === 'train' && !(opts && opts.timed); }
+
+  function climbing(def, st, opts) {
+    var S = C.start;
+    return starts(def, opts) && !!st && st.n < S.until && st.n - st.nRight <= S.misses;
+  }
+
+  function startOf(rec, def, opts) {
+    var p = prior(def), S = C.start, out = { mu: p.mu, sd: p.sd, from: 'prior' };
+    if (!rec || !starts(def, opts)) return out;
+    var disp = opts && opts.display === 'small' ? 'small' : 'large', other = disp === 'small' ? 'large' : 'small';
+    if (def.perDisplay) {
+      var o = get(rec, def, { display: other });
+      if (o.n >= S.minN) {
+        if (o.mu - S.display > p.mu) { out.mu = o.mu - S.display; out.sd = S.sd; out.from = 'display'; }
+        return out; // the same exercise on another screen says more than the others do
+      }
+    }
+    var share = 0, height = 0, k = 0;
+    PX.ex.list('train').forEach(function (d) {
+      if (d.id === def.id) return;
+      var st = get(rec, d, { display: disp });
+      if (st.n < S.minN && d.perDisplay) st = get(rec, d, { display: other });
+      if (st.n < S.minN) return;
+      var r = M.range(d), w = r.max - r.min;
+      if (!(w > 1e-6)) return;
+      share += (st.mu - r.min) / w;
+      height += st.mu - r.min;
+      k++;
+    });
+    if (k < S.others) return out;
+    var R = M.range(def), mu = Math.min(R.min + (share / k - S.margin) * (R.max - R.min), R.min + height / k - S.marginB);
+    if (mu > p.mu) { out.mu = mu; out.sd = S.sd; out.from = 'others'; }
+    return out;
   }
 
   function fresh(def) {
@@ -16332,9 +16435,12 @@ void main() {
     var st = slot(rec, def, opts);
     var b = opts && isNum(opts.b) ? opts.b : def.difficulty(params);
     var g = opts && isNum(opts.g) ? opts.g : def.chance(params);
+    var s0 = st.n === 0 ? startOf(rec, def, opts) : null; // v1.4.2: where a first rated answer starts from
+    if (s0) { st.mu = s0.mu; st.sd = s0.sd; }
     var before = { mu: st.mu, sd: st.sd };
     var days = isNum(st.last) && isNum(now) && now > st.last ? (now - st.last) / DAY : 0;
     var d = drift(st, 1, days);
+    if (climbing(def, st, opts)) d.sd = Math.max(d.sd, C.start.sd); // v1.4.2: big steps until the second miss
     var pPred = predict(d, b, g);
     var r = post(d.mu, d.sd, b, g, !!correct);
     st.mu = r.mu;
@@ -16377,7 +16483,7 @@ void main() {
     prior: prior, fresh: fresh, clean: clean, drift: drift, post: post, update: update,
     predict: predict, level: level, levelOf: levelOf, bOfLevel: bOfLevel, bRef: bRef,
     settingsAt: settingsAt, displayClass: displayClass, slot: slot, peek: peek, get: get, shown: shown, rate: rate,
-    exEntry: exEntry, starter: starter,
+    exEntry: exEntry, starter: starter, startOf: startOf, climbing: climbing,
   };
 })(window.PX);
 
@@ -16552,6 +16658,7 @@ void main() {
     // may differ in guessing rate, so the raw target follows each candidate's g).
     var fixedT = isNum(opts.target) ? opts.target : null;
     var kind = opts.kind || 'target', k = isNum(opts.k) ? opts.k : M.styleK(C.style);
+    var own = isNum(opts.own) ? opts.own : k; // v1.4.2: the style's k, where a change set opts.k (the stretch gap)
     var tol = isNum(opts.tol) ? opts.tol : C.select.tol;
     var recent = opts.recent || null;
     var avoid = recent && isArray(recent.keys) ? recent.keys : [];
@@ -16567,7 +16674,7 @@ void main() {
       var pp = cc.g + (1 - cc.g - lapse) * sig((mu - cc.b) * kk), tg;
       if (fixedT !== null) tg = fixedT;
       else {
-        if (cc.g !== lastG) { lastG = cc.g; lastT = M.kindTarget(kind, k, cc.g); }
+        if (cc.g !== lastG) { lastG = cc.g; lastT = M.kindTarget(kind, k, cc.g, own); }
         tg = lastT;
       }
       var er = mabs(pp - tg);
@@ -16583,7 +16690,7 @@ void main() {
       var groups = (entry || M.poolEntry(def)).groups;
       for (var gi = 0; gi < groups.length; gi++) {
         var G = groups[gi], gl = G.list, gb = G.bs;
-        var bStar = M.bAtExp(mu, sd, fixedT !== null ? fixedT : M.kindTarget(kind, k, G.g), G.g);
+        var bStar = M.bAtExp(mu, sd, fixedT !== null ? fixedT : M.kindTarget(kind, k, G.g, own), G.g);
         var lo = 0, hi = gb.length;
         while (lo < hi) { var mid = (lo + hi) >> 1; if (gb[mid] < bStar) lo = mid + 1; else hi = mid; }
         for (var r = lo; r < gl.length; r++) {
@@ -17046,7 +17153,8 @@ void main() {
    are tried. The rating keeps a snapshot [n, μ, σ] every 10 rated trials (estimator.js).
 
      lp(rec, def, opts) → { lp, fresh, n }        opts.display for perDisplay exercises
-     score(rec, def, now, opts) → number           LP + 1 if a review is due + (1 − e^(−days/7))
+     score(rec, def, now, opts) → number           LP + 1 if a review is due + (1 − e^(−days/7)); v1.4.2: + config.elite.score
+                                                   where the player switched elite levels on
      softmax(xs, temp) → probabilities
      shares(weights, min, max) → shares summing to 1, each inside [min, max] when feasible
      choose(rng, weights, explore) → index         uniform with probability `explore`, else ∝ weight */
@@ -17083,6 +17191,7 @@ void main() {
     var x = lp(rec, def, opts).lp;
     var due = E.schedule ? E.schedule.due(rec, def, now) : null;
     if (due && due.due) x += 1;
+    if (E.elite && isNum(C.elite && C.elite.score) && E.elite.on(rec, def)) x += C.elite.score;
     var e = rec.ex && rec.ex[def.id];
     var last = e && isNum(e.last) ? e.last : null;
     var days = last === null || !isNum(now) ? 30 : Math.max(0, (now - last) / E.DAY);
@@ -17164,7 +17273,10 @@ void main() {
      trialTimes(rec) → { exId: { med, extra, n } }  / trialMs(rec, def, times, params) / typical(...)
      beginOrder(rec) → the beginner order in force (the PAT focus puts patOrder first)
      choose(rec, opts, now) → { exs, roles (role → id), roleOf (id → role or 'new'), info, patPick
-                               (the DAT-style format the PAT focus put in, or null) }
+                               (the DAT-style format the PAT focus put in, or null), elitePick (v1.4.2: the
+                               exercise its elite switch put in, or null) }
+     style(rec) / setStyle(rec, style, now, via) → { ok, changed, event }   v1.4.2: the difficulty style (on screen
+                               Relaxed, Normal, Hard) and its change (writes; the caller saves); an event 'style'
      build(rec, opts, now) → the Train part of a plan: exs, roles, quota, total, stage, ...
      nextRun(plan) → sets plan.run { exId, left, len, variant, stage, banner }
      v1.2 wave 2 (docs/dev/CONTRACT-v1.2.md Q): hook('exclude', fn, { id, order }) → off, excluded(rec,
@@ -17194,6 +17306,22 @@ void main() {
     if (!isObj(t.stage)) t.stage = {};
     if (!isObj(t.sw)) t.sw = {};
     return t;
+  }
+
+  /* ---------- the difficulty style (v1.4.2; docs/dev/v1.4/HARD.md B) ----------
+     'comfortable', 'balanced' (the default) and 'stretch' set how often items aim to be answered right (config.styles);
+     the screens call them Relaxed, Normal and Hard (js/ui/hard.js). The level is measured the same way in each. */
+  function styleOf(rec) {
+    var s = rec && isObj(rec.train) ? rec.train.style : null;
+    return typeof s === 'string' && hasOwn.call(C.styles, s) ? s : C.style;
+  }
+  function setStyle(rec, style, now, via) {
+    if (typeof style !== 'string' || !hasOwn.call(C.styles, style)) return { ok: false, why: 'style' };
+    var t = train(rec), was = t.style;
+    if (was === style) return { ok: true, changed: false, event: null };
+    t.style = style;
+    var ev = E.events && typeof E.events.add === 'function' ? E.events.add(rec, 'style', null, { to: style, from: was, via: typeof via === 'string' ? via : 'settings' }, now) : null;
+    return { ok: true, changed: true, event: ev };
   }
 
   // Untimed practice of an exercise over its display slots.
@@ -17238,12 +17366,15 @@ void main() {
     return s;
   }
 
-  // Session end: one stage up when the rating is settled enough.
+  // Session end: one stage up when the rating is settled enough; returns the stage now in force, or 0 when that is the
+  // same. (v1.4.2: the stored stage goes up by one, and Hard only reads it as 3 or more, so what Hard mode mixes does not
+  // stay behind when the player goes back to Normal.)
   function stageUp(rec, def, style, opts) {
     var S = C.stages, s = stage(rec, def.id, style), st = E.est.get(rec, def, opts);
     if (s < 5 && st.n >= S.upTrials && st.sd <= S.upSd) {
-      train(rec).stage[def.id] = s + 1;
-      return s + 1;
+      train(rec).stage[def.id] = stage(rec, def.id, C.style) + 1;
+      var up = stage(rec, def.id, style);
+      return up > s ? up : 0;
     }
     return 0;
   }
@@ -17269,9 +17400,9 @@ void main() {
     for (var i = 0; i < w.length; i++) { mx += w[i][0]; mp += w[i][1] / 1000; }
     mx /= w.length; mp /= w.length;
     if (mx >= mp - S.switchDrop) return false;
-    var s = stage(rec, exId, style);
+    var s = stage(rec, exId, style), least = (style || t.style) === 'stretch' ? S.stretchStart : 1; // Hard mixes from there on
     t.sw[exId] = [];
-    if (s <= 1) return false;
+    if (s <= least) return false;
     t.stage[exId] = s - 1;
     return true;
   }
@@ -17458,6 +17589,15 @@ void main() {
       roleOf[x.def.id] = x.n === 0 && !pinned[x.def.id] ? 'new' : role; // untried: 'new', whatever the slot
     }
     function rest() { return info.filter(function (x) { return !used[x.def.id]; }); }
+    // Slot i goes to x: the slot's role goes with it ('new' for an exercise never tried).
+    function swap(i, x) {
+      var old = exs[i], role = roleOf[old] === 'new' ? null : roleOf[old];
+      for (var rk in roles) if (hasOwn.call(roles, rk) && roles[rk] === old) role = rk;
+      delete used[old]; delete roleOf[old];
+      exs[i] = x.def.id; used[x.def.id] = true;
+      if (role) roles[role] = x.def.id;
+      roleOf[x.def.id] = x.n === 0 && !pinned[x.def.id] ? 'new' : role || 'extra';
+    }
     var want = Math.min(isNum(opts.count) ? Math.max(1, opts.count) : C.session.exercises, info.length);
     if (!want) return { exs: exs, roles: roles, roleOf: roleOf, info: info };
     var pins = (opts.pin ? [opts.pin] : []).concat(t.pins);
@@ -17503,16 +17643,27 @@ void main() {
       if (pats.length && j >= 0) {
         var px = pats.filter(function (x) { return x.due.due; }).sort(function (a, b) { return b.due.overdue - a.due.overdue || codeCmp(a, b); })[0] ||
           pats.sort(leastCmp)[0];
-        var old = exs[j], role = roleOf[old] === 'new' ? null : roleOf[old];
-        for (var rk in roles) if (hasOwn.call(roles, rk) && roles[rk] === old) role = rk;
-        delete used[old]; delete roleOf[old];
-        exs[j] = px.def.id; used[px.def.id] = true;
-        if (role) roles[role] = px.def.id;
-        roleOf[px.def.id] = px.n === 0 && !pinned[px.def.id] ? 'new' : role || 'extra';
+        swap(j, px);
         patPick = px.def.id;
       }
     }
-    return { exs: exs, roles: roles, roleOf: roleOf, info: info, patPick: patPick };
+    // v1.4.2 (docs/dev/v1.4/HARD.md C): an exercise whose elite levels the player switched on and that the last Train
+    // session did not hold takes a slot of this one, the longest rested first (E.elite.waiting): one such exercise
+    // comes in every second session at least. It never takes a pinned slot, the only DAT-style format of a session under
+    // that focus, nor the only slot; and where these leave a single one free, not in two sessions running, or nothing
+    // else would come.
+    var elitePick = null, wait = E.elite && E.elite.waiting ? E.elite.waiting(rec) : [];
+    var pats = patFocus(rec) ? exs.filter(isPat) : [];
+    var locked = function (id) { return !!pinned[id] || id === patPick || (pats.length === 1 && pats[0] === id); };
+    var free = exs.filter(function (id) { return !locked(id); }).length;
+    if (wait.length && exs.length > 1 && !(free < 2 && E.elite.held(rec)) && !wait.some(function (id) { return used[id]; })) {
+      var ew = null;
+      for (var w = 0; w < wait.length && !ew; w++) ew = rest().filter(function (x) { return x.def.id === wait[w]; })[0] || null;
+      var q = exs.length - 1;
+      while (q >= 0 && locked(exs[q])) q--;
+      if (ew && q >= 0) { swap(q, ew); elitePick = ew.def.id; }
+    }
+    return { exs: exs, roles: roles, roleOf: roleOf, info: info, patPick: patPick, elitePick: elitePick };
   }
   function isPat(id) { var d = PX.ex.get(id); return !!d && d.pat === true; }
 
@@ -17532,7 +17683,7 @@ void main() {
     var t = train(rec), style = opts.style || t.style;
     var ch = choose(rec, opts, now);
     var budgetMs = Math.max(60000, (isNum(opts.minutes) ? opts.minutes : C.session.minutes) * 60000);
-    var out = { exs: ch.exs, roles: ch.roles, roleOf: ch.roleOf, patPick: ch.patPick || null, quota: {}, total: 0, stage: {}, budgetMs: budgetMs, msPer: {} };
+    var out = { exs: ch.exs, roles: ch.roles, roleOf: ch.roleOf, patPick: ch.patPick || null, elitePick: ch.elitePick || null, quota: {}, total: 0, stage: {}, budgetMs: budgetMs, msPer: {} };
     if (!ch.exs.length) return out;
     var byId = {};
     ch.info.forEach(function (x) { byId[x.def.id] = x; });
@@ -17594,7 +17745,7 @@ void main() {
     plan.lead = null;
     var i = lead >= 0 ? lead : E.bandit.choose(plan.rng, w, C.session.explore);
     var id = exs[i], s = plan.stage[id] || 1;
-    var len = runLength(s, plan.rng) + (lead >= 0 ? C.session.warmup : 0);
+    var len = runLength(s, plan.rng) + (lead >= 0 ? (isNum(plan.warm) ? plan.warm : C.session.warmup) : 0);
     if (rem[i] > 0) len = Math.min(len, rem[i]);
     var def = PX.ex.get(id);
     var banner = prev !== id && !(similar(prev, id) && s >= 4 && (plan.stage[prev] || 1) >= 4);
@@ -17603,7 +17754,7 @@ void main() {
   }
 
   E.schedule = {
-    train: train, totals: totals, due: due, practised: practised, stage: stage, stageUp: stageUp,
+    train: train, style: styleOf, setStyle: setStyle, totals: totals, due: due, practised: practised, stage: stage, stageUp: stageUp,
     switchNote: switchNote, group: group, similar: similar, trialTimes: trialTimes, trialMs: trialMs, typical: typical, estOf: estOf,
     auto: auto, patFocus: patFocus, testPaused: testPaused, beginOrder: beginOrder,
     trainable: trainable, choose: choose, build: build, nextRun: nextRun, runLength: runLength, quotas: quotas,
@@ -17637,7 +17788,9 @@ void main() {
        opts: now (required), minutes, display ('small' | 'large'), style, policy ('high' | 'low'),
              can(def) → bool (exercises this device can run), pin (Train focus), exId (Path,
              Speed, Free, probe: a check task marked practised, v1.3), params / deadlineMs / trials (Free), protocol (Threshold), optional (Check),
-             variant (Speed and the deadline protocol keep to one variant: this one, else the first)
+             variant (Speed and the deadline protocol keep to one variant: this one, else the first),
+             elite: true (v1.4.2, Train with pin: "Play elite now", js/engine/elite.js)
+       plan.hard: the style is Hard mode (v1.4.2): one warm-up, no easy items, stretch items further out
        plan.unavailable: a sentence when the mode cannot run now (then plan.done is true)
      The clock (v1.1): next, answer and finish take an optional last argument t = { activeMs } (the
      player's active-time clock, PX.core.clock). Train, Path, Speed and Free play without a set
@@ -17676,6 +17829,9 @@ void main() {
   var MODES = {};
   // (probe, v1.3: practice on a check task the player marked practised; its own untimed rating, like Path's)
   var RATED = { train: true, path: true, speed: true, probe: true };
+  // Modes whose items follow the player's difficulty style (v1.4.2: their sessions keep a style other than Normal). Speed and
+  // Threshold do not (normalStyle)
+  var STYLED = { train: true, path: true, free: true, probe: true };
   // Modes whose items carry an exercise's Quick deadline (def.pace) when no other deadline is set (v1.2).
   // Not the Daily (W3-game's request, note G1 §2.1): its points are challenge points under the same
   // conditions for everyone, so its items stay untimed; the Climb is untimed too.
@@ -17816,7 +17972,8 @@ void main() {
     var style = typeof opts.style === 'string' && hasOwn.call(C.styles, opts.style) ? opts.style : t.style;
     var plan = {
       id: sessionId(rec, now), mode: mode, start: now, display: opts.display === 'small' ? 'small' : 'large',
-      style: style, k: M.styleK(style),
+      style: style, k: M.styleK(style), hard: M.isHard(style), // v1.4.2, Hard mode (docs/dev/v1.4/HARD.md B)
+      warm: M.isHard(style) && isNum(C.hard.warmup) ? C.hard.warmup : C.session.warmup, // warm-up items that open a session
       policy: opts.policy === 'low' || opts.policy === 'high' ? opts.policy : t.variability,
       budgetMs: Math.max(60000, (isNum(opts.minutes) ? opts.minutes : sessionMinutes(rec)) * 60000),
       total: 0, pos: 0, extra: 0, done: false, lastServed: false, avgMs: 0,
@@ -17887,7 +18044,7 @@ void main() {
   function atEnd(plan, now, msPer) {
     if (plan.lastServed) return 'over';
     if (plan.boxed) {
-      var m = paceOf(plan) || msPer || plan.avgMs || 0, warm = plan.pos > C.session.warmup;
+      var m = paceOf(plan) || msPer || plan.avgMs || 0, warm = plan.pos > warmOf(plan);
       if (warm && plan.activeMs + m >= plan.budgetMs) {
         // A closing item that keeps being voided (a device that stutters, a phone turned during the
         // stimulus) is replaced at most C.session.lastRetries times; then the session ends.
@@ -17908,9 +18065,22 @@ void main() {
     return plan.boxed ? Math.max(0, plan.budgetMs - plan.activeMs) : Infinity;
   }
 
-  // 80 % target, 10 % easier, 10 % stretch, dealt from shuffled decks of 10; two warm-ups first.
+  // v1.4.2: Speed's timed level and a threshold are measured against a deadline or a setting that settles where the success
+  // target says, so they keep Normal's in every style; Hard mode would read as getting slower, or as another threshold.
+  function normalStyle(plan) {
+    plan.style = C.style;
+    plan.k = M.styleK(C.style);
+    plan.hard = false;
+    plan.warm = C.session.warmup;
+  }
+  function warmOf(plan) { return isNum(plan.warm) ? plan.warm : C.session.warmup; }
+  // v1.4.2, Hard mode: the deck's easy item is a target item (after the kind hooks, so where Speed is open it still
+  // becomes their timed fluency item); C.hard.easy keeps it.
+  function hardKind(plan, kind) { return kind === 'easy' && plan.hard && C.hard.easy !== true ? 'target' : kind; }
+
+  // 80 % target, 10 % easier, 10 % stretch, dealt from shuffled decks of 10; two warm-ups first (one in Hard mode).
   function kindFor(plan) {
-    if (plan.pos < C.session.warmup) return 'warmup';
+    if (plan.pos < warmOf(plan)) return 'warmup';
     if (!plan.deck.length) {
       var nE = Math.round(10 * C.mix.easy), nS = Math.round(10 * C.mix.stretch), d = [], i;
       for (i = 0; i < 10 - nE - nS; i++) d.push('target');
@@ -18078,9 +18248,11 @@ void main() {
         if (plan.blockN[step.exId] >= 10) { // shown levels change only at block ends
           var after = levelNow(rec, def, plan), blk = lastRated(plan, step.exId, 10);
           var right = blk.filter(function (x) { return x.oc === 1; }).length;
-          var reached = right / 10 >= M.target(U.mean(blk.map(function (x) { return x.g; })), C.levelRef) - 1e-9;
+          // v1.4.2: in Hard mode a Train block asks for 0.60 above chance instead of the level reference (M.reachK): its items
+          // are harder. Path's keep to their stage in every style, so its blocks keep the reference
+          var reached = right / 10 >= M.target(U.mean(blk.map(function (x) { return x.g; })), plan.mode === 'train' ? M.reachK(plan.k) : C.levelRef) - 1e-9;
           out.blockEnd = { exId: step.exId, before: plan.shown[step.exId] || null, after: after, block: { n: 10, right: right, reached: reached } };
-          (plan.blocks[step.exId] || (plan.blocks[step.exId] = [])).push({ level: after.level, exact: after.exact, right: right, reached: reached, at: now });
+          (plan.blocks[step.exId] || (plan.blocks[step.exId] = [])).push({ level: after.level, exact: after.exact, right: right, reached: reached, at: now, best: bestLevel(plan, rec, def, after, blk) });
           plan.shown[step.exId] = after;
           plan.blockN[step.exId] = 0;
         }
@@ -18096,6 +18268,16 @@ void main() {
 
   // The last n rated answers of an exercise in this plan (its latest block). Fluency items (milestone 7)
   // run on the timed rating, so they are not part of a block (W2-progress's request, conflict 2).
+  // v1.4.2: the level a block of ten counts with for a personal best (stats.bests; grades and Reach follow, and none of them
+  // ever falls): the level shown at its end, or, while the rating is still wide (config.best.sd), the mean level of the
+  // block's own items where that is lower. In the big steps at an exercise's start a lucky block leaves the rating far
+  // above the player; the items it held are what the player has shown.
+  function bestLevel(plan, rec, def, after, blk) {
+    var st = E.est.get(rec, def, { display: plan.display, timed: plan.mode === 'speed' }), r = M.range(def), w = r.max - r.min;
+    if (!(st.sd > C.best.sd) || !(w > 1e-6) || !blk.length) return after.level;
+    return Math.min(after.level, Math.max(1, Math.round(1 + 99 * (U.mean(blk.map(function (x) { return x.b; })) - r.min) / w)));
+  }
+
   function lastRated(plan, exId, n) {
     var out = [];
     for (var i = plan.log.length - 1; i >= 0 && out.length < n; i--) {
@@ -18134,6 +18316,8 @@ void main() {
         display: plan.display, ended: plan.ended,
       };
       if (plan.boxed) session.budgetMs = Math.round(plan.budgetMs);
+      if (STYLED[plan.mode] && !plan.fixed && plan.style !== C.style) session.style = plan.style; // v1.4.2: only when it is not Normal
+      if (plan.eliteNow) session.elite = true; // v1.4.2: a "Play elite now" session
       var xs = t && isObj(t.session) ? t.session : null;
       if (xs && typeof xs.viewport === 'string') session.viewport = xs.viewport;
       if (xs && typeof xs.input === 'string') session.input = xs.input;
@@ -18166,6 +18350,10 @@ void main() {
           Object.keys(session.rounds).forEach(function (id) { var a = into.rounds[id], b = session.rounds[id]; into.rounds[id] = isArray(a) ? [a[0] + b[0], a[1] + b[1]] : b; });
         }
         if (session.gentle) into.gentle = true;
+        if (res.joined.trials < session.trials) { // v1.4.2: the style of the longer part, where the player changed it between
+          if (session.style) into.style = session.style; else delete into.style;
+        }
+        if (session.elite) into.elite = true;
         session = into;
       } else rec.sessions.push(session);
       res.session = session;
@@ -18189,6 +18377,11 @@ void main() {
       plan.roles = b.roles;
       plan.roleOf = b.roleOf || {}; // id → 'focus' | 'review' | 'variety' | 'extra' | 'new' (untried)
       plan.patPick = b.patPick || null; // the DAT-style format the PAT focus put in (schedule.choose)
+      plan.elitePick = b.elitePick || null; // v1.4.2: the exercise its elite switch put in (schedule.choose)
+      // v1.4.2, "Play elite now" (docs/dev/v1.4/HARD.md C): the pinned exercise's target items are elite from the first
+      var en = opts.elite === true && opts.pin && b.exs.indexOf(String(opts.pin)) >= 0 && E.elite ? E.elite.now(rec, String(opts.pin), { display: plan.display, now: now }) : null;
+      plan.eliteNow = en && en.can ? String(opts.pin) : null; // only where the page offers it
+      if (plan.eliteNow) plan.eliteShare = E.elite.nowShare(rec, plan.eliteNow, plan); // fixed for the session
       plan.quota = b.quota;
       plan.total = b.total;
       plan.stage = b.stage;
@@ -18212,15 +18405,17 @@ void main() {
         if (def) {
           var st = E.est.get(rec, def, { display: plan.display }, now);
           var recent = E.select.recent(rec, def), share = shareOf(plan, def.id);
-          // v1.2 wave 2 (CONTRACT-v1.2 Q): kind hooks may turn the dealt kind into another
-          kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: run, recent: recent, deck: plan.deck.slice(), share: share });
+          // v1.2 wave 2 (CONTRACT-v1.2 Q): kind hooks may turn the dealt kind into another (never in "Play elite now",
+          // whose target items stay targets: a leading or a fluency item is an ordinary one)
+          if (plan.eliteNow !== def.id) kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: run, recent: recent, deck: plan.deck.slice(), share: share });
+          kind = hardKind(plan, kind);
           var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
           var runFilter = run.variant !== undefined ? function (c) { return c.params.variant === run.variant; } : null;
           var filter = autoFilter(def, runFilter, rec);
-          var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: filter, weak: weakList, rng: plan.rng };
+          var o = { kind: kind, k: plan.k, own: plan.k, policy: plan.policy, recent: recent, filter: filter, weak: weakList, rng: plan.rng };
           // ... and pick hooks the select options and the step's fields
           extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: run, runFilter: runFilter, share: share });
-          if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind;
+          if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind = hardKind(plan, extra.kind);
           if (kind === 'stretch' && early(st)) { r = earlyStretch(def, st, o, o.recent); kind = o.kind = r ? 'stretch1' : 'target'; }
           if (!r) r = E.select.pick(def, st, o);
           if (!r && filter) { o.filter = autoFilter(def, null, rec); r = E.select.pick(def, st, o); }
@@ -18308,7 +18503,7 @@ void main() {
       // fixed settings: predicted on the player's own difficulty (v1.2 wave 2, PLAN milestone 7)
       if (plan.fixed) r = E.select.fixed(def, st, plan.fixed, E.dims ? E.dims.pool(rec, def, plan.display) : null);
       else { // adaptive items: the pick hooks run here too (v1.2 wave 2, CONTRACT-v1.2 Q)
-        var o = { kind: 'target', k: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), rng: plan.rng };
+        var o = { kind: 'target', k: plan.k, own: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), rng: plan.rng };
         extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: null, runFilter: null, share: shareOf(plan, def.id) });
         if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind;
         var inRange = plan.range ? function (c) { return PX.ex.rangeTag(def, c.params) === plan.range; } : null;
@@ -18347,10 +18542,10 @@ void main() {
       var end = atEnd(plan, now, plan.avgMs);
       if (end === 'over') return null;
       var def = defOf(plan.exs[0]), st = E.est.get(rec, def, { display: plan.display }, now);
-      var kind = end === 'last' ? 'last' : kindFor(plan);
+      var kind = end === 'last' ? 'last' : hardKind(plan, kindFor(plan));
       var cell = typeof def.checkCell === 'function' ? function (c) { return def.checkCell(c.params) === true; } : null;
       var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
-      var o = { kind: kind, k: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), filter: cell, weak: weakList, rng: plan.rng }, r = null;
+      var o = { kind: kind, k: plan.k, own: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), filter: cell, weak: weakList, rng: plan.rng }, r = null;
       if (kind === 'stretch' && early(st)) { r = earlyStretch(def, st, o, o.recent); kind = o.kind = r ? 'stretch1' : 'target'; }
       if (!r) r = E.select.pick(def, st, o);
       if (!r && o.filter) { o.filter = null; r = E.select.pick(def, st, o); }
@@ -18499,15 +18694,15 @@ void main() {
         s = ps.stage;
         kind = end === 'last' ? 'last' : kindFor(plan);
         // v1.2 wave 2 (CONTRACT-v1.2 Q): kind hooks (never on a recheck); a kind they add takes the stage's items
-        kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: null, recent: recent, deck: plan.deck.slice(), share: share });
+        kind = hardKind(plan, kindHooks(plan, rec, def, kind, { st: st, now: now, run: null, recent: recent, deck: plan.deck.slice(), share: share }));
         filter = kind === 'warmup' || kind === 'easy' || kind === 'last' ? upTo(def, s) : kind === 'stretch' ? stretchOf(def, s) : inStage(def, s);
       }
-      var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: autoFilter(def, filter, rec), rng: plan.rng }, r = null;
+      var o = { kind: kind, k: plan.k, own: plan.k, policy: plan.policy, recent: recent, filter: autoFilter(def, filter, rec), rng: plan.rng }, r = null;
       // a recheck (no pick hooks) is rated on the player's own difficulty too (v1.2 wave 2, PLAN milestone 7)
       if (rc && E.dims) o.pool = E.dims.pool(rec, def, plan.display);
       if (!rc) {
         extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: null, runFilter: filter, share: share });
-        if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind;
+        if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind = hardKind(plan, extra.kind);
       }
       if (kind === 'stretch' && early(st)) {
         r = earlyStretch(def, st, o, o.recent);
@@ -18641,7 +18836,7 @@ void main() {
 
   // A deadline's target: the style's, at most 0.70 above chance, so it stays below the items'
   // untimed success (Comfortable's 0.85 would equal the fluency bar and push deadlines up).
-  function speedTarget(plan) { return M.target(plan.tg.g, Math.min(plan.k, C.speed.maxK)); }
+  function speedTarget(plan) { return M.target(plan.tg.g, M.timedK()); }
 
   // Items from settings answered at least 85 % right above chance untimed, g + (1 − g)·0.85 (the
   // deadline is the challenge); among them the pick aims halfway to the ceiling.
@@ -18664,6 +18859,7 @@ void main() {
   MODES.speed = {
     start: function (plan, rec, opts, now) {
       var def = opts.exId ? defOf(opts.exId) : null, S = C.speed;
+      normalStyle(plan);
       if (!def || def.role !== 'train' || (plan.can && !plan.can(def))) { plan.unavailable = 'Choose an exercise for Speed.'; return; }
       var open = speedOpen(rec, def, { display: plan.display });
       if (!open.ok) { plan.unavailable = open.why; return; }
@@ -18752,9 +18948,9 @@ void main() {
   // log10 steps, 20 trials, threshold = geometric mean of the last 4 reversals.
   var PROTOCOLS = {
     'track-standard': { ex: 'track', dim: ['speed'], rule: 'standard', preset: 'STANDARD', fixed: { targets: 4, spheres: 8, time: 8, duration: 8 }, trials: 20, cueMs: 2000, unit: 'speed', label: 'Track standard: the speed tracked fully right half the time' },
-    'track': { ex: 'track', dim: ['speed'], rule: 'weighted', preset: 'STANDARD', fixed: { targets: 4, spheres: 8, time: 8, duration: 8 }, trials: 20, cueMs: 2000, unit: 'speed', label: 'Track: the speed at your target success' },
+    'track': { ex: 'track', dim: ['speed'], rule: 'weighted', preset: 'STANDARD', fixed: { targets: 4, spheres: 8, time: 8, duration: 8 }, trials: 20, cueMs: 2000, unit: 'speed', label: 'Track: the speed tracked fully right 70 % of the time' },
     'span-length': { ex: 'span', dim: ['len', 'length'], rule: 'discrete', down: 2, trials: 20, unit: 'items', label: 'Span: the length recalled right 71 % of the time' },
-    'spin-deadline': { ex: 'spin', rule: 'deadline', trials: 30, unit: 'ms', label: 'Spin: the response deadline at your target success' },
+    'spin-deadline': { ex: 'spin', rule: 'deadline', trials: 30, unit: 'ms', label: 'Spin: the response deadline at 85 % right' },
   };
 
   function numLevels(dim) { return dim.levels.every(function (v) { return isNum(v) && v > 0; }); }
@@ -18866,6 +19062,7 @@ void main() {
     start: function (plan, rec, opts) {
       var pr = protocol(opts.protocol || 'track-standard');
       if (pr.unavailable) { plan.unavailable = pr.unavailable; return; }
+      normalStyle(plan); // one number to compare over months
       if (plan.can && !plan.can(pr.def)) { plan.unavailable = 'This exercise is not available on this device.'; return; }
       plan.exs = [pr.def.id];
       plan.protocol = pr;
@@ -21302,7 +21499,10 @@ void main() {
         var bl = isObj(plan.blocks) && isArray(plan.blocks[id]) ? plan.blocks[id] : [];
         row.level.block = bl.length ? { level: bl[bl.length - 1].level, since: isObj(plan.blockN) && isNum(plan.blockN[id]) ? plan.blockN[id] : 0, n: bl.length } : null;
         row.change = U.round(ch, 1);
-        row.noise = noise(after);
+        // v1.4.2: after an exercise's first, big steps the level at the start carries a far wider range than the one now, so a
+        // change is judged against that one (a drop back from a lucky first session is no clear drop)
+        var n0 = before ? noise(before) : 0, n1 = noise(after);
+        row.noise = n0 > 1.5 * n1 ? n0 : n1;
         row.clear = !!before && Math.abs(ch) > row.noise;
       }
       per.push(row);
@@ -21343,7 +21543,11 @@ void main() {
     Object.keys(blocks).forEach(function (id) {
       var def = PX.ex.get(id), best = null;
       if (!def) return;
-      blocks[id].forEach(function (b) { if (b.reached && (!best || b.level > best.level)) best = { level: b.level, acc: b.right / 10 }; });
+      // b.best (v1.4.2): the level the block counts with, below the one shown while the level is still settling
+      blocks[id].forEach(function (b) {
+        var lv = isNum(b.best) ? b.best : b.level;
+        if (b.reached && (!best || lv > best.level)) best = { level: lv, acc: b.right / 10 };
+      });
       if (!best) return;
       var e = E.est.exEntry(rec, id), prev = isObj(e.best.block) ? e.best.block : null;
       if (!prev || best.level > prev.level) {
@@ -22964,6 +23168,7 @@ void main() {
   define('wtg', { owner: 'W2-core', fields: { result: 'token', ms: 'int', tries: 'int', right: 'int' } });
   define('suggest', { owner: 'W2-core', fields: { key: 'token', mode: 'token', act: 'token' } });
   define('checkin', { owner: 'W2-core', fields: { answer: 'token' } });
+  define('style', { owner: 'lead', fields: { to: 'token', from: 'token', via: 'token' } }); // v1.4.2: Relaxed, Normal, Hard (schedule.setStyle)
   // strategy check-ins stay in rec.strategies (since 1.0); the export table reads them from there
   source('checkin', function (rec) {
     return (isArray(rec.strategies) ? rec.strategies : []).filter(function (x) { return isObj(x) && isNum(x.t); }).map(function (x) {
@@ -24728,7 +24933,8 @@ void main() {
       var s = ss[i];
       if (!isObj(s) || !isNum(s.start)) continue;
       var end = isNum(s.end) && s.end >= s.start ? s.end : s.start;
-      tab.push({ a: mfloor(s.start / 1000), b: mceil(end / 1000), start: s.start, mode: s.mode, ended: s.ended, exs: isArray(s.exs) ? s.exs : [] });
+      tab.push({ a: mfloor(s.start / 1000), b: mceil(end / 1000), start: s.start, mode: s.mode, ended: s.ended, exs: isArray(s.exs) ? s.exs : [],
+        style: typeof s.style === 'string' ? s.style : C.style }); // v1.4.2: sessions keep a style other than Normal
     }
     tab.sort(function (x, y) { return x.a - y.a || x.b - y.b; });
     return tab;
@@ -25005,10 +25211,7 @@ void main() {
     return out;
   }
 
-  function styleOf(rec) {
-    var s = rec && isObj(rec.train) ? rec.train.style : null;
-    return typeof s === 'string' && hasOwn.call(C.styles, s) ? s : C.style;
-  }
+  function styleOf(rec) { return E.schedule.style(rec); }
   // The variants automatic choices use (null without variants).
   function trainVariants(def) {
     if (!def.variants || def.variants.length < 2) return null;
@@ -25030,7 +25233,10 @@ void main() {
   // The rating predicts more than the target on the hardest settings of the pool (in its train variants). 1.4: with the
   // player's elite switch on, the hardest elite settings (the top of the ladder they train on); settings the exercise
   // never deals (def.excludes) are no top.
-  function atCeiling(rec, def, st) {
+  function atCeiling(rec, def, st) { return topGap(rec, def, st, M.styleK(styleOf(rec))) > 0; }
+  // By how much the hardest item the player can be dealt is predicted above the target k (above 0: the exercise cannot aim
+  // that high for them).
+  function topGap(rec, def, st, k) {
     var tv = playerVariants(rec, def), pool = M.pool(def), top = null;
     if (E.elite && E.elite.on(rec, def)) pool = pool.concat(E.elite.candidates(def));
     for (var i = 0; i < pool.length; i++) {
@@ -25038,14 +25244,14 @@ void main() {
       if ((tv && tv.indexOf(c.params.variant) < 0) || PX.ex.excluded(def, c.params)) continue;
       if (!top || c.b > top.b) top = c;
     }
-    return !!top && M.pExp(st.mu, st.sd, top.b, top.g) > M.target(top.g, M.styleK(styleOf(rec)));
+    return top ? M.pExp(st.mu, st.sd, top.b, top.g) - M.target(top.g, k) : -1;
   }
   // 1.4 (ELITE.md; R-items §9.6): at the top of an exercise with elite levels that the player has not switched on, a
   // stall is a ceiling, not a plateau: the event offers the elite levels instead of a settings change.
   function eliteTop(rec, def, plan) {
     if (!E.elite || !E.elite.available(def) || E.elite.on(rec, def)) return false;
     var lv = E.est.shown(rec, def, { display: plan && plan.display });
-    return isNum(lv.level) && lv.level >= C.elite.offer.level;
+    return isNum(lv.level) && lv.level >= E.elite.offerAt(rec).level; // v1.4.2: earlier in Hard mode, as the offer
   }
 
   /* ---------- the detector ---------- */
@@ -25343,6 +25549,13 @@ void main() {
     var prev = start / 1000, broke = false;
     for (var i = 0; i < firsts.length && !broke; i++) { if (firsts[i] - prev > CFG.verdict.maxGapDays * 86400) broke = true; prev = firsts[i]; }
     var at = mround(now);
+    // v1.4.2: with the difficulty style changed on the way (Hard mode), the period's items are other ones than the window's,
+    // and a level read from them moves by itself where the hand-set steps do not fit a player: nothing fair to compare
+    var styles = {}, was = cx.tab.length - 1;
+    while (was >= 0 && (cx.tab[was].start >= ev.at || (cx.tab[was].mode !== 'train' && cx.tab[was].mode !== 'path'))) was--;
+    if (was >= 0) styles[cx.tab[was].style] = true; // the session the change came in
+    rows.forEach(function (r) { if (r.s >= 0) styles[cx.tab[r.s].style] = true; });
+    if (Object.keys(styles).length > 1) broke = true;
     if (broke) { tr.end = at; ev.verdict = { at: at, words: 'unclear', diff: null, se: null }; return true; }
     if (firsts.length < tr.sessions || rows.length < tr.answers) return false;
     var v = verdictOf(ev, rows);
@@ -25454,6 +25667,13 @@ void main() {
     return plan.rng.chance(isNum(CFG.change.drill) ? CFG.change.drill : C.weak.share) ? 'drill' : null;
   }
 
+  // v1.4.2 (the player can change the difficulty style now, also while the change runs): never easier than the style's
+  // own target, and at most one step (aimStep) below it.
+  function aimOf(k, own) {
+    if (!isNum(own)) return k;
+    return r3(mmin(own, mmax(k, own - CFG.change.aimStep)));
+  }
+
   // pick: the select options of the running change
   function pickHook(plan, rec, def, o, ctx) {
     var ev = changeFor(rec, def.id, plan), d = ev && isObj(ev.detail) ? ev.detail : {};
@@ -25463,7 +25683,7 @@ void main() {
       var di = dimIndex(def, d.dim);
       if (o.kind === 'drill' && di >= 0 && isNum(d.level)) o.filter = both(o.filter, function (c) { return c.lv[di] === d.level; });
     } else if (ev.change === 'aim-higher') {
-      if (isNum(d.k)) o.k = d.k;
+      if (isNum(d.k)) o.k = aimOf(d.k, isNum(o.k) ? o.k : plan.k);
     } else if (ev.change === 'wider-mix') {
       o.policy = 'high';
       o.tol = mmax(isNum(o.tol) ? o.tol : C.select.tol, CFG.change.widerTol);
@@ -25610,7 +25830,7 @@ void main() {
   /* ---------- registration and exports ---------- */
 
   E.plateau = {
-    detect: detect, signals: signals, choose: choose, active: active, card: card, list: list, finish: finish, progress: progress,
+    detect: detect, signals: signals, choose: choose, active: active, card: card, list: list, finish: finish, progress: progress, topGap: topGap,
     SIGNALS: SIGNALS, CHANGES: CHANGES, KINDS: KINDS, WORDS: WORDS,
     _: {
       context: context, stream: stream, fitLogit: fitLogit, slopeFit: slopeFit, rtChannel: rtChannel, atCeiling: atCeiling, eliteTop: eliteTop,
@@ -26269,7 +26489,7 @@ void main() {
     step.bTimed = step.b + S.perHalving * mlog(tm.refRt / step.deadlineMs) / Math.LN2;
     var tst = E.est.get(rec, def, { display: plan.display, timed: true }, now);
     step.pPred = M.pExp(tst.mu, tst.sd, step.bTimed, step.g);
-    step.target = M.target(step.g, mmin(plan.k, S.maxK));
+    step.target = M.target(step.g, M.timedK());
   }
 
   // A fluency answer (MODES.train.answer): right in time moves the timed rating up; a slow or wrong answer
@@ -26284,7 +26504,7 @@ void main() {
     out.rated = false;
     out.timed = true;
     out.inTime = inTime;
-    var tm = E.speed.state(rec, def.id), p = M.target(step.g, mmin(plan.k, S.maxK));
+    var tm = E.speed.state(rec, def.id), p = M.target(step.g, M.timedK());
     var x = mlog(step.deadlineMs) / Math.LN10 + (inTime ? -S.step : S.step * p / (1 - p));
     x = U.clamp(x, mlog(S.minDeadline) / Math.LN10, mlog(S.maxDeadline) / Math.LN10);
     tm.deadline = mround(mpow(10, x));
@@ -26398,6 +26618,12 @@ void main() {
       if (!def) return;
       var sh = isObj(plan.share[id]) ? plan.share[id] : (plan.share[id] = {});
       sh.dimsOpen = fluencyOpen(rec, def, plan.display);
+      // v1.4.2, Hard mode at the top of an exercise (config.hard.timed): time is the way on where no harder item is left
+      var T = plan.hard && sh.dimsOpen && isObj(C.hard.timed) && E.plateau && typeof E.plateau.topGap === 'function' ? C.hard.timed : null;
+      if (T && E.plateau.topGap(rec, def, E.est.get(rec, def, { display: plan.display }), plan.k) > T.gap) {
+        sh.fluency = mmax(isNum(sh.fluency) ? sh.fluency : 0, T.share);
+        sh.hardTimed = true; // the session's first line says so (js/ui/hard.js)
+      }
     });
   }
 
@@ -27592,7 +27818,7 @@ void main() {
   }
   // Elite settings join this player's items: the switch is on and the rating has reached the gate (elite.js pickHook).
   function eliteJoins(rec, def) {
-    return !!E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, E.est.get(rec, def)) >= E.config.elite.gate;
+    return !!E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, E.est.get(rec, def)) >= E.elite.gate(rec);
   }
   function keep(rec, def, vs) {
     if (!isArray(vs) || !vs.length) return vs;
@@ -27714,7 +27940,10 @@ void main() {
     var off = formsOff(rec, def);
     if (!off.length) return null;
     var f = o.filter, notOff = function (c) { return off.indexOf(c.params.variant) < 0; };
-    var both = f ? function (c) { return notOff(c) && f(c); } : notOff, list = poolOf(o, def);
+    // v1.4.2: the elite candidates too (a longer pool than the exercise's own): "Play elite now" filters for them alone, and
+    // looking only through the ordinary ones found nothing and dropped its filter
+    var both = f ? function (c) { return notOff(c) && f(c); } : notOff;
+    var list = o.pool && o.pool.elite === true && isArray(o.pool.list) ? o.pool.list : poolOf(o, def);
     for (var i = 0; i < list.length; i++) if (both(list[i])) { o.filter = both; return null; }
     var af = E.modes && E.modes._ && E.modes._.autoFilter ? E.modes._.autoFilter(def, null, rec) : null;
     o.filter = af || notOff;
@@ -27749,7 +27978,8 @@ void main() {
     var on = ready ? def.kinds.filter(function (k) { return free || formOn(rec, def.id, k.id); }) : EMPTY;
     // at the top with elite levels on (js/engine/elite.js deals there from order 88), target and stretch items stay the
     // elite band's: a kind has no elite items yet, so only easier items may be kinds
-    var top = ready && E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, st) >= E.config.elite.gate;
+    // (v1.4.2: from the gate of the session's style, and through a whole "Play elite now" session)
+    var top = ready && E.elite && E.elite.on(rec, def) && (plan.eliteNow === def.id || E.elite.exactLevel(def, st) >= E.elite.gate(rec, plan.style));
     var deal = on.length > 0 && (top ? kind === 'easy' : K.kinds.indexOf(kind) >= 0) && E.select.rng(rec, 'kinds:' + plan.id + ':' + plan.pos).chance(K.share);
     var prev = o.filter || null;
     if (!deal) {
@@ -28288,7 +28518,19 @@ void main() {
                                      count) and those rated (Train's: Free play is never rated), for the summary's line
      set(rec, id, on, now, via) → { ok, changed, event }     (writes; the caller saves) via: page | offer | plateau | …
      offerDue(rec, def, lv, now) → bool   the shown level lv ({ level, lo }) is at the top (≥ offer.level, its low end
-                                          ≥ offer.lo), the switch is off, no Don't ask again, no Not now still running
+                                          ≥ offer.lo; in Hard mode offer.hard's), the switch is off, no Don't ask again,
+                                          no Not now still running
+     v1.4.2 (docs/dev/v1.4/HARD.md C, elite that shows up):
+     gate(rec, style?) → number      the level from which elite items come by themselves: config.elite.gate, or gateHard in
+                                     Hard mode, whose target already lies past level 100 there
+     waiting(rec) → [id]             switched-on exercises that the last Train session did not hold, the longest rested
+                                     first: one of them takes a slot of the next session (schedule.choose)
+     held(rec) → bool                the last Train session held a switched-on exercise
+     offerAt(rec) → { level, lo }    where the offer comes: config.elite.offer, or offerHard in Hard mode (plateau.js too)
+     now(rec, def, opts) → { can, at, rated, lab, level, floor, minutes } | null   "Play elite now" (Train with { pin,
+                                     count: 1, elite: true }): can: the switch is on and the level is at floor (config.elite
+                                     .now: 60, or where the easiest elite item is still 0.30 above guessing) or more; at: the level is at the gate; rated: the exercise has a rating at all; lab: a
+                                     phase of the Lab's self-experiment leaves the exercise out (opts.now)
      offerSeen(rec, id, now, lv) / offerAnswer(rec, id, 'later' | 'never', now)    (write; the caller saves)
      candidates(def) → elite pool entries  { params (with elite), key, code, b, g, lv, tags, vtag, v, e, base, i }
      extend(def, entry) → a pool entry select.pick takes as opts.pool: the entry's candidates (ordinary, or the
@@ -28299,6 +28541,8 @@ void main() {
                           says which elite settings and what is new there), names(def, e), label(def, L) (plain words),
                           settingsWords(def, e)
      fmt(level) → '100 + 12' past 100, else the number as text
+   Hook: pick (v1.4.2: in a "Play elite now" session, plan.eliteNow, target and stretch items are elite ones from the
+   first, but for a share at the player's own level: config.elite.now.ordinary at the gate, .below under it).
    Hook: pick (order 88: after the hooks that set an item's kind and filters, before Your Train mix's forms (89) and
    dims.scoped (90, the last), whose filters hold for elite candidates too, as earlier ones do): in Train and
    Free play's adaptive items, with the switch on and the rating's level at config.elite.gate or more, the pool
@@ -28325,6 +28569,13 @@ void main() {
     offer: { level: 95, lo: 90, laterDays: 28 },  // the offer: level ≥ 95 with the range's low end ≥ 90; Not now: 4 weeks
     ordinaryShare: 0.3,                           // a target item stays an ordinary top-band item this often
     minAnswers: 10,                               // the level shows past 100 once this many rated elite answers exist
+    // v1.4.2 (HARD.md C): the gate and the offer in Hard mode; what the switch adds to the exercise's score in Train
+    // (bandit.js: a due review's worth); "Play elite now": from this level, minutes, and the share of its target items
+    // at the player's own level, at the gate and below it (R-items §6.2: hard items mixed with ones near the target)
+    gateHard: 80,
+    offerHard: { level: 80, lo: 75 },
+    score: 1,
+    now: { floor: 60, least: 0.3, minutes: 10, ordinary: 0.15, below: 0.5 },
     modes: ['train', 'free'],                     // Free play: its adaptive items only (fixed settings never meet the hook)
     ordinary: ['warmup', 'easy', 'last', 'fluency', 'recheck', 'fixed', 'timed', 'set', 'probe', 'daily', 'climb', 'threshold'],
   });
@@ -28602,8 +28853,10 @@ void main() {
     if (!d || !available(d) || !lv || !isNum(lv.level) || !isNum(lv.lo)) return false;
     var s = state(rec, d.id);
     if (s.on || s.never || (s.later !== null && isNum(now) && now < s.later)) return false;
+    O = offerAt(rec);
     return lv.level >= O.level && lv.lo >= O.lo;
   }
+  function offerAt(rec) { return hard(rec) && isObj(cfg().offerHard) ? cfg().offerHard : cfg().offer; }
   // The offer was shown: the first time is kept, and it comes back no sooner than Not now would bring it.
   function offerSeen(rec, id, now, lv) {
     var s = slot(rec, id);
@@ -28657,13 +28910,77 @@ void main() {
   /* ---------- the pick hook ---------- */
 
   function exactLevel(def, st) { return st && isNum(st.mu) ? levelOf(def, E.est.bRef(def, st.mu)) : 0; }
+
+  /* ---------- elite that shows up (v1.4.2; docs/dev/v1.4/HARD.md C) ---------- */
+
+  function hard(rec, style) { return M.isHard(typeof style === 'string' ? style : E.schedule.style(rec)); }
+  function gate(rec, style) { var F = cfg(); return hard(rec, style) && isNum(F.gateHard) ? F.gateHard : F.gate; }
+
+  // The exercises of the last Train session, or null without one.
+  function lastExs(rec) {
+    var L = rec && isArray(rec.sessions) ? rec.sessions : [];
+    for (var i = L.length - 1; i >= 0; i--) if (isObj(L[i]) && L[i].mode === 'train') return isArray(L[i].exs) ? L[i].exs : [];
+    return null;
+  }
+  // Did the last Train session hold an exercise whose elite switch is on?
+  function held(rec) { return (lastExs(rec) || []).some(function (id) { return on(rec, id); }); }
+  function waiting(rec) {
+    if (!rec || !isObj(rec.elite)) return [];
+    var last = lastExs(rec) || [];
+    return ids().filter(function (id) { return on(rec, id) && last.indexOf(id) < 0; }).map(function (id) {
+      var t = E.schedule.totals(rec, defOf(id)).last;
+      return { id: id, last: isNum(t) ? t : -Infinity };
+    }).sort(function (a, b) { return a.last - b.last || (a.id < b.id ? -1 : 1); }).map(function (x) { return x.id; });
+  }
+
+  // The level "Play elite now" opens at: config.elite.now.floor, or where the easiest elite setting is predicted right
+  // now.least above guessing, if that is later (Form's range is wider than Rotate's and Spin's: level 60 lies further from
+  // its top).
+  function floorOf(def) {
+    var N = cfg().now, L = cands(def).list, e = null, g = M.refChance(def), i;
+    for (i = 0; i < L.length; i++) if (!e || L[i].b < e.b) e = L[i];
+    if (!e || !isNum(N.least)) return N.floor;
+    var up = 0 - M.bAt(0, M.target(g, E.config.levelRef), g); // from the difficulty a level stands for to the ability
+    for (var lv = N.floor; lv < 100; lv++) {
+      if ((M.p(E.est.bOfLevel(def, lv) + up, e.b, e.g) - e.g) / (1 - e.g) >= N.least) return lv;
+    }
+    return 100;
+  }
+
+  function now(rec, def, opts) {
+    var d = defOf(def), N = cfg().now;
+    if (!d || !available(d) || !isObj(N)) return null;
+    var st = E.est.get(rec, d, opts || {}), lv = Math.round(exactLevel(d, st)), rated = st.n > 0; // the level as the page shows it
+    var lab = E.lab && E.lab.allowed && opts && isNum(opts.now) ? E.lab.allowed(rec, opts.now) : null; // a Lab phase that leaves it out
+    var out = isArray(lab) && lab.length > 0 && lab.indexOf(d.id) < 0;
+    var fl = floorOf(d);
+    return { can: rated && on(rec, d) && lv >= fl && !out, at: rated && lv >= gate(rec), rated: rated, lab: out, level: lv, floor: fl, minutes: N.minutes };
+  }
+  // The share of a "Play elite now" session's target items that stay at the player's own level, set at its start (the
+  // rating moves during it, and the page says beforehand which one it is).
+  function nowShare(rec, def, plan) {
+    var d = defOf(def), N = cfg().now, st = E.est.get(rec, d, { display: plan.display });
+    return Math.round(exactLevel(d, st)) >= gate(rec, plan.style) ? N.ordinary : N.below;
+  }
+  // The pick hook's part of that session: elite candidates only, but for that share.
+  function nowHook(plan, rec, def, o, kind) {
+    var r = PX.rng(PX.rng.hash('px-elite-now', String(plan.id || ''), isNum(plan.pos) ? plan.pos : 0, def.id));
+    if (kind === 'target' && r.chance(isNum(plan.eliteShare) ? plan.eliteShare : cfg().now.below)) return null;
+    var f0 = o.filter, only = function (c) { return c.e > 0 && (!f0 || f0(c)); }, all = M.pool(def);
+    var ext = extend(def, o.pool && isArray(o.pool.list) && o.pool.list.length === all.length ? o.pool : M.poolEntry(def));
+    o.pool = ext;
+    o.weak = null; // flagged weak spots are settings of the ordinary pool
+    o.filter = ext.list.some(only) ? only : function (c) { return c.e > 0; }; // a run's form without elite settings
+    return null;
+  }
   function pickHook(plan, rec, def, o, ctx) {
     var F = cfg();
     if (!plan || !o || !def || F.modes.indexOf(plan.mode) < 0 || !on(rec, def)) return null;
     var kind = typeof o.kind === 'string' ? o.kind : ctx && typeof ctx.kind === 'string' ? ctx.kind : 'target';
     if (F.ordinary.indexOf(kind) >= 0) return null;
+    if (plan.eliteNow === def.id) return nowHook(plan, rec, def, o, kind);
     var st = ctx && ctx.st ? ctx.st : E.est.get(rec, def, { display: plan.display });
-    if (!(exactLevel(def, st) >= F.gate)) return null;
+    if (!(exactLevel(def, st) >= gate(rec, plan.style))) return null;
     if (kind === 'target' && isNum(F.ordinaryShare) && F.ordinaryShare > 0) {
       var r = PX.rng(PX.rng.hash('px-elite', String(plan.id || ''), isNum(plan.pos) ? plan.pos : 0, def.id));
       if (r.chance(F.ordinaryShare)) return null;
@@ -28703,6 +29020,7 @@ void main() {
     candidates: candidates, extend: extend, byKey: byKey, codes: function (def) { return cands(def).byCode; },
     decode: decode, encode: encode, rowParams: rowParams,
     levelOf: levelOf, topLevel: topLevel, topB: topB, fmt: fmt, names: names, label: label, settingsAt: settingsAt, settingsWords: settingsWords, exactLevel: exactLevel,
+    gate: gate, waiting: waiting, held: held, offerAt: offerAt, now: now, nowShare: nowShare,
     fix: fix, merge: merge,
     _: { pickHook: pickHook, countHook: countHook, check: check },
   };
@@ -88588,7 +88906,7 @@ void main() {
     var fm = PX.core.clock.fmtMinutes, td = plan.today || {}, part = td.part === true, done = td.done === true;
     var p = K.panel({
       title: 'Today’s session', level: 'h2', className: 'px-slot px-slot--session',
-      aside: h('span.px-num', done ? 'Done for today' : fm(plan.minutes * 60000) + (part ? ' left' : '') + ' · ' + plan.mode + ' · ' + plan.style),
+      aside: h('span.px-num', done ? 'Done for today' : fm(plan.minutes * 60000) + (part ? ' left' : '') + ' · ' + plan.mode + (plan.style ? ' · ' + plan.style : '')),
     });
     p.head.querySelector('.px-panel-title').classList.add('px-session-title');
     if (part || done) {
@@ -88599,6 +88917,8 @@ void main() {
     // the DAT-style focus first, so the first screen shows it (on phones Start sticks above the tab bar)
     var focus = patFocusLine(plan);
     if (focus) p.body.appendChild(focus);
+    var hard = PX.ui.hard ? PX.ui.hard.todaySwitch() : null; // v1.4.2: Hard mode, for the same reason up here
+    if (hard) p.body.appendChild(hard);
     // Today's mix: the exercises take turns in runs, so the list has no order (I1 B5); a key mark
     // (data-seg) ties each one to its segment of the ruler.
     var list = h('ul.px-protocol', { 'aria-label': 'Exercises in today’s session (they take turns)' });
@@ -89178,6 +89498,7 @@ void main() {
       hint: 'Three a week is the default. In studies of older adults, more than three sessions a week brought no extra benefit.',
       onChange: setWeeklyGoal,
     }));
+    if (PX.ui.hard) p.body.appendChild(PX.ui.hard.settingsRow()); // v1.4.2: Relaxed, Normal, Hard
     return p.el;
   }
 
@@ -90158,6 +90479,185 @@ void main() {
 })(window.PX);
 
 </script>
+<script data-src="js/ui/hard.js">
+/* PX.ui.hard: how hard practice aims, on screen (1.4.2; docs/dev/v1.4/HARD.md B). The engine has had three difficulty
+   styles since 1.0 (config.styles: the success above chance that items aim at), and until 1.4.2 no screen could change
+   them. They are Relaxed, Normal (the default) and Hard here; the record keeps the engine's words (rec.train.style:
+   'comfortable', 'balanced', 'stretch'). The level is measured the same way in every style.
+
+     name(style)               'Relaxed' | 'Normal' | 'Hard'
+     about(style)              'about 9 in 10' | 'about 4 in 5' | 'about 2 in 3': the share right with four options
+     table()                   the styles' targets for the Lab: [{ style, name, k, four, two, open }] (shares, from config)
+     planLabel(style)          Today's session line: 'Relaxed', or '' (Hard mode has its switch under that line)
+     stripLabel(plan)          the strip's words for a Train session in place of "Today’s session": 'Hard mode', or ''
+     set(style, via)           writes, saves and tells the screens (the 'settings' event)
+     settingsRow()             "How hard" for Settings, Training
+     todaySwitch()             the Hard mode switch at the top of Today's session card (js/ui/home.js), once a first session
+                               is finished; else null
+     sessionLine(plan)         what a session's first line adds in Hard mode (its aim over this plan's exercises; where items come
+                               with a deadline near the top), or ''
+     summaryLine(plan, mode)   one line for the results: in Hard what the aim was; after a Train session far above its aim,
+                               where Hard mode is, with a button; else null */
+(function (PX) {
+  'use strict';
+
+  var ui = PX.ui, h = ui.h;
+  var NAMES = { comfortable: 'Relaxed', balanced: 'Normal', stretch: 'Hard' };
+  var ABOUT = { comfortable: 'about 9 in 10', balanced: 'about 4 in 5', stretch: 'about 2 in 3' };
+  var HARD = 'stretch';
+  // The results name Hard mode once a Normal session's items were answered right this far above its target (0.70 above
+  // chance), over this many answers (a session at the target has a spread of about 0.08 over 40 answers).
+  var LIGHT = { up: 0.15, n: 40 };
+
+  function E() { return PX.engine; }
+  function rec() { return PX.core.store.state; }
+  function log(what, e) { if (window.console) console.error('PX.ui.hard: ' + what, e); }
+  function style() { return E().schedule.style(rec()); }
+  function name(s) { return NAMES[s] || NAMES.balanced; }
+  function about(s) { return ABOUT[s] || ABOUT.balanced; }
+  function planLabel(s) { return s === 'comfortable' ? NAMES.comfortable : ''; }
+  function stripLabel(plan) { return plan && plan.style === HARD && plan.mode === 'train' ? 'Hard mode' : ''; }
+  function table() {
+    var M = E().model, C = E().config;
+    return Object.keys(NAMES).map(function (s) {
+      var k = C.styles[s];
+      return { style: s, name: NAMES[s], isDefault: s === C.style, k: k, four: M.target(0.25, k), two: M.target(0.5, k), open: M.target(0, k) };
+    });
+  }
+
+  function set(s, via) {
+    var r = E().schedule.setStyle(rec(), s, Date.now(), via);
+    if (!r.ok || !r.changed) return r;
+    try { PX.core.store.save(); } catch (e) { log('save', e); }
+    try { PX.bus.emit('settings', { key: 'style', value: s }); } catch (e) { log('the settings event', e); }
+    return r;
+  }
+
+  /* ---------- Settings ---------- */
+
+  function settingsRow() {
+    var el = PX.ui.kit.segmented({
+      key: 'style', legend: 'How hard', value: style(),
+      options: ['comfortable', 'balanced', HARD].map(function (s) { return { value: s, label: NAMES[s], aria: NAMES[s] + ': ' + ABOUT[s] + ' right' }; }),
+      hint: 'With four options, Normal aims for ' + ABOUT.balanced + ' right, Relaxed for ' + ABOUT.comfortable + ' and Hard mode for ' + ABOUT.stretch +
+        ', with fewer easy questions. Your level is measured the same way in all three. The Daily, the Climb and the Spatial Check stay the same for everyone.',
+      onChange: function (s) { set(s, 'settings'); },
+    });
+    var linked = false; // the Library's "New in 1.4" row opens Settings here (route settings?section=style)
+    try { linked = PX.core.router.current().params.section === 'style'; } catch (e) { linked = false; }
+    if (linked) {
+      window.setTimeout(function () {
+        var x = el.querySelector('input:checked');
+        try { if (x) x.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ }
+      }, 60);
+    }
+    return el;
+  }
+
+  /* ---------- Today ---------- */
+
+  // The style changes in the record, oldest first (E.events, kind 'style')
+  function changes() { try { return E().events.list(rec(), { kind: 'style' }); } catch (e) { log('the changes', e); return []; } }
+  // What Hard mode replaced, so that switching it off brings it back, also days later; Normal where nothing says
+  function replaced() {
+    var xs = changes().filter(function (x) { return x.data && x.data.to === HARD; }), s = xs.length ? xs[xs.length - 1].data.from : null;
+    return NAMES[s] && s !== HARD ? s : E().config.style;
+  }
+  // Not before a first session that counts (10 answers or 5 minutes): a newcomer meets the plan and Start alone. Once
+  // the style was ever changed the switch stays, so it does not go away under the finger that switched it off.
+  function played() {
+    var st = E().streak;
+    try { return (rec().sessions || []).some(function (s) { return st.counts(s); }); } catch (e) { return false; }
+  }
+  function todaySwitch() {
+    var on = style() === HARD;
+    if (!on && !played() && !changes().length) return null;
+    var el = PX.ui.kit.toggle({
+      key: 'hardMode', label: 'Hard mode', checked: on,
+      hint: 'Harder questions, fewer easy ones.',
+      onChange: function (want) {
+        set(want ? HARD : replaced(), 'today');
+        redraw();
+      },
+    });
+    el.classList.add('px-hard-today');
+    return el;
+  }
+  // Today again (its plan and line follow the switch), the page where it was and the focus back on the switch.
+  function redraw() {
+    var y = window.scrollY || 0;
+    try { PX.ui.app.rerender(); } catch (e) { log('redraw', e); return; }
+    if (y && window.scrollY !== y) window.scrollTo(0, y);
+    var x = document.querySelector('.px-hard-today input');
+    if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  /* ---------- a session ---------- */
+
+  // The share right this session aims for, over its exercises and their answer formats (yes/no items leave more to guessing
+  // than four options), as far as each one's hardest items go for this player: near the top they set it. Kept on the plan,
+  // so the results repeat it.
+  function aim(plan) {
+    if (typeof plan.hardAim === 'number') return plan.hardAim;
+    var M = E().model, P = E().plateau, xs = (plan.exs || []).map(function (id) {
+      var def = PX.ex.get(id);
+      if (!def) return NaN;
+      var gap = 0;
+      try { gap = Math.max(0, P.topGap(rec(), def, E().est.get(rec(), def, { display: plan.display }), plan.k)); } catch (e) { log('the aim', e); }
+      return M.target(M.refChance(def), plan.k) + gap;
+    }).filter(function (x) { return x === x; });
+    plan.hardAim = xs.length ? xs.reduce(function (s, x) { return s + x; }, 0) / xs.length : M.target(0.25, plan.k);
+    return plan.hardAim;
+  }
+  function aimWords(plan) { return 'about ' + 5 * Math.round(20 * aim(plan)) + ' % right'; }
+  // The exercises near whose top this session deals items with a deadline (js/engine/dims.js startHook)
+  function timedAt(plan) {
+    var sh = plan.share || {};
+    return (plan.exs || []).filter(function (id) { return sh[id] && sh[id].hardTimed === true; }).map(function (id) { var d = PX.ex.get(id); return d ? d.short || d.name : id; });
+  }
+  function sessionLine(plan) {
+    if (!plan || plan.style !== HARD || plan.mode === 'speed' || plan.mode === 'threshold') return '';
+    var t = timedAt(plan), names = t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0];
+    return ' Hard mode aims for ' + aimWords(plan) + '.' + (t.length ? ' Near the top of ' + names + ', some items come with a deadline.' : '');
+  }
+
+  // The share right above chance over a plan's untimed, rated answers: { n, k }.
+  function above(plan) {
+    var n = 0, s = 0;
+    (plan && Array.isArray(plan.log) ? plan.log : []).forEach(function (x) {
+      if ((x.oc !== 0 && x.oc !== 1) || x.kind === 'fluency' || x.kind === 'set' || !(x.g < 1)) return;
+      n++;
+      s += (x.oc - x.g) / (1 - x.g);
+    });
+    return { n: n, k: n ? s / n : NaN };
+  }
+  function summaryLine(plan, mode) {
+    if (!plan) return null;
+    if (plan.style === HARD) {
+      return mode === 'train' ? h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + aimWords(plan) + ', so misses are part of the plan.') : null;
+    }
+    // Normal only: Relaxed aims this high on purpose, and Hard mode would be two steps away
+    if (mode !== 'train' || plan.eliteNow || style() !== E().config.style || plan.style !== E().config.style) return null;
+    var a = above(plan);
+    if (!(a.n >= LIGHT.n && a.k >= plan.k + LIGHT.up - 1e-9)) return null;
+    var line = h('div.px-hard-line', { 'data-hard': 'offer' });
+    line.appendChild(h('p.px-meta', 'You were right far more often than a session aims for (' + ABOUT[plan.style] + '). Hard mode aims for ' + ABOUT.stretch + '; its switch is on Today and in Settings.'));
+    var status = h('span.px-meta', { role: 'status', 'aria-live': 'polite' });
+    var b = ui.button('Switch on Hard mode', { kind: 'secondary', small: true, onClick: function () {
+      var r = set(HARD, 'summary');
+      if (!r.ok) return;
+      b.disabled = true;
+      status.textContent = 'On from your next session.';
+    } });
+    b.setAttribute('data-hard-on', '');
+    line.appendChild(h('div.px-data-row', b, status));
+    return line;
+  }
+
+  PX.ui.hard = { NAMES: NAMES, name: name, about: about, table: table, planLabel: planLabel, stripLabel: stripLabel, set: set, settingsRow: settingsRow, todaySwitch: todaySwitch,
+    sessionLine: sessionLine, summaryLine: summaryLine, _: { above: above, LIGHT: LIGHT } };
+})(window.PX);
+
+</script>
 <script data-src="js/ui/about.js">
 /* PX.ui.screens.about: About (CLAUDE.md rules 1, 2, 3, 8, 10; PLAN §2, §9; v1.1 PLAN M5, M6; v1.2 PLAN
    milestone 10, the voice: what Parallax trains, bets on and measures, one accurate limit where a claim needs
@@ -90343,9 +90843,10 @@ void main() {
   // Library lists them by code, so a new one can sit away from where a player looks).
   var NEW_IN = { centralpoint: '1.2', steer: '1.3', glimpse: '1.3', routes: '1.3', penmind: '1.3' };
   // 1.4 adds no exercise: the "New in" row names what is new inside them (to: an exercise's card; go: a route), and the
-  // Boards where Parallax Online can run
+  // Boards where Parallax Online can run. Three short labels keep it to one line at 384 px (1.4.2: Hard mode in place of
+  // 1.4.0's figures).
   var NEW_PARTS = { '1.4': [
-    { id: 'figures', label: 'Rotate figures', say: 'new kinds; go to Rotate’s card', to: 'rotate' }, // short: the row keeps to one line at 384 px
+    { id: 'hard', label: 'Hard mode', say: 'open Settings at How hard', go: 'settings?section=style' }, // 1.4.2
     { id: 'elite', label: 'Elite levels', say: 'open Rotate’s page, where the switch is under Your level', go: 'exercise/rotate' },
     { id: 'boards', label: 'Boards', say: 'open the Boards', go: 'online', when: function () { return !!(PX.core.net && PX.core.net.where().on); } },
   ] };
@@ -90380,7 +90881,7 @@ void main() {
   };
   var PROTOCOL_NAMES = {
     'track-standard': 'Track Standard 3D-MOT protocol',
-    'track': 'Track speed at your target',
+    'track': 'Track speed at 70 % right',
     'span-length': 'Span length',
     'spin-deadline': 'Spin deadline',
   };
@@ -91984,7 +92485,7 @@ void main() {
       return b && isNum(b.level) ? { def: def, b: b } : null;
     }).filter(Boolean).sort(function (a, b) { return b.b.at - a.b.at; });
     if (!rows.length) {
-      p.body.appendChild(h('p.px-prog-empty', 'A personal best is a whole block of 10 answers on one exercise whose success reached the level reference; its level is the one shown at the end of that block. Partial blocks never count.'));
+      p.body.appendChild(h('p.px-prog-empty', 'A personal best is a whole block of 10 answers on one exercise with enough of them right: 9 with four options (7 in Hard mode, where the items are harder). It counts with the level shown at its end or, while your level is still settling, with the level of its own items. Partial blocks never count.'));
       return p.el;
     }
     p.body.appendChild(h('ul.px-bests', rows.map(function (r) {
@@ -92210,7 +92711,7 @@ void main() {
     var list = (Array.isArray(rec.sessions) ? rec.sessions : []).filter(function (s) { return s && isNum(s.start); })
       .map(function (s) {
         return { id: s.id, start: s.start, end: isNum(s.end) ? s.end : s.start, mode: s.mode, trials: s.trials, right: s.right, practiceMs: s.practiceMs,
-          exs: (s.exs || []).slice(), summary: s.summary, rows: [], done: true };
+          exs: (s.exs || []).slice(), summary: s.summary, rows: [], done: true, style: s.style, elite: s.elite === true };
       }).sort(function (a, b) { return a.start - b.start; });
     var j = 0, orphans = [];
     rs.forEach(function (r) {
@@ -92381,7 +92882,8 @@ void main() {
     var d = h('details.px-sess', { 'data-session': s.id, 'data-mode': s.mode || '' },
       h('summary.px-sess-sum',
         h('span.px-sess-when.px-num', X().when(s.start)),
-        h('span.px-sess-mode', modeName(s.mode), s.done ? null : h('span.px-tag', 'not finished')),
+        h('span.px-sess-mode', modeName(s.mode), s.style && PX.ui.hard ? h('span.px-tag', PX.ui.hard.name(s.style)) : null, // v1.4.2
+          s.elite ? h('span.px-tag', 'Elite') : null, s.done ? null : h('span.px-tag', 'not finished')),
         h('span.px-sess-exs', s.exs.map(exName).join(', ') || '–'),
         h('span.px-sess-score.px-num', (s.right || 0) + ' of ' + (s.trials || 0) + ' right'),
         h('span.px-sess-len.px-num', mins || nRows + (nRows === 1 ? ' trial' : ' trials'))),
@@ -92540,7 +93042,7 @@ void main() {
 </script>
 <script data-src="js/ui/lab.js">
 /* PX.ui.screens.lab: the Lab (PHASE-3 "Builder B" 4; PLAN §5, §6; ENGINE.md §7, §11, §16).
-   Threshold protocols (Track Standard 3D-MOT, Track at your target, Span length, Spin deadline)
+   Threshold protocols (Track Standard 3D-MOT, Track at 70 % right, Span length, Spin deadline)
    with their rules and history (rec.mot); the self-experiment crossover (PX.engine.lab: random
    order, check schedule, per-phase probe changes); the research export (trials with predicted
    P, stage and item-model version, plus each item's difficulty b and guessing rate g); and
@@ -92568,7 +93070,7 @@ void main() {
     ],
     'track': [
       'The same display as Track Standard, with a weighted up-down staircase (Kaernbach 1991): 20 trials.',
-      'It settles at the speed where you track fully right at your own target success rate.',
+      'It settles at the speed where you track fully right about 70 % of the time, whether Hard mode is on or off.',
       'A first run starts where your Track level predicts that success; later runs start a little easier than your last threshold.',
     ],
     'span-length': [
@@ -92577,7 +93079,7 @@ void main() {
     ],
     'spin-deadline': [
       'Spin items you already answer well untimed, with a response deadline on a weighted staircase. 30 trials, all same or mirror.',
-      'It settles at the deadline where you are right at your target success; a late answer counts as a miss.',
+      'It settles at the deadline where you are right about 85 % of the time, whether Hard mode is on or off; a late answer counts as a miss.',
     ],
   };
   var UNIT = { speed: 'cw/s', items: 'blocks', ms: 'ms' };
@@ -92835,7 +93337,11 @@ void main() {
 
   /* ---------- how the engine works ---------- */
 
-  var STYLES = [['Comfortable', '0.85', '89 %', '93 %', '85 %'], ['Balanced (default)', '0.70', '78 %', '85 %', '70 %'], ['Stretch', '0.55', '66 %', '78 %', '55 %']];
+  // v1.4.2: the rows come from the engine's own targets (PX.ui.hard.table), under the names Settings uses
+  function styleRows() {
+    var pc = function (x) { return Math.round(100 * x + 1e-6) + ' %'; };
+    return PX.ui.hard.table().map(function (r) { return [r.name + (r.isDefault ? ' (default)' : ''), r.k.toFixed(2), pc(r.four), pc(r.two), pc(r.open)]; });
+  }
 
   function para(t) { return h('p', t); }
 
@@ -92846,6 +93352,7 @@ void main() {
     function part(id, title, kids) { return h('details.px-lab-part', { 'data-part': id }, h('summary', title), h('div.px-lab-part-body', kids)); }
     p.body.appendChild(part('rating', 'Your rating', [
       para('Each exercise keeps a belief about your ability: a best estimate and how unsure it is. After every answer the belief is updated by Bayes’ rule, so it moves a lot while it is unsure and little once it has settled.'),
+      para('Your first answers on an exercise move the level in big steps, until your second miss (at most the first ' + PX.engine.config.start.until + ' answers). A new exercise starts well up its range, by your levels on the others, once ' + PX.engine.config.start.others + ' of them have ' + PX.engine.config.start.minN + ' answers.'),
       para('The chance of a right answer is g + (1 − g − 0.03) × σ(θ − b): your ability θ against the item’s difficulty b, with g the chance of guessing right (a quarter for four options, a half for yes or no) and 0.03 for the slips everyone makes.'),
       para('Item difficulty comes from the item’s settings (angle, number of cubes, folds…), each adding a fixed step, so a new item still has a predicted difficulty. The steps are set by hand for now, and every trial logs its prediction so pooled data can refit them.'),
       para('The uncertainty grows a little with every answer and with every day away, so the rating keeps up with someone who is learning or forgetting. Stuttered, voided and skipped trials never change a rating; neither do Free play, Threshold runs, the Daily Challenge or the Spatial Check.'),
@@ -92855,11 +93362,11 @@ void main() {
       para('Next to the level you see the real settings at that difficulty (“120° turns, 10 cubes”). Shown levels change at the end of a block of 10 answers, not after every answer. Levels compare you with your own past on one exercise; they are not scores against other people and say nothing about IQ.'),
     ]));
     p.body.appendChild(part('items', 'Choosing the next item', [
-      para('Items aim at a success rate set by your style. The level never depends on the style, only how hard practice feels:'),
-      h('div.px-table-wrap', h('table.px-table.px-table--stack', h('caption.px-sr', 'Target success by style and answer format'),
-        h('thead', h('tr', ['Style', 'k', '4 options', 'yes/no', 'open answers'].map(function (c) { return h('th', { scope: 'col' }, c); }))),
-        h('tbody', STYLES.map(function (r) { return h('tr', h('th', { scope: 'row' }, r[0]), h('td.px-num', { 'data-label': 'k' }, r[1]), h('td.px-num', { 'data-label': '4 options' }, r[2]), h('td.px-num', { 'data-label': 'yes/no' }, r[3]), h('td.px-num', { 'data-label': 'open answers' }, r[4])); })))),
-      para('In every 10 items, 8 aim at the target, 1 is easier and 1 is a stretch. Among equally good settings, the ones used least recently win, which keeps practice varied. A setting whose answers fall clearly below prediction is flagged as a weak spot and comes up more often.'),
+      para('Items aim at a success rate you choose: How hard in Settings, or the Hard mode switch on Today. It changes how hard practice feels; your level is measured the same way whichever you choose:'),
+      h('div.px-table-wrap', h('table.px-table.px-table--stack', h('caption.px-sr', 'Target success by how hard you set it and by answer format'),
+        h('thead', h('tr', ['How hard', 'k', '4 options', 'yes/no', 'open answers'].map(function (c) { return h('th', { scope: 'col' }, c); }))),
+        h('tbody', styleRows().map(function (r) { return h('tr', h('th', { scope: 'row' }, r[0]), h('td.px-num', { 'data-label': 'k' }, r[1]), h('td.px-num', { 'data-label': '4 options' }, r[2]), h('td.px-num', { 'data-label': 'yes/no' }, r[3]), h('td.px-num', { 'data-label': 'open answers' }, r[4])); })))),
+      para('In every 10 items, 8 aim at the target, 1 is easier and 1 is a stretch, set above your level; Hard mode has no easier one. Among equally good settings, the ones used least recently win, which keeps practice varied. A setting whose answers fall clearly below prediction is flagged as a weak spot and comes up more often.'),
       para('Every item has its own seed, so the same seed never repeats in training and anyone can regenerate an item from a log.'),
     ]));
     // gap M3: each mode says when it is the right one, in the practise sheet's words (library.js MODE_WHEN)
@@ -92882,9 +93389,9 @@ void main() {
       para('Between milestones a meter shows the chance of a rise beyond familiarity. At the milestones (days 14 and 28 after the first measurement, then every 28 days) it says likely gain, likely no change or unclear yet. Unclear yet is the usual verdict for one person at this point and not the same as no progress.'),
     ]));
     p.body.appendChild(part('sims', 'What the simulations show', [
-      para('Before release, 200 simulated learners practised for 60 days in each mode, with their own starting abilities, learning curves, breaks, guesses and slips. The simulations used stand-in exercises shaped like the real ones. In Balanced Train sessions, target items were answered right 78.0 % of the time against a target of 77.0 %, and the 95 % ranges held the learner’s true ability 96.2 % of the time.'),
-      para('With item difficulties deliberately wrong by a random amount, targeting stayed within a point (77.5 vs 77.0 %), and the 95 % ranges held the true ability 91.5 % of the time, so read them as approximate. In a simulation of the measurement (1,000 learners in each arm), learners without any carry-over read “likely gain” 1.9, 3.2 and 3.2 % of the time at days 14, 28 and 56 (5.9 % at some milestone through week 8); for a rise of half a standard deviation, “likely gain” came up for 8.8 % at week 4 and 12.5 % at week 8, which is why the words wait for the milestones and the meter shows the trend between them.'),
-      para('Threshold runs recovered the simulated learners’ true thresholds closely for Track Standard (typical error 0.12 log10 units) and roughly for Span length (76 % within one block of the truth); a single Spin deadline run is a rough guide. Free play never changed a rating in 3 210 simulated sessions.'),
+      para('Before release, 200 simulated learners practised for 60 days in each mode, with their own starting abilities, learning curves, breaks, guesses and slips. The simulations used stand-in exercises shaped like the real ones. In Normal, target items were answered right 77.5 % of the time against a target of 76.9 %; in Hard mode 67.4 % against 65.5 %. The 95 % ranges held the learner’s true ability 96.9 % and 96.8 % of the time.'),
+      para('With item difficulties deliberately wrong by a random amount, targeting held (76.9 % right against 76.9 %), and the 95 % ranges held the true ability 92.9 % of the time, so read them as approximate. In a simulation of the measurement (1,000 learners in each arm), learners without any carry-over read “likely gain” 1.9, 3.2 and 3.2 % of the time at days 14, 28 and 56 (5.9 % at some milestone through week 8); for a rise of half a standard deviation, “likely gain” came up for 8.8 % at week 4 and 12.5 % at week 8, which is why the words wait for the milestones and the meter shows the trend between them.'),
+      para('Threshold runs recovered the simulated learners’ true thresholds closely for Track Standard (typical error 0.12 log10 units) and roughly for Span length (73 % within one block of the truth); a single Spin deadline run is a rough guide. Free play never changed a rating in 3 213 simulated sessions.'),
     ]));
     p.body.appendChild(part('goal', 'Weekly goal, streak and achievements', [
       para('A goal of 2 to 6 sessions a week (3 by default). A session counts with 10 answers or 5 minutes. One short week in four is forgiven, and a short week can be made up with one extra session the week after. There is no daily streak and nothing rewards time spent.'),
@@ -92981,9 +93488,10 @@ void main() {
     return Promise.race([Promise.all(all), new Promise(function (r) { window.setTimeout(r, 1500); })]);
   }
 
-  // Lines of text that fit maxW, at most max lines (the last one shortened with an ellipsis).
+  // Lines of text that fit maxW, at most max lines (the last one shortened with an ellipsis). A no-break space keeps
+  // its two words together.
   function wrap(ctx, text, maxW, max) {
-    var words = String(text == null ? '' : text).split(/\s+/).filter(Boolean), lines = [], cur = '';
+    var words = String(text == null ? '' : text).split(/[^\S\u00a0]+/).filter(Boolean), lines = [], cur = '';
     words.forEach(function (w) {
       var t = cur ? cur + ' ' + w : w;
       if (!cur || ctx.measureText(t).width <= maxW) cur = t;
@@ -93219,7 +93727,7 @@ void main() {
     var y = M + (sq ? 170 : 128), bottom = footY - (sq ? 120 : 90);
     var tSize = sq ? 76 : 62;
     ctx.font = '600 ' + tSize + 'px ' + SANS; ctx.fillStyle = c.ink;
-    wrap(ctx, o.title || 'Parallax', maxW, 2).forEach(function (l) { ctx.fillText(l, M, y + tSize * 0.8); y += tSize * 1.12; });
+    wrap(ctx, String(o.title || 'Parallax').replace('Hard mode', 'Hard\u00a0mode'), maxW, 2).forEach(function (l) { ctx.fillText(l, M, y + tSize * 0.8); y += tSize * 1.12; });
     y += sq ? 30 : 18;
     var lSize = sq ? 38 : 32, lh = lSize * 1.34;
     if (o.marks && o.marks.length) {
@@ -96440,6 +96948,7 @@ void main() {
     if (typeof p.style === 'string') o.style = p.style;
     if (p.mode === 'train' && p.exId) o.pin = String(p.exId);
     if (Number(p.count) > 0) o.count = Math.round(Number(p.count)); // Train: how many exercises (1 = the pinned one only)
+    if (p.mode === 'train' && p.exId && Number(p.elite) === 1) o.elite = true; // v1.4.2: "Play elite now" (js/ui/elite.js)
     if (typeof p.day === 'string') o.day = p.day;
     if (p.range === 'test') o.range = 'test'; // Free play's "test range only" (v1.2 milestone 8, CONTRACT-v1.2 W3)
     if (typeof p.continueOf === 'string' && p.continueOf) o.continueOf = p.continueOf; // "Keep going" (modes.start)
@@ -96525,7 +97034,8 @@ void main() {
     if (mode === 'train' && S.plan.exs && S.plan.exs.length) {
       var exNames = S.plan.exs.map(function (id) { var d = PX.ex.get(id); return d ? d.short || d.name : id; });
       var exList = exNames.length > 1 ? exNames.slice(0, -1).join(', ') + ' and ' + exNames[exNames.length - 1] : exNames[0];
-      S.introLine = h('p.px-meta.pl-session-line', 'This session: ' + exList + ', about ' + CK.fmtMinutes(S.plan.budgetMs) + ' of practice.');
+      S.introLine = h('p.px-meta.pl-session-line', 'This session: ' + exList + (S.plan.eliteNow ? ', elite items right after the warm-up' : '') + ', about ' + CK.fmtMinutes(S.plan.budgetMs) + ' of practice.' +
+        (PX.ui.hard ? PX.ui.hard.sessionLine(S.plan) : '')); // v1.4.2
       P.notice(S.introLine);
     }
 
@@ -96542,7 +97052,8 @@ void main() {
         var act = S.clock ? S.clock.activeMs() : pl.activeMs || 0;
         // round 9 (fresh-player batch: "Train · about 19 min left" and its bar did not say what they measure): the
         // label names the session's time ("Today’s session · about 19 min left"); the bar is that time used
-        txt = (mode === 'train' ? 'Today’s session' : MODE_NAMES[mode] + ' session') + ' · ' + (pl.lastServed ? 'last item' : CK.fmtLeft(pl.budgetMs - act));
+        // 1.4.2: "Hard mode" and "Elite session" in its place (on a phone the session's first line is hidden during items)
+        txt = (mode === 'train' ? (pl.eliteNow ? 'Elite session' : (PX.ui.hard && PX.ui.hard.stripLabel(pl)) || 'Today’s session') : MODE_NAMES[mode] + ' session') + ' · ' + (pl.lastServed ? 'last item' : CK.fmtLeft(pl.budgetMs - act));
         P.setProgress(Math.round(Math.min(act, pl.budgetMs) / 1000), Math.round(pl.budgetMs / 1000));
         P.el.bar.setAttribute('aria-valuetext', 'Session time: ' + CK.fmtMinutes(act) + ' of ' + CK.fmtMinutes(pl.budgetMs) + ' used');
         P.setMeta(txt, shortMeta(txt));
@@ -97412,6 +97923,8 @@ void main() {
         (isNum(ms) ? ', ' + PX.core.clock.fmtMinutes(ms) + ' of practice' : '') + '.' + pastTxt));
       if (sm.lines && sm.lines[0] && E().modes.RATED[mode]) p1.body.appendChild(h('p.px-meta.pl-sum-noise', sm.lines[0]));
       if (mode === 'free') p1.body.appendChild(h('p.px-meta', 'Free play is logged; it does not change your levels.'));
+      var hl = PX.ui.hard && !S.restored ? PX.ui.hard.summaryLine(pl, mode) : null; // v1.4.2: Hard mode's aim, or where it is
+      if (hl) p1.body.appendChild(hl);
       var rounds = res && res.session && isObj(res.session.rounds) ? res.session.rounds : S.rounds || {};
       var sweeps = [];
       p1.body.appendChild(h('ul.pl-results', sm.per.map(function (r) { return resultRow(r, mode === 'speed', rounds[r.exId], sweeps); })));
@@ -97445,8 +97958,9 @@ void main() {
       var pb = K.panel({ title: 'Personal bests', className: 'pl-panel' });
       pb.body.appendChild(h('ul.pl-list', res.bests.map(function (b) {
         var def = PX.ex.get(b.exId) || { short: b.exId };
-        // The engine's best is the level shown after a strong whole block (the same scale as the notes).
-        return h('li', h('b', def.short || def.name), ': your highest level after a whole block of 10, ' + levelNum(b.level) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
+        // The engine's best is the level a strong whole block counts with: the one shown after it or, while the level is
+        // still settling, that of its items if lower (v1.4.2, modes.js bestLevel).
+        return h('li', h('b', def.short || def.name), ': a whole block of 10 at level ' + levelNum(b.level) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
       })));
       out.appendChild(pb.el);
       if (inv === 'best' && !invPanel) { var ib = invite('best', { host: out, exId: res.bests[0].exId, level: res.bests[0].level }); if (ib) out.appendChild(ib); }
@@ -97577,7 +98091,7 @@ void main() {
     });
     // The card carries the Parallax name in its header, so its title does not repeat it; the
     // copied text names it once.
-    var title = MODE_NAMES[S.mode] + ' session', foot = U.fmtDate(now(), 'long');
+    var ss = res.session || {}, title = MODE_NAMES[S.mode] + ' session' + (ss.style === 'stretch' ? ' · Hard mode' : '') + (ss.elite ? ' · Elite' : ''), foot = U.fmtDate(now(), 'long'); // v1.4.2
     openShare({ kind: 'session', title: title, lines: lines.slice(0, 5), footer: foot,
       text: ['Parallax · ' + title].concat(lines.slice(0, 5), [foot, chimeraLine()]).join('\n') });
   }
@@ -98032,14 +98546,14 @@ void main() {
     });
     return ms;
   }
-  function styleName(s) { s = String(s || 'balanced'); return s.charAt(0).toUpperCase() + s.slice(1); }
   function homePlan(r, t) {
     r = r || rec();
     t = isNum(t) ? t : now();
     var doneMs = todayPracticeMs(r, t);
     var key = [r.rev, (r.trials || []).length, (r.sessions || []).length, U.dayKey(t), r.settings.sessionMin, Math.floor(t / 3600000), Object.keys(r.tour && r.tour.seen || {}).length,
       r.settings.patFocus === true, JSON.stringify(r.settings.testPause || null), Math.round(doneMs / 1000),
-      JSON.stringify(r.settings.trainMix || null)].join(':'); // v1.3: "Your Train mix" (js/ui/trainmix.js)
+      JSON.stringify(r.settings.trainMix || null), // v1.3: "Your Train mix" (js/ui/trainmix.js)
+      r.train && r.train.style || '', JSON.stringify(r.elite || null)].join(':'); // v1.4.2: Hard mode; the elite switches (a regular slot)
     if (planCache.key === key) return planCache.val;
     var val = null;
     try {
@@ -98065,6 +98579,7 @@ void main() {
           } else why = !tt.n ? 'New: not tried yet' : 'Practised least so far';
           // the DAT-style format the PAT focus put in (schedule.choose): say why it is there
           if (id === plan.patPick && tt.n) why = 'DAT-style focus: ' + (E().schedule.due(copy, def, t).due ? 'due for review' : 'practised least of the formats');
+          if (id === plan.elitePick) why = 'Elite levels on: it comes up often'; // v1.4.2 (schedule.choose)
           var ms = (plan.quota[id] || 0) * (plan.msPer[id] || 0);
           return { role: role.charAt(0).toUpperCase() + role.slice(1), ex: id, min: Math.max(1, Math.round(ms / 60000)), why: why, pat: !!def && def.pat === true };
         });
@@ -98072,7 +98587,7 @@ void main() {
         blocks[0].min = Math.max(1, blocks[0].min + minutes - used);
         // today: { doneMs, full, part (the plan is the rest of the day's), done (the day's plan is met) }; route:
         // what Start opens (the rest keeps its minutes and its number of exercises)
-        val = { minutes: minutes, mode: 'Train', style: styleName(plan.style), blocks: blocks, patFocus: E().schedule.patFocus(r),
+        val = { minutes: minutes, mode: 'Train', style: PX.ui.hard ? PX.ui.hard.planLabel(plan.style) : '', blocks: blocks, patFocus: E().schedule.patFocus(r),
           today: { doneMs: doneMs, full: full, part: part, done: dayDone },
           route: part ? 'play?mode=train&minutes=' + minutes + (count ? '&count=' + count : '') : 'play?mode=train' };
       }
@@ -100960,7 +101475,8 @@ void main() {
       case 'variant-swap': return ['Most of your recent ' + name + ' items were one version.',
         'So its items come as “' + variantText(def, d.variant) + '”, the version you have used least lately.'];
       case 'aim-higher': return ['You have beaten ' + name + '’s stretch items more often than your level predicts.',
-        'So its items aim higher: about ' + pctAt(def, d.k) + ' % right instead of ' + pctAt(def, styleK(rec)) + ' %.'];
+        // the style's target when the change came (v1.4.2: the player may have changed the style since)
+        'So its items aim higher: about ' + pctAt(def, d.k) + ' % right instead of ' + pctAt(def, isNum(d.k) ? Math.round(1000 * (d.k + cfg().change.aimStep)) / 1000 : styleK(rec)) + ' %.'];
       case 'stage-forward': return ['No single cause shows in your answers.',
         'So ' + name + ' comes mixed more often with look-alike exercises (mixing stage ' + d.stage + ' of 5): telling similar tasks apart is a skill of its own.'];
       case 'new-variant': return ['No single cause shows in your answers.',
@@ -100978,7 +101494,7 @@ void main() {
     if (v.words === 'up') return [head + 'clearly up.', 'Your level is about ' + Math.max(1, levelsOf(def, v.diff)) + ' levels above the flat stretch (the likely range of the difference is above zero).'];
     var next = 'Parallax keeps watching; if ' + name + ' stalls again, the next change is a different one.';
     if (v.words === 'none') return [head + 'no change yet.', 'Your level stayed close to the flat stretch. ' + next];
-    if (!isNum(v.diff)) return [head + 'unclear yet.', 'A long break came in between, so there was nothing fair to compare. ' + next];
+    if (!isNum(v.diff)) return [head + 'unclear yet.', 'A long break or another setting of how hard practice aims came in between, so there was nothing fair to compare. ' + next];
     return [head + 'unclear yet.', ev.trial.sessions + ' sessions are few to tell a small change from the usual noise. ' + next];
   }
 
@@ -101262,7 +101778,12 @@ void main() {
       var more = [];
       if (many && isNum(C.lead) && C.lead >= 2 && ORD[Math.round(C.lead)]) more.push('In Train, every ' + ORD[Math.round(C.lead)] + ' item aimed at your level puts one of these settings at its edge, in turn, with the others easy.');
       var nf = isNum(C.fluency) && C.fluency > 0 ? Math.round(1 / C.fluency) : 0;
-      if (nf && COUNT[nf] && Dm.fluencyOpen(rec, def, disp)) more.push('Speed is open here, so about one item in ' + COUNT[nf] + ' comes with a deadline: it trains answering fast on settings you already answer well, and counts for your Speed level only.');
+      if (nf && COUNT[nf] && Dm.fluencyOpen(rec, def, disp)) {
+        var T = PX.engine.config.hard.timed, atTop = !!T && PX.engine.model.isHard(PX.engine.schedule.style(rec)) &&
+          PX.engine.plateau.topGap(rec, def, st, PX.engine.model.styleK(PX.engine.schedule.style(rec))) > T.gap; // v1.4.2 (dims.js startHook)
+        more.push((atTop ? 'Speed is open here, and near the top of an exercise Hard mode uses it: about ' + COUNT[Math.round(10 * T.share)] + ' items in ten come with a deadline. They train' :
+          'Speed is open here, so about one item in ' + COUNT[nf] + ' comes with a deadline: it trains') + ' answering fast on settings you already answer well, and count' + (atTop ? '' : 's') + ' for your Speed level only.');
+      }
       if (more.length) kids.push(h('p.px-meta.px-frontier-more', more.join(' ')));
     } else kids.push(h('p.px-meta.px-frontier-why', expl));
     return h('div.px-frontier', { 'data-frontier': active ? 'fitted' : 'level', 'data-where': where }, kids);
@@ -103764,8 +104285,11 @@ void main() {
 
      pageSwitch(def) → the exercise page's "Elite levels" block (library.js puts it in the Your level panel, under the
                        level: fix round 2, a fresh player found it nowhere at the foot of Practise), or null for an
-                       exercise without elite levels: a switch, one line on what it adds and that nothing changes until
-                       the level gets there; Spin's names Speed mode first (R-items §9.2 S+0)
+                       exercise without elite levels: a switch, one line on what it adds and when its items come; with
+                       the switch on, "Play elite now" (v1.4.2); Spin's names Speed mode first (R-items §9.2 S+0)
+     playNow(def) → v1.4.2 (docs/dev/v1.4/HARD.md C): the "Play elite now" row, a Train session of this exercise alone
+                       whose target items are elite from the first, and what to expect below the gate; from level 60
+                       (E.elite.now), else a line that says so; null with the switch off
      cardRow(def) → the Library card's row [ 'Elite levels', 'off; switch in Details' ], or null
      bar(def, value, opts) → a level bar on the player's own scale: 1–100, or with the exercise's level shown past 100
                        (E.elite.shows: the switch on and elite answers in) up to its hardest elite item's, marked at 100
@@ -103802,8 +104326,11 @@ void main() {
 
   /* ---------- levels on the player's scale ---------- */
 
+  // (v1.4.2: the longer scale only once the level or its range is past 100. Play elite now brings the answers that let a
+  // level pass 100 from level 60 on, and a level of 63 drawn on 1–140 looked like a loss)
   function bar(def, value, opts) {
-    var E = EL(), top = def && E && shows(def) ? E.topLevel(def) : 100;
+    var past = isNum(value) && value > 100 || !!(opts && Array.isArray(opts.band) && opts.band[1] > 100);
+    var E = EL(), top = def && E && past && shows(def) ? E.topLevel(def) : 100;
     if (!(top > 100)) return ui.bar(value, 100, opts);
     var b = ui.bar(value, top, opts);
     b.classList.add('px-bar--elite');
@@ -103838,7 +104365,8 @@ void main() {
   // where the switch is, as the offer and its answers say it
   function where(def) { return nameOf(def) + '’s page in the Library, under Your level'; }
   function speedFirst(def) { return def.id === 'spin'; }
-  function gate() { var c = PX.engine.config.elite; return c && isNum(c.gate) ? c.gate : 95; }
+  function gate() { var E = EL(); return E && typeof E.gate === 'function' ? E.gate(rec()) : 95; } // 95, or 80 in Hard mode
+  function gateWords() { return gate() + (PX.engine.model.isHard(PX.engine.schedule.style(rec())) ? ' in Hard mode' : ''); }
   var SPEED_WORDS = 'Speed mode is the first way past the top: deadlines on items you already solve, down to 0.3 s, with a timed level of its own. ';
 
   /* ---------- the exercise page ---------- */
@@ -103847,16 +104375,31 @@ void main() {
   function there(def) {
     try { return PX.engine.est.level(def, PX.engine.est.get(rec(), def, {})).exact >= gate(); } catch (e) { return false; }
   }
+  // v1.4.2: switched on, the exercise comes up often (schedule.choose) and its elite items join at the gate. Off, the line
+  // names what elite adds; on, it keeps to when it comes (a phone showed ten lines).
   function pageText(def) {
-    var t = (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
-      '. They come only once your level reaches about ' + gate() + ', mixed with items from the top of 1–100; until then nothing changes. Off: back to levels 1–100 at once, nothing lost.';
-    var m = minAnswers();
-    if (on(def) && !shows(def) && m > 0) { // switched on, no level past 100 yet: say when it comes (fix round 2)
-      // fresh-player run f3 (level 100, the switch just on): where the first elite items come from
-      t += (there(def) ? ' Your level is there: practise ' + nameOf(def) + ' in Train and they come now.' : '') +
-        ' Your level stays on 1–100 until your first ' + m + ' elite answers are in; answers in Train count, Free play is never rated.';
+    var why = leftOut(def), from = 'from about level ' + gateWords();
+    var own = ' when you practise ' + nameOf(def) + ' yourself, ' + from + (why ? ' (' + why + ')' : ''), often = ' ' + oftenWords(def) + ', and elite items join ' + from;
+    if (!on(def)) {
+      return (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
+        '. Switched on, ' + (why ? 'they join' + own : nameOf(def) + ' comes up' + often) + '. Switched off again, you are back to levels 1–100 at once, nothing lost.';
     }
-    return t;
+    return (why ? 'Elite items join' + own : nameOf(def) + ' now comes up' + often) + (there(def) ? ': your level is there' : '') + '. Off: back to levels 1–100 at once, nothing lost.';
+  }
+  // How often a session holds the exercise with its switch on: one takes every second session, two take turns, and with
+  // three on each waits for the two others (schedule.choose: one slot a session).
+  function oftenWords(def) {
+    var n = 1;
+    EL().ids().forEach(function (id) { var d = PX.ex.get(id); if (d && id !== def.id && on(d) && !leftOut(d)) n++; });
+    return n > 2 ? 'in about every third session' : 'in about every second session';
+  }
+  // Why Train never picks the exercise as the settings are (Form without the DAT-style focus; Your Train mix), or null.
+  // A test pause and a rest pass by themselves.
+  function leftOut(def) {
+    var E = PX.engine;
+    if (def.pat === true && !E.schedule.patFocus(rec())) return 'sessions pick it only with the DAT-style focus on';
+    if (E.trainmix && !E.trainmix.inMix(rec(), def)) return 'it is switched off in Your Train mix';
+    return null;
   }
   // "Elite answers: 6 of the 10 that let your level go past 100." while the switch is on and the level has not moved
   // past 100 yet (fix round 3); null otherwise
@@ -103870,7 +104413,27 @@ void main() {
   function cardRow(def) {
     var E = EL();
     if (!def || def.role !== 'train' || !E || !E.available(def)) return null;
-    return ['Elite levels', !on(def) ? 'off; switch in Details' : shows(def) ? 'on' : 'on, from about level ' + gate()];
+    return ['Elite levels', !on(def) ? 'off; switch in Details' : shows(def) && there(def) ? 'on' : 'on, from about level ' + gate()];
+  }
+
+  // "Play elite now" (v1.4.2): what a session of it holds comes from E.elite.now, and this row says it before the tap.
+  function startNow(def) {
+    var N = EL().now(rec(), def, { now: Date.now() }), route = { mode: 'train', exId: def.id, count: 1, elite: 1, minutes: N ? N.minutes : 10 };
+    var X = PX.ui.exinfo;
+    if (X && typeof X.start === 'function') X.start(def, route); else PX.core.router.go('play', route);
+  }
+  function playNow(def) {
+    var E = EL(), N = E && typeof E.now === 'function' && on(def) ? E.now(rec(), def, { now: Date.now() }) : null;
+    if (!N) return null;
+    if (N.lab) return h('p.px-meta.px-elite-now', { 'data-elite-now': 'lab' }, 'Your self-experiment in the Lab leaves ' + nameOf(def) + ' out for now, so its elite items wait too.');
+    if (!N.can) {
+      return h('p.px-meta.px-elite-now', { 'data-elite-now': 'below' }, 'You can play elite items on their own from about level ' + N.floor + (N.rated ? '; yours is ' + Math.max(1, Math.min(N.level, N.floor - 1)) + '.' : ', once ' + nameOf(def) + ' has a level.'));
+    }
+    var b = ui.button('Play elite now', { kind: 'primary', small: true, onClick: function () { startNow(def); } });
+    b.setAttribute('data-elite-go', 'now');
+    return h('div.px-elite-now', { 'data-elite-now': N.at ? 'at' : 'try' }, b,
+      h('p.px-meta', nameOf(def) + ' alone for ' + N.minutes + ' minutes, elite items right after the warm-up.' +
+        (N.at ? '' : ' They lie above your level (' + num(N.level) + '), so expect many misses; every second item comes at your own level.')));
   }
   function pageSwitch(def) {
     var E = EL();
@@ -103905,7 +104468,7 @@ void main() {
     var cw = countWords(def);
     return h('div.px-elite-page', { 'data-elite': 'page', 'data-elite-ex': def.id },
       h('div.px-setting', label, h('p.px-field-hint', { id: hintId }, pageText(def))),
-      cw ? h('p.px-meta.px-elite-count', { 'data-elite-count': '' }, cw) : null, status);
+      status, playNow(def), cw ? h('p.px-meta.px-elite-count', { 'data-elite-count': '' }, cw) : null);
   }
   // The page again (its level and caption follow the switch), the focus back on the switch.
   function redraw() {
@@ -103940,24 +104503,31 @@ void main() {
       try { E.offerSeen(rec(), def.id, Date.now(), o.lv); save(); } catch (e) { log('offer seen', e); }
       if (drawn && ctx.res && typeof ctx.res === 'object') drawn.set(ctx.res, o);
     }
-    var p = K.panel({ title: nameOf(def) + ': the top of the ladder', className: 'pl-panel px-elite-offer' });
+    var top = o.lv.level >= 95; // v1.4.2: in Hard mode the offer comes from level 80
+    var p = K.panel({ title: nameOf(def) + (top ? ': the top of the ladder' : ': ready for elite levels'), className: 'pl-panel px-elite-offer' });
     p.el.setAttribute('data-elite-offer', def.id);
     var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite', tabindex: '-1' });
     var P0 = PX.ui.play, lk = P0 && P0.likelyText ? P0.likelyText(o.lv.lo, o.lv.hi) : 'likely ' + o.lv.lo + '–' + o.lv.hi;
-    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + '), at the top of ' + nameOf(def) + '’s levels 1–100.'));
+    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + ')' + (top ? ', at the top of ' + nameOf(def) + '’s levels 1–100.' : '. In Hard mode, ' + nameOf(def) + '’s hardest items are about as hard as your sessions aim from here.')));
     if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
     p.body.appendChild(h('p', 'Elite levels go on past 100, one new setting at a time: ' + ladderWords(def) +
-      '. They come only when your level reaches them, mixed with items from the top of 1–100. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
+      '. Switched on, ' + (leftOut(def) ? 'they come when you practise ' + nameOf(def) + ' yourself (' + leftOut(def) + '), mixed with others' :
+        nameOf(def) + ' comes up ' + oftenWords(def) + ', its elite items mixed with others') + '. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
     var row = h('div.px-data-row.px-elite-actions');
     var buttons = [];
     var page = ui.button('Open ' + nameOf(def) + '’s page', { kind: 'ghost', small: true, go: 'exercise/' + def.id });
     page.setAttribute('data-elite-go', 'page');
     page.hidden = true;
+    var play = ui.button('Play elite now', { kind: 'primary', small: true, onClick: function () { startNow(def); } }); // v1.4.2
+    play.setAttribute('data-elite-go', 'now');
+    play.hidden = true;
     function done(text, quiet) {
       o.answered = text;
       buttons.forEach(function (b) { b.disabled = true; });
       status.textContent = text;
       page.hidden = false;
+      var N = on(def) && EL().now ? EL().now(rec(), def, { now: Date.now() }) : null;
+      play.hidden = !(N && N.can);
       // the focus goes to the line that says what happened (RV-code-1.4 L4): with the buttons disabled it would fall
       // to the page top for keyboard and switch users
       if (!quiet) try { status.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
@@ -103972,7 +104542,8 @@ void main() {
     }
     var yes = ui.button('Switch on elite levels', { kind: 'primary', small: true, onClick: function () {
       var res = E.set(rec(), def.id, true, Date.now(), 'offer');
-      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + '. They start when your next session reaches them; your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
+      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + (leftOut(def) ? '. Its elite items come when you practise it yourself (' + leftOut(def) + ')' : ', which now comes up ' + oftenWords(def)) +
+        '. Your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
     } });
     var later = ui.button('Not now', { kind: 'ghost', small: true, onClick: function () {
       E.offerAnswer(rec(), def.id, 'later', Date.now()); save(); done('Asked again in four weeks at the earliest. The switch is on ' + where(def) + '.');
@@ -103987,7 +104558,7 @@ void main() {
     row.appendChild(yes); row.appendChild(later); row.appendChild(never);
     p.body.appendChild(row);
     p.body.appendChild(status);
-    p.body.appendChild(h('p.px-elite-page-go', page));
+    p.body.appendChild(h('p.px-elite-page-go', play, page));
     if (o.answered) done(o.answered, true); // the same summary drawn again after an answer
     return { el: p.el, order: 30, invite: 'milestone', inviteOpts: { exId: def.id } };
   }
@@ -104011,7 +104582,9 @@ void main() {
       if (!c.items) return;
       var n = E.state(r, id).n, before = n - c.rated, items = c.items + (c.items === 1 ? ' elite item' : ' elite items');
       if (before >= m) return; // past 100 already: the level says it
-      var t = n >= m ? nameOf(def) + ': ' + items + ', and your level now goes past 100: the ' + m + ' elite answers it needs are in.'
+      var lv = 0;
+      try { lv = Math.round(PX.engine.est.level(def, PX.engine.est.get(r, def, { display: plan.display }), { elite: true }).exact); } catch (e) { log('the level', e); }
+      var t = n >= m ? nameOf(def) + ': ' + items + ', and the ' + m + ' elite answers your level needs to go past 100 are in' + (lv > 100 ? ': it now does.' : '. It is ' + Math.max(1, lv) + ' now.')
         : c.rated ? nameOf(def) + ': ' + items + ' this session; elite answers so far: ' + Math.min(n, m) + ' of the ' + m + ' that let your level go past 100.'
         : nameOf(def) + ': ' + items + (ctx.mode === 'free' ? ' in Free play, which is never rated, so' : ', none rated, so') + ' elite answers stay at ' + Math.min(n, m) + ' of the ' + m + ' that let your level go past 100.';
       lines.push(h('p.px-elite-count-line', { 'data-elite-count': id }, t));
@@ -104025,7 +104598,7 @@ void main() {
     try { return countPanel(ctx); } catch (e) { log('count', e); return null; }
   }, { id: 'elite.count', order: 31 });
 
-  PX.ui.elite = { pageSwitch: pageSwitch, cardRow: cardRow, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, countPanel: countPanel, countWords: countWords, ladderWords: ladderWords, pageText: pageText } };
+  PX.ui.elite = { pageSwitch: pageSwitch, playNow: playNow, cardRow: cardRow, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, countPanel: countPanel, countWords: countWords, ladderWords: ladderWords, pageText: pageText } };
 })(window.PX);
 
 </script>

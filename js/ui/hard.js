@@ -1,12 +1,13 @@
 /* PX.ui.hard: how hard practice aims, on screen (1.4.2; docs/dev/v1.4/HARD.md B). The engine has had three difficulty
    styles since 1.0 (config.styles: the success above chance that items aim at), and until 1.4.2 no screen could change
    them. They are Relaxed, Normal (the default) and Hard here; the record keeps the engine's words (rec.train.style:
-   'comfortable', 'balanced', 'stretch'). Levels never depend on the style.
+   'comfortable', 'balanced', 'stretch'). The level is measured the same way in every style.
 
      name(style)               'Relaxed' | 'Normal' | 'Hard'
      about(style)              'about 9 in 10' | 'about 4 in 5' | 'about 2 in 3': the share right with four options
      table()                   the styles' targets for the Lab: [{ style, name, k, four, two, open }] (shares, from config)
-     planLabel(style)          Today's session line: '' for Normal, 'Relaxed', 'Hard mode'
+     planLabel(style)          Today's session line: 'Relaxed', or '' (Hard mode has its switch under that line)
+     stripLabel(plan)          the strip's words for a Train session in place of "Today’s session": 'Hard mode', or ''
      set(style, via)           writes, saves and tells the screens (the 'settings' event)
      settingsRow()             "How hard" for Settings, Training
      todaySwitch()             the Hard mode switch at the top of Today's session card (js/ui/home.js), once a first session
@@ -25,7 +26,6 @@
   // The results name Hard mode once a Normal session's items were answered right this far above its target (0.70 above
   // chance), over this many answers (a session at the target has a spread of about 0.08 over 40 answers).
   var LIGHT = { up: 0.15, n: 40 };
-  var before = null; // the style the Hard mode switch replaced in this visit: switching it off brings it back
 
   function E() { return PX.engine; }
   function rec() { return PX.core.store.state; }
@@ -33,7 +33,8 @@
   function style() { return E().schedule.style(rec()); }
   function name(s) { return NAMES[s] || NAMES.balanced; }
   function about(s) { return ABOUT[s] || ABOUT.balanced; }
-  function planLabel(s) { return s === HARD ? 'Hard mode' : s === 'comfortable' ? NAMES.comfortable : ''; }
+  function planLabel(s) { return s === 'comfortable' ? NAMES.comfortable : ''; }
+  function stripLabel(plan) { return plan && plan.style === HARD && plan.mode === 'train' ? 'Hard mode' : ''; }
   function table() {
     var M = E().model, C = E().config;
     return Object.keys(NAMES).map(function (s) {
@@ -56,9 +57,9 @@
     var el = PX.ui.kit.segmented({
       key: 'style', legend: 'How hard', value: style(),
       options: ['comfortable', 'balanced', HARD].map(function (s) { return { value: s, label: NAMES[s], aria: NAMES[s] + ': ' + ABOUT[s] + ' right' }; }),
-      hint: 'Normal aims for ' + ABOUT.balanced + ' right. Relaxed: ' + ABOUT.comfortable + '. Hard mode: ' + ABOUT.stretch +
+      hint: 'With four options, Normal aims for ' + ABOUT.balanced + ' right, Relaxed for ' + ABOUT.comfortable + ' and Hard mode for ' + ABOUT.stretch +
         ', with fewer easy questions. Your level is measured the same way in all three. The Daily, the Climb and the Spatial Check stay the same for everyone.',
-      onChange: function (s) { before = null; set(s, 'settings'); },
+      onChange: function (s) { set(s, 'settings'); },
     });
     var linked = false; // the Library's "New in 1.4" row opens Settings here (route settings?section=style)
     try { linked = PX.core.router.current().params.section === 'style'; } catch (e) { linked = false; }
@@ -73,28 +74,38 @@
 
   /* ---------- Today ---------- */
 
-  // Not before a first session that counts (10 answers or 5 minutes): a newcomer meets the plan and Start alone.
+  // The style changes in the record, oldest first (E.events, kind 'style')
+  function changes() { try { return E().events.list(rec(), { kind: 'style' }); } catch (e) { log('the changes', e); return []; } }
+  // What Hard mode replaced, so that switching it off brings it back, also days later; Normal where nothing says
+  function replaced() {
+    var xs = changes().filter(function (x) { return x.data && x.data.to === HARD; }), s = xs.length ? xs[xs.length - 1].data.from : null;
+    return NAMES[s] && s !== HARD ? s : E().config.style;
+  }
+  // Not before a first session that counts (10 answers or 5 minutes): a newcomer meets the plan and Start alone. Once
+  // the style was ever changed the switch stays, so it does not go away under the finger that switched it off.
   function played() {
     var st = E().streak;
     try { return (rec().sessions || []).some(function (s) { return st.counts(s); }); } catch (e) { return false; }
   }
   function todaySwitch() {
     var on = style() === HARD;
-    if (!on && !played()) return null;
+    if (!on && !played() && !changes().length) return null;
     var el = PX.ui.kit.toggle({
       key: 'hardMode', label: 'Hard mode', checked: on,
-      hint: 'About 2 in 3 right, fewer easy questions.',
+      hint: 'Harder questions, fewer easy ones.',
       onChange: function (want) {
-        if (want) { before = style(); set(HARD, 'today'); } else { set(before && before !== HARD ? before : E().config.style, 'today'); before = null; }
+        set(want ? HARD : replaced(), 'today');
         redraw();
       },
     });
     el.classList.add('px-hard-today');
     return el;
   }
-  // Today again (its plan and line follow the switch), the focus back on it.
+  // Today again (its plan and line follow the switch), the page where it was and the focus back on the switch.
   function redraw() {
+    var y = window.scrollY || 0;
     try { PX.ui.app.rerender(); } catch (e) { log('redraw', e); return; }
+    if (y && window.scrollY !== y) window.scrollTo(0, y);
     var x = document.querySelector('.px-hard-today input');
     if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   }
@@ -160,6 +171,6 @@
     return line;
   }
 
-  PX.ui.hard = { NAMES: NAMES, name: name, about: about, table: table, planLabel: planLabel, set: set, settingsRow: settingsRow, todaySwitch: todaySwitch,
+  PX.ui.hard = { NAMES: NAMES, name: name, about: about, table: table, planLabel: planLabel, stripLabel: stripLabel, set: set, settingsRow: settingsRow, todaySwitch: todaySwitch,
     sessionLine: sessionLine, summaryLine: summaryLine, _: { above: above, LIGHT: LIGHT } };
 })(window.PX);

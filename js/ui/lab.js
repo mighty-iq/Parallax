@@ -319,7 +319,7 @@
       para('Next to the level you see the real settings at that difficulty (“120° turns, 10 cubes”). Shown levels change at the end of a block of 10 answers, not after every answer. Levels compare you with your own past on one exercise; they are not scores against other people and say nothing about IQ.'),
     ]));
     p.body.appendChild(part('items', 'Choosing the next item', [
-      para('Items aim at a success rate you choose: How hard in Settings, or the Hard mode switch on Today. Your level never depends on it, only how hard practice feels:'),
+      para('Items aim at a success rate you choose: How hard in Settings, or the Hard mode switch on Today. It changes how hard practice feels; your level is measured the same way whichever you choose:'),
       h('div.px-table-wrap', h('table.px-table.px-table--stack', h('caption.px-sr', 'Target success by how hard you set it and by answer format'),
         h('thead', h('tr', ['How hard', 'k', '4 options', 'yes/no', 'open answers'].map(function (c) { return h('th', { scope: 'col' }, c); }))),
         h('tbody', styleRows().map(function (r) { return h('tr', h('th', { scope: 'row' }, r[0]), h('td.px-num', { 'data-label': 'k' }, r[1]), h('td.px-num', { 'data-label': '4 options' }, r[2]), h('td.px-num', { 'data-label': 'yes/no' }, r[3]), h('td.px-num', { 'data-label': 'open answers' }, r[4])); })))),
