@@ -36,9 +36,10 @@
                                      first: one of them takes a slot of the next session (schedule.choose)
      held(rec) → bool                the last Train session held a switched-on exercise
      offerAt(rec) → { level, lo }    where the offer comes: config.elite.offer, or offerHard in Hard mode (plateau.js too)
-     now(rec, def, opts) → { can, at, rated, level, floor, minutes } | null   "Play elite now" (Train with { pin,
-                                     count: 1, elite: true }): can: the switch is on and the level is config.elite.now.floor
-                                     or more; at: the level is at the gate; rated: the exercise has a rating at all
+     now(rec, def, opts) → { can, at, rated, lab, level, floor, minutes } | null   "Play elite now" (Train with { pin,
+                                     count: 1, elite: true }): can: the switch is on and the level is at floor (config.elite
+                                     .now: 60, or where the easiest elite item is still 0.30 above guessing) or more; at: the level is at the gate; rated: the exercise has a rating at all; lab: a
+                                     phase of the Lab's self-experiment leaves the exercise out (opts.now)
      offerSeen(rec, id, now, lv) / offerAnswer(rec, id, 'later' | 'never', now)    (write; the caller saves)
      candidates(def) → elite pool entries  { params (with elite), key, code, b, g, lv, tags, vtag, v, e, base, i }
      extend(def, entry) → a pool entry select.pick takes as opts.pool: the entry's candidates (ordinary, or the
@@ -83,7 +84,7 @@
     gateHard: 80,
     offerHard: { level: 80, lo: 75 },
     score: 1,
-    now: { floor: 60, minutes: 10, ordinary: 0.15, below: 0.5 },
+    now: { floor: 60, least: 0.3, minutes: 10, ordinary: 0.15, below: 0.5 },
     modes: ['train', 'free'],                     // Free play: its adaptive items only (fixed settings never meet the hook)
     ordinary: ['warmup', 'easy', 'last', 'fluency', 'recheck', 'fixed', 'timed', 'set', 'probe', 'daily', 'climb', 'threshold'],
   });
@@ -441,17 +442,34 @@
     }).sort(function (a, b) { return a.last - b.last || (a.id < b.id ? -1 : 1); }).map(function (x) { return x.id; });
   }
 
+  // The level "Play elite now" opens at: config.elite.now.floor, or where the easiest elite setting is predicted right
+  // now.least above guessing, if that is later (Form's range is wider than Rotate's and Spin's: level 60 lies further from
+  // its top).
+  function floorOf(def) {
+    var N = cfg().now, L = cands(def).list, e = null, g = M.refChance(def), i;
+    for (i = 0; i < L.length; i++) if (!e || L[i].b < e.b) e = L[i];
+    if (!e || !isNum(N.least)) return N.floor;
+    var up = 0 - M.bAt(0, M.target(g, E.config.levelRef), g); // from the difficulty a level stands for to the ability
+    for (var lv = N.floor; lv < 100; lv++) {
+      if ((M.p(E.est.bOfLevel(def, lv) + up, e.b, e.g) - e.g) / (1 - e.g) >= N.least) return lv;
+    }
+    return 100;
+  }
+
   function now(rec, def, opts) {
     var d = defOf(def), N = cfg().now;
     if (!d || !available(d) || !isObj(N)) return null;
-    var st = E.est.get(rec, d, opts || {}), lv = exactLevel(d, st), rated = st.n > 0;
-    return { can: rated && on(rec, d) && lv >= N.floor, at: rated && lv >= gate(rec), rated: rated, level: Math.round(lv), floor: N.floor, minutes: N.minutes };
+    var st = E.est.get(rec, d, opts || {}), lv = Math.round(exactLevel(d, st)), rated = st.n > 0; // the level as the page shows it
+    var lab = E.lab && E.lab.allowed && opts && isNum(opts.now) ? E.lab.allowed(rec, opts.now) : null; // a Lab phase that leaves it out
+    var out = isArray(lab) && lab.length > 0 && lab.indexOf(d.id) < 0;
+    var fl = floorOf(d);
+    return { can: rated && on(rec, d) && lv >= fl && !out, at: rated && lv >= gate(rec), rated: rated, lab: out, level: lv, floor: fl, minutes: N.minutes };
   }
   // The share of a "Play elite now" session's target items that stay at the player's own level, set at its start (the
   // rating moves during it, and the page says beforehand which one it is).
   function nowShare(rec, def, plan) {
     var d = defOf(def), N = cfg().now, st = E.est.get(rec, d, { display: plan.display });
-    return exactLevel(d, st) >= gate(rec, plan.style) ? N.ordinary : N.below;
+    return Math.round(exactLevel(d, st)) >= gate(rec, plan.style) ? N.ordinary : N.below;
   }
   // The pick hook's part of that session: elite candidates only, but for that share.
   function nowHook(plan, rec, def, o, kind) {

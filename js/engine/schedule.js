@@ -116,12 +116,15 @@
     return s;
   }
 
-  // Session end: one stage up when the rating is settled enough.
+  // Session end: one stage up when the rating is settled enough; returns the stage now in force, or 0 when that is the
+  // same. (v1.4.2: the stored stage goes up by one, and Hard only reads it as 3 or more, so what Hard mode mixes does not
+  // stay behind when the player goes back to Normal.)
   function stageUp(rec, def, style, opts) {
     var S = C.stages, s = stage(rec, def.id, style), st = E.est.get(rec, def, opts);
     if (s < 5 && st.n >= S.upTrials && st.sd <= S.upSd) {
-      train(rec).stage[def.id] = s + 1;
-      return s + 1;
+      train(rec).stage[def.id] = stage(rec, def.id, C.style) + 1;
+      var up = stage(rec, def.id, style);
+      return up > s ? up : 0;
     }
     return 0;
   }
@@ -147,9 +150,9 @@
     for (var i = 0; i < w.length; i++) { mx += w[i][0]; mp += w[i][1] / 1000; }
     mx /= w.length; mp /= w.length;
     if (mx >= mp - S.switchDrop) return false;
-    var s = stage(rec, exId, style);
+    var s = stage(rec, exId, style), least = (style || t.style) === 'stretch' ? S.stretchStart : 1; // Hard mixes from there on
     t.sw[exId] = [];
-    if (s <= 1) return false;
+    if (s <= least) return false;
     t.stage[exId] = s - 1;
     return true;
   }
@@ -396,15 +399,18 @@
     }
     // v1.4.2 (docs/dev/v1.4/HARD.md C): an exercise whose elite levels the player switched on and that the last Train
     // session did not hold takes a slot of this one, the longest rested first (E.elite.waiting): one such exercise
-    // comes in every second session at least. It never takes a pinned slot or the DAT-style format's, nor the only one;
-    // and where pins and that format leave a single slot free, not in two sessions running, or nothing else would come.
+    // comes in every second session at least. It never takes a pinned slot, the only DAT-style format of a session under
+    // that focus, nor the only slot; and where these leave a single one free, not in two sessions running, or nothing
+    // else would come.
     var elitePick = null, wait = E.elite && E.elite.waiting ? E.elite.waiting(rec) : [];
-    var free = exs.filter(function (id) { return !pinned[id] && id !== patPick; }).length;
+    var pats = patFocus(rec) ? exs.filter(isPat) : [];
+    var locked = function (id) { return !!pinned[id] || id === patPick || (pats.length === 1 && pats[0] === id); };
+    var free = exs.filter(function (id) { return !locked(id); }).length;
     if (wait.length && exs.length > 1 && !(free < 2 && E.elite.held(rec)) && !wait.some(function (id) { return used[id]; })) {
       var ew = null;
       for (var w = 0; w < wait.length && !ew; w++) ew = rest().filter(function (x) { return x.def.id === wait[w]; })[0] || null;
       var q = exs.length - 1;
-      while (q >= 0 && (pinned[exs[q]] || exs[q] === patPick)) q--;
+      while (q >= 0 && locked(exs[q])) q--;
       if (ew && q >= 0) { swap(q, ew); elitePick = ew.def.id; }
     }
     return { exs: exs, roles: roles, roleOf: roleOf, info: info, patPick: patPick, elitePick: elitePick };

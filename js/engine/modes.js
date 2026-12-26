@@ -568,6 +568,10 @@
           Object.keys(session.rounds).forEach(function (id) { var a = into.rounds[id], b = session.rounds[id]; into.rounds[id] = isArray(a) ? [a[0] + b[0], a[1] + b[1]] : b; });
         }
         if (session.gentle) into.gentle = true;
+        if (res.joined.trials < session.trials) { // v1.4.2: the style of the longer part, where the player changed it between
+          if (session.style) into.style = session.style; else delete into.style;
+        }
+        if (session.elite) into.elite = true;
         session = into;
       } else rec.sessions.push(session);
       res.session = session;
@@ -593,7 +597,8 @@
       plan.patPick = b.patPick || null; // the DAT-style format the PAT focus put in (schedule.choose)
       plan.elitePick = b.elitePick || null; // v1.4.2: the exercise its elite switch put in (schedule.choose)
       // v1.4.2, "Play elite now" (docs/dev/v1.4/HARD.md C): the pinned exercise's target items are elite from the first
-      plan.eliteNow = opts.elite === true && opts.pin && b.exs.indexOf(String(opts.pin)) >= 0 && E.elite && E.elite.on(rec, String(opts.pin)) ? String(opts.pin) : null;
+      var en = opts.elite === true && opts.pin && b.exs.indexOf(String(opts.pin)) >= 0 && E.elite ? E.elite.now(rec, String(opts.pin), { display: plan.display, now: now }) : null;
+      plan.eliteNow = en && en.can ? String(opts.pin) : null; // only where the page offers it
       if (plan.eliteNow) plan.eliteShare = E.elite.nowShare(rec, plan.eliteNow, plan); // fixed for the session
       plan.quota = b.quota;
       plan.total = b.total;

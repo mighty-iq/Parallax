@@ -52,7 +52,10 @@
         var bl = isObj(plan.blocks) && isArray(plan.blocks[id]) ? plan.blocks[id] : [];
         row.level.block = bl.length ? { level: bl[bl.length - 1].level, since: isObj(plan.blockN) && isNum(plan.blockN[id]) ? plan.blockN[id] : 0, n: bl.length } : null;
         row.change = U.round(ch, 1);
-        row.noise = noise(after);
+        // v1.4.2: after an exercise's first, big steps the level at the start carries a far wider range than the one now, so a
+        // change is judged against that one (a drop back from a lucky first session is no clear drop)
+        var n0 = before ? noise(before) : 0, n1 = noise(after);
+        row.noise = n0 > 1.5 * n1 ? n0 : n1;
         row.clear = !!before && Math.abs(ch) > row.noise;
       }
       per.push(row);

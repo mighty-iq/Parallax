@@ -739,8 +739,9 @@
     var at = mround(now);
     // v1.4.2: with the difficulty style changed on the way (Hard mode), the period's items are other ones than the window's,
     // and a level read from them moves by itself where the hand-set steps do not fit a player: nothing fair to compare
-    var styles = {}, was = sessionAt(cx.tab, ev.at / 1000 - 1);
-    if (was >= 0) styles[cx.tab[was].style] = true;
+    var styles = {}, was = cx.tab.length - 1;
+    while (was >= 0 && (cx.tab[was].start >= ev.at || (cx.tab[was].mode !== 'train' && cx.tab[was].mode !== 'path'))) was--;
+    if (was >= 0) styles[cx.tab[was].style] = true; // the session the change came in
     rows.forEach(function (r) { if (r.s >= 0) styles[cx.tab[r.s].style] = true; });
     if (Object.keys(styles).length > 1) broke = true;
     if (broke) { tr.end = at; ev.verdict = { at: at, words: 'unclear', diff: null, se: null }; return true; }

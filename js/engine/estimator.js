@@ -69,7 +69,7 @@
     if (def.perDisplay) {
       var o = get(rec, def, { display: other });
       if (o.n >= S.minN) {
-        if (o.mu - S.display > p.mu) { out.mu = o.mu - S.display; out.sd = S.sdFrom; out.from = 'display'; }
+        if (o.mu - S.display > p.mu) { out.mu = o.mu - S.display; out.sd = S.sd; out.from = 'display'; }
         return out; // the same exercise on another screen says more than the others do
       }
     }
@@ -87,7 +87,7 @@
     });
     if (k < S.others) return out;
     var R = M.range(def), mu = Math.min(R.min + (share / k - S.margin) * (R.max - R.min), R.min + height / k - S.marginB);
-    if (mu > p.mu) { out.mu = mu; out.sd = S.sdFrom; out.from = 'others'; }
+    if (mu > p.mu) { out.mu = mu; out.sd = S.sd; out.from = 'others'; }
     return out;
   }
 

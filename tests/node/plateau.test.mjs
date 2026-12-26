@@ -356,6 +356,7 @@ export async function run(t) {
       let ended = null;
       for (let s = 0; s < (extra.sessions || 3); s++) {
         w.session(() => level, { gap: extra.gaps && extra.gaps[s] });
+        if (extra.hardFrom !== undefined && s >= extra.hardFrom) w.rec.sessions[w.rec.sessions.length - 1].style = 'stretch'; // Hard mode from this trial session on
         const r = { stageUps: [] };
         P.finish(planFor('fold', 42), w.rec, w.now, r);
         if (r.plateau.ended.length && !ended) ended = { ev: r.plateau.ended[0], s: s + 1 };
@@ -375,6 +376,11 @@ export async function run(t) {
     t.eq(a.ev.verdict, null, 'two sessions: no verdict yet');
     a = after(2.0, { seed: 34, gaps: { 1: 15 } });
     t.ok(a.ev.verdict && a.ev.verdict.words === 'unclear' && a.ev.verdict.diff === null, 'a gap of 15 days inside the trial: "unclear yet", no comparison');
+    // v1.4.2: the difficulty style changed inside the trial: nothing fair to compare (engine review A of 1.4.2, V1)
+    a = after(2.0, { seed: 34, hardFrom: 1 });
+    t.ok(a.ended && a.ended.s === 2 && a.ev.verdict.words === 'unclear' && a.ev.verdict.diff === null, 'Hard mode switched on inside the trial: "unclear yet", no comparison');
+    a = after(2.0, { seed: 34, hardFrom: 0 });
+    t.ok(a.ended && a.ended.s === 1 && a.ev.verdict.diff === null, 'or right after the change: the first session ends it');
     a = after(2.0, { seed: 35, change: 'rest', restUntil: 2.5 * DAY, sessions: 5 });
     t.ok(a.ended && a.ended.s === 5, 'a rest: the sessions during the rest days do not count');
   }

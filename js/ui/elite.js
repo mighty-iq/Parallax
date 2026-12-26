@@ -44,8 +44,11 @@
 
   /* ---------- levels on the player's scale ---------- */
 
+  // (v1.4.2: the longer scale only once the level or its range is past 100. Play elite now brings the answers that let a
+  // level pass 100 from level 60 on, and a level of 63 drawn on 1–140 looked like a loss)
   function bar(def, value, opts) {
-    var E = EL(), top = def && E && shows(def) ? E.topLevel(def) : 100;
+    var past = isNum(value) && value > 100 || !!(opts && Array.isArray(opts.band) && opts.band[1] > 100);
+    var E = EL(), top = def && E && past && shows(def) ? E.topLevel(def) : 100;
     if (!(top > 100)) return ui.bar(value, 100, opts);
     var b = ui.bar(value, top, opts);
     b.classList.add('px-bar--elite');
@@ -121,18 +124,19 @@
   function cardRow(def) {
     var E = EL();
     if (!def || def.role !== 'train' || !E || !E.available(def)) return null;
-    return ['Elite levels', !on(def) ? 'off; switch in Details' : shows(def) ? 'on' : 'on, from about level ' + gate()];
+    return ['Elite levels', !on(def) ? 'off; switch in Details' : shows(def) && there(def) ? 'on' : 'on, from about level ' + gate()];
   }
 
   // "Play elite now" (v1.4.2): what a session of it holds comes from E.elite.now, and this row says it before the tap.
   function startNow(def) {
-    var N = EL().now(rec(), def, {}), route = { mode: 'train', exId: def.id, count: 1, elite: 1, minutes: N ? N.minutes : 10 };
+    var N = EL().now(rec(), def, { now: Date.now() }), route = { mode: 'train', exId: def.id, count: 1, elite: 1, minutes: N ? N.minutes : 10 };
     var X = PX.ui.exinfo;
     if (X && typeof X.start === 'function') X.start(def, route); else PX.core.router.go('play', route);
   }
   function playNow(def) {
-    var E = EL(), N = E && typeof E.now === 'function' && on(def) ? E.now(rec(), def, {}) : null;
+    var E = EL(), N = E && typeof E.now === 'function' && on(def) ? E.now(rec(), def, { now: Date.now() }) : null;
     if (!N) return null;
+    if (N.lab) return h('p.px-meta.px-elite-now', { 'data-elite-now': 'lab' }, 'Your self-experiment in the Lab leaves ' + nameOf(def) + ' out for now, so its elite items wait too.');
     if (!N.can) {
       return h('p.px-meta.px-elite-now', { 'data-elite-now': 'below' }, 'You can play elite items on their own from about level ' + N.floor + (N.rated ? '; yours is ' + Math.max(1, Math.min(N.level, N.floor - 1)) + '.' : ', once ' + nameOf(def) + ' has a level.'));
     }
@@ -233,7 +237,7 @@
       buttons.forEach(function (b) { b.disabled = true; });
       status.textContent = text;
       page.hidden = false;
-      var N = on(def) && EL().now ? EL().now(rec(), def, {}) : null;
+      var N = on(def) && EL().now ? EL().now(rec(), def, { now: Date.now() }) : null;
       play.hidden = !(N && N.can);
       // the focus goes to the line that says what happened (RV-code-1.4 L4): with the buttons disabled it would fall
       // to the page top for keyboard and switch users
@@ -289,7 +293,9 @@
       if (!c.items) return;
       var n = E.state(r, id).n, before = n - c.rated, items = c.items + (c.items === 1 ? ' elite item' : ' elite items');
       if (before >= m) return; // past 100 already: the level says it
-      var t = n >= m ? nameOf(def) + ': ' + items + ', and your level now goes past 100: the ' + m + ' elite answers it needs are in.'
+      var lv = 0;
+      try { lv = Math.round(PX.engine.est.level(def, PX.engine.est.get(r, def, { display: plan.display }), { elite: true }).exact); } catch (e) { log('the level', e); }
+      var t = n >= m ? nameOf(def) + ': ' + items + ', and the ' + m + ' elite answers your level needs to go past 100 are in' + (lv > 100 ? ': it now does.' : '. It is ' + Math.max(1, lv) + ' now.')
         : c.rated ? nameOf(def) + ': ' + items + ' this session; elite answers so far: ' + Math.min(n, m) + ' of the ' + m + ' that let your level go past 100.'
         : nameOf(def) + ': ' + items + (ctx.mode === 'free' ? ' in Free play, which is never rated, so' : ', none rated, so') + ' elite answers stay at ' + Math.min(n, m) + ' of the ' + m + ' that let your level go past 100.';
       lines.push(h('p.px-elite-count-line', { 'data-elite-count': id }, t));

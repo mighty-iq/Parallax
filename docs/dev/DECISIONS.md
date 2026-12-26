@@ -1282,3 +1282,29 @@
   items because the easiest items are too hard for the target there; where the pool allows it the gap is 0.5.
 - 2026-12-26 00:40 UTC (lead): the owner's standing rules changed on 24 December (models and effort per role, two reviewers for the engine,
   fix rounds that touch only what the lists name). 1.4.2 is a new piece, so it follows them; docs/dev/USAGE.md starts with it.
+- 2026-12-26 01:55 UTC (lead): **1.4.2, fix round 1**, from two engine reviews of one frozen commit (Opus and Fable, apart), the texts review
+  and the play-through. Both engine reviews found that a lucky block in the big steps set personal bests, grades and Reach far too
+  high, for good. While the rating is wider than σ = 0.5, a block now counts for a best with the mean level of its own items if
+  that is lower. The other fix, no best before 30 answers, kept bests as honest but took the first ones out of a player's first
+  sessions (3.0 a session down to 1.8, 1.3 and 1.4).
+- 2026-12-26 01:55 UTC (lead): **Hard mode near the top of an exercise.** The texts review measured that a player at level 97 went from 85 to
+  84 % right in Hard, because no ordinary item is hard enough there: the player who asked for this update would have felt nothing.
+  Time is the way on that every exercise has and that Speed mode already uses, so up to four in ten Train items carry Speed's
+  deadline there, unless elite items fill the gap. Settled players at level 90: 79 % right in Normal, 74 % in Hard. New harder
+  settings for more exercises (elite levels) stay the better answer and are on the backlog. The session's first line names the
+  aim over its own exercises instead of a flat 2 in 3.
+- 2026-12-26 01:55 UTC (lead): Speed and Train's timed items keep Normal's target in every style, as Threshold does. A deadline settles where
+  the target says, and the timed level falls with it, so Hard mode read as a player getting slower (review A: 11 to 14 levels).
+- 2026-12-26 01:55 UTC (lead): the harm Hard mode is built around (rule 11): harder targets kept fewer learners in the short term and very hard
+  settings lowered enjoyment (notes C §1, P1 §3.5, R-items §6.1), and higher success brought more practice. So it is off by
+  default, never asked about, offered only to a player who was far above Normal's aim, one tap to switch off, and bests stay as
+  reachable. Nothing pays for choosing it.
+- 2026-12-26 01:55 UTC (lead): correction to the entry of 00:40 UTC on Play elite now: R-items §6.2 does not ask for elite items below the
+  gate; with §9.0 rule 3 it asks for the success target to hold there too. The button departs from it on purpose, because the
+  player asks for it, and the page says to expect many misses. It opens where the easiest elite item is still predicted 0.30
+  above guessing: level 60 in Rotate and Spin, 70 in Form. The target lies past level 100 at the gate of 80 in Rotate and Spin;
+  in Form from about 84.
+- 2026-12-26 01:55 UTC (lead): the head start stays. A player at level 85 on five exercises and at 10 on a new one meets two or three items
+  far too hard before the level finds them (review B); at like levels the start saves about ten light items an exercise (level
+  85: within ten levels after 5 answers with it, 19 with the big steps alone). Asking for two or three right answers first
+  changed neither number much.

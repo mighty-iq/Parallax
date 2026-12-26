@@ -5,20 +5,24 @@
 Hard mode, a faster climb for everyone, and elite levels that show up.
 
 - **Hard mode** (off by default): items aim at about 2 in 3 right instead of about 4 in 5 (four options), with one easy
-  warm-up instead of two and no easier item in every ten. One switch on Today, once you have finished a first session,
-  and **How hard** in Settings with all three steps: Relaxed, Normal, Hard. Your level counts the same in each. The
-  Daily, the Climb, Section practice, challenge codes, Threshold runs and the Spatial Check do not change. A block of
-  ten counts for a personal best at a lower mark in Hard mode, because its items are harder. After a session that was
-  too light, the summary says where the switch is.
-- **A faster climb, for everyone:** the level moves in big steps until your second miss on an exercise (at most its first
-  30 answers), and a new exercise starts a little below your level on the others, once three of them have 20 answers.
-  Levels you already have do not move.
+  warm-up instead of two and no easier item in every ten. Near the top of an exercise, where its hardest items are easier
+  than that, more items come with Speed's deadline. One switch on Today, once you have finished a first session, and **How
+  hard** in Settings with all three steps: Relaxed, Normal, Hard. Your level is measured the same way in each. Speed,
+  Threshold, the Daily, the Climb, Section practice, challenge codes and the Spatial Check do not change. A block of ten
+  in Train counts for a personal best at a lower mark in Hard mode, because its items are harder. After a session that
+  was too light, the summary says where the switch is.
+- **A faster climb, for everyone:** in an exercise you are new to, the level moves in big steps until your second miss (at
+  most your first 30 answers there), and once three exercises have 20 answers, a new one starts well up its range instead
+  of at the bottom. Levels you already have do not move. While a level is still settling, a personal best counts with the
+  level of the block's own items, so a lucky start cannot set one that is too high.
 - **Elite levels show up:** an exercise with its elite switch on comes up in about every second Train session (Form while
-  the DAT-style focus is on), whatever its level. **Play elite now**, beside the switch from level 60 up, starts ten
-  minutes of that exercise with elite items from the start. In Hard mode elite items join from level 80 instead of 95.
-- **Threshold runs** settle at the same success level whatever you choose, so your numbers stay comparable; their names now
-  say it: Track speed at 70 % right, Spin's deadline at 85 % right.
-- The Log and the share card name Hard mode and elite sessions. A plateau's "aim higher" keeps to the setting you choose.
+  the DAT-style focus is on), whatever its level. **Play elite now**, beside the switch from level 60 up (70 in Form), starts ten
+  minutes of that exercise with elite items right after the warm-up. In Hard mode elite items join by themselves from
+  level 80 instead of 95.
+- **Threshold runs** settle at the same success level whatever you choose, so your numbers stay comparable; their
+  descriptions now say it: Track's speed at 70 % right, Spin's deadline at 85 % right.
+- The Log and the share card name Hard mode and elite sessions. A plateau's "aim higher" keeps to the setting you choose,
+  and changing the setting while a plateau's change runs ends its comparison as "unclear yet".
 
 ## 1.4.1 · 2026-12-22
 

@@ -246,7 +246,7 @@ def run_elite(b, C, w, h, touch):
     blk.locator('[data-elite-go="now"]').click()
     wait_state(page, 'respond')
     line = page.evaluate('(document.querySelector(".pl-session-line") || {}).textContent')
-    C.ok(bool(line) and line.startswith('This session: Rotate, elite items from the start, about 10 min'), f'{tag}: it opens Rotate alone ({line!r})')
+    C.ok(bool(line) and line.startswith('This session: Rotate, elite items right after the warm-up, about 10 min'), f'{tag}: it opens Rotate alone ({line!r})')
     seen = []
     for _ in range(200):
         if len(seen) >= 8 or page.locator('.pl-summary').count():

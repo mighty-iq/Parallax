@@ -66,9 +66,9 @@
     prior: { offset: 1.0, sd: 1.5 },               // μ0 = easiest item + 1.0 logit, σ0 = 1.5 (v1.2, note D2 §3.0 B1; 1.0 before)
     // v1.4.2, the faster climb (HARD.md A; estimator.js startOf and rate): an exercise's untimed rating updates from a
     // belief at least sd wide until its second miss (misses: 1) or its until-th answer; a new exercise starts from the
-    // others with minN answers (at least others of them), margin of the range and marginB logits below their mean, at
-    // sdFrom; one rated per screen class starts display logits below its other class
-    start: { on: true, sd: 1.4, misses: 1, until: 30, minN: 20, others: 3, margin: 0.15, marginB: 0.63, sdFrom: 1.3, display: 0.5 },
+    // others with minN answers (at least others of them), margin of the range and marginB logits below their mean, as wide;
+    // one rated per screen class starts display logits below its other class
+    start: { on: true, sd: 1.4, misses: 1, until: 30, minN: 20, others: 3, margin: 0.15, marginB: 0.63, display: 0.5 },
     // v1.4.2: a best never falls, so while a rating is wider than sd (the first 40 answers or so, or after weeks away) a
     // block of ten counts for no more than the level of its own items (modes.js bestLevel)
     best: { sd: 0.5 },
