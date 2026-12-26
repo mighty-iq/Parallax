@@ -109,6 +109,38 @@ Chrome offers the install there.
 | The update players will get: the files of the live 1.4.0, then these, on one site | the first launch after it still runs 1.4.0 and fetches 1.4.1, the next runs 1.4.1, also offline; the saved record is the same except for the new setting and the version stamp |
 | Guide: 80 pages, 133 links; pages 3, 8, 11, 12 and 71 read | fine |
 
+## 1.4.2, Hard mode, the faster climb, elite that shows up
+Asked for on 25 December: a player had said that Parallax feels light most of the time and that elite levels he had switched on
+did not come up; the owner thought of a faster progression or a tough mode, saw the proposal of three parts and said go.
+
+| What was promised | What was built | Checked by |
+|---|---|---|
+| Hard mode: a switch in Settings and on Today, off by default, about 2 in 3 right with fewer easy questions | "How hard" (Relaxed, Normal, Hard) in Settings, Training; the Hard mode switch on Today's session card after a first session; js/ui/hard.js | hard.py at 390, 360 and 1366 px; hard.test; in the 200-learner simulation Hard's target items came out 67.4 % right against 65.5 % aimed at |
+| Hard mode for players at the top | up to four in ten items with Speed's deadline where no ordinary item is hard enough: at level 90 79 % right in Normal, 74 % in Hard | hard.test; the check of the fixes (none at level 75, 7 exercises at 85, 35 % of items there) |
+| A faster climb for everyone | big steps until the second miss; a start by the levels on three other exercises | sim-climb.mjs, 60 players a level: light items in the first ten sessions at level 90 67 % (1.4.1), 36 % (Normal), 9 % (Hard); at level 8 far too hard 1, 1 and 2 % |
+| Elite that shows up | the exercise takes a place in about every second session; Play elite now; elite items from level 80 in Hard | elite.py, hard.py, form_elite.py; the check of the fixes in 11 settings |
+| Nothing moves for a player who changes nothing | settled players in Normal are dealt what 1.4.1 dealt, item for item, bests included | tests/node/fixtures/hard-141.json (11 cases); review B 240 cases; the check 40 cases and 60 sessions |
+
+| Standing rule or Parallax rule touched | Evidence |
+|---|---|
+| Fast progress; the default holds difficulty at the edge | the climb above; ranges hold the true ability 96.9 % (Normal), 96.8 % (Hard), 96.5 % (Relaxed) of the time |
+| Fun without harm (rule 11) | off by default, never asked about, offered once to a player far above Normal's aim, one tap back; bests stay as reachable; DECISIONS 26 Dec names the harm |
+| Wording (rule 2) | review of texts and claims: 18 findings, all fixed; no outcome promised; numbers from the scripts named in ENGINE.md §16 |
+| Two-minute start (rule 16) | fresh players below |
+| Privacy | nothing new is stored but the style, its changes and two marks on a session, all without text; the check runs on every push |
+| Phone install (1.4.1) | the update path below |
+
+| Fresh player (sees only screenshots) | Result |
+|---|---|
+| FP1, a newcomer, 390 × 844 | first session: Spin right from the first item after the lesson, 19 of 20; level 16 to 54 after ten items; found the Hard mode switch by himself. Found: grade 3 (levels 21–30) under level 54, fixed (fix round 3) |
+| FP2 as a strong returner (Rotate at 100, 390 × 844) | found the elite switch on Rotate's page, said in his own words what it adds and how often it comes, and it came out so; Play elite now dealt elite items after the warm-up (1 of 6 right). Found: a baseline card came before them; fixed |
+| FP2 as a newcomer | Spin 9 of 12 in the first session; before touching the switch: "harder items, no easy ones, more misses"; in Hard mode 6 of 6 right on new exercises under "misses are part of the plan"; the line now says that a new exercise starts easy |
+
+| Suite | Result |
+|---|---|
+<SUITES>
+
 ## For the owner
-- The setup for Parallax Online (1.4.2).
+- The setup for Parallax Online (the update after 1.4.2).
+- How Hard mode and Play elite now feel, and whether Parallax still feels light to the players who said so.
 - What only a person can judge: installing on a real phone and opening it in airplane mode, the steps on an iPhone, figures and Enlarge on a real phone, Discord sign-in from the browser and from the home-screen app, Steer's motion, the sound.

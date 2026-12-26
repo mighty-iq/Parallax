@@ -44,3 +44,8 @@ that reached the mark counted low, by 20.6 levels on average). Fixed in fix roun
 answers; the fixture of 1.4.1's deals has four more cases, which fail without the limit. K2 and K3, low: in the backlog (item 20).
 Found right: settled players in Normal in 40 more cases and 60 sessions; the timed items near the top; Speed and Threshold; Play
 elite now; the elite slot in 11 settings.
+
+## Fresh players (2d869bb and 2f91156, Haiku, screenshots only)
+A newcomer's first session, the way to Hard mode, and elite levels as a strong returner. They found: grade 3 under level 54 (fix
+round 3), a baseline card between Play elite now and the first item, "misses are part of the plan" after 6 of 6 right on new
+exercises, "before training changes it" on a baseline offered after training. All fixed; three older points are in the backlog.

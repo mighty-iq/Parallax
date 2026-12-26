@@ -90504,8 +90504,8 @@ void main() {
                                is finished; else null
      sessionLine(plan)         what a session's first line adds in Hard mode (its aim over this plan's exercises; where items come
                                with a deadline near the top), or ''
-     summaryLine(plan, mode)   one line for the results: in Hard what the aim was; after a Train session far above its aim,
-                               where Hard mode is, with a button; else null */
+     summaryLine(plan, mode)   one line for the results: in Hard what the aim was (or that a new exercise is still getting
+                               harder); after a Train session far above its aim, where Hard mode is, with a button; else null */
 (function (PX) {
   'use strict';
 
@@ -90638,10 +90638,23 @@ void main() {
     });
     return { n: n, k: n ? s / n : NaN };
   }
+  // An exercise this session practised is still in the big steps of its first answers (E.est.climbing).
+  function climbing(plan) {
+    var ids = {};
+    (Array.isArray(plan.log) ? plan.log : []).forEach(function (x) { if (x.oc === 0 || x.oc === 1) ids[x.exId] = true; });
+    return Object.keys(ids).some(function (id) {
+      var def = PX.ex.get(id), o = { display: plan.display };
+      try { return !!def && E().est.climbing(def, E().est.get(rec(), def, o), o); } catch (e) { log('the climb', e); return false; }
+    });
+  }
   function summaryLine(plan, mode) {
     if (!plan) return null;
     if (plan.style === HARD) {
-      return mode === 'train' ? h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + aimWords(plan) + ', so misses are part of the plan.') : null;
+      if (mode !== 'train') return null;
+      // a new exercise opens with easy items in Hard mode too: until the second miss there "misses are part of the plan"
+      // would contradict what the player saw (a fresh player: 6 of 6 right)
+      return h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + aimWords(plan) +
+        (climbing(plan) ? '. A new exercise starts easy and gets harder fast, until your second miss.' : ', so misses are part of the plan.'));
     }
     // Normal only: Relaxed aims this high on purpose, and Hard mode would be two steps away
     if (mode !== 'train' || plan.eliteNow || style() !== E().config.style || plan.style !== E().config.style) return null;
@@ -100972,7 +100985,8 @@ void main() {
     // the share right that the items aim at (js/engine/assess.js: g + (1 − g)·0.6 on most probes, 65–78 % simulated;
     // Pattern Memory, scored square by square, aims at an exact pattern 35 % of the time, def.measureK, after two easy
     // items on first contact: about a half in Baseline 1, a third later; RV-claims L4)
-    if (nm.kind === 'B1') lines.push('It is measured once, before training changes it. There is no feedback: the items adapt to your answers, so on most tasks expect roughly 6 to 8 in 10 right; Pattern Memory counts every square, and only a third to a half of its patterns come out exact. Guess when you are unsure.');
+    // (late: the first line says that it comes after some training)
+    if (nm.kind === 'B1') lines.push('It is measured once' + (nm.late ? '' : ', before training changes it') + '. There is no feedback: the items adapt to your answers, so on most tasks expect roughly 6 to 8 in 10 right; Pattern Memory counts every square, and only a third to a half of its patterns come out exact. Guess when you are unsure.');
     else if (full) lines.push('No feedback, and the items adapt to you: roughly 6 to 8 in 10 right on most tasks, a third to a half of the patterns exact in Pattern Memory (it counts every square). It is not practice time.');
     else lines.push('No feedback; it is not practice time.');
     var actions = nm.kind === 'block' ? [{ label: 'Skip this time', value: 'skip' }, { label: 'Start', value: 'start', primary: true }] :
@@ -101112,6 +101126,9 @@ void main() {
   PX.ui.hooks.on('session:start', function (ctx) {
     if (pendingNote && ctx && ctx.P && noteInSession(ctx)) pendingNote = null;
     if (!SESSION_MODES[ctx.mode] || !ctx.P || quiet()) return null;
+    // v1.4.2 (a fresh player): Play elite now is ten minutes the player asked for with a button, so no check opens it; the
+    // next session does
+    if (ctx.plan && ctx.plan.eliteNow) return null;
     var nm = next(rec(), now()), tour = tourChoice(ctx, nm);
     if (!nm || !nm.due || tour === 'later') return null;
     if (tour === 'now') return offer(ctx, nm, 'start', true);

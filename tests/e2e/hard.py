@@ -176,6 +176,14 @@ def run_session(b, C, w, h, touch):
     C.ok(r['items'] == 1 and r['best'] < r['level'] and r['by'] == 'items' and f"at level {r['best']} on average" in r['text'] and 'still settling' in r['text'] and r['list'],
          f'{tag}: a first session: level {r["level"]}, and the grade says that it counts the items ({r})')
     page.screenshot(path=str(OUT / f'first_grade_{w}.png'), full_page=True)
+    # the same newcomer in Hard mode, still climbing: the results do not call misses part of the plan
+    page.evaluate("PX.ui.hard.set('stretch', 'settings')")
+    page.evaluate("PX.core.store.state.tour.seen.nets = true")
+    go(page, {'mode': 'train', 'exId': 'nets', 'count': 1})
+    wait_state(page, 'respond')
+    end_session(page, answers=5, right=1)
+    txt = page.locator('.pl-summary .px-hard-line').inner_text()
+    C.ok('A new exercise starts easy and gets harder fast, until your second miss.' in txt and 'part of the plan' not in txt, f'{tag}: five right on a new exercise in Hard mode: the results say that it still gets harder ({txt!r})')
     ctx.close()
     ctx, page, con = mk(b, w, h, touch)
     page.evaluate("PX.ui.hard.set('stretch', 'settings')")
@@ -296,7 +304,11 @@ def run_elite(b, C, w, h, touch):
         if len(seen) >= 8 or page.locator('.pl-summary').count():
             break
         if state(page) == 'respond' and not card(page):
-            seen.append(page.evaluate('({ ex: __play.exId, e: __play.item.elite || 0 })'))
+            it = page.evaluate('({ ex: __play.exId, e: __play.item.elite || 0, seed: __play.item.seed })')
+            if seen and seen[-1]['seed'] == it['seed']:  # a busy machine: the answer to this one is still on its way
+                page.wait_for_timeout(60)
+                continue
+            seen.append(it)
             if seen[-1]['e'] and not any(x.get('shot') for x in seen):
                 f = page.evaluate(FIT_JS)
                 seen[-1]['shot'] = True
@@ -307,6 +319,19 @@ def run_elite(b, C, w, h, touch):
     end_session(page, answers=3)
     last = page.evaluate('() => { const r = PX.core.store.state, s = r.sessions[r.sessions.length - 1]; return { elite: s.elite, exs: s.exs, n: r.elite.rotate.n, trials: s.trials }; }')
     C.ok(last['elite'] is True and last['exs'] == ['rotate'] and last['n'] >= 3, f'{tag}: the session is marked, its elite answers count ({last})')
+    # a baseline that is due (an ordinary session offers it first) does not come between the button and the items
+    page.evaluate('''() => { const r = PX.core.store.state; r.settings.measureOffers = true; PX.ui.hooks.mute((id) => id === 'measure.session'); }''')
+    go(page, {'mode': 'train', 'exId': 'rotate'})
+    page.wait_for_timeout(700)
+    asks = page.locator('.pl-card, .pl-panel').filter(has_text='Baseline 1').count()
+    page.evaluate('() => { try { __play.end(); } catch (e) { /* a card is open */ } }')
+    to_route(page, 'home')
+    go(page, {'mode': 'train', 'exId': 'rotate', 'elite': 1, 'count': 1, 'minutes': 10})
+    page.wait_for_timeout(700)
+    first = page.evaluate('() => ({ st: window.__play && __play.state, card: [...document.querySelectorAll(".pl-card, .pl-panel")].some((x) => /Baseline 1/.test(x.textContent)) })')
+    C.ok(asks >= 1 and first['card'] is False, f'{tag}: a due baseline opens an ordinary session ({asks}), never Play elite now ({first})')
+    page.evaluate('() => { try { __play.end(); } catch (e) { /* none */ } }')
+    page.evaluate("() => { PX.core.store.state.settings.measureOffers = false; PX.ui.hooks.mute(true); }")
     # one or two switches: every second session; with a third the three take turns
     says = page.evaluate('''() => { const r = PX.core.store.state, E = PX.engine, at = () => { PX.ui.app.rerender(); return document.querySelector('[data-elite="page"] .px-field-hint').textContent; };
       const was = r.settings.patFocus, set = (id, v) => E.elite.set(r, id, v, Date.now(), 'page'); PX.core.router.go('exercise/rotate');

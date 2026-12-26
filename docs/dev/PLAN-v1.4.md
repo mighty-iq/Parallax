@@ -110,5 +110,6 @@ items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.
     higher in Hard (refit the steps from pooled exports); with two elite switches a session that holds both by itself is
     followed by one that holds neither; with a pin and the DAT-style focus, three elite exercises come in about every sixth
     session each, not every third; a style changed inside the window before a plateau change (not during its trial) can still
-    colour the verdict (a guess, not run). A fresh player: "It is measured once, before training changes it" on the baseline card
-    after a first session, and the question about the way of solving does not say why it asks.
+    colour the verdict (a guess, not run). Fresh players: the question about the
+    way of solving does not say why it asks; Spin's solution for a mirror item says that the reference turns "like the right
+    shape", which a mirror image cannot do; the lesson's steps still read "1 Watch" at the first "Your turn".

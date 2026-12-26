@@ -14,8 +14,8 @@
                                is finished; else null
      sessionLine(plan)         what a session's first line adds in Hard mode (its aim over this plan's exercises; where items come
                                with a deadline near the top), or ''
-     summaryLine(plan, mode)   one line for the results: in Hard what the aim was; after a Train session far above its aim,
-                               where Hard mode is, with a button; else null */
+     summaryLine(plan, mode)   one line for the results: in Hard what the aim was (or that a new exercise is still getting
+                               harder); after a Train session far above its aim, where Hard mode is, with a button; else null */
 (function (PX) {
   'use strict';
 
@@ -148,10 +148,23 @@
     });
     return { n: n, k: n ? s / n : NaN };
   }
+  // An exercise this session practised is still in the big steps of its first answers (E.est.climbing).
+  function climbing(plan) {
+    var ids = {};
+    (Array.isArray(plan.log) ? plan.log : []).forEach(function (x) { if (x.oc === 0 || x.oc === 1) ids[x.exId] = true; });
+    return Object.keys(ids).some(function (id) {
+      var def = PX.ex.get(id), o = { display: plan.display };
+      try { return !!def && E().est.climbing(def, E().est.get(rec(), def, o), o); } catch (e) { log('the climb', e); return false; }
+    });
+  }
   function summaryLine(plan, mode) {
     if (!plan) return null;
     if (plan.style === HARD) {
-      return mode === 'train' ? h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + aimWords(plan) + ', so misses are part of the plan.') : null;
+      if (mode !== 'train') return null;
+      // a new exercise opens with easy items in Hard mode too: until the second miss there "misses are part of the plan"
+      // would contradict what the player saw (a fresh player: 6 of 6 right)
+      return h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + aimWords(plan) +
+        (climbing(plan) ? '. A new exercise starts easy and gets harder fast, until your second miss.' : ', so misses are part of the plan.'));
     }
     // Normal only: Relaxed aims this high on purpose, and Hard mode would be two steps away
     if (mode !== 'train' || plan.eliteNow || style() !== E().config.style || plan.style !== E().config.style) return null;

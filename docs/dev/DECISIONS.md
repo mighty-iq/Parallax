@@ -1319,3 +1319,7 @@
   exercise's first 50 answers, and the fixture of 1.4.1's deals has four cases with wide ratings. A fresh player then read
   "level 54" above "grade 3, levels 21–30": a best that counts its items is marked in the record, and the results, the exercise page
   and Progress say that it counts the items while the level is still settling.
+- 2026-12-26 03:44 UTC (lead): last small fixes of 1.4.2, from the second fresh player: Play elite now starts at once also when a baseline
+  or a short check is due (the next session opens with it); the baseline card no longer says "before training changes it" once
+  training has begun; the results of a Hard session with a new exercise say that it starts easy and gets harder fast instead of
+  "misses are part of the plan".

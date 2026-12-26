@@ -543,7 +543,8 @@
     // the share right that the items aim at (js/engine/assess.js: g + (1 − g)·0.6 on most probes, 65–78 % simulated;
     // Pattern Memory, scored square by square, aims at an exact pattern 35 % of the time, def.measureK, after two easy
     // items on first contact: about a half in Baseline 1, a third later; RV-claims L4)
-    if (nm.kind === 'B1') lines.push('It is measured once, before training changes it. There is no feedback: the items adapt to your answers, so on most tasks expect roughly 6 to 8 in 10 right; Pattern Memory counts every square, and only a third to a half of its patterns come out exact. Guess when you are unsure.');
+    // (late: the first line says that it comes after some training)
+    if (nm.kind === 'B1') lines.push('It is measured once' + (nm.late ? '' : ', before training changes it') + '. There is no feedback: the items adapt to your answers, so on most tasks expect roughly 6 to 8 in 10 right; Pattern Memory counts every square, and only a third to a half of its patterns come out exact. Guess when you are unsure.');
     else if (full) lines.push('No feedback, and the items adapt to you: roughly 6 to 8 in 10 right on most tasks, a third to a half of the patterns exact in Pattern Memory (it counts every square). It is not practice time.');
     else lines.push('No feedback; it is not practice time.');
     var actions = nm.kind === 'block' ? [{ label: 'Skip this time', value: 'skip' }, { label: 'Start', value: 'start', primary: true }] :
@@ -683,6 +684,9 @@
   PX.ui.hooks.on('session:start', function (ctx) {
     if (pendingNote && ctx && ctx.P && noteInSession(ctx)) pendingNote = null;
     if (!SESSION_MODES[ctx.mode] || !ctx.P || quiet()) return null;
+    // v1.4.2 (a fresh player): Play elite now is ten minutes the player asked for with a button, so no check opens it; the
+    // next session does
+    if (ctx.plan && ctx.plan.eliteNow) return null;
     var nm = next(rec(), now()), tour = tourChoice(ctx, nm);
     if (!nm || !nm.due || tour === 'later') return null;
     if (tour === 'now') return offer(ctx, nm, 'start', true);
