@@ -7,7 +7,7 @@ result that is clearly wrong. DECISIONS.md, 26 December 00:40, 01:55 and 02:40 U
 ## The engine, twice, on one frozen commit (7c3585a), apart: A on Opus, B on Fable
 | Finding | A | B | What was done |
 |---|---|---|---|
-| A lucky block during the big steps set personal bests, grades and Reach far above the player, for good (best more than 20 levels too high after 12 sessions at level 45: 4 % in 1.4.1, 24 %) | A1, serious | B1, serious | While the rating is wider than σ = 0.5 a block counts with the mean level of its own items if that is lower (`config.best.sd`): 8 % after 24 sessions against 7 % in 1.4.1; test in hard.test |
+| A lucky block during the big steps set personal bests, grades and Reach far above the player, for good (best more than 20 levels too high after 12 sessions at level 45: 4 % in 1.4.1, 24 %) | A1, serious | B1, serious | In an exercise's first 50 answers, while the rating is wider than σ = 0.5, a block counts with the mean level of its own items if that is lower (`config.best`): 9 % after 24 sessions against 5 % in 1.4.1 and 23 % without the rule; test in hard.test |
 | Hard mode lowered Speed's level by 11 to 14 for the same skill | S1, serious | B7 | Speed and Train's timed items keep Normal's target in every style; test |
 | Play elite now dealt no elite items once a figure kind was switched off in Your Train mix | E4 | B4 | The forms hook looks through the elite pool; test |
 | The elite slot could take the DAT-style focus's only format | E5 | B3 | That slot is protected; test |

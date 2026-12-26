@@ -1033,7 +1033,7 @@
       factsList([
         ['Answers', lv.n ? lv.n + ', last ' + ago(lv.last, now) : 'none yet'],
         // 1.4: a best past 100 says it was elite, also once the switch is off and the bar ends at 100 (RV-code-1.4 L6)
-        best ? ['Best whole block', (best.level > 100.5 ? 'elite ' : '') + levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right), ' + U.fmtDate(best.at, 'long')] : null,
+        best ? ['Best whole block', (best.level > 100.5 ? 'elite ' : '') + levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right' + (best.items ? '; its items, while your level settled' : '') + '), ' + U.fmtDate(best.at, 'long')] : null,
       ]),
       lv.n ? h('div.px-data-row', ui.button('Learning curve', { kind: 'ghost', small: true, go: 'progress?ex=' + def.id }), ui.button('Trials in the Log', { kind: 'ghost', small: true, go: 'log?ex=' + def.id })) : null,
     ].concat(exerciseLines(def, rec, now)), { 'data-section': 'level' });

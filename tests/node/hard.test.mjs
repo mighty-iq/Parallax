@@ -375,7 +375,21 @@ function sims(t) {
     }
   }
   t.ok(wide.every(([b0, a1, noise, clear, ch]) => noise === (b0 > 1.5 * a1 ? b0 : a1) && clear === ch > noise) && wide.filter(([b0, a1]) => b0 > 1.5 * a1).length >= 3, `the second session's change is judged against the wider range (${wide.filter(([b0, a1]) => b0 > 1.5 * a1).length} of ${wide.length} sessions)`);
-  // a best never falls: the big steps must not set one far above the player (engine reviews of 1.4.2, A1 and B1)
+  // a best never falls: the big steps must not set one far above the player (engine reviews of 1.4.2, A1 and B1). While
+  // the level settles a block counts with its items' level, and the record and the results say so
+  const lucky = (n, sd, on) => {
+    const PX = t.context().PX, E = PX.engine, rec = newRecord(PX, T0), def = PX.ex.get('spin'); let now = T0, k = 0;
+    if (on === false) E.configure({ start: { on } });
+    if (n) rec.ex.spin = { mu: muAt(PX, def, 40), sd, n, nRight: Math.round(0.8 * n), last: T0 - DAY, snap: [], seen: {}, best: {}, hist: [] };
+    const plan = E.modes.start(rec, 'train', { now, minutes: 30, display: 'small', pin: 'spin', count: 1 });
+    while (k < 10) { const step = E.modes.next(plan, rec, now); if (step.done) break; now += 6000; if (E.modes.answer(plan, rec, step, { correct: true, rt: 3000 }, now).rated) k++; }
+    const fin = E.modes.finish(plan, rec, now), b = rec.ex.spin.best.block;
+    return { shown: plan.blocks.spin[0].level, best: b.level, flag: b.items, row: fin.bests[0], grade: fin.game && fin.game.grades[0] };
+  };
+  const l0 = lucky(0), l1 = lucky(200, 0.7), l2 = lucky(200, 0.3), l3 = lucky(0, 0, false);
+  t.ok(l0.best < l0.shown - 10 && l0.flag === 1 && l0.row.items === true && l0.row.level === l0.best && (!l0.grade || l0.grade.items === true && l0.grade.level === l0.best),
+    `ten right on a new exercise: the level reads ${l0.shown}, the best counts the items (${l0.best}) and is marked`);
+  t.ok([l1, l2, l3].every((x) => x.best === x.shown && x.flag === undefined && x.row.items === undefined), `a settled player, also with a wide range, and 1.4.1's climb: the best is the level shown (${[l1, l2, l3].map((x) => x.best).join(', ')}), nothing marked`);
   const b0 = cell(false, 45, 12, 8), b1 = cell(true, 45, 12, 8), bx = cell(true, 45, 12, 8, 9);
   t.ok(b1.bests > 80 && b1.over < 0.12 && bx.over > 1.6 * b1.over, `average players (level about 45), personal bests more than 20 levels too high after 40 answers: ${pc(b1.over)} of ${b1.bests} (${pc(b0.over)} in 1.4.1; ${pc(bx.over)} if a block counted with the level shown after it)`);
 }

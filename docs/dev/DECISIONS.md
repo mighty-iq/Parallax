@@ -1313,3 +1313,9 @@
   aim higher); Settings says "with four options", and a session names its own aim. The strip above an item says Hard mode or
   Elite session, since phones hide the session's first line. Today keeps its place when the switch is tapped, and switching off
   returns to Relaxed also after a reload. The Library's "New in 1.4" row drops 1.4.0's figures so that it stays on one line.
+- 2026-12-26 03:14 UTC (lead): **1.4.2, fix round 3.** The check of the fixes found that "bests wait while the rating is wider than 0.5" also
+  held for settled players: weeks between two sessions of an exercise, yes/no items and above all Relaxed's easier items keep a
+  rating that wide, so 27 % of Normal's and 82 % of Relaxed's counting blocks counted low (K1). The rule now ends with an
+  exercise's first 50 answers, and the fixture of 1.4.1's deals has four cases with wide ratings. A fresh player then read
+  "level 54" above "grade 3, levels 21–30": a best that counts its items is marked in the record, and the results, the exercise page
+  and Progress say that it counts the items while the level is still settling.

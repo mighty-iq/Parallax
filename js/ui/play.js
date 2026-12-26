@@ -3703,7 +3703,7 @@
         var def = PX.ex.get(b.exId) || { short: b.exId };
         // The engine's best is the level a strong whole block counts with: the one shown after it or, while the level is
         // still settling, that of its items if lower (v1.4.2, modes.js bestLevel).
-        return h('li', h('b', def.short || def.name), ': a whole block of 10 at level ' + levelNum(b.level) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
+        return h('li', h('b', def.short || def.name), ': a whole block of 10 ' + (b.items === true ? 'with items at level ' + levelNum(b.level) + ' on average' : 'at level ' + levelNum(b.level)) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
       })));
       out.appendChild(pb.el);
       if (inv === 'best' && !invPanel) { var ib = invite('best', { host: out, exId: res.bests[0].exId, level: res.bests[0].level }); if (ib) out.appendChild(ib); }

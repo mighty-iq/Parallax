@@ -311,8 +311,14 @@
       var box = h('div.gm-grade', stamp(def, x.to));
       // W2-core for the first-session fresh test (requests.md): the grade line tells which block made it and what the
       // next grade needs, so it reads as one story with the results' level and the block notes
-      box.appendChild(h('p.gm-line', (x.from ? 'Up from grade ' + x.from + ': your' : 'Your first grade on ' + nameOf(def) + ': your') +
-        ' best block of 10 ended at level ' + x.level + '.' + (x.to < 10 ? ' A best block that ends at level ' + (x.to * 10 + 1) + ' or more brings grade ' + (x.to + 1) + '.' : '')));
+      // (v1.4.2, a fresh player: grade 3 stood under "level 54". While a new exercise's level is still settling, a best
+      // counts the block's items: stats.bests)
+      var next = x.to < 10 ? x.to * 10 + 1 : null;
+      box.appendChild(h('p.gm-line', { 'data-by': x.items === true ? 'items' : 'level' }, x.items === true ?
+        (x.from ? 'Up from grade ' + x.from + ': the' : 'Your first grade on ' + nameOf(def) + ': the') + ' items of your best block of 10 were at level ' + x.level +
+          ' on average. A grade counts the items while your level is still settling.' + (next ? ' Level ' + next + ' brings grade ' + (x.to + 1) + '.' : '') :
+        (x.from ? 'Up from grade ' + x.from + ': your' : 'Your first grade on ' + nameOf(def) + ': your') +
+          ' best block of 10 ended at level ' + x.level + '.' + (next ? ' A best block that ends at level ' + next + ' or more brings grade ' + (x.to + 1) + '.' : '')));
       var t1 = firstTime('grade', 'A grade is the tenth of the 1–100 range that holds your best whole block of 10 on an exercise: grade 6 is levels 51–60, the band of Path stage 6. It never goes down.');
       if (t1) box.appendChild(t1);
       box.appendChild(h('div.px-slot-foot', shareButton('Share this grade', gradeCard(def, x.to, x.level), 'grade')));
@@ -513,7 +519,7 @@
     if (!b && !(at && at.tried)) return null;
     try { wr = G().withinReach(r, now, def.id, display()); } catch (e) { wr = null; }
     var parts = [];
-    if (b) parts.push('best whole block ' + b.level + (b.at ? ' (' + PX.util.fmtDate(b.at, 'short') + ')' : '') + ', grade ' + G().gradeOf(b.level));
+    if (b) parts.push('best whole block ' + b.level + ((b.at || b.items) ? ' (' + [b.at ? PX.util.fmtDate(b.at, 'short') : '', b.items ? 'its items, while your level settled' : ''].filter(Boolean).join('; ') + ')' : '') + ', grade ' + G().gradeOf(b.level));
     if (at) parts.push('Atlas ' + at.handled + ' of ' + at.total + ' cells handled');
     var el = h('div.gm-ex-lines', { 'data-gm': 'exercise' }, h('p', h('span.gm-k', 'Records '), parts.join('; ') + '.'));
     if (wr) el.appendChild(h('p', h('span.gm-k', 'Within reach '), cellText(def, wr.i, wr.j) + '.'));

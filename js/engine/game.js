@@ -82,7 +82,7 @@
   }
   function bestOf(rec, id) {
     var e = rec && isObj(rec.ex) ? rec.ex[id] : null, b = isObj(e) && isObj(e.best) && isObj(e.best.block) ? e.best.block : null;
-    return b && isNum(b.level) && b.level >= 1 ? { level: Math.round(b.level), at: isNum(b.at) ? b.at : null } : null;
+    return b && isNum(b.level) && b.level >= 1 ? { level: Math.round(b.level), at: isNum(b.at) ? b.at : null, items: b.items === 1 } : null; // items: stats.bests
   }
   // The display class whose rating an exercise is read from. Track, Homing and Reckon keep one rating per
   // screen class (perDisplay); the game layer reads the one the player trains on: `display` (the device's
@@ -359,7 +359,8 @@
     Object.keys(isObj(plan.blocks) ? plan.blocks : {}).forEach(function (id) {
       if (bests.indexOf(id) >= 0) return;
       var b = bestOf(rec, id), top = null;
-      plan.blocks[id].forEach(function (x) { if (isNum(x.level) && (top === null || x.level > top)) top = x.level; });
+      // (x.best, v1.4.2: the level the block counts with)
+      plan.blocks[id].forEach(function (x) { var lv = isNum(x.best) ? x.best : x.level; if (isNum(lv) && (top === null || lv > top)) top = lv; });
       // 1.4: a best block past 100 (the elite levels) counts as 100 while the level is not shown past 100 (switch off),
       // so the line still comes on the 1–100 scale (RV-code-1.4 L6)
       var bl = b ? b.level : null;
@@ -407,7 +408,9 @@
     out.reach = { before: before, after: after, delta: after - before, causes: causes, high: g.reach.high };
     bests.forEach(function (b) {
       var from = gradeOf(b.previous), to = gradeOf(b.level), def = defOf(b.exId);
-      if (def && to > from) out.grades.push({ exId: b.exId, from: from, to: to, level: b.level, band: band(def, to) });
+      if (!def || !(to > from)) return;
+      out.grades.push({ exId: b.exId, from: from, to: to, level: b.level, band: band(def, to) });
+      if (b.items === true) out.grades[out.grades.length - 1].items = true; // v1.4.2: counted by the block's items (stats.bests)
     });
     out.near = near(plan, rec, res);
     res.game = out; // field notes read the firsts above

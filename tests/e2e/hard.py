@@ -162,6 +162,21 @@ def run_settings(b, C, w, h, touch):
 
 def run_session(b, C, w, h, touch):
     tag = f'session {w}x{h}'
+    # a newcomer's first right answers move the level fast; the first best and grade count the items and say so
+    ctx = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2 if touch else 1, has_touch=touch, is_mobile=touch)
+    page = ctx.new_page()
+    boot(page)
+    page.evaluate('''() => { const r = PX.core.store.state; r.settings.measureOffers = false; r.tour = r.tour || { seen: {} }; r.tour.seen = r.tour.seen || {}; r.tour.seen.spin = true; PX.core.store.save(); }''')
+    page.evaluate("PX.ui.hooks.mute((id) => id === 'game.summary')")
+    go(page, {'mode': 'train', 'exId': 'spin', 'count': 1})
+    wait_state(page, 'respond')
+    end_session(page, answers=12, right=1)
+    r = page.evaluate('''() => { const b = PX.core.store.state.ex.spin.best.block, lv = document.querySelector('.pl-res-lv b'), g = document.querySelector('.gm-grade .gm-line');
+      return { best: b.level, items: b.items, level: lv && +lv.textContent.replace(/[^0-9]/g, ''), by: g && g.dataset.by, text: g && g.textContent, list: (document.querySelector('.pl-summary') || document.body).innerText.includes('with items at level ' + b.level + ' on average') }; }''')
+    C.ok(r['items'] == 1 and r['best'] < r['level'] and r['by'] == 'items' and f"at level {r['best']} on average" in r['text'] and 'still settling' in r['text'] and r['list'],
+         f'{tag}: a first session: level {r["level"]}, and the grade says that it counts the items ({r})')
+    page.screenshot(path=str(OUT / f'first_grade_{w}.png'), full_page=True)
+    ctx.close()
     ctx, page, con = mk(b, w, h, touch)
     page.evaluate("PX.ui.hard.set('stretch', 'settings')")
     go(page, {'mode': 'train', 'exId': 'nets', 'count': 1})

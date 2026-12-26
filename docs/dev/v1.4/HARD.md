@@ -10,9 +10,10 @@ fixes the decisions, the files and the acceptance; DECISIONS 25 Dec has the reas
   (easiest item + 1) but, when three or more other training exercises have 20 rated answers: the player's mean place on their
   ranges less 15 % of the range, and no higher than the mean height above their easiest items less 0.63 logits; as wide; never
   below the plain prior. The first item itself is still picked from the plain prior, so it is an easy one.
-- **Bests wait for the level** (fix round 1). While a rating is wider than σ = 0.5, a block of ten counts for a personal best with
-  the mean level of its own items if that is lower than the level shown: the big steps overshoot in lucky blocks, and bests,
-  grades and Reach never fall.
+- **Bests wait for the level** (fix rounds 1 and 3). In an exercise's first 50 rated answers, while its rating is wider than
+  σ = 0.5, a block of ten counts for a personal best with the mean level of its own items if that is lower than the level shown:
+  the big steps overshoot in lucky blocks, and bests, grades and Reach never fall. Such a best is marked (`best.block.items`), and
+  every screen that names it says that it counts the items. Later a wide rating is ordinary, and blocks count as in 1.4.1.
 - **The other screen class.** An exercise rated per screen class (Track, Homing, Reckon, Steer, Angles) starts on a new class 0.5 logits
   below the other class's rating once that has 20 answers.
 - Training exercises only; Speed's timed rating, check tasks and the Spatial Check are as they were. Nothing new is stored.

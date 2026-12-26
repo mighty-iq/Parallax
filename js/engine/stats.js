@@ -88,24 +88,27 @@
   }
 
   // A personal best is the level shown at the end of a whole block of 10 rated answers whose
-  // success reached the level reference g + (1 − g)·0.75: always a level the person has seen
-  // after a block (modes keeps plan.blocks), so it can never contradict the level shown.
+  // success reached the level reference g + (1 − g)·0.75: a level the person has seen after a block
+  // (modes keeps plan.blocks), so it does not contradict the level shown. v1.4.2: while a new exercise's level is
+  // still settling a block can count lower, with the level of its own items (modes.js bestLevel); such a best carries
+  // items (1 in the record), and every screen that names it says so.
   function bests(rec, plan, now) {
     if (plan.mode !== 'train' && plan.mode !== 'path') return [];
     var out = [], blocks = isObj(plan.blocks) ? plan.blocks : {};
     Object.keys(blocks).forEach(function (id) {
       var def = PX.ex.get(id), best = null;
       if (!def) return;
-      // b.best (v1.4.2): the level the block counts with, below the one shown while the level is still settling
       blocks[id].forEach(function (b) {
         var lv = isNum(b.best) ? b.best : b.level;
-        if (b.reached && (!best || lv > best.level)) best = { level: lv, acc: b.right / 10 };
+        if (b.reached && (!best || lv > best.level)) best = { level: lv, acc: b.right / 10, items: lv < b.level };
       });
       if (!best) return;
       var e = E.est.exEntry(rec, id), prev = isObj(e.best.block) ? e.best.block : null;
       if (!prev || best.level > prev.level) {
         e.best.block = { level: best.level, acc: best.acc, n: 10, at: now, beats: prev ? (prev.beats || 0) + 1 : 0 };
-        out.push({ exId: id, level: best.level, previous: prev ? prev.level : null, first: !prev });
+        var row = { exId: id, level: best.level, previous: prev ? prev.level : null, first: !prev };
+        if (best.items) { e.best.block.items = 1; row.items = true; }
+        out.push(row);
       }
     });
     return out;

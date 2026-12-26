@@ -1804,13 +1804,16 @@ def run_first2(b, C):
     page.wait_for_timeout(400)
     sm = page.evaluate("""() => { const r = document.querySelector('.pl-res[data-ex="spin"]'), s = r && r.querySelector('.pl-res-since'), g = document.querySelector('.gm-grade .gm-line');
       return { head: r ? r.querySelector('.pl-res-head').textContent : '', lv: r ? r.querySelector('.pl-res-lv b').textContent : '', since: s ? s.textContent : null,
-        block: s ? s.getAttribute('data-block') : null, grade: g ? g.textContent : null,
+        block: s ? s.getAttribute('data-block') : null, grade: g ? g.textContent : null, best: PX.core.store.state.ex.spin.best.block,
         example: r ? ([...r.querySelectorAll('p')].map((p) => p.textContent).find((x) => x.startsWith('At this level')) || null) : null, typical: /Typical at this level/.test(r ? r.textContent : ''), codes: /EX-\\d|\\bSR\\b|\\bVz\\b/.test([...document.querySelectorAll('.pl-res')].map((x) => x.innerText).join(' ')) }; }""")
     page.screenshot(path=str(OUT / 'first2_summary.png'), full_page=True)
     C.ok(sm['since'] and f"block of 10 ended at level {sm['block']}" in sm['since'] and f"moved your level to {sm['lv']}" in sm['since'] and re.search(r'the (\d+ answers|answer) after it', sm['since']),
          f'{tag}: the summary says how its level follows from the block note ({sm["lv"]}; {sm["since"]!r})')
-    C.ok(sm['grade'] and f"best block of 10 ended at level {sm['block']}" in sm['grade'] and 'or more brings grade' in sm['grade'],
-         f'{tag}: the grade line names the same block and what the next grade needs ({sm["grade"]!r})')
+    # (v1.4.2: while the level of a new exercise is still settling, the block counts with the level of its items, and the line says so)
+    items = sm['best'].get('items') == 1
+    C.ok(sm['grade'] and (f"items of your best block of 10 were at level {sm['best']['level']} on average" in sm['grade'] and 'still settling' in sm['grade'] and 'brings grade' in sm['grade'] if items
+         else f"best block of 10 ended at level {sm['block']}" in sm['grade'] and 'or more brings grade' in sm['grade']),
+         f'{tag}: the grade line names the same block, how it counts and what the next grade needs ({sm["grade"]!r})')
     C.ok(sm['head'].startswith('Spin') and '2D speeded rotation' in sm['head'] and not sm['codes'], f'{tag}: the summary names the exercise in words, no codes ({sm["head"]!r})')
     C.ok(sm['example'] and sm['example'].startswith('At this level, for example: ') and not sm['typical'], f'{tag}: the settings come as an example of the level ({sm["example"]!r})')
     page.evaluate('PX.ui.hooks.mute(true)')

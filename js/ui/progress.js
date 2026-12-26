@@ -600,7 +600,7 @@
     p.body.appendChild(h('ul.px-bests', rows.map(function (r) {
       return h('li', { 'data-ex': r.def.id }, h('b', r.def.short), h('span.px-num', 'level ' + lvNum(r.b.level)),
         h('span', Math.round(r.b.acc * (r.b.n || 10)) + ' of ' + (r.b.n || 10) + ' right'),
-        h('span.px-meta', U.fmtDate(r.b.at, 'long') + (r.b.beats ? ', beat ' + r.b.beats + (r.b.beats === 1 ? ' earlier best' : ' earlier bests') : '')));
+        h('span.px-meta', U.fmtDate(r.b.at, 'long') + (r.b.items ? ', by its items while your level settled' : '') + (r.b.beats ? ', beat ' + r.b.beats + (r.b.beats === 1 ? ' earlier best' : ' earlier bests') : '')));
     })));
     return p.el;
   }
