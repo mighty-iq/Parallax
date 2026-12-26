@@ -256,6 +256,7 @@
   define('wtg', { owner: 'W2-core', fields: { result: 'token', ms: 'int', tries: 'int', right: 'int' } });
   define('suggest', { owner: 'W2-core', fields: { key: 'token', mode: 'token', act: 'token' } });
   define('checkin', { owner: 'W2-core', fields: { answer: 'token' } });
+  define('style', { owner: 'lead', fields: { to: 'token', from: 'token', via: 'token' } }); // v1.4.2: Relaxed, Normal, Hard (schedule.setStyle)
   // strategy check-ins stay in rec.strategies (since 1.0); the export table reads them from there
   source('checkin', function (rec) {
     return (isArray(rec.strategies) ? rec.strategies : []).filter(function (x) { return isObj(x) && isNum(x.t); }).map(function (x) {

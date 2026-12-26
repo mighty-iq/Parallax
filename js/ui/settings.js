@@ -193,6 +193,7 @@
       hint: 'Three a week is the default. In studies of older adults, more than three sessions a week brought no extra benefit.',
       onChange: setWeeklyGoal,
     }));
+    if (PX.ui.hard) p.body.appendChild(PX.ui.hard.settingsRow()); // v1.4.2: Relaxed, Normal, Hard
     return p.el;
   }
 

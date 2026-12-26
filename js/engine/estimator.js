@@ -20,6 +20,10 @@
                                    idle drift, so a level and its range change only with answers.
                                    Every level a session shows (block ends, summary, bests) is this.
      rate(rec, def, params, correct, now, opts)  drift + update + history; returns before/after
+     startOf(rec, def, opts)       { mu, sd, from }: the belief an exercise's first rated answer updates (v1.4.2, the
+                                   faster climb; docs/dev/v1.4/HARD.md A): 'prior', 'others' (a little below the player's
+                                   level on the other exercises) or 'display' (below the other screen class's rating)
+     climbing(def, st, opts)       true while the rating takes big steps: at most one miss, under 30 rated answers
      displayClass(w, h)            'small' when the short side is under 600 CSS px
    Stuttered or skipped trials never reach rate(): the callers (modes, assess) skip them. */
 (function (PX) {
@@ -39,6 +43,52 @@
   function prior(def) {
     var r = M.range(def);
     return { mu: r.min + C.prior.offset, sd: C.prior.sd };
+  }
+
+  /* ---------- the faster climb (v1.4.2; docs/dev/v1.4/HARD.md A) ----------
+     Every exercise used to start at its easiest items, and the belief narrowed at once, so a strong player met items far
+     below them for hours (PLAN-v1.4.md item 18). Two rules, both read from what the record holds already:
+     - climbing: until the second miss, or the 30th rated answer, each update starts from a belief at least config.start.sd
+       wide, so right answers move the rating in big steps (Levitt 1971: begin with large steps, halve them once the
+       level is met; note C §2). One slip does not end it.
+     - startOf: a new exercise's belief at its first rated answer is a little below the player's level on the others: the
+       mean place on their ranges less a margin, and no more than the mean height above their easiest items less a margin
+       (ranges differ in width). The first item is still picked from the plain prior, so it is an easy one.
+     Untimed ratings of training exercises only: Speed's rating and the check tasks start as before. */
+  function starts(def, opts) { var S = C.start; return !!S && S.on !== false && !!def && def.role === 'train' && !(opts && opts.timed); }
+
+  function climbing(def, st, opts) {
+    var S = C.start;
+    return starts(def, opts) && !!st && st.n < S.until && st.n - st.nRight <= S.misses;
+  }
+
+  function startOf(rec, def, opts) {
+    var p = prior(def), S = C.start, out = { mu: p.mu, sd: p.sd, from: 'prior' };
+    if (!rec || !starts(def, opts)) return out;
+    var disp = opts && opts.display === 'small' ? 'small' : 'large', other = disp === 'small' ? 'large' : 'small';
+    if (def.perDisplay) {
+      var o = get(rec, def, { display: other });
+      if (o.n >= S.minN) {
+        if (o.mu - S.display > p.mu) { out.mu = o.mu - S.display; out.sd = S.sdFrom; out.from = 'display'; }
+        return out; // the same exercise on another screen says more than the others do
+      }
+    }
+    var share = 0, height = 0, k = 0;
+    PX.ex.list('train').forEach(function (d) {
+      if (d.id === def.id) return;
+      var st = get(rec, d, { display: disp });
+      if (st.n < S.minN && d.perDisplay) st = get(rec, d, { display: other });
+      if (st.n < S.minN) return;
+      var r = M.range(d), w = r.max - r.min;
+      if (!(w > 1e-6)) return;
+      share += (st.mu - r.min) / w;
+      height += st.mu - r.min;
+      k++;
+    });
+    if (k < S.others) return out;
+    var R = M.range(def), mu = Math.min(R.min + (share / k - S.margin) * (R.max - R.min), R.min + height / k - S.marginB);
+    if (mu > p.mu) { out.mu = mu; out.sd = S.sdFrom; out.from = 'others'; }
+    return out;
   }
 
   function fresh(def) {
@@ -301,9 +351,12 @@
     var st = slot(rec, def, opts);
     var b = opts && isNum(opts.b) ? opts.b : def.difficulty(params);
     var g = opts && isNum(opts.g) ? opts.g : def.chance(params);
+    var s0 = st.n === 0 ? startOf(rec, def, opts) : null; // v1.4.2: where a first rated answer starts from
+    if (s0) { st.mu = s0.mu; st.sd = s0.sd; }
     var before = { mu: st.mu, sd: st.sd };
     var days = isNum(st.last) && isNum(now) && now > st.last ? (now - st.last) / DAY : 0;
     var d = drift(st, 1, days);
+    if (climbing(def, st, opts)) d.sd = Math.max(d.sd, C.start.sd); // v1.4.2: big steps until the second miss
     var pPred = predict(d, b, g);
     var r = post(d.mu, d.sd, b, g, !!correct);
     st.mu = r.mu;
@@ -346,6 +399,6 @@
     prior: prior, fresh: fresh, clean: clean, drift: drift, post: post, update: update,
     predict: predict, level: level, levelOf: levelOf, bOfLevel: bOfLevel, bRef: bRef,
     settingsAt: settingsAt, displayClass: displayClass, slot: slot, peek: peek, get: get, shown: shown, rate: rate,
-    exEntry: exEntry, starter: starter,
+    exEntry: exEntry, starter: starter, startOf: startOf, climbing: climbing,
   };
 })(window.PX);

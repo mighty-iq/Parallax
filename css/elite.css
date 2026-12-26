@@ -28,6 +28,12 @@
 /* fix round 3: how many of the 10 elite answers that move the level past 100 are in (the page and the summary) */
 .px-elite-count { margin: 0; color: var(--ink); }
 .px-elite-summary .px-elite-count-line { margin: 0; }
+/* "Play elite now" (1.4.2): the button, then what the session holds */
+.px-elite-now { margin: 0; display: grid; justify-items: start; gap: var(--s2, 0.5rem); }
+.px-elite-now .px-btn, .px-elite-page-go .px-btn { min-height: var(--tap); }
+.px-elite-now p { margin: 0; max-width: var(--measure, 40rem); }
+.px-elite-offer .px-elite-page-go { display: flex; flex-wrap: wrap; gap: var(--s2, 0.5rem); }
+.px-elite-offer .px-elite-page-go[hidden] { display: none; }
 .px-elite-summary .px-elite-count-line + .px-elite-count-line { margin-top: var(--s2); }
 
 /* ---------- the offer on the summary ---------- */

@@ -1,0 +1,122 @@
+/* PX.ui.hard: how hard practice aims, on screen (1.4.2; docs/dev/v1.4/HARD.md B). The engine has had three difficulty
+   styles since 1.0 (config.styles: the success above chance that items aim at), and until 1.4.2 no screen could change
+   them. They are Relaxed, Normal (the default) and Hard here; the record keeps the engine's words (rec.train.style:
+   'comfortable', 'balanced', 'stretch'). Levels never depend on the style.
+
+     name(style)               'Relaxed' | 'Normal' | 'Hard'
+     about(style)              'about 9 in 10' | 'about 4 in 5' | 'about 2 in 3': the share right with four options
+     table()                   the styles' targets for the Lab: [{ style, name, k, four, two, open }] (shares, from config)
+     planLabel(style)          Today's session line: '' for Normal, 'Relaxed', 'Hard mode'
+     set(style, via)           writes, saves and tells the screens (the 'settings' event)
+     settingsRow()             "How hard" for Settings, Training
+     todaySwitch()             the Hard mode switch under Today's plan (js/ui/home.js, the session card)
+     sessionLine(plan)         what a session's first line adds in Hard mode, or ''
+     summaryLine(plan, mode)   one line for the results: in Hard what the aim was; after a Train session far above its aim,
+                               where Hard mode is, with a button; else null */
+(function (PX) {
+  'use strict';
+
+  var ui = PX.ui, h = ui.h;
+  var NAMES = { comfortable: 'Relaxed', balanced: 'Normal', stretch: 'Hard' };
+  var ABOUT = { comfortable: 'about 9 in 10', balanced: 'about 4 in 5', stretch: 'about 2 in 3' };
+  var HARD = 'stretch';
+  // The results name Hard mode once a session's items were answered right this far above chance, over this many answers
+  // (a session at the target reads 0.70 with a spread of about 0.08 over 40 answers).
+  var LIGHT = { k: 0.85, n: 40 };
+  var before = null; // the style the Hard mode switch replaced in this visit: switching it off brings it back
+
+  function E() { return PX.engine; }
+  function rec() { return PX.core.store.state; }
+  function log(what, e) { if (window.console) console.error('PX.ui.hard: ' + what, e); }
+  function style() { return E().schedule.style(rec()); }
+  function name(s) { return NAMES[s] || NAMES.balanced; }
+  function about(s) { return ABOUT[s] || ABOUT.balanced; }
+  function planLabel(s) { return s === HARD ? 'Hard mode' : s === 'comfortable' ? NAMES.comfortable : ''; }
+  function table() {
+    var M = E().model, C = E().config;
+    return Object.keys(NAMES).map(function (s) {
+      var k = C.styles[s];
+      return { style: s, name: NAMES[s], isDefault: s === C.style, k: k, four: M.target(0.25, k), two: M.target(0.5, k), open: M.target(0, k) };
+    });
+  }
+
+  function set(s, via) {
+    var r = E().schedule.setStyle(rec(), s, Date.now(), via);
+    if (!r.ok || !r.changed) return r;
+    try { PX.core.store.save(); } catch (e) { log('save', e); }
+    try { PX.bus.emit('settings', { key: 'style', value: s }); } catch (e) { log('the settings event', e); }
+    return r;
+  }
+
+  /* ---------- Settings ---------- */
+
+  function settingsRow() {
+    return PX.ui.kit.segmented({
+      key: 'style', legend: 'How hard', value: style(),
+      options: ['comfortable', 'balanced', HARD].map(function (s) { return { value: s, label: NAMES[s], aria: NAMES[s] + ': ' + ABOUT[s] + ' right' }; }),
+      hint: 'Normal aims for ' + ABOUT.balanced + ' right. Relaxed: ' + ABOUT.comfortable + '. Hard mode: ' + ABOUT.stretch +
+        ', with fewer easy questions. Your level counts the same in all three. The Daily, the Climb and the Spatial Check stay the same for everyone.',
+      onChange: function (s) { before = null; set(s, 'settings'); },
+    });
+  }
+
+  /* ---------- Today ---------- */
+
+  function todaySwitch() {
+    var on = style() === HARD;
+    var el = PX.ui.kit.toggle({
+      key: 'hardMode', label: 'Hard mode', checked: on,
+      hint: 'About 2 in 3 right, fewer easy questions.',
+      onChange: function (want) {
+        if (want) { before = style(); set(HARD, 'today'); } else { set(before && before !== HARD ? before : E().config.style, 'today'); before = null; }
+        redraw();
+      },
+    });
+    el.classList.add('px-hard-today');
+    return el;
+  }
+  // Today again (its plan and line follow the switch), the focus back on it.
+  function redraw() {
+    try { PX.ui.app.rerender(); } catch (e) { log('redraw', e); return; }
+    var x = document.querySelector('.px-hard-today input');
+    if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  /* ---------- a session ---------- */
+
+  function sessionLine(plan) { return plan && plan.style === HARD ? ' Hard mode: ' + ABOUT.stretch + ' right is on target.' : ''; }
+
+  // The share right above chance over a plan's untimed, rated answers: { n, k }.
+  function above(plan) {
+    var n = 0, s = 0;
+    (plan && Array.isArray(plan.log) ? plan.log : []).forEach(function (x) {
+      if ((x.oc !== 0 && x.oc !== 1) || x.kind === 'fluency' || x.kind === 'set' || !(x.g < 1)) return;
+      n++;
+      s += (x.oc - x.g) / (1 - x.g);
+    });
+    return { n: n, k: n ? s / n : NaN };
+  }
+  function summaryLine(plan, mode) {
+    if (!plan) return null;
+    if (plan.style === HARD) {
+      return mode === 'train' || mode === 'speed' ? h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + ABOUT.stretch + ' right, so misses are part of the plan.') : null;
+    }
+    if (mode !== 'train' || plan.eliteNow || style() === HARD) return null;
+    var a = above(plan);
+    if (!(a.n >= LIGHT.n && a.k >= LIGHT.k)) return null;
+    var line = h('div.px-hard-line', { 'data-hard': 'offer' });
+    line.appendChild(h('p.px-meta', 'That was well above the ' + ABOUT[plan.style] + ' a session aims for. Hard mode aims for ' + ABOUT.stretch + '; the switch is on Today and in Settings.'));
+    var status = h('span.px-meta', { role: 'status', 'aria-live': 'polite' });
+    var b = ui.button('Switch on Hard mode', { kind: 'secondary', small: true, onClick: function () {
+      var r = set(HARD, 'summary');
+      if (!r.ok) return;
+      b.disabled = true;
+      status.textContent = 'On from your next session.';
+    } });
+    b.setAttribute('data-hard-on', '');
+    line.appendChild(h('div.px-data-row', b, status));
+    return line;
+  }
+
+  PX.ui.hard = { NAMES: NAMES, name: name, about: about, table: table, planLabel: planLabel, set: set, settingsRow: settingsRow, todaySwitch: todaySwitch,
+    sessionLine: sessionLine, summaryLine: summaryLine, _: { above: above, LIGHT: LIGHT } };
+})(window.PX);

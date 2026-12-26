@@ -14,6 +14,8 @@
      styleK(style)               0.85 comfortable / 0.70 balanced / 0.55 stretch
      kindTarget(kind, k, g)      raw target of an item kind: target, easy (warmup, last), stretch, stretch1
                                  (v1.2: an exercise's early stretch, one setting moved from the item before)
+     isHard(style)               v1.4.2: the style on screen as Hard mode ('stretch'); docs/dev/v1.4/HARD.md
+     reachK(k)                   v1.4.2: the success above chance a block of ten needs to count for a best
      pool(def)                   every params combination: { params, key, code, b, g, lv, v } (cached)
      range(def) → {min, max}     refChance(def): median guessing rate over the pool
      nearest(def, b, filter?)    the pool entry whose difficulty is closest to b
@@ -51,8 +53,18 @@
     z: 1.96,                                       // 95 % ranges
     // noStretchBefore (v1.2, note D2 §3.0 B2): among an exercise's first 10 rated answers a stretch item
     // moves one setting only from the item before (modes.js earlyStretch), aimed at g + (1 − g)·earlyStretchK
-    mix: { easy: 0.10, stretch: 0.10, easyUp: 0.10, easyCap: 0.95, stretchK: 0.50, noStretchBefore: 10, earlyStretchK: 0.65 },
+    // v1.4.2: a stretch item lies at least stretchGap (an early one earlyGap) below the target in every style, so
+    // Hard's sit at 0.40 (0.50); Balanced's stay at 0.50 (0.65)
+    mix: { easy: 0.10, stretch: 0.10, easyUp: 0.10, easyCap: 0.95, stretchK: 0.50, noStretchBefore: 10, earlyStretchK: 0.65, stretchGap: 0.15, earlyGap: 0.05 },
+    // v1.4.2, Hard mode (docs/dev/v1.4/HARD.md B): the style 'stretch' opens with one warm-up and deals its deck's easy
+    // item as a target item
+    hard: { style: 'stretch', warmup: 1, easy: false },
     prior: { offset: 1.0, sd: 1.5 },               // μ0 = easiest item + 1.0 logit, σ0 = 1.5 (v1.2, note D2 §3.0 B1; 1.0 before)
+    // v1.4.2, the faster climb (HARD.md A; estimator.js startOf and rate): an exercise's untimed rating updates from a
+    // belief at least sd wide until its second miss (misses: 1) or its until-th answer; a new exercise starts from the
+    // others with minN answers (at least others of them), margin of the range and marginB logits below their mean, at
+    // sdFrom; one rated per screen class starts display logits below its other class
+    start: { on: true, sd: 1.4, misses: 1, until: 30, minN: 20, others: 3, margin: 0.15, marginB: 0.63, sdFrom: 1.3, display: 0.5 },
     noise: { trial: 0.002, day: 0.01, maxVar: 1.0 }, // process noise (variance) per trial, per day; cap
     grid: { lo: -8, hi: 8, points: 121, width: 6 },  // moment matching on μ ± 6σ inside −8..+8
     // noRepeat: dimensions whose level never repeats on consecutive items while another level is
@@ -196,9 +208,20 @@
   function kindTarget(kind, k, g) {
     var m = config.mix, ps = target(g, k);
     if (kind === 'easy' || kind === 'warmup' || kind === 'last') return mmin(ps + m.easyUp, target(g, m.easyCap));
-    if (kind === 'stretch') return target(g, m.stretchK);
-    if (kind === 'stretch1') return target(g, typeof m.earlyStretchK === 'number' ? m.earlyStretchK : m.stretchK); // v1.2: an early stretch, one setting moved
+    if (kind === 'stretch') return target(g, below(m.stretchK, k, m.stretchGap));
+    if (kind === 'stretch1') return target(g, below(typeof m.earlyStretchK === 'number' ? m.earlyStretchK : m.stretchK, k, m.earlyGap)); // v1.2: an early stretch, one setting moved
     return ps;
+  }
+  // v1.4.2: the stretch's own success, or the target's less the gap where that is lower (Hard: 0.40 under 0.55)
+  function below(own, k, gap) { return typeof gap === 'number' ? mmin(own, mround((k - gap) * 1e6) / 1e6) : own; }
+
+  // v1.4.2 (HARD.md B): the style shown as Hard mode; the success above chance at which a block of ten counts for a
+  // personal best: the level reference, or 0.05 above the target where that is lower (Hard: 0.60). A harder target must
+  // not make bests, grades and Reach rarer; Balanced and Comfortable keep the reference.
+  function isHard(style) { return style === config.hard.style; }
+  function reachK(k) {
+    var up = mround((config.levelRef - config.styles.balanced + k) * 1e6) / 1e6;
+    return typeof k === 'number' && isFin(k) ? mmin(config.levelRef, up) : config.levelRef;
   }
 
   /* ---------- the params pool of an exercise ---------- */
@@ -514,7 +537,7 @@
   }
 
   E.model = {
-    sig: sig, copyParams: copyParams, answerOf: answerOf, p: p, pExp: pExp, bAt: bAt, bAtExp: bAtExp, target: target, styleK: styleK, kindTarget: kindTarget,
+    sig: sig, copyParams: copyParams, answerOf: answerOf, p: p, pExp: pExp, bAt: bAt, bAtExp: bAtExp, target: target, styleK: styleK, kindTarget: kindTarget, isHard: isHard, reachK: reachK,
     pool: pool, poolEntry: poolEntry, byKey: byKey, refChance: refChance, range: range, nearest: nearest,
   };
   E.field = field;

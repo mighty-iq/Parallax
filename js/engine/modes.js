@@ -6,7 +6,9 @@
        opts: now (required), minutes, display ('small' | 'large'), style, policy ('high' | 'low'),
              can(def) → bool (exercises this device can run), pin (Train focus), exId (Path,
              Speed, Free, probe: a check task marked practised, v1.3), params / deadlineMs / trials (Free), protocol (Threshold), optional (Check),
-             variant (Speed and the deadline protocol keep to one variant: this one, else the first)
+             variant (Speed and the deadline protocol keep to one variant: this one, else the first),
+             elite: true (v1.4.2, Train with pin: "Play elite now", js/engine/elite.js)
+       plan.hard: the style is Hard mode (v1.4.2): one warm-up, no easy items, stretch items further out
        plan.unavailable: a sentence when the mode cannot run now (then plan.done is true)
      The clock (v1.1): next, answer and finish take an optional last argument t = { activeMs } (the
      player's active-time clock, PX.core.clock). Train, Path, Speed and Free play without a set
@@ -45,6 +47,8 @@
   var MODES = {};
   // (probe, v1.3: practice on a check task the player marked practised; its own untimed rating, like Path's)
   var RATED = { train: true, path: true, speed: true, probe: true };
+  // Modes whose items follow the player's difficulty style (v1.4.2: their sessions keep a style other than Normal)
+  var STYLED = { train: true, path: true, speed: true, free: true, probe: true };
   // Modes whose items carry an exercise's Quick deadline (def.pace) when no other deadline is set (v1.2).
   // Not the Daily (W3-game's request, note G1 §2.1): its points are challenge points under the same
   // conditions for everyone, so its items stay untimed; the Climb is untimed too.
@@ -185,7 +189,8 @@
     var style = typeof opts.style === 'string' && hasOwn.call(C.styles, opts.style) ? opts.style : t.style;
     var plan = {
       id: sessionId(rec, now), mode: mode, start: now, display: opts.display === 'small' ? 'small' : 'large',
-      style: style, k: M.styleK(style),
+      style: style, k: M.styleK(style), hard: M.isHard(style), // v1.4.2, Hard mode (docs/dev/v1.4/HARD.md B)
+      warm: M.isHard(style) && isNum(C.hard.warmup) ? C.hard.warmup : C.session.warmup, // warm-up items that open a session
       policy: opts.policy === 'low' || opts.policy === 'high' ? opts.policy : t.variability,
       budgetMs: Math.max(60000, (isNum(opts.minutes) ? opts.minutes : sessionMinutes(rec)) * 60000),
       total: 0, pos: 0, extra: 0, done: false, lastServed: false, avgMs: 0,
@@ -256,7 +261,7 @@
   function atEnd(plan, now, msPer) {
     if (plan.lastServed) return 'over';
     if (plan.boxed) {
-      var m = paceOf(plan) || msPer || plan.avgMs || 0, warm = plan.pos > C.session.warmup;
+      var m = paceOf(plan) || msPer || plan.avgMs || 0, warm = plan.pos > warmOf(plan);
       if (warm && plan.activeMs + m >= plan.budgetMs) {
         // A closing item that keeps being voided (a device that stutters, a phone turned during the
         // stimulus) is replaced at most C.session.lastRetries times; then the session ends.
@@ -277,9 +282,14 @@
     return plan.boxed ? Math.max(0, plan.budgetMs - plan.activeMs) : Infinity;
   }
 
-  // 80 % target, 10 % easier, 10 % stretch, dealt from shuffled decks of 10; two warm-ups first.
+  function warmOf(plan) { return isNum(plan.warm) ? plan.warm : C.session.warmup; }
+  // v1.4.2, Hard mode: the deck's easy item is a target item (after the kind hooks, so where Speed is open it still
+  // becomes their timed fluency item); C.hard.easy keeps it.
+  function hardKind(plan, kind) { return kind === 'easy' && plan.hard && C.hard.easy !== true ? 'target' : kind; }
+
+  // 80 % target, 10 % easier, 10 % stretch, dealt from shuffled decks of 10; two warm-ups first (one in Hard mode).
   function kindFor(plan) {
-    if (plan.pos < C.session.warmup) return 'warmup';
+    if (plan.pos < warmOf(plan)) return 'warmup';
     if (!plan.deck.length) {
       var nE = Math.round(10 * C.mix.easy), nS = Math.round(10 * C.mix.stretch), d = [], i;
       for (i = 0; i < 10 - nE - nS; i++) d.push('target');
@@ -447,7 +457,8 @@
         if (plan.blockN[step.exId] >= 10) { // shown levels change only at block ends
           var after = levelNow(rec, def, plan), blk = lastRated(plan, step.exId, 10);
           var right = blk.filter(function (x) { return x.oc === 1; }).length;
-          var reached = right / 10 >= M.target(U.mean(blk.map(function (x) { return x.g; })), C.levelRef) - 1e-9;
+          // v1.4.2: in Hard mode a best asks for 0.60 above chance instead of the level reference (M.reachK)
+          var reached = right / 10 >= M.target(U.mean(blk.map(function (x) { return x.g; })), M.reachK(plan.k)) - 1e-9;
           out.blockEnd = { exId: step.exId, before: plan.shown[step.exId] || null, after: after, block: { n: 10, right: right, reached: reached } };
           (plan.blocks[step.exId] || (plan.blocks[step.exId] = [])).push({ level: after.level, exact: after.exact, right: right, reached: reached, at: now });
           plan.shown[step.exId] = after;
@@ -503,6 +514,8 @@
         display: plan.display, ended: plan.ended,
       };
       if (plan.boxed) session.budgetMs = Math.round(plan.budgetMs);
+      if (STYLED[plan.mode] && plan.style !== C.style) session.style = plan.style; // v1.4.2: only when it is not Normal
+      if (plan.eliteNow) session.elite = true; // v1.4.2: a "Play elite now" session
       var xs = t && isObj(t.session) ? t.session : null;
       if (xs && typeof xs.viewport === 'string') session.viewport = xs.viewport;
       if (xs && typeof xs.input === 'string') session.input = xs.input;
@@ -558,6 +571,10 @@
       plan.roles = b.roles;
       plan.roleOf = b.roleOf || {}; // id → 'focus' | 'review' | 'variety' | 'extra' | 'new' (untried)
       plan.patPick = b.patPick || null; // the DAT-style format the PAT focus put in (schedule.choose)
+      plan.elitePick = b.elitePick || null; // v1.4.2: the exercise its elite switch put in (schedule.choose)
+      // v1.4.2, "Play elite now" (docs/dev/v1.4/HARD.md C): the pinned exercise's target items are elite from the first
+      plan.eliteNow = opts.elite === true && opts.pin && b.exs.indexOf(String(opts.pin)) >= 0 && E.elite && E.elite.on(rec, String(opts.pin)) ? String(opts.pin) : null;
+      if (plan.eliteNow) plan.eliteShare = E.elite.nowShare(rec, plan.eliteNow, plan); // fixed for the session
       plan.quota = b.quota;
       plan.total = b.total;
       plan.stage = b.stage;
@@ -581,15 +598,17 @@
         if (def) {
           var st = E.est.get(rec, def, { display: plan.display }, now);
           var recent = E.select.recent(rec, def), share = shareOf(plan, def.id);
-          // v1.2 wave 2 (CONTRACT-v1.2 Q): kind hooks may turn the dealt kind into another
-          kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: run, recent: recent, deck: plan.deck.slice(), share: share });
+          // v1.2 wave 2 (CONTRACT-v1.2 Q): kind hooks may turn the dealt kind into another (never in "Play elite now",
+          // whose target items stay targets: a leading or a fluency item is an ordinary one)
+          if (plan.eliteNow !== def.id) kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: run, recent: recent, deck: plan.deck.slice(), share: share });
+          kind = hardKind(plan, kind);
           var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
           var runFilter = run.variant !== undefined ? function (c) { return c.params.variant === run.variant; } : null;
           var filter = autoFilter(def, runFilter, rec);
           var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: filter, weak: weakList, rng: plan.rng };
           // ... and pick hooks the select options and the step's fields
           extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: run, runFilter: runFilter, share: share });
-          if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind;
+          if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind = hardKind(plan, extra.kind);
           if (kind === 'stretch' && early(st)) { r = earlyStretch(def, st, o, o.recent); kind = o.kind = r ? 'stretch1' : 'target'; }
           if (!r) r = E.select.pick(def, st, o);
           if (!r && filter) { o.filter = autoFilter(def, null, rec); r = E.select.pick(def, st, o); }
@@ -716,7 +735,7 @@
       var end = atEnd(plan, now, plan.avgMs);
       if (end === 'over') return null;
       var def = defOf(plan.exs[0]), st = E.est.get(rec, def, { display: plan.display }, now);
-      var kind = end === 'last' ? 'last' : kindFor(plan);
+      var kind = end === 'last' ? 'last' : hardKind(plan, kindFor(plan));
       var cell = typeof def.checkCell === 'function' ? function (c) { return def.checkCell(c.params) === true; } : null;
       var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
       var o = { kind: kind, k: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), filter: cell, weak: weakList, rng: plan.rng }, r = null;
@@ -868,7 +887,7 @@
         s = ps.stage;
         kind = end === 'last' ? 'last' : kindFor(plan);
         // v1.2 wave 2 (CONTRACT-v1.2 Q): kind hooks (never on a recheck); a kind they add takes the stage's items
-        kind = kindHooks(plan, rec, def, kind, { st: st, now: now, run: null, recent: recent, deck: plan.deck.slice(), share: share });
+        kind = hardKind(plan, kindHooks(plan, rec, def, kind, { st: st, now: now, run: null, recent: recent, deck: plan.deck.slice(), share: share }));
         filter = kind === 'warmup' || kind === 'easy' || kind === 'last' ? upTo(def, s) : kind === 'stretch' ? stretchOf(def, s) : inStage(def, s);
       }
       var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: autoFilter(def, filter, rec), rng: plan.rng }, r = null;
@@ -876,7 +895,7 @@
       if (rc && E.dims) o.pool = E.dims.pool(rec, def, plan.display);
       if (!rc) {
         extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: null, runFilter: filter, share: share });
-        if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind;
+        if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind = hardKind(plan, extra.kind);
       }
       if (kind === 'stretch' && early(st)) {
         r = earlyStretch(def, st, o, o.recent);

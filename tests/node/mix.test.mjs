@@ -47,7 +47,10 @@ function baseline(t) {
   const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/node/fixtures/mix-baseline.json'), 'utf8'));
   // v1.4, changed on purpose (DECISIONS 18 Dec, def.excludes): the cells no fair item fills, some of Rotate's settings and
   // Spin's ordinary pick form, are dealt nowhere. withAll puts them back (PX.ex.excluded is the one place that names them).
-  const withAll = () => { const PX = t.context().PX; PX.ex.excluded = () => false; return PX; };
+  // v1.4.2, changed on purpose (docs/dev/v1.4/HARD.md A): an exercise's first answers move its rating faster. app() is the
+  // app with that switched off (config.start.on), so everything else still deals what the candidate dealt.
+  const app = () => { const PX = t.context().PX; PX.engine.configure({ start: { on: false } }); return PX; };
+  const withAll = () => { const PX = app(); PX.ex.excluded = () => false; return PX; };
   const SETTINGS = [['', null], ['with the setting stored as null', (r) => { r.settings.trainMix = null; }], ['with an empty mix', (r) => { r.settings.trainMix = { off: [], forms: [] }; }]];
   const PX = t.context().PX;
   const paramsOf = (key) => Object.fromEntries(key.split(',').map((x) => x.split('=')).map(([k, v]) => [k, /^\d+$/.test(v) ? +v : v]));
@@ -56,11 +59,11 @@ function baseline(t) {
   for (const name of Object.keys(SCENARIOS)) {
     for (const [what, m] of SETTINGS) t.eq(picks(withAll(), name, 200, m), base[name], `${name}: the first 200 Train picks are those of the release candidate${what ? ', ' + what : ''} (the settings 1.4 leaves out put back)`);
     // as the app deals: the candidate's picks up to its first left-out one, and none of those
-    const first = base[name].findIndex(leftOut), n = first < 0 ? 200 : first, now = picks(t.context().PX, name, 200, null);
+    const first = base[name].findIndex(leftOut), n = first < 0 ? 200 : first, now = picks(app(), name, 200, null);
     if (first >= 0) met++;
     t.eq(now.slice(0, n), base[name].slice(0, n), `${name}: as the app deals them, the same picks ${first < 0 ? 'throughout (the candidate dealt none of the settings left out)' : 'up to the candidate\'s first left-out setting (pick ' + (first + 1) + ')'}`);
     t.ok(now.length === 200 && !now.some(leftOut), `${name}: none of its 200 picks is a left-out setting`);
-    for (const [what, m] of SETTINGS.slice(1)) t.eq(picks(t.context().PX, name, 200, m), now, `${name}: the same picks ${what}`);
+    for (const [what, m] of SETTINGS.slice(1)) t.eq(picks(app(), name, 200, m), now, `${name}: the same picks ${what}`);
   }
   t.ok(met >= 2, `the candidate's picks held left-out settings in ${met} of ${Object.keys(SCENARIOS).length} players`);
   // the scenarios reach what the switches change, so "unchanged" means something

@@ -3,8 +3,11 @@
 
      pageSwitch(def) → the exercise page's "Elite levels" block (library.js puts it in the Your level panel, under the
                        level: fix round 2, a fresh player found it nowhere at the foot of Practise), or null for an
-                       exercise without elite levels: a switch, one line on what it adds and that nothing changes until
-                       the level gets there; Spin's names Speed mode first (R-items §9.2 S+0)
+                       exercise without elite levels: a switch, one line on what it adds and when its items come; with
+                       the switch on, "Play elite now" (v1.4.2); Spin's names Speed mode first (R-items §9.2 S+0)
+     playNow(def) → v1.4.2 (docs/dev/v1.4/HARD.md C): the "Play elite now" row, a Train session of this exercise alone
+                       whose target items are elite from the first, and what to expect below the gate; from level 60
+                       (E.elite.now), else a line that says so; null with the switch off
      cardRow(def) → the Library card's row [ 'Elite levels', 'off; switch in Details' ], or null
      bar(def, value, opts) → a level bar on the player's own scale: 1–100, or with the exercise's level shown past 100
                        (E.elite.shows: the switch on and elite answers in) up to its hardest elite item's, marked at 100
@@ -77,7 +80,8 @@
   // where the switch is, as the offer and its answers say it
   function where(def) { return nameOf(def) + '’s page in the Library, under Your level'; }
   function speedFirst(def) { return def.id === 'spin'; }
-  function gate() { var c = PX.engine.config.elite; return c && isNum(c.gate) ? c.gate : 95; }
+  function gate() { var E = EL(); return E && typeof E.gate === 'function' ? E.gate(rec()) : 95; } // 95, or 80 in Hard mode
+  function gateWords() { return gate() + (PX.engine.model.isHard(PX.engine.schedule.style(rec())) ? ' in Hard mode' : ''); }
   var SPEED_WORDS = 'Speed mode is the first way past the top: deadlines on items you already solve, down to 0.3 s, with a timed level of its own. ';
 
   /* ---------- the exercise page ---------- */
@@ -86,16 +90,15 @@
   function there(def) {
     try { return PX.engine.est.level(def, PX.engine.est.get(rec(), def, {})).exact >= gate(); } catch (e) { return false; }
   }
+  // v1.4.2: switched on, the exercise comes up often (schedule.choose) and its elite items join at the gate. Off, the line
+  // names what elite adds; on, it keeps to when it comes (a phone showed ten lines).
   function pageText(def) {
-    var t = (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
-      '. They come only once your level reaches about ' + gate() + ', mixed with items from the top of 1–100; until then nothing changes. Off: back to levels 1–100 at once, nothing lost.';
-    var m = minAnswers();
-    if (on(def) && !shows(def) && m > 0) { // switched on, no level past 100 yet: say when it comes (fix round 2)
-      // fresh-player run f3 (level 100, the switch just on): where the first elite items come from
-      t += (there(def) ? ' Your level is there: practise ' + nameOf(def) + ' in Train and they come now.' : '') +
-        ' Your level stays on 1–100 until your first ' + m + ' elite answers are in; answers in Train count, Free play is never rated.';
+    var often = ' in about every second session, and elite items join from about level ' + gateWords();
+    if (!on(def)) {
+      return (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
+        '. Switched on, ' + nameOf(def) + ' comes up' + often + '. Switched off again, you are back to levels 1–100 at once, nothing lost.';
     }
-    return t;
+    return nameOf(def) + ' now comes up' + often + (there(def) ? ': your level is there' : '') + '. Off: back to levels 1–100 at once, nothing lost.';
   }
   // "Elite answers: 6 of the 10 that let your level go past 100." while the switch is on and the level has not moved
   // past 100 yet (fix round 3); null otherwise
@@ -110,6 +113,25 @@
     var E = EL();
     if (!def || def.role !== 'train' || !E || !E.available(def)) return null;
     return ['Elite levels', !on(def) ? 'off; switch in Details' : shows(def) ? 'on' : 'on, from about level ' + gate()];
+  }
+
+  // "Play elite now" (v1.4.2): what a session of it holds comes from E.elite.now, and this row says it before the tap.
+  function startNow(def) {
+    var N = EL().now(rec(), def, {}), route = { mode: 'train', exId: def.id, count: 1, elite: 1, minutes: N ? N.minutes : 10 };
+    var X = PX.ui.exinfo;
+    if (X && typeof X.start === 'function') X.start(def, route); else PX.core.router.go('play', route);
+  }
+  function playNow(def) {
+    var E = EL(), N = E && typeof E.now === 'function' && on(def) ? E.now(rec(), def, {}) : null;
+    if (!N) return null;
+    if (!N.can) {
+      return h('p.px-meta.px-elite-now', { 'data-elite-now': 'below' }, 'You can play elite items on their own from about level ' + N.floor + (N.rated ? '; yours is ' + Math.max(1, N.level) + '.' : ', once ' + nameOf(def) + ' has a level.'));
+    }
+    var b = ui.button('Play elite now', { kind: 'primary', small: true, onClick: function () { startNow(def); } });
+    b.setAttribute('data-elite-go', 'now');
+    return h('div.px-elite-now', { 'data-elite-now': N.at ? 'at' : 'try' }, b,
+      h('p.px-meta', nameOf(def) + ' alone for ' + N.minutes + ' minutes, elite items from the start.' +
+        (N.at ? '' : ' They lie above your level (' + num(N.level) + '), so expect many misses; every second item comes at your own level.')));
   }
   function pageSwitch(def) {
     var E = EL();
@@ -144,7 +166,7 @@
     var cw = countWords(def);
     return h('div.px-elite-page', { 'data-elite': 'page', 'data-elite-ex': def.id },
       h('div.px-setting', label, h('p.px-field-hint', { id: hintId }, pageText(def))),
-      cw ? h('p.px-meta.px-elite-count', { 'data-elite-count': '' }, cw) : null, status);
+      status, playNow(def), cw ? h('p.px-meta.px-elite-count', { 'data-elite-count': '' }, cw) : null);
   }
   // The page again (its level and caption follow the switch), the focus back on the switch.
   function redraw() {
@@ -192,11 +214,16 @@
     var page = ui.button('Open ' + nameOf(def) + '’s page', { kind: 'ghost', small: true, go: 'exercise/' + def.id });
     page.setAttribute('data-elite-go', 'page');
     page.hidden = true;
+    var play = ui.button('Play elite now', { kind: 'primary', small: true, onClick: function () { startNow(def); } }); // v1.4.2
+    play.setAttribute('data-elite-go', 'now');
+    play.hidden = true;
     function done(text, quiet) {
       o.answered = text;
       buttons.forEach(function (b) { b.disabled = true; });
       status.textContent = text;
       page.hidden = false;
+      var N = on(def) && EL().now ? EL().now(rec(), def, {}) : null;
+      play.hidden = !(N && N.can);
       // the focus goes to the line that says what happened (RV-code-1.4 L4): with the buttons disabled it would fall
       // to the page top for keyboard and switch users
       if (!quiet) try { status.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
@@ -211,7 +238,7 @@
     }
     var yes = ui.button('Switch on elite levels', { kind: 'primary', small: true, onClick: function () {
       var res = E.set(rec(), def.id, true, Date.now(), 'offer');
-      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + '. They start when your next session reaches them; your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
+      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + ', which now comes up in about every second session. Your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
     } });
     var later = ui.button('Not now', { kind: 'ghost', small: true, onClick: function () {
       E.offerAnswer(rec(), def.id, 'later', Date.now()); save(); done('Asked again in four weeks at the earliest. The switch is on ' + where(def) + '.');
@@ -226,7 +253,7 @@
     row.appendChild(yes); row.appendChild(later); row.appendChild(never);
     p.body.appendChild(row);
     p.body.appendChild(status);
-    p.body.appendChild(h('p.px-elite-page-go', page));
+    p.body.appendChild(h('p.px-elite-page-go', play, page));
     if (o.answered) done(o.answered, true); // the same summary drawn again after an answer
     return { el: p.el, order: 30, invite: 'milestone', inviteOpts: { exId: def.id } };
   }
@@ -264,5 +291,5 @@
     try { return countPanel(ctx); } catch (e) { log('count', e); return null; }
   }, { id: 'elite.count', order: 31 });
 
-  PX.ui.elite = { pageSwitch: pageSwitch, cardRow: cardRow, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, countPanel: countPanel, countWords: countWords, ladderWords: ladderWords, pageText: pageText } };
+  PX.ui.elite = { pageSwitch: pageSwitch, playNow: playNow, cardRow: cardRow, bar: bar, shown: shown, num: num, _: { offerFor: offerFor, offerPanel: offerPanel, countPanel: countPanel, countWords: countWords, ladderWords: ladderWords, pageText: pageText } };
 })(window.PX);

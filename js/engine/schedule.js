@@ -23,7 +23,10 @@
      trialTimes(rec) → { exId: { med, extra, n } }  / trialMs(rec, def, times, params) / typical(...)
      beginOrder(rec) → the beginner order in force (the PAT focus puts patOrder first)
      choose(rec, opts, now) → { exs, roles (role → id), roleOf (id → role or 'new'), info, patPick
-                               (the DAT-style format the PAT focus put in, or null) }
+                               (the DAT-style format the PAT focus put in, or null), elitePick (v1.4.2: the
+                               exercise its elite switch put in, or null) }
+     style(rec) / setStyle(rec, style, now, via) → { ok, changed, event }   v1.4.2: the difficulty style (on screen
+                               Relaxed, Normal, Hard) and its change (writes; the caller saves); an event 'style'
      build(rec, opts, now) → the Train part of a plan: exs, roles, quota, total, stage, ...
      nextRun(plan) → sets plan.run { exId, left, len, variant, stage, banner }
      v1.2 wave 2 (docs/dev/CONTRACT-v1.2.md Q): hook('exclude', fn, { id, order }) → off, excluded(rec,
@@ -53,6 +56,22 @@
     if (!isObj(t.stage)) t.stage = {};
     if (!isObj(t.sw)) t.sw = {};
     return t;
+  }
+
+  /* ---------- the difficulty style (v1.4.2; docs/dev/v1.4/HARD.md B) ----------
+     'comfortable', 'balanced' (the default) and 'stretch' set how often items aim to be answered right (config.styles);
+     the screens call them Relaxed, Normal and Hard (js/ui/hard.js). Levels never depend on it. */
+  function styleOf(rec) {
+    var s = rec && isObj(rec.train) ? rec.train.style : null;
+    return typeof s === 'string' && hasOwn.call(C.styles, s) ? s : C.style;
+  }
+  function setStyle(rec, style, now, via) {
+    if (typeof style !== 'string' || !hasOwn.call(C.styles, style)) return { ok: false, why: 'style' };
+    var t = train(rec), was = t.style;
+    if (was === style) return { ok: true, changed: false, event: null };
+    t.style = style;
+    var ev = E.events && typeof E.events.add === 'function' ? E.events.add(rec, 'style', null, { to: style, from: was, via: typeof via === 'string' ? via : 'settings' }, now) : null;
+    return { ok: true, changed: true, event: ev };
   }
 
   // Untimed practice of an exercise over its display slots.
@@ -317,6 +336,15 @@
       roleOf[x.def.id] = x.n === 0 && !pinned[x.def.id] ? 'new' : role; // untried: 'new', whatever the slot
     }
     function rest() { return info.filter(function (x) { return !used[x.def.id]; }); }
+    // Slot i goes to x: the slot's role goes with it ('new' for an exercise never tried).
+    function swap(i, x) {
+      var old = exs[i], role = roleOf[old] === 'new' ? null : roleOf[old];
+      for (var rk in roles) if (hasOwn.call(roles, rk) && roles[rk] === old) role = rk;
+      delete used[old]; delete roleOf[old];
+      exs[i] = x.def.id; used[x.def.id] = true;
+      if (role) roles[role] = x.def.id;
+      roleOf[x.def.id] = x.n === 0 && !pinned[x.def.id] ? 'new' : role || 'extra';
+    }
     var want = Math.min(isNum(opts.count) ? Math.max(1, opts.count) : C.session.exercises, info.length);
     if (!want) return { exs: exs, roles: roles, roleOf: roleOf, info: info };
     var pins = (opts.pin ? [opts.pin] : []).concat(t.pins);
@@ -362,16 +390,22 @@
       if (pats.length && j >= 0) {
         var px = pats.filter(function (x) { return x.due.due; }).sort(function (a, b) { return b.due.overdue - a.due.overdue || codeCmp(a, b); })[0] ||
           pats.sort(leastCmp)[0];
-        var old = exs[j], role = roleOf[old] === 'new' ? null : roleOf[old];
-        for (var rk in roles) if (hasOwn.call(roles, rk) && roles[rk] === old) role = rk;
-        delete used[old]; delete roleOf[old];
-        exs[j] = px.def.id; used[px.def.id] = true;
-        if (role) roles[role] = px.def.id;
-        roleOf[px.def.id] = px.n === 0 && !pinned[px.def.id] ? 'new' : role || 'extra';
+        swap(j, px);
         patPick = px.def.id;
       }
     }
-    return { exs: exs, roles: roles, roleOf: roleOf, info: info, patPick: patPick };
+    // v1.4.2 (docs/dev/v1.4/HARD.md C): an exercise whose elite levels the player switched on and that the last Train
+    // session did not hold takes a slot of this one, the longest rested first (E.elite.waiting): one such exercise
+    // comes in every second session at least. It never takes a pinned slot or the DAT-style format's, nor the only one.
+    var elitePick = null, wait = E.elite && E.elite.waiting ? E.elite.waiting(rec) : [];
+    if (wait.length && exs.length > 1 && !wait.some(function (id) { return used[id]; })) {
+      var ew = null;
+      for (var w = 0; w < wait.length && !ew; w++) ew = rest().filter(function (x) { return x.def.id === wait[w]; })[0] || null;
+      var q = exs.length - 1;
+      while (q >= 0 && (pinned[exs[q]] || exs[q] === patPick)) q--;
+      if (ew && q >= 0) { swap(q, ew); elitePick = ew.def.id; }
+    }
+    return { exs: exs, roles: roles, roleOf: roleOf, info: info, patPick: patPick, elitePick: elitePick };
   }
   function isPat(id) { var d = PX.ex.get(id); return !!d && d.pat === true; }
 
@@ -391,7 +425,7 @@
     var t = train(rec), style = opts.style || t.style;
     var ch = choose(rec, opts, now);
     var budgetMs = Math.max(60000, (isNum(opts.minutes) ? opts.minutes : C.session.minutes) * 60000);
-    var out = { exs: ch.exs, roles: ch.roles, roleOf: ch.roleOf, patPick: ch.patPick || null, quota: {}, total: 0, stage: {}, budgetMs: budgetMs, msPer: {} };
+    var out = { exs: ch.exs, roles: ch.roles, roleOf: ch.roleOf, patPick: ch.patPick || null, elitePick: ch.elitePick || null, quota: {}, total: 0, stage: {}, budgetMs: budgetMs, msPer: {} };
     if (!ch.exs.length) return out;
     var byId = {};
     ch.info.forEach(function (x) { byId[x.def.id] = x; });
@@ -453,7 +487,7 @@
     plan.lead = null;
     var i = lead >= 0 ? lead : E.bandit.choose(plan.rng, w, C.session.explore);
     var id = exs[i], s = plan.stage[id] || 1;
-    var len = runLength(s, plan.rng) + (lead >= 0 ? C.session.warmup : 0);
+    var len = runLength(s, plan.rng) + (lead >= 0 ? (isNum(plan.warm) ? plan.warm : C.session.warmup) : 0);
     if (rem[i] > 0) len = Math.min(len, rem[i]);
     var def = PX.ex.get(id);
     var banner = prev !== id && !(similar(prev, id) && s >= 4 && (plan.stage[prev] || 1) >= 4);
@@ -462,7 +496,7 @@
   }
 
   E.schedule = {
-    train: train, totals: totals, due: due, practised: practised, stage: stage, stageUp: stageUp,
+    train: train, style: styleOf, setStyle: setStyle, totals: totals, due: due, practised: practised, stage: stage, stageUp: stageUp,
     switchNote: switchNote, group: group, similar: similar, trialTimes: trialTimes, trialMs: trialMs, typical: typical, estOf: estOf,
     auto: auto, patFocus: patFocus, testPaused: testPaused, beginOrder: beginOrder,
     trainable: trainable, choose: choose, build: build, nextRun: nextRun, runLength: runLength, quotas: quotas,

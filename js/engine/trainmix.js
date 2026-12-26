@@ -166,7 +166,7 @@
   }
   // Elite settings join this player's items: the switch is on and the rating has reached the gate (elite.js pickHook).
   function eliteJoins(rec, def) {
-    return !!E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, E.est.get(rec, def)) >= E.config.elite.gate;
+    return !!E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, E.est.get(rec, def)) >= E.elite.gate(rec);
   }
   function keep(rec, def, vs) {
     if (!isArray(vs) || !vs.length) return vs;

@@ -336,6 +336,9 @@
       if (rs && Object.keys(rs).length) out.rounds = rs;
     }
     if (x.gentle === true) out.gentle = true;
+    // Optional (v1.4.2, Hard mode): the difficulty style where it was not Normal, and a "Play elite now" session
+    if (typeof x.style === 'string' && /^[a-z]{1,16}$/.test(x.style)) out.style = x.style;
+    if (x.elite === true) out.elite = true;
     // Optional (v1.2 wave 2, CONTRACT-v1.2 M): a kind (a token: W2-measure marks its check sessions
     // block, week, baseline or check) and ext, one small open object per owner (at most 4 KB)
     if (typeof x.kind === 'string' && /^[a-z0-9-]{1,16}$/.test(x.kind)) out.kind = x.kind;

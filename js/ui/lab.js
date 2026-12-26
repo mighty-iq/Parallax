@@ -294,7 +294,11 @@
 
   /* ---------- how the engine works ---------- */
 
-  var STYLES = [['Comfortable', '0.85', '89 %', '93 %', '85 %'], ['Balanced (default)', '0.70', '78 %', '85 %', '70 %'], ['Stretch', '0.55', '66 %', '78 %', '55 %']];
+  // v1.4.2: the rows come from the engine's own targets (PX.ui.hard.table), under the names Settings uses
+  function styleRows() {
+    var pc = function (x) { return Math.round(100 * x + 1e-6) + ' %'; };
+    return PX.ui.hard.table().map(function (r) { return [r.name + (r.isDefault ? ' (default)' : ''), r.k.toFixed(2), pc(r.four), pc(r.two), pc(r.open)]; });
+  }
 
   function para(t) { return h('p', t); }
 
@@ -305,6 +309,7 @@
     function part(id, title, kids) { return h('details.px-lab-part', { 'data-part': id }, h('summary', title), h('div.px-lab-part-body', kids)); }
     p.body.appendChild(part('rating', 'Your rating', [
       para('Each exercise keeps a belief about your ability: a best estimate and how unsure it is. After every answer the belief is updated by Bayes’ rule, so it moves a lot while it is unsure and little once it has settled.'),
+      para('Your first answers on an exercise move the level in big steps, until your second miss (at most the first ' + PX.engine.config.start.until + ' answers). A new exercise starts a little below your level on the others, once ' + PX.engine.config.start.others + ' of them have ' + PX.engine.config.start.minN + ' answers.'),
       para('The chance of a right answer is g + (1 − g − 0.03) × σ(θ − b): your ability θ against the item’s difficulty b, with g the chance of guessing right (a quarter for four options, a half for yes or no) and 0.03 for the slips everyone makes.'),
       para('Item difficulty comes from the item’s settings (angle, number of cubes, folds…), each adding a fixed step, so a new item still has a predicted difficulty. The steps are set by hand for now, and every trial logs its prediction so pooled data can refit them.'),
       para('The uncertainty grows a little with every answer and with every day away, so the rating keeps up with someone who is learning or forgetting. Stuttered, voided and skipped trials never change a rating; neither do Free play, Threshold runs, the Daily Challenge or the Spatial Check.'),
@@ -314,11 +319,11 @@
       para('Next to the level you see the real settings at that difficulty (“120° turns, 10 cubes”). Shown levels change at the end of a block of 10 answers, not after every answer. Levels compare you with your own past on one exercise; they are not scores against other people and say nothing about IQ.'),
     ]));
     p.body.appendChild(part('items', 'Choosing the next item', [
-      para('Items aim at a success rate set by your style. The level never depends on the style, only how hard practice feels:'),
-      h('div.px-table-wrap', h('table.px-table.px-table--stack', h('caption.px-sr', 'Target success by style and answer format'),
-        h('thead', h('tr', ['Style', 'k', '4 options', 'yes/no', 'open answers'].map(function (c) { return h('th', { scope: 'col' }, c); }))),
-        h('tbody', STYLES.map(function (r) { return h('tr', h('th', { scope: 'row' }, r[0]), h('td.px-num', { 'data-label': 'k' }, r[1]), h('td.px-num', { 'data-label': '4 options' }, r[2]), h('td.px-num', { 'data-label': 'yes/no' }, r[3]), h('td.px-num', { 'data-label': 'open answers' }, r[4])); })))),
-      para('In every 10 items, 8 aim at the target, 1 is easier and 1 is a stretch. Among equally good settings, the ones used least recently win, which keeps practice varied. A setting whose answers fall clearly below prediction is flagged as a weak spot and comes up more often.'),
+      para('Items aim at a success rate you choose: How hard in Settings, or the Hard mode switch on Today. Your level never depends on it, only how hard practice feels:'),
+      h('div.px-table-wrap', h('table.px-table.px-table--stack', h('caption.px-sr', 'Target success by how hard you set it and by answer format'),
+        h('thead', h('tr', ['How hard', 'k', '4 options', 'yes/no', 'open answers'].map(function (c) { return h('th', { scope: 'col' }, c); }))),
+        h('tbody', styleRows().map(function (r) { return h('tr', h('th', { scope: 'row' }, r[0]), h('td.px-num', { 'data-label': 'k' }, r[1]), h('td.px-num', { 'data-label': '4 options' }, r[2]), h('td.px-num', { 'data-label': 'yes/no' }, r[3]), h('td.px-num', { 'data-label': 'open answers' }, r[4])); })))),
+      para('In every 10 items, 8 aim at the target, 1 is easier and 1 is a stretch, set above your level; Hard mode has no easier one. Among equally good settings, the ones used least recently win, which keeps practice varied. A setting whose answers fall clearly below prediction is flagged as a weak spot and comes up more often.'),
       para('Every item has its own seed, so the same seed never repeats in training and anyone can regenerate an item from a log.'),
     ]));
     // gap M3: each mode says when it is the right one, in the practise sheet's words (library.js MODE_WHEN)

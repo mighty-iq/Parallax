@@ -1,8 +1,13 @@
 # STATE: Parallax (rewritten at every milestone; under 100 lines)
 
-Updated 2026-12-22 12:52 UTC. **v1.4.1 is released** (22 Dec 2026, on the owner's go): `main` went from 8f42de3 to 7d55975 as a
-fast-forward, and GitHub Pages serves 1.4.1. The released app is that of c252c34; the commits after it are docs. Nothing is
-being built. Next is 1.4.2: Parallax Online opens once its server is set up.
+Updated 2026-12-25 23:41 UTC. **v1.4.1 is live** (22 Dec 2026; `main` = e228236). **1.4.2 is being built on `build`** on the owner's go of
+25 Dec: Hard mode, the faster climb, elite that shows up. Releasing it needs his yes. Parallax Online opens in the update after it.
+
+## In progress: 1.4.2 (contract docs/dev/v1.4/HARD.md)
+Lead alone, in this order: engine (estimator, modes, schedule, elite) with tests/node/hard.test.mjs; screens (js/ui/hard.js, Settings,
+Today, the elite button) with tests/e2e/hard.py; texts, guide, changelog, post; simulations; then two engine reviews of one frozen
+commit, one review of screens and texts, one fresh player; fixes; test page and the owner's question.
+**The standing rules changed on 24 Dec** (reviews, models per role, fix rounds): 1.4.2 is a new piece, so it follows the new ones.
 
 ## Phase
 - **1.4.0 holds:** elite levels (Rotate, Spin, Form), Rotate version 2 with three new figure kinds, Form version 5, Enlarge,

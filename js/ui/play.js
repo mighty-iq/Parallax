@@ -2691,6 +2691,7 @@
     if (typeof p.style === 'string') o.style = p.style;
     if (p.mode === 'train' && p.exId) o.pin = String(p.exId);
     if (Number(p.count) > 0) o.count = Math.round(Number(p.count)); // Train: how many exercises (1 = the pinned one only)
+    if (p.mode === 'train' && p.exId && Number(p.elite) === 1) o.elite = true; // v1.4.2: "Play elite now" (js/ui/elite.js)
     if (typeof p.day === 'string') o.day = p.day;
     if (p.range === 'test') o.range = 'test'; // Free play's "test range only" (v1.2 milestone 8, CONTRACT-v1.2 W3)
     if (typeof p.continueOf === 'string' && p.continueOf) o.continueOf = p.continueOf; // "Keep going" (modes.start)
@@ -2776,7 +2777,8 @@
     if (mode === 'train' && S.plan.exs && S.plan.exs.length) {
       var exNames = S.plan.exs.map(function (id) { var d = PX.ex.get(id); return d ? d.short || d.name : id; });
       var exList = exNames.length > 1 ? exNames.slice(0, -1).join(', ') + ' and ' + exNames[exNames.length - 1] : exNames[0];
-      S.introLine = h('p.px-meta.pl-session-line', 'This session: ' + exList + ', about ' + CK.fmtMinutes(S.plan.budgetMs) + ' of practice.');
+      S.introLine = h('p.px-meta.pl-session-line', 'This session: ' + exList + (S.plan.eliteNow ? ', elite items from the start' : '') + ', about ' + CK.fmtMinutes(S.plan.budgetMs) + ' of practice.' +
+        (PX.ui.hard ? PX.ui.hard.sessionLine(S.plan) : '')); // v1.4.2
       P.notice(S.introLine);
     }
 
@@ -3663,6 +3665,8 @@
         (isNum(ms) ? ', ' + PX.core.clock.fmtMinutes(ms) + ' of practice' : '') + '.' + pastTxt));
       if (sm.lines && sm.lines[0] && E().modes.RATED[mode]) p1.body.appendChild(h('p.px-meta.pl-sum-noise', sm.lines[0]));
       if (mode === 'free') p1.body.appendChild(h('p.px-meta', 'Free play is logged; it does not change your levels.'));
+      var hl = PX.ui.hard && !S.restored ? PX.ui.hard.summaryLine(pl, mode) : null; // v1.4.2: Hard mode's aim, or where it is
+      if (hl) p1.body.appendChild(hl);
       var rounds = res && res.session && isObj(res.session.rounds) ? res.session.rounds : S.rounds || {};
       var sweeps = [];
       p1.body.appendChild(h('ul.pl-results', sm.per.map(function (r) { return resultRow(r, mode === 'speed', rounds[r.exId], sweeps); })));
@@ -4283,14 +4287,14 @@
     });
     return ms;
   }
-  function styleName(s) { s = String(s || 'balanced'); return s.charAt(0).toUpperCase() + s.slice(1); }
   function homePlan(r, t) {
     r = r || rec();
     t = isNum(t) ? t : now();
     var doneMs = todayPracticeMs(r, t);
     var key = [r.rev, (r.trials || []).length, (r.sessions || []).length, U.dayKey(t), r.settings.sessionMin, Math.floor(t / 3600000), Object.keys(r.tour && r.tour.seen || {}).length,
       r.settings.patFocus === true, JSON.stringify(r.settings.testPause || null), Math.round(doneMs / 1000),
-      JSON.stringify(r.settings.trainMix || null)].join(':'); // v1.3: "Your Train mix" (js/ui/trainmix.js)
+      JSON.stringify(r.settings.trainMix || null), // v1.3: "Your Train mix" (js/ui/trainmix.js)
+      r.train && r.train.style || '', JSON.stringify(r.elite || null)].join(':'); // v1.4.2: Hard mode; the elite switches (a regular slot)
     if (planCache.key === key) return planCache.val;
     var val = null;
     try {
@@ -4316,6 +4320,7 @@
           } else why = !tt.n ? 'New: not tried yet' : 'Practised least so far';
           // the DAT-style format the PAT focus put in (schedule.choose): say why it is there
           if (id === plan.patPick && tt.n) why = 'DAT-style focus: ' + (E().schedule.due(copy, def, t).due ? 'due for review' : 'practised least of the formats');
+          if (id === plan.elitePick) why = 'Elite levels on: it comes up often'; // v1.4.2 (schedule.choose)
           var ms = (plan.quota[id] || 0) * (plan.msPer[id] || 0);
           return { role: role.charAt(0).toUpperCase() + role.slice(1), ex: id, min: Math.max(1, Math.round(ms / 60000)), why: why, pat: !!def && def.pat === true };
         });
@@ -4323,7 +4328,7 @@
         blocks[0].min = Math.max(1, blocks[0].min + minutes - used);
         // today: { doneMs, full, part (the plan is the rest of the day's), done (the day's plan is met) }; route:
         // what Start opens (the rest keeps its minutes and its number of exercises)
-        val = { minutes: minutes, mode: 'Train', style: styleName(plan.style), blocks: blocks, patFocus: E().schedule.patFocus(r),
+        val = { minutes: minutes, mode: 'Train', style: PX.ui.hard ? PX.ui.hard.planLabel(plan.style) : '', blocks: blocks, patFocus: E().schedule.patFocus(r),
           today: { doneMs: doneMs, full: full, part: part, done: dayDone },
           route: part ? 'play?mode=train&minutes=' + minutes + (count ? '&count=' + count : '') : 'play?mode=train' };
       }

@@ -398,10 +398,7 @@
     return out;
   }
 
-  function styleOf(rec) {
-    var s = rec && isObj(rec.train) ? rec.train.style : null;
-    return typeof s === 'string' && hasOwn.call(C.styles, s) ? s : C.style;
-  }
+  function styleOf(rec) { return E.schedule.style(rec); }
   // The variants automatic choices use (null without variants).
   function trainVariants(def) {
     if (!def.variants || def.variants.length < 2) return null;

@@ -27,7 +27,16 @@
                                      count) and those rated (Train's: Free play is never rated), for the summary's line
      set(rec, id, on, now, via) → { ok, changed, event }     (writes; the caller saves) via: page | offer | plateau | …
      offerDue(rec, def, lv, now) → bool   the shown level lv ({ level, lo }) is at the top (≥ offer.level, its low end
-                                          ≥ offer.lo), the switch is off, no Don't ask again, no Not now still running
+                                          ≥ offer.lo; in Hard mode offer.hard's), the switch is off, no Don't ask again,
+                                          no Not now still running
+     v1.4.2 (docs/dev/v1.4/HARD.md C, elite that shows up):
+     gate(rec, style?) → number      the level from which elite items come by themselves: config.elite.gate, or gateHard in
+                                     Hard mode, whose target already lies past level 100 there
+     waiting(rec) → [id]             switched-on exercises that the last Train session did not hold, the longest rested
+                                     first: one of them takes a slot of the next session (schedule.choose)
+     now(rec, def, opts) → { can, at, rated, level, floor, minutes } | null   "Play elite now" (Train with { pin,
+                                     count: 1, elite: true }): can: the switch is on and the level is config.elite.now.floor
+                                     or more; at: the level is at the gate; rated: the exercise has a rating at all
      offerSeen(rec, id, now, lv) / offerAnswer(rec, id, 'later' | 'never', now)    (write; the caller saves)
      candidates(def) → elite pool entries  { params (with elite), key, code, b, g, lv, tags, vtag, v, e, base, i }
      extend(def, entry) → a pool entry select.pick takes as opts.pool: the entry's candidates (ordinary, or the
@@ -38,6 +47,8 @@
                           says which elite settings and what is new there), names(def, e), label(def, L) (plain words),
                           settingsWords(def, e)
      fmt(level) → '100 + 12' past 100, else the number as text
+   Hook: pick (v1.4.2: in a "Play elite now" session, plan.eliteNow, target and stretch items are elite ones from the
+   first, but for a share at the player's own level: config.elite.now.ordinary at the gate, .below under it).
    Hook: pick (order 88: after the hooks that set an item's kind and filters, before Your Train mix's forms (89) and
    dims.scoped (90, the last), whose filters hold for elite candidates too, as earlier ones do): in Train and
    Free play's adaptive items, with the switch on and the rating's level at config.elite.gate or more, the pool
@@ -64,6 +75,13 @@
     offer: { level: 95, lo: 90, laterDays: 28 },  // the offer: level ≥ 95 with the range's low end ≥ 90; Not now: 4 weeks
     ordinaryShare: 0.3,                           // a target item stays an ordinary top-band item this often
     minAnswers: 10,                               // the level shows past 100 once this many rated elite answers exist
+    // v1.4.2 (HARD.md C): the gate and the offer in Hard mode; what the switch adds to the exercise's score in Train
+    // (bandit.js: a due review's worth); "Play elite now": from this level, minutes, and the share of its target items
+    // at the player's own level, at the gate and below it (R-items §6.2: hard items mixed with ones near the target)
+    gateHard: 80,
+    offerHard: { level: 80, lo: 75 },
+    score: 1,
+    now: { floor: 60, minutes: 10, ordinary: 0.15, below: 0.5 },
     modes: ['train', 'free'],                     // Free play: its adaptive items only (fixed settings never meet the hook)
     ordinary: ['warmup', 'easy', 'last', 'fluency', 'recheck', 'fixed', 'timed', 'set', 'probe', 'daily', 'climb', 'threshold'],
   });
@@ -341,6 +359,7 @@
     if (!d || !available(d) || !lv || !isNum(lv.level) || !isNum(lv.lo)) return false;
     var s = state(rec, d.id);
     if (s.on || s.never || (s.later !== null && isNum(now) && now < s.later)) return false;
+    if (hard(rec) && isObj(cfg().offerHard)) O = cfg().offerHard;
     return lv.level >= O.level && lv.lo >= O.lo;
   }
   // The offer was shown: the first time is kept, and it comes back no sooner than Not now would bring it.
@@ -396,13 +415,58 @@
   /* ---------- the pick hook ---------- */
 
   function exactLevel(def, st) { return st && isNum(st.mu) ? levelOf(def, E.est.bRef(def, st.mu)) : 0; }
+
+  /* ---------- elite that shows up (v1.4.2; docs/dev/v1.4/HARD.md C) ---------- */
+
+  function hard(rec, style) { return M.isHard(typeof style === 'string' ? style : E.schedule.style(rec)); }
+  function gate(rec, style) { var F = cfg(); return hard(rec, style) && isNum(F.gateHard) ? F.gateHard : F.gate; }
+
+  // The exercises of the last Train session, or null without one.
+  function lastExs(rec) {
+    var L = rec && isArray(rec.sessions) ? rec.sessions : [];
+    for (var i = L.length - 1; i >= 0; i--) if (isObj(L[i]) && L[i].mode === 'train') return isArray(L[i].exs) ? L[i].exs : [];
+    return null;
+  }
+  function waiting(rec) {
+    if (!rec || !isObj(rec.elite)) return [];
+    var last = lastExs(rec) || [];
+    return ids().filter(function (id) { return on(rec, id) && last.indexOf(id) < 0; }).map(function (id) {
+      var t = E.schedule.totals(rec, defOf(id)).last;
+      return { id: id, last: isNum(t) ? t : -Infinity };
+    }).sort(function (a, b) { return a.last - b.last || (a.id < b.id ? -1 : 1); }).map(function (x) { return x.id; });
+  }
+
+  function now(rec, def, opts) {
+    var d = defOf(def), N = cfg().now;
+    if (!d || !available(d) || !isObj(N)) return null;
+    var st = E.est.get(rec, d, opts || {}), lv = exactLevel(d, st), rated = st.n > 0;
+    return { can: rated && on(rec, d) && lv >= N.floor, at: rated && lv >= gate(rec), rated: rated, level: Math.round(lv), floor: N.floor, minutes: N.minutes };
+  }
+  // The share of a "Play elite now" session's target items that stay at the player's own level, set at its start (the
+  // rating moves during it, and the page says beforehand which one it is).
+  function nowShare(rec, def, plan) {
+    var d = defOf(def), N = cfg().now, st = E.est.get(rec, d, { display: plan.display });
+    return exactLevel(d, st) >= gate(rec, plan.style) ? N.ordinary : N.below;
+  }
+  // The pick hook's part of that session: elite candidates only, but for that share.
+  function nowHook(plan, rec, def, o, kind) {
+    var r = PX.rng(PX.rng.hash('px-elite-now', String(plan.id || ''), isNum(plan.pos) ? plan.pos : 0, def.id));
+    if (kind === 'target' && r.chance(isNum(plan.eliteShare) ? plan.eliteShare : cfg().now.below)) return null;
+    var f0 = o.filter, only = function (c) { return c.e > 0 && (!f0 || f0(c)); }, all = M.pool(def);
+    var ext = extend(def, o.pool && isArray(o.pool.list) && o.pool.list.length === all.length ? o.pool : M.poolEntry(def));
+    o.pool = ext;
+    o.weak = null; // flagged weak spots are settings of the ordinary pool
+    o.filter = ext.list.some(only) ? only : function (c) { return c.e > 0; }; // a run's form without elite settings
+    return null;
+  }
   function pickHook(plan, rec, def, o, ctx) {
     var F = cfg();
     if (!plan || !o || !def || F.modes.indexOf(plan.mode) < 0 || !on(rec, def)) return null;
     var kind = typeof o.kind === 'string' ? o.kind : ctx && typeof ctx.kind === 'string' ? ctx.kind : 'target';
     if (F.ordinary.indexOf(kind) >= 0) return null;
+    if (plan.eliteNow === def.id) return nowHook(plan, rec, def, o, kind);
     var st = ctx && ctx.st ? ctx.st : E.est.get(rec, def, { display: plan.display });
-    if (!(exactLevel(def, st) >= F.gate)) return null;
+    if (!(exactLevel(def, st) >= gate(rec, plan.style))) return null;
     if (kind === 'target' && isNum(F.ordinaryShare) && F.ordinaryShare > 0) {
       var r = PX.rng(PX.rng.hash('px-elite', String(plan.id || ''), isNum(plan.pos) ? plan.pos : 0, def.id));
       if (r.chance(F.ordinaryShare)) return null;
@@ -442,6 +506,7 @@
     candidates: candidates, extend: extend, byKey: byKey, codes: function (def) { return cands(def).byCode; },
     decode: decode, encode: encode, rowParams: rowParams,
     levelOf: levelOf, topLevel: topLevel, topB: topB, fmt: fmt, names: names, label: label, settingsAt: settingsAt, settingsWords: settingsWords, exactLevel: exactLevel,
+    gate: gate, waiting: waiting, now: now, nowShare: nowShare,
     fix: fix, merge: merge,
     _: { pickHook: pickHook, countHook: countHook, check: check },
   };

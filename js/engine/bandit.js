@@ -6,7 +6,8 @@
    are tried. The rating keeps a snapshot [n, μ, σ] every 10 rated trials (estimator.js).
 
      lp(rec, def, opts) → { lp, fresh, n }        opts.display for perDisplay exercises
-     score(rec, def, now, opts) → number           LP + 1 if a review is due + (1 − e^(−days/7))
+     score(rec, def, now, opts) → number           LP + 1 if a review is due + (1 − e^(−days/7)); v1.4.2: + config.elite.score
+                                                   where the player switched elite levels on
      softmax(xs, temp) → probabilities
      shares(weights, min, max) → shares summing to 1, each inside [min, max] when feasible
      choose(rng, weights, explore) → index         uniform with probability `explore`, else ∝ weight */
@@ -43,6 +44,7 @@
     var x = lp(rec, def, opts).lp;
     var due = E.schedule ? E.schedule.due(rec, def, now) : null;
     if (due && due.due) x += 1;
+    if (E.elite && isNum(C.elite && C.elite.score) && E.elite.on(rec, def)) x += C.elite.score;
     var e = rec.ex && rec.ex[def.id];
     var last = e && isNum(e.last) ? e.last : null;
     var days = last === null || !isNum(now) ? 30 : Math.max(0, (now - last) / E.DAY);

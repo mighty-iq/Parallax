@@ -332,6 +332,13 @@
 /* session: the protocol card */
 .px-slot--session { padding: var(--s5) var(--s5) var(--s5); border-color: var(--rule-strong); }
 .px-session-title { font-size: var(--fs-2xl); letter-spacing: -0.015em; }
+/* the Hard mode switch at the top of Today's card (1.4.2): one row and one short line */
+.px-hard-today { gap: 0; margin-top: calc(-1 * var(--s1)); }
+.px-hard-today .px-field-hint { margin: calc(-1 * var(--s1)) 0 0 calc(2.75rem + var(--s3)); }
+.px-hard-today + .px-protocol { margin-top: var(--s3); }
+.px-hard-line { margin-top: var(--s2); }
+.px-hard-line .px-data-row { margin-top: var(--s2); }
+.px-hard-line .px-btn { min-height: var(--tap); }
 .px-protocol { margin: var(--s4) 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
 .px-protocol-step {
   display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) auto; align-items: start;
