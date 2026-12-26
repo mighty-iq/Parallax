@@ -15581,9 +15581,10 @@ void main() {
     // others with minN answers (at least others of them), margin of the range and marginB logits below their mean, as wide;
     // one rated per screen class starts display logits below its other class
     start: { on: true, sd: 1.4, misses: 1, until: 30, minN: 20, others: 3, margin: 0.15, marginB: 0.63, display: 0.5 },
-    // v1.4.2: a best never falls, so while a rating is wider than sd (the first 40 answers or so, or after weeks away) a
-    // block of ten counts for no more than the level of its own items (modes.js bestLevel)
-    best: { sd: 0.5 },
+    // v1.4.2: a best never falls, so after the big steps, while the rating is wider than sd and within its first until
+    // answers, a block of ten counts for no more than the level of its own items (modes.js bestLevel). Later a wide
+    // rating is ordinary (weeks away, yes/no items, Relaxed's easier ones), and blocks count as they always did
+    best: { sd: 0.5, until: 50 },
     noise: { trial: 0.002, day: 0.01, maxVar: 1.0 }, // process noise (variance) per trial, per day; cap
     grid: { lo: -8, hi: 8, points: 121, width: 6 },  // moment matching on μ ± 6σ inside −8..+8
     // noRepeat: dimensions whose level never repeats on consecutive items while another level is
@@ -16107,6 +16108,7 @@ void main() {
      startOf(rec, def, opts)       { mu, sd, from }: the belief an exercise's first rated answer updates (v1.4.2, the
                                    faster climb; docs/dev/v1.4/HARD.md A): 'prior', 'others' (a little below the player's
                                    level on the other exercises) or 'display' (below the other screen class's rating)
+     starts(def, opts)             whether the faster climb applies: a training exercise's untimed rating
      climbing(def, st, opts)       true while the rating takes big steps: at most one miss, under 30 rated answers
      displayClass(w, h)            'small' when the short side is under 600 CSS px
    Stuttered or skipped trials never reach rate(): the callers (modes, assess) skip them. */
@@ -16483,7 +16485,7 @@ void main() {
     prior: prior, fresh: fresh, clean: clean, drift: drift, post: post, update: update,
     predict: predict, level: level, levelOf: levelOf, bOfLevel: bOfLevel, bRef: bRef,
     settingsAt: settingsAt, displayClass: displayClass, slot: slot, peek: peek, get: get, shown: shown, rate: rate,
-    exEntry: exEntry, starter: starter, startOf: startOf, climbing: climbing,
+    exEntry: exEntry, starter: starter, starts: starts, startOf: startOf, climbing: climbing,
   };
 })(window.PX);
 
@@ -18269,12 +18271,12 @@ void main() {
   // The last n rated answers of an exercise in this plan (its latest block). Fluency items (milestone 7)
   // run on the timed rating, so they are not part of a block (W2-progress's request, conflict 2).
   // v1.4.2: the level a block of ten counts with for a personal best (stats.bests; grades and Reach follow, and none of them
-  // ever falls): the level shown at its end, or, while the rating is still wide (config.best.sd), the mean level of the
-  // block's own items where that is lower. In the big steps at an exercise's start a lucky block leaves the rating far
-  // above the player; the items it held are what the player has shown.
+  // ever falls): the level shown at its end, or, within the first config.best.until answers of a rating that the faster
+  // climb moves, while it is still wide (config.best.sd), the mean level of the block's own items where that is lower. In
+  // the big steps a lucky block leaves the rating far above the player; the items it held are what the player has shown.
   function bestLevel(plan, rec, def, after, blk) {
-    var st = E.est.get(rec, def, { display: plan.display, timed: plan.mode === 'speed' }), r = M.range(def), w = r.max - r.min;
-    if (!(st.sd > C.best.sd) || !(w > 1e-6) || !blk.length) return after.level;
+    var o = { display: plan.display, timed: plan.mode === 'speed' }, st = E.est.get(rec, def, o), r = M.range(def), w = r.max - r.min;
+    if (!E.est.starts(def, o) || st.n > C.best.until || !(st.sd > C.best.sd) || !(w > 1e-6) || !blk.length) return after.level;
     return Math.min(after.level, Math.max(1, Math.round(1 + 99 * (U.mean(blk.map(function (x) { return x.b; })) - r.min) / w)));
   }
 
@@ -21535,24 +21537,27 @@ void main() {
   }
 
   // A personal best is the level shown at the end of a whole block of 10 rated answers whose
-  // success reached the level reference g + (1 − g)·0.75: always a level the person has seen
-  // after a block (modes keeps plan.blocks), so it can never contradict the level shown.
+  // success reached the level reference g + (1 − g)·0.75: a level the person has seen after a block
+  // (modes keeps plan.blocks), so it does not contradict the level shown. v1.4.2: while a new exercise's level is
+  // still settling a block can count lower, with the level of its own items (modes.js bestLevel); such a best carries
+  // items (1 in the record), and every screen that names it says so.
   function bests(rec, plan, now) {
     if (plan.mode !== 'train' && plan.mode !== 'path') return [];
     var out = [], blocks = isObj(plan.blocks) ? plan.blocks : {};
     Object.keys(blocks).forEach(function (id) {
       var def = PX.ex.get(id), best = null;
       if (!def) return;
-      // b.best (v1.4.2): the level the block counts with, below the one shown while the level is still settling
       blocks[id].forEach(function (b) {
         var lv = isNum(b.best) ? b.best : b.level;
-        if (b.reached && (!best || lv > best.level)) best = { level: lv, acc: b.right / 10 };
+        if (b.reached && (!best || lv > best.level)) best = { level: lv, acc: b.right / 10, items: lv < b.level };
       });
       if (!best) return;
       var e = E.est.exEntry(rec, id), prev = isObj(e.best.block) ? e.best.block : null;
       if (!prev || best.level > prev.level) {
         e.best.block = { level: best.level, acc: best.acc, n: 10, at: now, beats: prev ? (prev.beats || 0) + 1 : 0 };
-        out.push({ exId: id, level: best.level, previous: prev ? prev.level : null, first: !prev });
+        var row = { exId: id, level: best.level, previous: prev ? prev.level : null, first: !prev };
+        if (best.items) { e.best.block.items = 1; row.items = true; }
+        out.push(row);
       }
     });
     return out;
@@ -26747,7 +26752,7 @@ void main() {
   }
   function bestOf(rec, id) {
     var e = rec && isObj(rec.ex) ? rec.ex[id] : null, b = isObj(e) && isObj(e.best) && isObj(e.best.block) ? e.best.block : null;
-    return b && isNum(b.level) && b.level >= 1 ? { level: Math.round(b.level), at: isNum(b.at) ? b.at : null } : null;
+    return b && isNum(b.level) && b.level >= 1 ? { level: Math.round(b.level), at: isNum(b.at) ? b.at : null, items: b.items === 1 } : null; // items: stats.bests
   }
   // The display class whose rating an exercise is read from. Track, Homing and Reckon keep one rating per
   // screen class (perDisplay); the game layer reads the one the player trains on: `display` (the device's
@@ -27024,7 +27029,8 @@ void main() {
     Object.keys(isObj(plan.blocks) ? plan.blocks : {}).forEach(function (id) {
       if (bests.indexOf(id) >= 0) return;
       var b = bestOf(rec, id), top = null;
-      plan.blocks[id].forEach(function (x) { if (isNum(x.level) && (top === null || x.level > top)) top = x.level; });
+      // (x.best, v1.4.2: the level the block counts with)
+      plan.blocks[id].forEach(function (x) { var lv = isNum(x.best) ? x.best : x.level; if (isNum(lv) && (top === null || lv > top)) top = lv; });
       // 1.4: a best block past 100 (the elite levels) counts as 100 while the level is not shown past 100 (switch off),
       // so the line still comes on the 1–100 scale (RV-code-1.4 L6)
       var bl = b ? b.level : null;
@@ -27072,7 +27078,9 @@ void main() {
     out.reach = { before: before, after: after, delta: after - before, causes: causes, high: g.reach.high };
     bests.forEach(function (b) {
       var from = gradeOf(b.previous), to = gradeOf(b.level), def = defOf(b.exId);
-      if (def && to > from) out.grades.push({ exId: b.exId, from: from, to: to, level: b.level, band: band(def, to) });
+      if (!def || !(to > from)) return;
+      out.grades.push({ exId: b.exId, from: from, to: to, level: b.level, band: band(def, to) });
+      if (b.items === true) out.grades[out.grades.length - 1].items = true; // v1.4.2: counted by the block's items (stats.bests)
     });
     out.near = near(plan, rec, res);
     res.game = out; // field notes read the firsts above
@@ -91812,7 +91820,7 @@ void main() {
       factsList([
         ['Answers', lv.n ? lv.n + ', last ' + ago(lv.last, now) : 'none yet'],
         // 1.4: a best past 100 says it was elite, also once the switch is off and the bar ends at 100 (RV-code-1.4 L6)
-        best ? ['Best whole block', (best.level > 100.5 ? 'elite ' : '') + levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right), ' + U.fmtDate(best.at, 'long')] : null,
+        best ? ['Best whole block', (best.level > 100.5 ? 'elite ' : '') + levelText(best.level) + ' (' + Math.round(best.acc * 10) + ' of 10 right' + (best.items ? '; its items, while your level settled' : '') + '), ' + U.fmtDate(best.at, 'long')] : null,
       ]),
       lv.n ? h('div.px-data-row', ui.button('Learning curve', { kind: 'ghost', small: true, go: 'progress?ex=' + def.id }), ui.button('Trials in the Log', { kind: 'ghost', small: true, go: 'log?ex=' + def.id })) : null,
     ].concat(exerciseLines(def, rec, now)), { 'data-section': 'level' });
@@ -92491,7 +92499,7 @@ void main() {
     p.body.appendChild(h('ul.px-bests', rows.map(function (r) {
       return h('li', { 'data-ex': r.def.id }, h('b', r.def.short), h('span.px-num', 'level ' + lvNum(r.b.level)),
         h('span', Math.round(r.b.acc * (r.b.n || 10)) + ' of ' + (r.b.n || 10) + ' right'),
-        h('span.px-meta', U.fmtDate(r.b.at, 'long') + (r.b.beats ? ', beat ' + r.b.beats + (r.b.beats === 1 ? ' earlier best' : ' earlier bests') : '')));
+        h('span.px-meta', U.fmtDate(r.b.at, 'long') + (r.b.items ? ', by its items while your level settled' : '') + (r.b.beats ? ', beat ' + r.b.beats + (r.b.beats === 1 ? ' earlier best' : ' earlier bests') : '')));
     })));
     return p.el;
   }
@@ -97960,7 +97968,7 @@ void main() {
         var def = PX.ex.get(b.exId) || { short: b.exId };
         // The engine's best is the level a strong whole block counts with: the one shown after it or, while the level is
         // still settling, that of its items if lower (v1.4.2, modes.js bestLevel).
-        return h('li', h('b', def.short || def.name), ': a whole block of 10 at level ' + levelNum(b.level) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
+        return h('li', h('b', def.short || def.name), ': a whole block of 10 ' + (b.items === true ? 'with items at level ' + levelNum(b.level) + ' on average' : 'at level ' + levelNum(b.level)) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
       })));
       out.appendChild(pb.el);
       if (inv === 'best' && !invPanel) { var ib = invite('best', { host: out, exId: res.bests[0].exId, level: res.bests[0].level }); if (ib) out.appendChild(ib); }
@@ -102128,8 +102136,14 @@ void main() {
       var box = h('div.gm-grade', stamp(def, x.to));
       // W2-core for the first-session fresh test (requests.md): the grade line tells which block made it and what the
       // next grade needs, so it reads as one story with the results' level and the block notes
-      box.appendChild(h('p.gm-line', (x.from ? 'Up from grade ' + x.from + ': your' : 'Your first grade on ' + nameOf(def) + ': your') +
-        ' best block of 10 ended at level ' + x.level + '.' + (x.to < 10 ? ' A best block that ends at level ' + (x.to * 10 + 1) + ' or more brings grade ' + (x.to + 1) + '.' : '')));
+      // (v1.4.2, a fresh player: grade 3 stood under "level 54". While a new exercise's level is still settling, a best
+      // counts the block's items: stats.bests)
+      var next = x.to < 10 ? x.to * 10 + 1 : null;
+      box.appendChild(h('p.gm-line', { 'data-by': x.items === true ? 'items' : 'level' }, x.items === true ?
+        (x.from ? 'Up from grade ' + x.from + ': the' : 'Your first grade on ' + nameOf(def) + ': the') + ' items of your best block of 10 were at level ' + x.level +
+          ' on average. A grade counts the items while your level is still settling.' + (next ? ' Level ' + next + ' brings grade ' + (x.to + 1) + '.' : '') :
+        (x.from ? 'Up from grade ' + x.from + ': your' : 'Your first grade on ' + nameOf(def) + ': your') +
+          ' best block of 10 ended at level ' + x.level + '.' + (next ? ' A best block that ends at level ' + next + ' or more brings grade ' + (x.to + 1) + '.' : '')));
       var t1 = firstTime('grade', 'A grade is the tenth of the 1–100 range that holds your best whole block of 10 on an exercise: grade 6 is levels 51–60, the band of Path stage 6. It never goes down.');
       if (t1) box.appendChild(t1);
       box.appendChild(h('div.px-slot-foot', shareButton('Share this grade', gradeCard(def, x.to, x.level), 'grade')));
@@ -102330,7 +102344,7 @@ void main() {
     if (!b && !(at && at.tried)) return null;
     try { wr = G().withinReach(r, now, def.id, display()); } catch (e) { wr = null; }
     var parts = [];
-    if (b) parts.push('best whole block ' + b.level + (b.at ? ' (' + PX.util.fmtDate(b.at, 'short') + ')' : '') + ', grade ' + G().gradeOf(b.level));
+    if (b) parts.push('best whole block ' + b.level + ((b.at || b.items) ? ' (' + [b.at ? PX.util.fmtDate(b.at, 'short') : '', b.items ? 'its items, while your level settled' : ''].filter(Boolean).join('; ') + ')' : '') + ', grade ' + G().gradeOf(b.level));
     if (at) parts.push('Atlas ' + at.handled + ' of ' + at.total + ' cells handled');
     var el = h('div.gm-ex-lines', { 'data-gm': 'exercise' }, h('p', h('span.gm-k', 'Records '), parts.join('; ') + '.'));
     if (wr) el.appendChild(h('p', h('span.gm-k', 'Within reach '), cellText(def, wr.i, wr.j) + '.'));
