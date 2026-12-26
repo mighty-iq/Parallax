@@ -168,11 +168,11 @@ Results on 26 December 2026 (v1.4.2: the faster climb, Hard mode; sessions time-
 
 | Run | Target items: success vs target | Where the pool reaches the target | 95 % intervals hold the true ability |
 |---|---|---|---|
-| Train, Relaxed | 85.4 vs 88.5 % (−3.1 points; −2.2) | −0.5 | 96.5 % (95.8) |
-| Train, Normal | 77.5 vs 76.9 % (+0.6; +1.0) | | 96.9 % (96.3) |
-| Train, Hard | 67.5 vs 65.6 % (+1.9; +2.2) | | 96.7 % (96.0) |
-| Train, misspecified items¹ | 76.9 vs 76.9 % (0.0; +0.6) | | 92.9 % (92.2) |
-| Path | 76.6 vs 77.4 % (−0.8; 0.0) | | 98.9 % (98.6) |
+| Train, Relaxed | 85.4 vs 88.5 % (−3.1 points; −2.2) | −0.5 (72 % of items) | 96.5 % (95.8) |
+| Train, Normal | 77.5 vs 76.9 % (+0.5; +1.0) | +0.8 (90 % of items) | 96.9 % (96.3) |
+| Train, Hard | 67.4 vs 65.5 % (+1.9; +2.2) | +1.6 (90 % of items) | 96.8 % (96.0) |
+| Train, misspecified items¹ | 76.9 vs 76.9 % (0.0; +0.6) | +0.5 (89 % of items) | 92.9 % (92.2) |
+| Path | 76.6 vs 77.4 % (−0.7; 0.0) | −0.4 (71 % of items) | 98.9 % (98.6) |
 
 ¹ Normal, with every item's true difficulty off by N(0, 0.5²) plus a +0.8 logit interaction of the first two settings at their maxima.
 

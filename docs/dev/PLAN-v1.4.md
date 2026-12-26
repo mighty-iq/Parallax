@@ -83,7 +83,7 @@ items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.
 17. **The deadline bar on a slow frame (clock.py B11, 22 Dec):** the bar's countdown starts at the first paint after the answer
     clock, so when that paint comes late, "Time is up" stops it a little short of empty (seen once at 11 % on a busy machine).
     On a time-out, set the fill to empty instead of pausing it (js/ui/play.js, respond).
-18. **Too light for strong players (players' feedback, 25 Dec; nothing built yet).** A strong player finds most sessions
+18. **Too light for strong players (players' feedback, 25 Dec; built in 1.4.2: docs/dev/v1.4/HARD.md).** A strong player finds most sessions
     light, and elite items that were switched on did not come up. Checked in the code and with simulated players on the real
     exercises (fixed ability, 3 % slips, 20-minute Train sessions, 50 to 100 players per line):
     - **No screen changes the difficulty style.** The engine has Comfortable, Balanced and Stretch (success above chance 0.85,
@@ -101,3 +101,11 @@ items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.
     - Proposal: a Hard setting (the Stretch target, fewer easy items) in Settings and on Today, off by default; the fast start
       for everyone; an exercise with its elite switch on comes up often and has a button that plays it now, and in Hard its
       elite items come from about level 80, where Stretch aims past 100 already.
+19. **Harder settings for more exercises (from 1.4.2's reviews, 26 Dec).** Only Rotate, Spin and Form go on past level 100. For a
+    player near the top of the other exercises Hard mode can add only time (Speed's deadline on up to four in ten items). Elite
+    ladders for Fold, Nets, Slice, Views, Orient, Knots, Hidden and Span would give them harder items; each needs R-items'
+    rules (difficulty from the transformation, validators, shortcut solvers, 10,000 seeds a level). Large.
+20. **Smaller points of 1.4.2's reviews left as they are (26 Dec):** a player strong on the others and weak on a new exercise meets
+    two or three items far too hard at its start; where a player's curve is flatter than the model's, a level reads some levels
+    higher in Hard (refit the steps from pooled exports); with two elite switches a session that holds both by itself is
+    followed by one that holds neither.
