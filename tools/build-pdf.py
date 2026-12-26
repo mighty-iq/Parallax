@@ -34,7 +34,7 @@ PAGES_OK = (52, 86)   # v1.4: 80 sheets (online, elite, Rotate's kinds); v1.3: 7
 META = {
     '/Title': 'Parallax: user guide',
     '/Author': 'the Chimera community (https://discord.gg/chmr)',
-    '/Subject': 'What Parallax does, how to use it, and the research behind it. Version 1.4.0.',
+    '/Subject': 'What Parallax does, how to use it, and the research behind it. Version 1.4.2.',
     '/Keywords': 'Parallax, visuospatial, spatial ability, mental rotation, training, transfer, Chimera',
     '/Creator': 'tools/build-pdf.py (Chromium via Playwright)',
 }

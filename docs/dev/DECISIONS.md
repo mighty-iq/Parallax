@@ -1257,3 +1257,28 @@
   adding Parallax to the home screen kept the progress is corrected.
 - 2026-12-22 12:52 UTC (lead): 1.4.1 is released on the owner's go. Two posts go with it, because it is unknown whether the 1.4.0 text was
   already posted: a short one for 1.4.1 alone and one that covers both (docs/dev/DISCORD-v1.4.1.md, DISCORD-v1.4.1-both.md).
+- 2026-12-26 00:40 UTC (lead): **1.4.2: Hard mode, the faster climb, elite that shows up** (docs/dev/v1.4/HARD.md, on the owner's go; the
+  reasons and simulations are in PLAN-v1.4.md item 18). The three difficulty styles existed since 1.0 and note C asked for a
+  setting, but no screen could change them. They are named Relaxed, Normal and Hard on screen; the stored keys stay, so old
+  records and exports read as before. Hard mode is off by default and its switch sits on Today, the owner's wish for a tough
+  mode; it appears after a first counted session, so a newcomer meets the plan and Start alone.
+- 2026-12-26 00:40 UTC (lead): the climb takes big steps until the **second** miss, not the first: with 3 slips in 100, the first miss is often a
+  slip, and stopping there left a quarter of strong players behind. Beginners pay for it with 0.2 to 0.6 points more misses in
+  their first ten answers; the first-band test still holds. σ floor 1.4 (1.2 to 1.8 tried), head start 0.15 of the range below the mean of the
+  others and never above the mean height less 0.63 logit, because ranges differ in width.
+- 2026-12-26 00:40 UTC (lead): a personal best asks for 0.60 above chance in Hard mode (`M.reachK`) instead of the reference 0.75. With the old
+  mark a block at Hard's own target reached it about half as often as at Normal's, so harder work would have earned fewer
+  bests, grades and less Reach. The level a best shows is the rating's own and does not depend on the style.
+- 2026-12-26 00:40 UTC (lead): an exercise with its elite switch on takes a slot in every second Train session, whatever its level. The switch
+  is the player's own wish to train it; before, the exercise came up in about 4 sessions of 30 and its elite items only from level
+  95, so most players never met one. Play elite now starts at level 60, warns below the gate and mixes in items at the player's
+  level (R-items §6.2). In Hard mode the gate is 80: there a target item already lies past level 100.
+- 2026-12-26 00:40 UTC (lead): Threshold runs keep Normal's success level in every style. They exist to give one number to compare over months,
+  and their level followed the style until now, which did not matter while nothing could change it. Their names say the level.
+- 2026-12-26 00:40 UTC (lead): a plateau change "aim higher" is held between the style's own target and one step below it when the player changes
+  the style while it runs; the stored target alone could have made Hard mode easier.
+- 2026-12-26 00:40 UTC (lead): accepted, not changed: fast climbers skip low cells of the Atlas and low grades arrive together; random slips on
+  easy items may still pull a rating down (backlog item 11). The Relaxed simulation misses its target by 3.1 points over all
+  items because the easiest items are too hard for the target there; where the pool allows it the gap is 0.5.
+- 2026-12-26 00:40 UTC (lead): the owner's standing rules changed on 24 December (models and effort per role, two reviewers for the engine,
+  fix rounds that touch only what the lists name). 1.4.2 is a new piece, so it follows them; docs/dev/USAGE.md starts with it.

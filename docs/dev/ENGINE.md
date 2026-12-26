@@ -23,6 +23,9 @@ where g is the guessing rate of the format (¼ for four options, ½ for yes/no, 
 Each exercise keeps a belief about your ability: a normal distribution with mean μ and spread σ (Track and Homing keep one per screen class, 'small' below 600 CSS px on the short side, because viewing distance changes their difficulty).
 
 - **Start.** μ₀ = the easiest item's difficulty + 1.0 and σ₀ = 1.5 (1.0 before v1.2), so the first items come from the easy end and the first ten or so answers move the rating quickly (C §9b). The wider σ₀ lets strong beginners leave a starter band in about half the items (note D2 §3.8).
+- **The faster climb** (v1.4.2; `config.start`; docs/dev/v1.4/HARD.md A; the reasons and numbers in PLAN-v1.4.md item 18 and §16 here). Two rules for the untimed ratings of training exercises; Speed's rating and the check tasks start as before, and nothing new is stored:
+  - *Big steps* (`est.climbing`): while a rating has at most one miss among its first 30 rated answers, each update starts from a belief at least σ = 1.4 wide. The second miss ends it (one slip does not). Levitt (1971; note C §2): an initial step that is too large costs much less than one that is too small.
+  - *A head start* (`est.startOf`): at an exercise's first rated answer the belief is the plain prior, or, when three or more other training exercises have 20 rated answers, the lower of two places: the player's mean share of their ranges less 0.15 of the range, and the mean height above their easiest items less 0.63 logit (ranges differ in width); σ = 1.3; never below the plain prior. An exercise rated per screen class starts on its second class 0.5 logit below the first one's rating, once that has 20 answers. The first item is still picked from the plain prior, so it is an easy one.
 - **After each answer** the belief is updated by Bayes' rule and summarised again as a normal distribution (moment matching on a grid of 121 points spanning μ ± 6σ inside −8…+8 logits). This is the Kalman/Glicko idea with one answer per step: big moves while the rating is unsure, small ones once it has settled.
 - **Learning and forgetting.** Before each update the variance grows by 0.002 per answer and by 0.01 per day without practice (capped at 1.0). Without this the rating would freeze and lag behind someone who is learning (C §2, §9b; Glickman's rating deviation grows the same way).
 - **What never counts.** Answers marked as stuttered (frame drops, a lost graphics context, an item built by an exercise's last-resort construction) or skipped never change a rating, a staircase or an achievement. Free play, Threshold runs, the Daily Challenge and the Spatial Check never change a rating either. Speed mode updates its own timed rating only.
@@ -31,19 +34,21 @@ The simulation (§16) checks that the 95 % range μ ± 1.96σ holds the true abi
 
 ## 3. Levels 1–100
 
-Your level on an exercise is the difficulty you would answer right with probability g + (1 − g) × 0.75, placed on that exercise's own range of difficulties: level 1 is its easiest item, level 100 its hardest. The reference is fixed, so changing your style (§4) never changes your level. The level comes with a likely range from μ ± 1.96σ, and with the real settings at that difficulty ("120° turns, 10 cubes"). The app shows level changes at the end of each block of 10 answers, not after every answer. Levels compare you with your own past on one exercise; they are not scores against other people, and they say nothing about IQ.
+Your level on an exercise is the difficulty you would answer right with probability g + (1 − g) × 0.75, placed on that exercise's own range of difficulties: level 1 is its easiest item, level 100 its hardest. The reference is fixed, so Relaxed, Normal and Hard mode (§4) never change your level. The level comes with a likely range from μ ± 1.96σ, and with the real settings at that difficulty ("120° turns, 10 cubes"). The app shows level changes at the end of each block of 10 answers, not after every answer. Levels compare you with your own past on one exercise; they are not scores against other people, and they say nothing about IQ.
 
 ## 4. Choosing the next item
 
-**Target.** Items aim at a success rate p* = g + (1 − g) × k, where k is set once by your style (C §1, Wilson et al. 2019; Pelánek et al. 2017; Jansen et al. 2013):
+**Target.** Items aim at a success rate p* = g + (1 − g) × k, where k is set by your style (C §1, Wilson et al. 2019; Pelánek et al. 2017; Jansen et al. 2013). Since v1.4.2 the player sets it: "How hard" in Settings and the Hard mode switch on Today (js/ui/hard.js; `schedule.setStyle` writes `rec.train.style` and an event `style`). The screens say Relaxed, Normal and Hard; the code and the record keep the first words:
 
-| Style | k | 4 options | yes/no | open answers |
-|---|---|---|---|---|
-| Comfortable | 0.85 | 89 % | 93 % | 85 % |
-| Balanced (default) | 0.70 | 78 % | 85 % | 70 % |
-| Stretch | 0.55 | 66 % | 78 % | 55 % |
+| On screen | In the code | k | 4 options | yes/no | open answers |
+|---|---|---|---|---|---|
+| Relaxed | comfortable | 0.85 | 89 % | 93 % | 85 % |
+| Normal (default) | balanced | 0.70 | 78 % | 85 % | 70 % |
+| Hard | stretch | 0.55 | 66 % | 78 % | 55 % |
 
-**Mix.** In every deck of 10 items: 8 at p*, 1 easier at p* + 0.10 (at most g + (1 − g) × 0.95) and 1 stretch at g + (1 − g) × 0.5. Sessions open with two easy warm-up items and close on an item at p* + 0.10.
+**Mix.** In every deck of 10 items: 8 at p*, 1 easier at p* + 0.10 (at most g + (1 − g) × 0.95) and 1 stretch at g + (1 − g) × 0.5, or at 0.15 above chance below the target where that is lower (`mix.stretchGap`: 0.40 in Hard). Sessions open with two easy warm-up items and close on an item at p* + 0.10.
+
+**Hard mode** (v1.4.2; `config.hard`; HARD.md B). One warm-up instead of two, and the deck's easy item is a target item (after the kind and pick hooks, so where Speed is open it still becomes the timed fluency item, §19). A block of ten counts for a personal best at 0.60 above chance instead of the level reference 0.75 (`M.reachK(k)`: 0.05 above the target, at most the reference), or bests, grades and Reach would come more rarely for harder work; the shown level itself never depends on the style. The style acts in Train, Path, Speed, Free play's adaptive items and practised check tasks. It does not act on Path's pass rule, Threshold (§7), the Daily, the Climb, Section practice, challenge codes or the Spatial Check. A session keeps its style in the record when it is not Normal (`session.style`), so the pooled exports can compare them.
 
 **Which item.** Every combination of settings gets its predicted success under your rating, averaged over its uncertainty. Combinations within ±0.05 of the target count as equally good, and variety decides among them: the default prefers the settings and variants used least recently and combinations seen rarely; "low variability" changes one setting at a time from the previous item. The last three combinations are not repeated while another one lies within 0.05 of the best match available (`config.select.slack`). At the floor or ceiling of a pool every other combination lies on the same side of the target, so there the closest settings come again, with new items, rather than drifting further from the target. Spin and Rotate never show the same angle level on two consecutive items while another level is within ±0.05 of the target, because a varied angle weakens a long-axis cue an observer could otherwise exploit (`config.select.noRepeat`, or a definition's own `noRepeat`). Where an exercise's answer type depends on its variant (`def.answers`, e.g. same/different is yes/no, pick-two is multiple), the engine uses the item's or the variant's type. The guessing rate is always the item's own, `def.chance(params)`, in the target, the prediction and the rating update (Spin and Rotate differ by variant, PR-3 by question type). Since 1.4, settings a definition leaves out (`def.excludes`) are never chosen in any mode, and fixed settings that name one get the nearest dealt ones.
 
@@ -77,6 +82,8 @@ The planned number of trials comes from an expected time per trial for each exer
 
 Similar-looking groups: {Fold, Nets, Slice, Views, Hidden}, {Rotate, Spin, Orient}, {Knots, Nets, Fold}, {Homing, Reckon}, and for the PAT formats {Hole Punch, Fold}, {Painted Cubes, Views}, {Openings, Views, Slice}, {Form, Nets, Fold}, {Missing View, Views} (Angles is in none); groups may overlap, and an exercise's partners are the union of its groups. An exercise moves up one stage at the end of a session once it has 40 answers and σ ≤ 0.45, and moves back one when the last 20 trials right after a switch fall more than 0.10 below their predicted success. Stretch starts at S3. Every trial row records the stage.
 
+**Elite levels in Train** (v1.4: docs/dev/v1.4/ELITE.md; v1.4.2: HARD.md C; js/engine/elite.js). With an exercise's switch on, elite settings join its target and stretch items once the rating's level is at the gate (`elite.gate(rec)`: 95, or 80 in Hard, whose target already lies past level 100 there), about seven target items in ten. Since v1.4.2 a switched-on exercise that the last Train session did not hold takes a slot of the next one (`elite.waiting`, `schedule.choose` → `elitePick`; the longest rested first), whatever its level: never a pinned slot, the DAT-style focus's, or the only one, and only an exercise that automatic choices may pick (`schedule.auto`: Form needs the DAT-style focus). The switch also adds `config.elite.score` (a due review's worth) to the exercise's score. "Play elite now" is a Train plan with `{ pin, count: 1, elite: true, minutes: 10 }` (`plan.eliteNow`): target and stretch items are elite ones from the first, but for a share at the player's own level that is set at the start (`config.elite.now`: 0.15 at the gate, 0.5 below it); from level 60 up; rated like any Train item, `session.elite` in the record.
+
 ## 6. Path
 
 Ten stages per exercise, one for each tenth of its difficulty range, practised blocked. The first item of a new stage asks the app to show the Watch demo and names the stage's settings. Target items come from the stage; warm-up and easier items may come from earlier stages, stretch items also from the next one (so the rating keeps learning when you are far above a stage).
@@ -91,7 +98,7 @@ Passed stages come back for a recheck of 5 items after 3, 7, 14, 30, 60 and then
 
 ## 7. Threshold
 
-One parameter moves on a staircase while the others stay fixed. Results go to `rec.mot[protocol]`, with every trial's exact value, and never change a rating. Only a complete run (all its items) is a measurement: a run stopped early is reported as stopped and never saved (v1.1), so it neither enters the Lab's history nor earns "Measured".
+One parameter moves on a staircase while the others stay fixed. Results go to `rec.mot[protocol]`, with every trial's exact value, and never change a rating. The success level is Normal's in every style (v1.4.2), so that one number stays comparable over months. Only a complete run (all its items) is a measurement: a run stopped early is reported as stopped and never saved (v1.1), so it neither enters the Lab's history nor earns "Measured".
 
 - **Weighted up-down** (Kaernbach 1991): after a success the parameter gets harder by 0.025 log10 (0.015 when p* > 0.8), after a miss easier by that step × p*/(1 − p*), so it settles where success = p*. Both steps are doubled until the second reversal. Estimate: the mean of the reversals after the first two.
 - **Track standard** (Legault, Allard & Faubert 2013): 8 spheres, 4 targets, 8 s of tracking, 2 s cue, still camera, 1-up/1-down in 0.05 log10 steps, 20 trials, threshold = geometric mean of the speeds at the last 4 reversals: the speed tracked fully right half the time. The preset comes from the exercise itself (`lib.STANDARD`), and the speed is continuous (`params.speedValue`).
@@ -140,7 +147,7 @@ A goal of 2–6 sessions a week (default 3; Lampit et al. 2014 found no added be
 
 ## 14. Session summaries and personal bests
 
-The summary compares a session only with your own past: per exercise the level at the start of the session and now, with the usual noise ("within the usual session-to-session noise (±5)" or "a clear change"), and a reminder that success is held near the target on purpose, so the level, not the score, shows progress. Every level a session shows comes from one function, `est.shown` (the stored rating's level and range, without idle drift): the block-end notes, the summary (whose "after" equals the last note's when no item followed it) and personal bests. A personal best is the level shown at the end of a whole block of 10 answers on one exercise whose success reached the level reference, so it is always a level you have seen. Partial blocks never count.
+The summary compares a session only with your own past: per exercise the level at the start of the session and now, with the usual noise ("within the usual session-to-session noise (±5)" or "a clear change"), and a reminder that success is held near the target on purpose, so the level, not the score, shows progress. Every level a session shows comes from one function, `est.shown` (the stored rating's level and range, without idle drift): the block-end notes, the summary (whose "after" equals the last note's when no item followed it) and personal bests. A personal best is the level shown at the end of a whole block of 10 answers on one exercise whose success reached the level reference (0.60 above chance in Hard mode, §4), so it is always a level you have seen. Partial blocks never count.
 
 ## 15. The learner record
 
@@ -152,21 +159,21 @@ Trial rows: `[tSec, exIndex, modeIndex, paramsCode, seed, outcome, rtMs, value, 
 
 `node tests/node/sim.mjs --learners 200` plays 200 simulated learners for 60 days in each mode, on fixture exercises shaped like the real ones. Each learner has their own starting abilities, learning curves, day-to-day noise, breaks with forgetting, guessing, lapses, switch costs and response times; they practise 2–6 times a week, take the Spatial Check when due and play some Daily Challenges.
 
-Results on 13 November 2026 (v1.1: sessions time-boxed on active time; the simulations call the engine without a clock reading, so active time is the sum of the gaps between answers up to 90 s each), 200 learners × 60 days per run (`--json out.json` keeps every number). The v1.0 figures of 6 November differ from these by at most 0.2 points in success on target items and 0.7 points in coverage.
+Results on 26 December 2026 (v1.4.2: the faster climb, Hard mode; sessions time-boxed on active time; the simulations call the engine without a clock reading, so active time is the sum of the gaps between answers up to 90 s each), 200 learners × 60 days per run (`--json out.json` keeps every number). In brackets the v1.1 run of 13 November.
 
 | Run | Target items: success vs target | Where the pool reaches the target | 95 % intervals hold the true ability |
 |---|---|---|---|
-| Train, Comfortable | 86.3 vs 88.5 % (−2.2 points) | −0.0 (74 % of items) | 95.8 % |
-| Train, Balanced | 78.0 vs 77.0 % (+1.0) | +1.2 (92 %) | 96.3 % (rms z 0.92) |
-| Train, Stretch | 67.8 vs 65.6 % (+2.2) | +2.0 (92 %) | 96.0 % |
-| Train, misspecified items¹ | 77.5 vs 77.0 % (+0.6) | +1.0 (91 %) | 92.2 % (mean μ − θ −0.27) |
-| Path | 77.4 vs 77.4 % (−0.0) | +0.2 (73 %) | 98.6 % (rms z 0.79) |
+| Train, Relaxed | 85.4 vs 88.5 % (−3.1 points; −2.2) | −0.5 | 96.5 % (95.8) |
+| Train, Normal | 77.5 vs 76.9 % (+0.6; +1.0) | | 96.9 % (96.3) |
+| Train, Hard | 67.5 vs 65.6 % (+1.9; +2.2) | | 96.7 % (96.0) |
+| Train, misspecified items¹ | 76.9 vs 76.9 % (0.0; +0.6) | | 92.9 % (92.2) |
+| Path | 76.6 vs 77.4 % (−0.8; 0.0) | | 98.9 % (98.6) |
 
-¹ Balanced, with every item's true difficulty off by N(0, 0.5²) plus a +0.8 logit interaction of the first two settings at their maxima.
+¹ Normal, with every item's true difficulty off by N(0, 0.5²) plus a +0.8 logit interaction of the first two settings at their maxima.
 
-- **Comfortable's gap is the floor of the item ranges.** These learners start about 1.75 logits above the easiest settings, where even the easiest item predicts less than 88.5 %; 77 % of the items that miss lie within 0.3 logits of the easiest. With level 0 made 0.75 logit easier (the same learners, `--runs comfortable-easier`), Comfortable reaches 88.8 vs 88.4 % (+0.4).
-- Success runs 1–2 points above target in Balanced and Stretch because ratings start below these learners' ability and catch up from below (mean μ − θ about −0.15).
-- **Path** (each learner on three favourite exercises): stage 1 passed for 95.7 % of learner × exercise pairs (median day 3, 186 rated answers), stage 2 88.3 % (day 4, 245), stage 3 77.8 % (day 6, 315), stage 5 51.3 % (day 12, 543), stage 7 26.0 % (day 17, 712), stage 10 4.7 % (day 23, 922). Rechecks held 6 557 times and reopened a stage 383 times. Path's intervals run wide (98 %) because its items often sit below the learner, where an answer says little.
+- **Relaxed's gap is the floor of the item ranges.** These learners start about 1.75 logits above the easiest settings, where even the easiest item predicts less than 88.5 %; in v1.1's run 77 % of the items that missed lay within 0.3 logits of the easiest. With level 0 made 0.75 logit easier (the same learners, `--runs comfortable-easier`), Relaxed reached 88.8 vs 88.4 % (+0.4). Where the pool allows the target, 1.4.2 is within half a point.
+- **How fast a player is placed, and how light the first items are** (`node tests/node/sim-climb.mjs`, by hand; constant abilities, 3 slips in 100, the real exercises): see its table in docs/dev/v1.4/HARD.md.
+- **Path** (each learner on three favourite exercises; 1.4.2: stage 1 passed for 96.2 % of learner × exercise pairs, stage 5 53.8 %, stage 10 5.3 %; v1.1's run in full): stage 1 95.7 % (median day 3, 186 rated answers), stage 2 88.3 % (day 4, 245), stage 3 77.8 % (day 6, 315), stage 5 51.3 % (day 12, 543), stage 7 26.0 % (day 17, 712), stage 10 4.7 % (day 23, 922). Rechecks held 6 557 times and reopened a stage 383 times. Path's intervals run wide (98 %) because its items often sit below the learner, where an answer says little.
 - **Speed**: in-time success after each session's first 10 trials 78.2 vs 77.8 % (+0.4 points, 3 058 sessions; v1.1 sizes Speed sessions from the deadline and ends them on time, so they hold more items).
 - **Threshold** (truth from the learner model, log10 units unless noted): Track standard bias +0.002, RMSE 0.12 (63 % within ±0.1); Track at the target success bias −0.045, RMSE 0.20; Span length bias +0.05, RMSE 0.93 lengths (73 % within ±1); Spin deadline bias +0.03, RMSE 0.28. A deadline staircase at a high target success is the noisiest, so a single Spin deadline run is a rough guide.
 - **Free play**: 3 213 sessions, none changed a rating.
@@ -244,7 +251,7 @@ where b_i is the difficulty the rating used (with a person-specific offset when 
 | 4 | a late-session decline (−0.05, z ≤ −2), or massed practice with any decline | rest the exercise 3.5 days |
 | 5 | the check-ins in the window name one strategy, or none | the other strategy, its card before the first item of each session |
 | 6 | one variant for 80 % of answers, Low variability, or three settings for half the answers | a variant swap, else a wider mix |
-| 7 | stretch items beaten (z ≥ 1.645, ≥ 15 of them) and few early quits | aim higher: k − 0.15 |
+| 7 | stretch items beaten (z ≥ 1.645, ≥ 15 of them) and few early quits | aim higher: k − 0.15 (v1.4.2: when the player changes the style meanwhile, never easier than the style's own target and at most one step below it) |
 | 8 | otherwise | interleaving stage forward, else a new variant, else a wider mix |
 
 Rows 1, 3 and 4 need half of the window from Train, because their changes act in Train. A change tried since the exercise's last "clearly up" is skipped while another is eligible, so a second stall moves on to the next row. Changes act through the engine's hooks (CONTRACT-v1.2 Q): a drill turns target items into drill items at the weak-spot share and takes that share's weak-spot pick; Speed inside Train raises the share of fluency items (§19); rest keeps the exercise out of automatic choices; aim higher lowers k for that exercise; a wider mix uses high variability, a tolerance of ±0.10 and mixed variants; a swap or new variant keeps to one variant; a stage change moves the interleaving stage at once and holds it against the session end's own stage-up. Free play is never changed.

@@ -39,22 +39,25 @@ Levels, probe points and meters compare you with yourself. Parallax shows no IQ,
 
 ## How it trains
 
-- **At the edge on every dimension.** Train aims each item at the edge of your level (by default about three right in four on a four-option item). From 100 rated answers on an exercise, the engine also learns how hard each setting is for you, so items stay at your edge on every dimension, and in turn each dimension leads.
+- **At the edge on every dimension.** Train aims each item at the edge of your level (by default about four right in five on a four-option item). From 100 rated answers on an exercise, the engine also learns how hard each setting is for you, so items stay at your edge on every dimension, and in turn each dimension leads.
+- **As hard as you like, and there fast.** Relaxed, Normal or Hard mode: a switch on Today and a setting set how often items aim to be answered right (about 9 in 10, 4 in 5 or 2 in 3 with four options). Your level counts the same in all three. In every setting the level moves in big steps until your second miss on an exercise, and a new exercise starts a little below your level on the others.
 - **Plateaus get a change, and a reason.** When an exercise's last 640 rated answers, over at least 8 sessions on 8 days, show no progress, Parallax changes one thing: the interleaving stage, a drill of your weak setting, deadlines on items you already solve, a rest, the other strategy, another variant or a wider mix, or harder items. It says what changed and why, runs it for 3 sessions and 120 answers, and then tells you how it went.
 - **Five ways to practise on one record:** Train (mixed, adaptive sessions), Path (ten gated stages per exercise), Threshold (staircases; for 3D tracking, a protocol after Legault et al. (2013), in Parallax's own units), Speed (deadlines once accuracy is there) and Free play. Each says in the app when it is the right one, and Today suggests one at a time from your log.
 - **Feedback that explains:** after an answer, a slow, pausable "show me" built from the same model that graded it; two strategy cards per exercise, one picturing and one step by step, with advice on when to switch.
 
-## New in 1.4: Parallax Online and elite levels
+## New in 1.4: Hard mode, elite levels and Parallax Online
 
-**Parallax Online (optional).** Sign in with Discord at https://mighty-iq.github.io/Parallax/ to post your Daily and weekly Climb results, see how you rank, show a profile and challenge friends. Everyone plays the same items on a board, so the comparison is fair, and every posted result is re-scored automatically with the app's own engine. A board shows the top three and your neighbourhood (two above, two below); equal scores share a rank, and speed is never ranked. Beside the boards: a most-improved board (your verified Dailies of the last two weeks against the two before, at least three in each) and a community goal that everyone's Climbs and Dailies add up to. Challenge codes can become a link where results sit side by side. Spatial Check results never go online. You pick a nickname, and nothing is posted before you do. If Settings does not show it yet, its server is not open yet.
+**Hard mode and a faster climb (1.4.2).** Sessions too light? Hard mode, off by default, aims for about 2 in 3 right with fewer easy items; the Daily, the Climb and the Spatial Check stay the same for everyone. And everyone reaches their level sooner: in simulations, the level first came within ten levels of a strong player's true one after about five answers on an exercise; before, it took more than 40.
 
-Parallax stays offline and unchanged if you never sign in. Signed in, the server keeps a scrambled ID made from your Discord account number (never the number, your Discord name, avatar or email), your nickname, the results you post and, only if you switch them on, a public profile's stats and a weekly copy of your community export. It stores no IP address, browser, language or time zone. Settings → Parallax Online has Export my data, Delete my online account and Sign out; the plain-words notice is [docs/privacy.md](docs/privacy.md). The server is a Cloudflare Worker with a D1 database (`server/`), deployed from GitHub Actions; the app side is `js/core/net.js`, `js/engine/online.js`, `js/ui/online.js` and `js/ui/boards.js`.
-
-**Elite levels (opt-in, per exercise).** Rotate, Spin and Form can continue past level 100 with harder settings (doubly tilted turns, 14 and 16 cubes and the copies among five in Rotate; 10 and 11 cells and the copies among five in Spin, with Speed mode named first; fold chains, solids with more faces and compound solids, and pictures from below in Form). Switch them on from the exercise page; the app offers them once when your level reaches the top of the ladder. Levels 1 to 100 keep their meaning, elite items come only when your rating reaches them, and the Daily, the Climb and the Spatial Check never deal them. Levels read "100 + n" with a range, and nothing pays points for choosing them.
+**Elite levels (opt-in, per exercise).** Rotate, Spin and Form can continue past level 100 with harder settings (doubly tilted turns, 14 and 16 cubes and the copies among five in Rotate; 10 and 11 cells and the copies among five in Spin, with Speed mode named first; fold chains, solids with more faces and compound solids, and pictures from below in Form). Switch them on from the exercise page: the exercise then comes up in about every second session (Form while the DAT-style focus is on), Play elite now starts ten minutes of elite items at once, and in Hard mode they join from level 80. The app offers them once when your level reaches the top of the ladder. Levels 1 to 100 keep their meaning, ordinary sessions deal elite items only once your rating reaches them, and the Daily, the Climb and the Spatial Check never do. Levels read "100 + n" with a range, and nothing pays points for choosing them.
 
 **Rotate's figure kinds.** Besides cube figures, Rotate also deals bent tubes, blocks with a side branch and balls joined by sticks, each with its own Watch and Try. Train mixes them in (one target item in four) once you have 60 rated Rotate answers and a settled level; switch them in Your Train mix or pick one in Free play. The Daily, the Climb and the Spatial Check never use them.
 
 **Rotate version 2.** Copies and mirror images are now posed so that neither looks closer to the reference (at the two smallest turns of same-or-mirror items a copy still can), ratings carry over, Spin no longer deals pick two below the elite levels, nor does Rotate on some turns, older Rotate challenge codes are refused, and the Daily starts a new edition with 1.4.
+
+**Parallax Online (optional).** Sign in with Discord at https://mighty-iq.github.io/Parallax/ to post your Daily and weekly Climb results, see how you rank, show a profile and challenge friends. Everyone plays the same items on a board, so the comparison is fair, and every posted result is re-scored automatically with the app's own engine. A board shows the top three and your neighbourhood (two above, two below); equal scores share a rank, and speed is never ranked. Beside the boards: a most-improved board (your verified Dailies of the last two weeks against the two before, at least three in each) and a community goal that everyone's Climbs and Dailies add up to. Challenge codes can become a link where results sit side by side. Spatial Check results never go online. You pick a nickname, and nothing is posted before you do. If Settings does not show it yet, its server is not open yet.
+
+Parallax stays offline and unchanged if you never sign in. Signed in, the server keeps a scrambled ID made from your Discord account number (never the number, your Discord name, avatar or email), your nickname, the results you post and, only if you switch them on, a public profile's stats and a weekly copy of your community export. It stores no IP address, browser, language or time zone. Settings → Parallax Online has Export my data, Delete my online account and Sign out; the plain-words notice is [docs/privacy.md](docs/privacy.md). The server is a Cloudflare Worker with a D1 database (`server/`), deployed from GitHub Actions; the app side is `js/core/net.js`, `js/engine/online.js`, `js/ui/online.js` and `js/ui/boards.js`.
 
 ## The game
 
@@ -96,6 +99,7 @@ npm test                                  # every exercise, probe and the engine
 node tests/node/run.mjs rotate            # one exercise
 node tests/node/run.mjs --shard 2/6       # one of six balanced shards, as CI runs them
 node tests/node/sim.mjs --learners 200    # simulated learners over 60 days
+node tests/node/sim-climb.mjs --level 90  # how fast a player's level is found, and how light the first items are
 node tests/online/run.mjs                 # Parallax Online's server, locally (wrangler dev, a Discord mock)
 ```
 
@@ -115,6 +119,7 @@ tests/e2e/pwslot.sh python3 tests/e2e/overlap.py          # test hygiene: notes,
 tests/e2e/pwslot.sh python3 tests/e2e/harness_rotate.py   # one exercise in the dev harness (any id)
 tests/e2e/pwslot.sh python3 tests/e2e/single.py           # the single-file build
 tests/e2e/pwslot.sh python3 tests/e2e/sw.py               # the service worker: offline start, updates
+tests/e2e/pwslot.sh python3 tests/e2e/hard.py             # Hard mode: the switch, the setting, a session, elite now
 tests/e2e/pwslot.sh python3 tests/e2e/install.py          # Parallax as an app: install, the offer, iPhone steps, Update now
 tests/e2e/pwslot.sh python3 tests/e2e/longrun.py          # a bot plays 300 trials in each mode
 ```
@@ -135,7 +140,7 @@ sw.js                 the service worker of the GitHub Pages copy (offline start
 js/core/              random numbers, the active-time clock, timing, keys, storage, routing, the shared 3D stage
 js/engine/            ratings, item choice, modes, dimensions, plateaus, bets, measurement, the game layer, online results and elite levels (pure, runs in Node)
 js/ex/<id>/           one folder per exercise or probe: gen.js, learn.js, view.js (and layers.js for add-ons)
-js/ui/                screens: Today, player, Section practice, Library, Progress, Log, Lab, Settings, About, the Climb, the Atlas, Parallax Online (online.js, boards.js), the elite switch and offer (elite.js)
+js/ui/                screens: Today, player, Section practice, Library, Progress, Log, Lab, Settings, About, the Climb, the Atlas, Parallax Online (online.js, boards.js), the elite switch and offer (elite.js), Relaxed, Normal and Hard mode (hard.js)
 server/               Parallax Online's Cloudflare Worker (src/), D1 migrations, wrangler template (MIT; not loaded by the app)
 css/                  design tokens, app, screens, player, one stylesheet per exercise
 tests/node/           generator, engine and simulation tests

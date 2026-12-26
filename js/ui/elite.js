@@ -93,12 +93,21 @@
   // v1.4.2: switched on, the exercise comes up often (schedule.choose) and its elite items join at the gate. Off, the line
   // names what elite adds; on, it keeps to when it comes (a phone showed ten lines).
   function pageText(def) {
-    var often = ' in about every second session, and elite items join from about level ' + gateWords();
+    var why = leftOut(def), from = 'from about level ' + gateWords();
+    var own = ' when you practise ' + nameOf(def) + ' yourself, ' + from + (why ? ' (' + why + ')' : ''), often = ' in about every second session, and elite items join ' + from;
     if (!on(def)) {
       return (speedFirst(def) ? SPEED_WORDS : '') + 'Elite levels go on past level 100, one new setting at a time: ' + ladderWords(def) +
-        '. Switched on, ' + nameOf(def) + ' comes up' + often + '. Switched off again, you are back to levels 1–100 at once, nothing lost.';
+        '. Switched on, ' + (why ? 'they join' + own : nameOf(def) + ' comes up' + often) + '. Switched off again, you are back to levels 1–100 at once, nothing lost.';
     }
-    return nameOf(def) + ' now comes up' + often + (there(def) ? ': your level is there' : '') + '. Off: back to levels 1–100 at once, nothing lost.';
+    return (why ? 'Elite items join' + own : nameOf(def) + ' now comes up' + often) + (there(def) ? ': your level is there' : '') + '. Off: back to levels 1–100 at once, nothing lost.';
+  }
+  // Why Train never picks the exercise as the settings are (Form without the DAT-style focus; Your Train mix), or null.
+  // A test pause and a rest pass by themselves.
+  function leftOut(def) {
+    var E = PX.engine;
+    if (def.pat === true && !E.schedule.patFocus(rec())) return 'sessions pick it only with the DAT-style focus on';
+    if (E.trainmix && !E.trainmix.inMix(rec(), def)) return 'it is switched off in Your Train mix';
+    return null;
   }
   // "Elite answers: 6 of the 10 that let your level go past 100." while the switch is on and the level has not moved
   // past 100 yet (fix round 3); null otherwise
@@ -209,7 +218,8 @@
     p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + ')' + (top ? ', at the top of ' + nameOf(def) + '’s levels 1–100.' : '. In Hard mode, ' + nameOf(def) + '’s levels 1–100 run out of hard enough items from here.')));
     if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
     p.body.appendChild(h('p', 'Elite levels go on past 100, one new setting at a time: ' + ladderWords(def) +
-      '. Switched on, ' + nameOf(def) + ' comes up in about every second session, its elite items mixed with others. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
+      '. Switched on, ' + (leftOut(def) ? 'they come when you practise ' + nameOf(def) + ' yourself (' + leftOut(def) + '), mixed with others' :
+        nameOf(def) + ' comes up in about every second session, its elite items mixed with others') + '. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
     var row = h('div.px-data-row.px-elite-actions');
     var buttons = [];
     var page = ui.button('Open ' + nameOf(def) + '’s page', { kind: 'ghost', small: true, go: 'exercise/' + def.id });

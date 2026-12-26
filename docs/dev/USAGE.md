@@ -1,0 +1,8 @@
+# Subagents: jobs, models, effort, tokens, results
+
+One line per finished subagent, from 1.4.2 on (the owner's rule of 22 December 2026: these numbers are lost when a chat is
+summarised, and the table of models and effort is adjusted from them). "Missed by the other" counts the problems that the
+second reviewer of the same version did not find. Tokens as the tool reports them at the end; the lead (Opus) built 1.4.2 alone.
+
+| Date (UTC) | Version | Job | Model, effort | Tokens | Problems (serious) | Missed by the other | Notes |
+|---|---|---|---|---|---|---|---|

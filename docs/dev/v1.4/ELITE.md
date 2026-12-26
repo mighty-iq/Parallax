@@ -23,6 +23,11 @@ those sections; this file fixes the decisions, the files and the acceptance. DEC
 - **Deferred to a later version (DECISIONS 17 Dec):** "turn it the same way" and Form's reverse question. Both train an
   operation the near probe Other Way Round tests (R-items §8); 1.4 keeps the probe clean instead of adding strand marks.
 
+## Changed in 1.4.2 (HARD.md C)
+- An exercise with the switch on takes a place in about every second Train session, whatever its level.
+- Play elite now, from level 60: ten minutes of the exercise alone, elite items from the first.
+- In Hard mode the gate is 80 and the offer comes at 80 with the low end of the range at 75 (95 and 90 otherwise).
+
 ## Builder EL: files
 New: `js/engine/elite.js` (state, offer rules, level formatting helper), `js/ui/elite.js` + `css/elite.css` (the switch,
 the offer card and the tag, registered through js/ui/hooks.js points where they exist), `tests/node/elite.test.mjs`,

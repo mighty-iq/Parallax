@@ -134,7 +134,7 @@ LABEL = {'track': 'EX-01 · Track', 'rotate': 'EX-02 · Rotate', 'spin': 'EX-03 
 # start/next/answer/finish with a simulated learner), so no number on a figure is hand-written.
 APP_NAMES = ['app-welcome', 'app-watch', 'app-today', 'app-today-phone', 'app-library', 'app-player-feedback',
              'app-player-showme', 'app-player-phone', 'app-summary', 'app-share', 'app-check', 'app-progress',
-             'app-goal', 'app-lab', 'app-settings', 'app-library-phone']
+             'app-goal', 'app-lab', 'app-settings', 'app-library-phone', 'app-hard-phone']
 # v1.1 screens (shoot_v11_screens): phones at 360 × 740 with touch (an item, its Help, the pause sheet of
 # a timed session, Homing and Reckon), the Section practice review, About's Test hygiene and the Library's
 # DAT-style group. They need no history: the record only marks every exercise as met, so no Watch, Try,
@@ -558,10 +558,17 @@ def shoot_app_screens(b, want):
         go_route(page, 'lab')
         save(page, 'app-lab', viewport(page))
         c.close()
-    if wanted('app-today-phone', 'app-player-phone', 'app-library-phone'):   # the phone layout
+    if wanted('app-today-phone', 'app-player-phone', 'app-library-phone', 'app-hard-phone'):   # the phone layout
         c, page = ctx(412, 880, 2)
         boot_app(page)
         history(page)
+        if wanted('app-hard-phone'):                # 1.4.2: the Hard mode switch on Today's card, switched on
+            go_route(page, 'home')
+            page.locator('.px-slot--session .px-hard-today input').check(force=True)
+            page.wait_for_timeout(600)
+            cut(page, 'app-hard-phone', '.px-slot--session', max_h=285)   # the head, the switch and the first row
+            page.locator('.px-slot--session .px-hard-today input').uncheck(force=True)
+            page.wait_for_timeout(400)
         if wanted('app-today-phone'):
             go_route(page, 'home')
             save(page, 'app-today-phone', viewport(page))

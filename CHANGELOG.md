@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.4.2 · 2026-12-26
+
+Hard mode, a faster climb for everyone, and elite levels that show up.
+
+- **Hard mode** (off by default): items aim at about 2 in 3 right instead of about 4 in 5 (four options), with one easy
+  warm-up instead of two and no easier item in every ten. One switch on Today, once you have finished a first session,
+  and **How hard** in Settings with all three steps: Relaxed, Normal, Hard. Your level counts the same in each. The
+  Daily, the Climb, Section practice, challenge codes, Threshold runs and the Spatial Check do not change. A block of
+  ten counts for a personal best at a lower mark in Hard mode, because its items are harder. After a session that was
+  too light, the summary says where the switch is.
+- **A faster climb, for everyone:** the level moves in big steps until your second miss on an exercise (at most its first
+  30 answers), and a new exercise starts a little below your level on the others, once three of them have 20 answers.
+  Levels you already have do not move.
+- **Elite levels show up:** an exercise with its elite switch on comes up in about every second Train session (Form while
+  the DAT-style focus is on), whatever its level. **Play elite now**, beside the switch from level 60 up, starts ten
+  minutes of that exercise with elite items from the start. In Hard mode elite items join from level 80 instead of 95.
+- **Threshold runs** settle at the same success level whatever you choose, so your numbers stay comparable; their names now
+  say it: Track speed at 70 % right, Spin's deadline at 85 % right.
+- The Log and the share card name Hard mode and elite sessions. A plateau's "aim higher" keeps to the setting you choose.
+
 ## 1.4.1 · 2026-12-22
 
 Parallax as an app: put it on your home screen, free and with no app store.
