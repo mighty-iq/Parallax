@@ -844,6 +844,13 @@
     return plan.rng.chance(isNum(CFG.change.drill) ? CFG.change.drill : C.weak.share) ? 'drill' : null;
   }
 
+  // v1.4.2 (the player can change the difficulty style now, also while the change runs): never easier than the style's
+  // own target, and at most one step (aimStep) below it.
+  function aimOf(k, own) {
+    if (!isNum(own)) return k;
+    return r3(mmin(own, mmax(k, own - CFG.change.aimStep)));
+  }
+
   // pick: the select options of the running change
   function pickHook(plan, rec, def, o, ctx) {
     var ev = changeFor(rec, def.id, plan), d = ev && isObj(ev.detail) ? ev.detail : {};
@@ -853,7 +860,7 @@
       var di = dimIndex(def, d.dim);
       if (o.kind === 'drill' && di >= 0 && isNum(d.level)) o.filter = both(o.filter, function (c) { return c.lv[di] === d.level; });
     } else if (ev.change === 'aim-higher') {
-      if (isNum(d.k)) o.k = d.k;
+      if (isNum(d.k)) o.k = aimOf(d.k, isNum(o.k) ? o.k : plan.k);
     } else if (ev.change === 'wider-mix') {
       o.policy = 'high';
       o.tol = mmax(isNum(o.tol) ? o.tol : C.select.tol, CFG.change.widerTol);

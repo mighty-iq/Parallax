@@ -100,7 +100,8 @@
       case 'variant-swap': return ['Most of your recent ' + name + ' items were one version.',
         'So its items come as “' + variantText(def, d.variant) + '”, the version you have used least lately.'];
       case 'aim-higher': return ['You have beaten ' + name + '’s stretch items more often than your level predicts.',
-        'So its items aim higher: about ' + pctAt(def, d.k) + ' % right instead of ' + pctAt(def, styleK(rec)) + ' %.'];
+        // the style's target when the change came (v1.4.2: the player may have changed the style since)
+        'So its items aim higher: about ' + pctAt(def, d.k) + ' % right instead of ' + pctAt(def, isNum(d.k) ? Math.round(1000 * (d.k + cfg().change.aimStep)) / 1000 : styleK(rec)) + ' %.'];
       case 'stage-forward': return ['No single cause shows in your answers.',
         'So ' + name + ' comes mixed more often with look-alike exercises (mixing stage ' + d.stage + ' of 5): telling similar tasks apart is a skill of its own.'];
       case 'new-variant': return ['No single cause shows in your answers.',

@@ -418,6 +418,12 @@ export async function run(t) {
     const o = () => ({ kind: 'target', k: 0.7, policy: 'low', filter: null, weak: [{ d: 0, lv: 1 }], tol: 0.05 });
     ev.change = 'aim-higher'; ev.detail = { k: 0.55 };
     let x = o(); H.pickHook(plan, b.rec, b.def, x, { run: {} }); t.eq(x.k, 0.55, 'aim higher: the target k');
+    // v1.4.2: the style may change while the change runs: never easier than the style, never more than one step below it
+    for (const [was, own, want] of [[0.7, 0.55, 0.55], [0.4, 0.7, 0.55], [0.4, 0.55, 0.4], [0.55, 0.85, 0.7], [0.7, 0.85, 0.7]]) {
+      ev.detail = { k: was };
+      x = o(); x.k = own; H.pickHook(plan, b.rec, b.def, x, { run: {} });
+      t.eq(x.k, want, `aim higher to ${was}, then a style of ${own}`);
+    }
     ev.change = 'wider-mix'; ev.detail = {};
     x = o(); H.pickHook(plan, b.rec, b.def, x, { run: {} }); t.eq([x.policy, x.tol], ['high', 0.1], 'a wider mix: high variability, ±0.10');
     const views = PX.ex.get('views');
