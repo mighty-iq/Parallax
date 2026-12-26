@@ -167,6 +167,7 @@
     // may differ in guessing rate, so the raw target follows each candidate's g).
     var fixedT = isNum(opts.target) ? opts.target : null;
     var kind = opts.kind || 'target', k = isNum(opts.k) ? opts.k : M.styleK(C.style);
+    var own = isNum(opts.own) ? opts.own : k; // v1.4.2: the style's k, where a change set opts.k (the stretch gap)
     var tol = isNum(opts.tol) ? opts.tol : C.select.tol;
     var recent = opts.recent || null;
     var avoid = recent && isArray(recent.keys) ? recent.keys : [];
@@ -182,7 +183,7 @@
       var pp = cc.g + (1 - cc.g - lapse) * sig((mu - cc.b) * kk), tg;
       if (fixedT !== null) tg = fixedT;
       else {
-        if (cc.g !== lastG) { lastG = cc.g; lastT = M.kindTarget(kind, k, cc.g); }
+        if (cc.g !== lastG) { lastG = cc.g; lastT = M.kindTarget(kind, k, cc.g, own); }
         tg = lastT;
       }
       var er = mabs(pp - tg);
@@ -198,7 +199,7 @@
       var groups = (entry || M.poolEntry(def)).groups;
       for (var gi = 0; gi < groups.length; gi++) {
         var G = groups[gi], gl = G.list, gb = G.bs;
-        var bStar = M.bAtExp(mu, sd, fixedT !== null ? fixedT : M.kindTarget(kind, k, G.g), G.g);
+        var bStar = M.bAtExp(mu, sd, fixedT !== null ? fixedT : M.kindTarget(kind, k, G.g, own), G.g);
         var lo = 0, hi = gb.length;
         while (lo < hi) { var mid = (lo + hi) >> 1; if (gb[mid] < bStar) lo = mid + 1; else hi = mid; }
         for (var r = lo; r < gl.length; r++) {

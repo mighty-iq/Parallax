@@ -12,10 +12,12 @@
      bAt(theta, p, g, ...)       the difficulty answered right with probability p
      target(g, k)                g + (1 − g) · k   (k is success above chance, 0..1)
      styleK(style)               0.85 comfortable / 0.70 balanced / 0.55 stretch
-     kindTarget(kind, k, g)      raw target of an item kind: target, easy (warmup, last), stretch, stretch1
+     kindTarget(kind, k, g, own) raw target of an item kind: target, easy (warmup, last), stretch, stretch1; own (v1.4.2):
+                                 the style's k where a plateau change set another k (the stretch gap is the style's)
                                  (v1.2: an exercise's early stretch, one setting moved from the item before)
      isHard(style)               v1.4.2: the style on screen as Hard mode ('stretch'); docs/dev/v1.4/HARD.md
      reachK(k)                   v1.4.2: the success above chance a block of ten needs to count for a best
+     timedK()                    v1.4.2: the success above chance of every deadline staircase, the same in all styles
      pool(def)                   every params combination: { params, key, code, b, g, lv, v } (cached)
      range(def) → {min, max}     refChance(def): median guessing rate over the pool
      nearest(def, b, filter?)    the pool entry whose difficulty is closest to b
@@ -57,14 +59,19 @@
     // Hard's sit at 0.40 (0.50); Balanced's stay at 0.50 (0.65)
     mix: { easy: 0.10, stretch: 0.10, easyUp: 0.10, easyCap: 0.95, stretchK: 0.50, noStretchBefore: 10, earlyStretchK: 0.65, stretchGap: 0.15, earlyGap: 0.05 },
     // v1.4.2, Hard mode (docs/dev/v1.4/HARD.md B): the style 'stretch' opens with one warm-up and deals its deck's easy
-    // item as a target item
-    hard: { style: 'stretch', warmup: 1, easy: false },
+    // item as a target item. timed: near the top of an exercise even its hardest item is easier than Hard aims (predicted
+    // more than gap above the target, before elite levels join), so share of its Train items come with Speed's deadline
+    // where Speed is open (dims.js startHook)
+    hard: { style: 'stretch', warmup: 1, easy: false, timed: { gap: 0.05, share: 0.4 } },
     prior: { offset: 1.0, sd: 1.5 },               // μ0 = easiest item + 1.0 logit, σ0 = 1.5 (v1.2, note D2 §3.0 B1; 1.0 before)
     // v1.4.2, the faster climb (HARD.md A; estimator.js startOf and rate): an exercise's untimed rating updates from a
     // belief at least sd wide until its second miss (misses: 1) or its until-th answer; a new exercise starts from the
     // others with minN answers (at least others of them), margin of the range and marginB logits below their mean, at
     // sdFrom; one rated per screen class starts display logits below its other class
     start: { on: true, sd: 1.4, misses: 1, until: 30, minN: 20, others: 3, margin: 0.15, marginB: 0.63, sdFrom: 1.3, display: 0.5 },
+    // v1.4.2: a best never falls, so while a rating is wider than sd (the first 40 answers or so, or after weeks away) a
+    // block of ten counts for no more than the level of its own items (modes.js bestLevel)
+    best: { sd: 0.5 },
     noise: { trial: 0.002, day: 0.01, maxVar: 1.0 }, // process noise (variance) per trial, per day; cap
     grid: { lo: -8, hi: 8, points: 121, width: 6 },  // moment matching on μ ± 6σ inside −8..+8
     // noRepeat: dimensions whose level never repeats on consecutive items while another level is
@@ -205,11 +212,12 @@
 
   // Raw success target for an item kind (PLAN §5): target p*; easy p* + 0.10 capped at
   // g + (1 − g)·0.95 (also warm-up and the last item); stretch g + (1 − g)·0.5.
-  function kindTarget(kind, k, g) {
+  function kindTarget(kind, k, g, own) {
     var m = config.mix, ps = target(g, k);
+    if (typeof own !== 'number') own = k;
     if (kind === 'easy' || kind === 'warmup' || kind === 'last') return mmin(ps + m.easyUp, target(g, m.easyCap));
-    if (kind === 'stretch') return target(g, below(m.stretchK, k, m.stretchGap));
-    if (kind === 'stretch1') return target(g, below(typeof m.earlyStretchK === 'number' ? m.earlyStretchK : m.stretchK, k, m.earlyGap)); // v1.2: an early stretch, one setting moved
+    if (kind === 'stretch') return target(g, below(m.stretchK, own, m.stretchGap));
+    if (kind === 'stretch1') return target(g, below(typeof m.earlyStretchK === 'number' ? m.earlyStretchK : m.stretchK, own, m.earlyGap)); // v1.2: an early stretch, one setting moved
     return ps;
   }
   // v1.4.2: the stretch's own success, or the target's less the gap where that is lower (Hard: 0.40 under 0.55)
@@ -223,6 +231,11 @@
     var up = mround((config.levelRef - config.styles.balanced + k) * 1e6) / 1e6;
     return typeof k === 'number' && isFin(k) ? mmin(config.levelRef, up) : config.levelRef;
   }
+
+  // v1.4.2: Speed's deadlines, Train's timed items and Threshold's deadline settle at Normal's success (capped by speed.maxK)
+  // in every style: the timed level and its balanced score fall with the deadline, so a harder target would read as a
+  // player getting slower.
+  function timedK() { return mmin(styleK(config.style), config.speed.maxK); }
 
   /* ---------- the params pool of an exercise ---------- */
 
@@ -537,7 +550,7 @@
   }
 
   E.model = {
-    sig: sig, copyParams: copyParams, answerOf: answerOf, p: p, pExp: pExp, bAt: bAt, bAtExp: bAtExp, target: target, styleK: styleK, kindTarget: kindTarget, isHard: isHard, reachK: reachK,
+    sig: sig, copyParams: copyParams, answerOf: answerOf, p: p, pExp: pExp, bAt: bAt, bAtExp: bAtExp, target: target, styleK: styleK, kindTarget: kindTarget, isHard: isHard, reachK: reachK, timedK: timedK,
     pool: pool, poolEntry: poolEntry, byKey: byKey, refChance: refChance, range: range, nearest: nearest,
   };
   E.field = field;

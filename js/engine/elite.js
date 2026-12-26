@@ -34,6 +34,8 @@
                                      Hard mode, whose target already lies past level 100 there
      waiting(rec) → [id]             switched-on exercises that the last Train session did not hold, the longest rested
                                      first: one of them takes a slot of the next session (schedule.choose)
+     held(rec) → bool                the last Train session held a switched-on exercise
+     offerAt(rec) → { level, lo }    where the offer comes: config.elite.offer, or offerHard in Hard mode (plateau.js too)
      now(rec, def, opts) → { can, at, rated, level, floor, minutes } | null   "Play elite now" (Train with { pin,
                                      count: 1, elite: true }): can: the switch is on and the level is config.elite.now.floor
                                      or more; at: the level is at the gate; rated: the exercise has a rating at all
@@ -359,9 +361,10 @@
     if (!d || !available(d) || !lv || !isNum(lv.level) || !isNum(lv.lo)) return false;
     var s = state(rec, d.id);
     if (s.on || s.never || (s.later !== null && isNum(now) && now < s.later)) return false;
-    if (hard(rec) && isObj(cfg().offerHard)) O = cfg().offerHard;
+    O = offerAt(rec);
     return lv.level >= O.level && lv.lo >= O.lo;
   }
+  function offerAt(rec) { return hard(rec) && isObj(cfg().offerHard) ? cfg().offerHard : cfg().offer; }
   // The offer was shown: the first time is kept, and it comes back no sooner than Not now would bring it.
   function offerSeen(rec, id, now, lv) {
     var s = slot(rec, id);
@@ -427,6 +430,8 @@
     for (var i = L.length - 1; i >= 0; i--) if (isObj(L[i]) && L[i].mode === 'train') return isArray(L[i].exs) ? L[i].exs : [];
     return null;
   }
+  // Did the last Train session hold an exercise whose elite switch is on?
+  function held(rec) { return (lastExs(rec) || []).some(function (id) { return on(rec, id); }); }
   function waiting(rec) {
     if (!rec || !isObj(rec.elite)) return [];
     var last = lastExs(rec) || [];
@@ -506,7 +511,7 @@
     candidates: candidates, extend: extend, byKey: byKey, codes: function (def) { return cands(def).byCode; },
     decode: decode, encode: encode, rowParams: rowParams,
     levelOf: levelOf, topLevel: topLevel, topB: topB, fmt: fmt, names: names, label: label, settingsAt: settingsAt, settingsWords: settingsWords, exactLevel: exactLevel,
-    gate: gate, waiting: waiting, now: now, nowShare: nowShare,
+    gate: gate, waiting: waiting, held: held, offerAt: offerAt, now: now, nowShare: nowShare,
     fix: fix, merge: merge,
     _: { pickHook: pickHook, countHook: countHook, check: check },
   };

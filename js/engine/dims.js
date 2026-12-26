@@ -627,7 +627,7 @@
     step.bTimed = step.b + S.perHalving * mlog(tm.refRt / step.deadlineMs) / Math.LN2;
     var tst = E.est.get(rec, def, { display: plan.display, timed: true }, now);
     step.pPred = M.pExp(tst.mu, tst.sd, step.bTimed, step.g);
-    step.target = M.target(step.g, mmin(plan.k, S.maxK));
+    step.target = M.target(step.g, M.timedK());
   }
 
   // A fluency answer (MODES.train.answer): right in time moves the timed rating up; a slow or wrong answer
@@ -642,7 +642,7 @@
     out.rated = false;
     out.timed = true;
     out.inTime = inTime;
-    var tm = E.speed.state(rec, def.id), p = M.target(step.g, mmin(plan.k, S.maxK));
+    var tm = E.speed.state(rec, def.id), p = M.target(step.g, M.timedK());
     var x = mlog(step.deadlineMs) / Math.LN10 + (inTime ? -S.step : S.step * p / (1 - p));
     x = U.clamp(x, mlog(S.minDeadline) / Math.LN10, mlog(S.maxDeadline) / Math.LN10);
     tm.deadline = mround(mpow(10, x));
@@ -756,6 +756,12 @@
       if (!def) return;
       var sh = isObj(plan.share[id]) ? plan.share[id] : (plan.share[id] = {});
       sh.dimsOpen = fluencyOpen(rec, def, plan.display);
+      // v1.4.2, Hard mode at the top of an exercise (config.hard.timed): time is the way on where no harder item is left
+      var T = plan.hard && sh.dimsOpen && isObj(C.hard.timed) && E.plateau && typeof E.plateau.topGap === 'function' ? C.hard.timed : null;
+      if (T && E.plateau.topGap(rec, def, E.est.get(rec, def, { display: plan.display }), plan.k) > T.gap) {
+        sh.fluency = mmax(isNum(sh.fluency) ? sh.fluency : 0, T.share);
+        sh.hardTimed = true; // the session's first line says so (js/ui/hard.js)
+      }
     });
   }
 

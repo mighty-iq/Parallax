@@ -15,6 +15,7 @@ At 390 x 844 and 360 x 640 (touch) and 1366 x 768:
 No console errors, no sideways scroll. Screenshots: tests/e2e/out/hard/ (looked at).
 Run: tests/e2e/pwslot.sh python3 tests/e2e/hard.py [today] [settings] [session] [elite] (default: all)
 """
+import re
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from playwright.sync_api import sync_playwright
@@ -146,13 +147,14 @@ def run_session(b, C, w, h, touch):
     go(page, {'mode': 'train', 'exId': 'nets', 'count': 1})
     wait_state(page, 'respond')
     line = page.evaluate('(document.querySelector(".pl-session-line") || {}).textContent')
-    C.ok(bool(line) and 'Hard mode: about 2 in 3 right is on target.' in line, f'{tag}: the session\'s line says what Hard aims for ({line!r})')
+    aim = re.search(r'Hard mode aims for (about \d+ % right)\.', line or '')
+    C.ok(bool(aim) and 'deadline' not in line, f'{tag}: the session\'s line says what Hard aims for on its exercises ({line!r})')
     end_session(page, answers=24, right=0.66)
     kinds = page.evaluate('''() => { const r = PX.core.store.state, k = PX.engine.log.COL.kind; return r.trials.map((x) => PX.engine.log.KINDS[x[k]]); }''')
     C.ok(kinds[0] == 'warmup' and kinds.count('warmup') == 1 and 'easy' not in kinds, f'{tag}: one warm-up, no easy item ({ {k: kinds.count(k) for k in set(kinds)} })')
     s = page.evaluate('() => { const L = PX.core.store.state.sessions; return L[L.length - 1].style; }')
     hl = page.locator('.pl-summary .px-hard-line')
-    C.ok(s == 'stretch' and hl.count() == 1 and 'Hard mode aims for about 2 in 3 right' in hl.inner_text(), f'{tag}: the results say so; the session keeps the style')
+    C.ok(s == 'stretch' and hl.count() == 1 and aim is not None and f'Hard mode aims for {aim.group(1)}, so misses are part of the plan.' in hl.inner_text(), f'{tag}: the results say the same; the session keeps the style')
     page.screenshot(path=str(OUT / f'summary_hard_{w}.png'))
     page.locator('.pl-summary [data-share]').click()
     page.wait_for_timeout(500)
@@ -177,6 +179,22 @@ def run_session(b, C, w, h, touch):
         page.wait_for_timeout(150)
         st = page.evaluate(STYLE)
         C.ok(bx['height'] >= 43.5 and st['style'] == 'stretch' and st['ev'][-1]['via'] == 'summary' and 'from your next session' in offer.inner_text(), f'{tag}: its button switches it on ({st["ev"][-1]})')
+    # Relaxed aims that high on purpose: no such line (the texts review of 1.4.2, T1)
+    page.evaluate("PX.ui.hard.set('comfortable', 'settings')")
+    go(page, {'mode': 'train', 'exId': 'nets', 'count': 1})
+    end_session(page, answers=46, right=1)
+    C.ok(page.locator('.pl-summary .px-hard-line').count() == 0, f'{tag}: everything right in Relaxed: no such line')
+    # Hard near the top of an exercise with Speed open: timed items, and the first line says so
+    page.evaluate("PX.ui.hard.set('stretch', 'settings')")
+    seed(page, 'nets', 97, False, 0.3, 0)
+    go(page, {'mode': 'train', 'exId': 'nets', 'count': 1})
+    wait_state(page, 'respond')
+    line = page.evaluate('(document.querySelector(".pl-session-line") || {}).textContent')
+    C.ok(bool(line) and 'Near the top of Nets, some items come with a deadline.' in line, f'{tag}: near the top the line names the deadlines ({line!r})')
+    page.screenshot(path=str(OUT / f'session_top_{w}.png'))
+    end_session(page, answers=24, right=0.7)
+    ks = page.evaluate('() => { const r = PX.core.store.state, k = PX.engine.log.COL.kind; return r.trials.slice(-24).map((x) => PX.engine.log.KINDS[x[k]]); }')
+    C.ok(ks.count('fluency') >= 4, f'{tag}: and {ks.count("fluency")} of 24 items carry one')
     # Normal, near its aim: no such line
     page.evaluate("PX.ui.hard.set('balanced', 'settings')")
     go(page, {'mode': 'train', 'exId': 'nets', 'count': 1})

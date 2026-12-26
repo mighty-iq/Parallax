@@ -47,8 +47,9 @@
   var MODES = {};
   // (probe, v1.3: practice on a check task the player marked practised; its own untimed rating, like Path's)
   var RATED = { train: true, path: true, speed: true, probe: true };
-  // Modes whose items follow the player's difficulty style (v1.4.2: their sessions keep a style other than Normal)
-  var STYLED = { train: true, path: true, speed: true, free: true, probe: true };
+  // Modes whose items follow the player's difficulty style (v1.4.2: their sessions keep a style other than Normal). Speed and
+  // Threshold do not (normalStyle)
+  var STYLED = { train: true, path: true, free: true, probe: true };
   // Modes whose items carry an exercise's Quick deadline (def.pace) when no other deadline is set (v1.2).
   // Not the Daily (W3-game's request, note G1 §2.1): its points are challenge points under the same
   // conditions for everyone, so its items stay untimed; the Climb is untimed too.
@@ -282,6 +283,14 @@
     return plan.boxed ? Math.max(0, plan.budgetMs - plan.activeMs) : Infinity;
   }
 
+  // v1.4.2: Speed's timed level and a threshold are measured against a deadline or a setting that settles where the success
+  // target says, so they keep Normal's in every style; Hard mode would read as getting slower, or as another threshold.
+  function normalStyle(plan) {
+    plan.style = C.style;
+    plan.k = M.styleK(C.style);
+    plan.hard = false;
+    plan.warm = C.session.warmup;
+  }
   function warmOf(plan) { return isNum(plan.warm) ? plan.warm : C.session.warmup; }
   // v1.4.2, Hard mode: the deck's easy item is a target item (after the kind hooks, so where Speed is open it still
   // becomes their timed fluency item); C.hard.easy keeps it.
@@ -457,10 +466,11 @@
         if (plan.blockN[step.exId] >= 10) { // shown levels change only at block ends
           var after = levelNow(rec, def, plan), blk = lastRated(plan, step.exId, 10);
           var right = blk.filter(function (x) { return x.oc === 1; }).length;
-          // v1.4.2: in Hard mode a best asks for 0.60 above chance instead of the level reference (M.reachK)
-          var reached = right / 10 >= M.target(U.mean(blk.map(function (x) { return x.g; })), M.reachK(plan.k)) - 1e-9;
+          // v1.4.2: in Hard mode a Train block asks for 0.60 above chance instead of the level reference (M.reachK): its items
+          // are harder. Path's keep to their stage in every style, so its blocks keep the reference
+          var reached = right / 10 >= M.target(U.mean(blk.map(function (x) { return x.g; })), plan.mode === 'train' ? M.reachK(plan.k) : C.levelRef) - 1e-9;
           out.blockEnd = { exId: step.exId, before: plan.shown[step.exId] || null, after: after, block: { n: 10, right: right, reached: reached } };
-          (plan.blocks[step.exId] || (plan.blocks[step.exId] = [])).push({ level: after.level, exact: after.exact, right: right, reached: reached, at: now });
+          (plan.blocks[step.exId] || (plan.blocks[step.exId] = [])).push({ level: after.level, exact: after.exact, right: right, reached: reached, at: now, best: bestLevel(plan, rec, def, after, blk) });
           plan.shown[step.exId] = after;
           plan.blockN[step.exId] = 0;
         }
@@ -476,6 +486,16 @@
 
   // The last n rated answers of an exercise in this plan (its latest block). Fluency items (milestone 7)
   // run on the timed rating, so they are not part of a block (W2-progress's request, conflict 2).
+  // v1.4.2: the level a block of ten counts with for a personal best (stats.bests; grades and Reach follow, and none of them
+  // ever falls): the level shown at its end, or, while the rating is still wide (config.best.sd), the mean level of the
+  // block's own items where that is lower. In the big steps at an exercise's start a lucky block leaves the rating far
+  // above the player; the items it held are what the player has shown.
+  function bestLevel(plan, rec, def, after, blk) {
+    var st = E.est.get(rec, def, { display: plan.display, timed: plan.mode === 'speed' }), r = M.range(def), w = r.max - r.min;
+    if (!(st.sd > C.best.sd) || !(w > 1e-6) || !blk.length) return after.level;
+    return Math.min(after.level, Math.max(1, Math.round(1 + 99 * (U.mean(blk.map(function (x) { return x.b; })) - r.min) / w)));
+  }
+
   function lastRated(plan, exId, n) {
     var out = [];
     for (var i = plan.log.length - 1; i >= 0 && out.length < n; i--) {
@@ -605,7 +625,7 @@
           var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
           var runFilter = run.variant !== undefined ? function (c) { return c.params.variant === run.variant; } : null;
           var filter = autoFilter(def, runFilter, rec);
-          var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: filter, weak: weakList, rng: plan.rng };
+          var o = { kind: kind, k: plan.k, own: plan.k, policy: plan.policy, recent: recent, filter: filter, weak: weakList, rng: plan.rng };
           // ... and pick hooks the select options and the step's fields
           extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: run, runFilter: runFilter, share: share });
           if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind = hardKind(plan, extra.kind);
@@ -696,7 +716,7 @@
       // fixed settings: predicted on the player's own difficulty (v1.2 wave 2, PLAN milestone 7)
       if (plan.fixed) r = E.select.fixed(def, st, plan.fixed, E.dims ? E.dims.pool(rec, def, plan.display) : null);
       else { // adaptive items: the pick hooks run here too (v1.2 wave 2, CONTRACT-v1.2 Q)
-        var o = { kind: 'target', k: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), rng: plan.rng };
+        var o = { kind: 'target', k: plan.k, own: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), rng: plan.rng };
         extra = pickHooks(plan, rec, def, o, { kind: kind, st: st, now: now, run: null, runFilter: null, share: shareOf(plan, def.id) });
         if (extra && typeof extra.kind === 'string' && extra.kind) kind = o.kind = extra.kind;
         var inRange = plan.range ? function (c) { return PX.ex.rangeTag(def, c.params) === plan.range; } : null;
@@ -738,7 +758,7 @@
       var kind = end === 'last' ? 'last' : hardKind(plan, kindFor(plan));
       var cell = typeof def.checkCell === 'function' ? function (c) { return def.checkCell(c.params) === true; } : null;
       var weakList = kind === 'target' && plan.rng.chance(C.weak.share) ? E.select.weak(rec, def) : null;
-      var o = { kind: kind, k: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), filter: cell, weak: weakList, rng: plan.rng }, r = null;
+      var o = { kind: kind, k: plan.k, own: plan.k, policy: plan.policy, recent: E.select.recent(rec, def), filter: cell, weak: weakList, rng: plan.rng }, r = null;
       if (kind === 'stretch' && early(st)) { r = earlyStretch(def, st, o, o.recent); kind = o.kind = r ? 'stretch1' : 'target'; }
       if (!r) r = E.select.pick(def, st, o);
       if (!r && o.filter) { o.filter = null; r = E.select.pick(def, st, o); }
@@ -890,7 +910,7 @@
         kind = hardKind(plan, kindHooks(plan, rec, def, kind, { st: st, now: now, run: null, recent: recent, deck: plan.deck.slice(), share: share }));
         filter = kind === 'warmup' || kind === 'easy' || kind === 'last' ? upTo(def, s) : kind === 'stretch' ? stretchOf(def, s) : inStage(def, s);
       }
-      var o = { kind: kind, k: plan.k, policy: plan.policy, recent: recent, filter: autoFilter(def, filter, rec), rng: plan.rng }, r = null;
+      var o = { kind: kind, k: plan.k, own: plan.k, policy: plan.policy, recent: recent, filter: autoFilter(def, filter, rec), rng: plan.rng }, r = null;
       // a recheck (no pick hooks) is rated on the player's own difficulty too (v1.2 wave 2, PLAN milestone 7)
       if (rc && E.dims) o.pool = E.dims.pool(rec, def, plan.display);
       if (!rc) {
@@ -1029,7 +1049,7 @@
 
   // A deadline's target: the style's, at most 0.70 above chance, so it stays below the items'
   // untimed success (Comfortable's 0.85 would equal the fluency bar and push deadlines up).
-  function speedTarget(plan) { return M.target(plan.tg.g, Math.min(plan.k, C.speed.maxK)); }
+  function speedTarget(plan) { return M.target(plan.tg.g, M.timedK()); }
 
   // Items from settings answered at least 85 % right above chance untimed, g + (1 − g)·0.85 (the
   // deadline is the challenge); among them the pick aims halfway to the ceiling.
@@ -1052,6 +1072,7 @@
   MODES.speed = {
     start: function (plan, rec, opts, now) {
       var def = opts.exId ? defOf(opts.exId) : null, S = C.speed;
+      normalStyle(plan);
       if (!def || def.role !== 'train' || (plan.can && !plan.can(def))) { plan.unavailable = 'Choose an exercise for Speed.'; return; }
       var open = speedOpen(rec, def, { display: plan.display });
       if (!open.ok) { plan.unavailable = open.why; return; }
@@ -1254,9 +1275,7 @@
     start: function (plan, rec, opts) {
       var pr = protocol(opts.protocol || 'track-standard');
       if (pr.unavailable) { plan.unavailable = pr.unavailable; return; }
-      // v1.4.2: a threshold is one number to compare over months, so its success level is Normal's whatever the player's
-      // style (0.70 above chance): Hard mode would move it
-      plan.k = M.styleK(C.style);
+      normalStyle(plan); // one number to compare over months
       if (plan.can && !plan.can(pr.def)) { plan.unavailable = 'This exercise is not available on this device.'; return; }
       plan.exs = [pr.def.id];
       plan.protocol = pr;

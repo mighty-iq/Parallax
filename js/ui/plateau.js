@@ -119,7 +119,7 @@
     if (v.words === 'up') return [head + 'clearly up.', 'Your level is about ' + Math.max(1, levelsOf(def, v.diff)) + ' levels above the flat stretch (the likely range of the difference is above zero).'];
     var next = 'Parallax keeps watching; if ' + name + ' stalls again, the next change is a different one.';
     if (v.words === 'none') return [head + 'no change yet.', 'Your level stayed close to the flat stretch. ' + next];
-    if (!isNum(v.diff)) return [head + 'unclear yet.', 'A long break came in between, so there was nothing fair to compare. ' + next];
+    if (!isNum(v.diff)) return [head + 'unclear yet.', 'A long break or another setting of how hard practice aims came in between, so there was nothing fair to compare. ' + next];
     return [head + 'unclear yet.', ev.trial.sessions + ' sessions are few to tell a small change from the usual noise. ' + next];
   }
 

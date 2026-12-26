@@ -64,7 +64,12 @@
       var more = [];
       if (many && isNum(C.lead) && C.lead >= 2 && ORD[Math.round(C.lead)]) more.push('In Train, every ' + ORD[Math.round(C.lead)] + ' item aimed at your level puts one of these settings at its edge, in turn, with the others easy.');
       var nf = isNum(C.fluency) && C.fluency > 0 ? Math.round(1 / C.fluency) : 0;
-      if (nf && COUNT[nf] && Dm.fluencyOpen(rec, def, disp)) more.push('Speed is open here, so about one item in ' + COUNT[nf] + ' comes with a deadline: it trains answering fast on settings you already answer well, and counts for your Speed level only.');
+      if (nf && COUNT[nf] && Dm.fluencyOpen(rec, def, disp)) {
+        var T = PX.engine.config.hard.timed, atTop = !!T && PX.engine.model.isHard(PX.engine.schedule.style(rec)) &&
+          PX.engine.plateau.topGap(rec, def, st, PX.engine.model.styleK(PX.engine.schedule.style(rec))) > T.gap; // v1.4.2 (dims.js startHook)
+        more.push((atTop ? 'Speed is open here, and near the top of an exercise Hard mode uses it: about ' + COUNT[Math.round(10 * T.share)] + ' items in ten come with a deadline. They train' :
+          'Speed is open here, so about one item in ' + COUNT[nf] + ' comes with a deadline: it trains') + ' answering fast on settings you already answer well, and count' + (atTop ? '' : 's') + ' for your Speed level only.');
+      }
       if (more.length) kids.push(h('p.px-meta.px-frontier-more', more.join(' ')));
     } else kids.push(h('p.px-meta.px-frontier-why', expl));
     return h('div.px-frontier', { 'data-frontier': active ? 'fitted' : 'level', 'data-where': where }, kids);

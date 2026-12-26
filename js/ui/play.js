@@ -2777,7 +2777,7 @@
     if (mode === 'train' && S.plan.exs && S.plan.exs.length) {
       var exNames = S.plan.exs.map(function (id) { var d = PX.ex.get(id); return d ? d.short || d.name : id; });
       var exList = exNames.length > 1 ? exNames.slice(0, -1).join(', ') + ' and ' + exNames[exNames.length - 1] : exNames[0];
-      S.introLine = h('p.px-meta.pl-session-line', 'This session: ' + exList + (S.plan.eliteNow ? ', elite items from the start' : '') + ', about ' + CK.fmtMinutes(S.plan.budgetMs) + ' of practice.' +
+      S.introLine = h('p.px-meta.pl-session-line', 'This session: ' + exList + (S.plan.eliteNow ? ', elite items right after the warm-up' : '') + ', about ' + CK.fmtMinutes(S.plan.budgetMs) + ' of practice.' +
         (PX.ui.hard ? PX.ui.hard.sessionLine(S.plan) : '')); // v1.4.2
       P.notice(S.introLine);
     }
@@ -3700,8 +3700,9 @@
       var pb = K.panel({ title: 'Personal bests', className: 'pl-panel' });
       pb.body.appendChild(h('ul.pl-list', res.bests.map(function (b) {
         var def = PX.ex.get(b.exId) || { short: b.exId };
-        // The engine's best is the level shown after a strong whole block (the same scale as the notes).
-        return h('li', h('b', def.short || def.name), ': your highest level after a whole block of 10, ' + levelNum(b.level) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
+        // The engine's best is the level a strong whole block counts with: the one shown after it or, while the level is
+        // still settling, that of its items if lower (v1.4.2, modes.js bestLevel).
+        return h('li', h('b', def.short || def.name), ': a whole block of 10 at level ' + levelNum(b.level) + (b.previous ? ' (best before: ' + levelNum(b.previous) + ')' : ' (your first full block)') + '.');
       })));
       out.appendChild(pb.el);
       if (inv === 'best' && !invPanel) { var ib = invite('best', { host: out, exId: res.bests[0].exId, level: res.bests[0].level }); if (ib) out.appendChild(ib); }

@@ -594,7 +594,7 @@
       return b && isNum(b.level) ? { def: def, b: b } : null;
     }).filter(Boolean).sort(function (a, b) { return b.b.at - a.b.at; });
     if (!rows.length) {
-      p.body.appendChild(h('p.px-prog-empty', 'A personal best is a whole block of 10 answers on one exercise whose success reached the level reference (a little less in Hard mode, where the items are harder); its level is the one shown at the end of that block. Partial blocks never count.'));
+      p.body.appendChild(h('p.px-prog-empty', 'A personal best is a whole block of 10 answers on one exercise with enough of them right: 9 with four options (7 in Hard mode, where the items are harder). It counts with the level shown at its end or, while your level is still settling, with the level of its own items. Partial blocks never count.'));
       return p.el;
     }
     p.body.appendChild(h('ul.px-bests', rows.map(function (r) {

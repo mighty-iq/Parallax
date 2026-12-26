@@ -77,6 +77,9 @@ function numbers(t, PX) {
   }
   t.eq(['comfortable', 'balanced', 'stretch'].map((s) => M.reachK(M.styleK(s))), [C.levelRef, C.levelRef, 0.6], 'a block of ten counts for a best at the level reference, in Hard at 0.60');
   t.eq([0.55, 0.7, 0.85].map((k) => Math.round(100 * M.target(0.25, k) + 1e-6)), [66, 78, 89], 'four options: 66, 78 and 89 % right');
+  // a plateau change that aims higher moves the target, not the stretch gap (engine reviews of 1.4.2, P2)
+  t.eq([M.kindTarget('stretch', 0.55, 0.25, 0.7), M.kindTarget('stretch1', 0.55, 0.25, 0.7), M.kindTarget('target', 0.55, 0.25, 0.7)].map((x) => +x.toFixed(4)), [0.625, 0.7375, 0.6625], 'aiming higher in Normal: stretch items at 0.50 above chance as in 1.4.1');
+  t.near(M.timedK(), 0.7, 1e-12, 'every deadline settles at 0.70 above chance');
 }
 
 /* ---------- the faster climb ---------- */
@@ -161,6 +164,13 @@ function hard(t, PX) {
   t.eq([SCH.setStyle(rec, 'nonsense', T0).ok, SCH.setStyle(rec, 'balanced', T0), rec.events.rows.length], [false, { ok: true, changed: false, event: null }, 0], 'an unknown style is refused, the same one changes nothing');
   const r = SCH.setStyle(rec, 'stretch', T0, 'today');
   t.eq([r.changed, rec.train.style, E.events.list(rec, { kind: 'style' }).map((e) => e.data)], [true, 'stretch', [{ to: 'stretch', from: 'balanced', via: 'today' }]], 'a change is stored and logged');
+  // Speed's level falls with its deadline, so Speed and Train's timed items keep Normal's target in every style (S1)
+  const sp = (style) => { const r = settledRecord(PX, 13, style), p = playSession(PX, r, null, 'speed', { now: T0, minutes: 5, display: 'small', exId: 'spin' }, 0, { respond: answers(PX, 6, { all: 55 }) });
+    return { rows: p.steps.map((x) => [x.step.key, x.step.deadlineMs, x.step.target, x.step.kind]), k: p.plan.k, style: r.sessions[0].style }; };
+  const sN = sp('balanced'), sH = sp('stretch'), sR = sp('comfortable');
+  t.ok(sH.rows.length > 20 && sH.k === 0.7 && sH.style === undefined && JSON.stringify(sH.rows) === JSON.stringify(sN.rows) && JSON.stringify(sR.rows) === JSON.stringify(sN.rows), `Speed deals the same items and deadlines in every style (${sH.rows.length} items)`);
+  const flu = H.steps.filter((x) => x.step.kind === 'fluency');
+  t.ok(flu.length > 0 && flu.every((x) => Math.abs(x.step.target - M.target(x.step.g, 0.7)) < 1e-9 && Math.abs(x.out.fluency.target - M.target(x.step.g, 0.7)) < 1e-9), `and Hard's timed items in Train aim at it too (${flu.length})`);
   // Path keeps its rule; practice on a check task has no easy items either
   const rp = settledRecord(PX, 12, 'stretch'), pp = playSession(PX, rp, null, 'path', { now: T0, minutes: 8, display: 'large', exId: 'fold' }, 0, { respond: answers(PX, 5, { all: 60 }) });
   t.ok(pp.steps.length > 20 && !kinds(pp.steps).easy && pp.fin.path && pp.fin.path.exId === 'fold', `Path in Hard: ${pp.steps.length} items of its stages, none easy`);
@@ -234,6 +244,27 @@ function elite(t, PX) {
   t.ok(pin.every((x) => x.exs[0] === 'fold' && x.roles.focus === 'fold'), 'a pinned exercise keeps its slot');
   const pat = over(['rotate'], 10, { pre: (r) => { r.settings.patFocus = true; } });
   t.ok(pat.every((x) => x.exs.some((id) => PX.ex.get(id).pat)) && has(pat, 'rotate') >= 5, `with the DAT-style focus every session still holds a format, and Rotate comes (${has(pat, 'rotate')} of 10)`);
+  // a pin, the DAT-style focus and two switches: the last free slot is elite's at most every second session (E2)
+  const tight = over(['rotate', 'spin'], 16, { opts: { pin: 'fold' }, pre: (r) => { r.settings.patFocus = true; } });
+  const others = new Set([].concat(...tight.map((x) => x.exs)).filter((id) => !['fold', 'rotate', 'spin'].includes(id) && !PX.ex.get(id).pat));
+  t.ok(tight.every((x, i) => i === 0 || !(x.pick && tight[i - 1].pick)) && others.size >= 5 && has(tight, 'rotate') >= 3 && has(tight, 'spin') >= 3, `one free slot: elite in ${tight.filter((x) => x.pick).length} of 16 sessions, ${others.size} other exercises come too`);
+  // Rotate's figure kinds leave the elite band alone from the gate of the style (E1); the plateau's ceiling follows it too (P1)
+  const band = (style, L) => {
+    const r = settledRecord(PX, 35, style); rated(PX, r, 'rotate', L); X.set(r, 'rotate', true, T0, 'page');
+    let n = 0, kind = 0, el = 0;
+    for (let s = 0; s < 4; s++) {
+      Object.assign(r.ex.rotate, { mu: muAt(PX, PX.ex.get('rotate'), L), sd: 0.3 });
+      playSession(PX, r, null, 'train', { now: T0 + s * DAY, minutes: 10, display: 'small', pin: 'rotate', count: 1 }, s, { respond: answers(PX, 40 + s, { all: L }) }).steps.forEach((x) => {
+        if (x.step.kind !== 'target' && x.step.kind !== 'stretch') return;
+        n++; if (/tubes|branched|balls/.test(String(x.step.params.variant))) kind++; if (x.step.params.elite > 0) el++; });
+    }
+    return { n, kind: kind / n, el: el / n };
+  };
+  const bH = band('stretch', 86), bN = band('balanced', 86);
+  t.ok(bH.n > 60 && bH.kind === 0 && bH.el > 0.5, `Hard at level 86: ${(100 * bH.el).toFixed(0)} % of target and stretch items elite, no figure kinds among them`);
+  t.ok(bN.kind > 0.1 && bN.el < 0.1, `Normal at 86: figure kinds as before (${(100 * bN.kind).toFixed(0)} %), elite items only where the rating climbs past 95 on the way (${(100 * bN.el).toFixed(0)} %)`);
+  const top = (style, L) => { const r = settledRecord(PX, 36, style); rated(PX, r, 'rotate', L); return E.plateau._.eliteTop(r, PX.ex.get('rotate'), { display: 'small' }); };
+  t.eq([top('stretch', 85), top('balanced', 85), top('balanced', 96), top('stretch', 78)], [true, false, true, false], 'a stall at the top offers elite levels from 80 in Hard, from 95 in Normal');
   t.ok(over(['rotate'], 4, { opts: { count: 1 } }).every((x) => x.exs.length === 1 && x.pick === null), 'a plan of one exercise is left alone');
   t.eq(has(over(['rotate'], 8, { pre: (r) => { r.settings.trainMix = { off: ['rotate'], forms: [] }; } }), 'rotate'), 0, 'an exercise the player switched out of the mix stays out');
   t.eq(has(over(['form'], 8), 'form'), 0, 'Form comes only with the DAT-style focus, as before');
@@ -267,6 +298,11 @@ function now(t, PX) {
   t.ok(Math.min(...first) >= 4, `elite from the start: ${first} among the first ten items`);
   t.eq(play(98, { on: false }).p.plan.eliteNow, null, 'nothing without the switch');
   t.eq([play(98, { opts: { elite: undefined } }).p.plan.eliteNow, E.modes.start(at(98), 'free', { now: T0, exId: 'rotate', elite: true, minutes: 5 }).eliteNow], [null, undefined], 'only when asked for, and only in Train');
+  // figure kinds switched off in Your Train mix take nothing from it (E4: below the gate no elite item came at all)
+  const mixed = [];
+  for (let q = 0; q < 4; q++) { const r = at(72 + 2 * q); r.settings.trainMix = { off: [], forms: ['rotate:tubes'] };
+    mixed.push(share(playSession(PX, r, null, 'train', { now: T0, minutes: F.now.minutes, display: 'small', pin: 'rotate', count: 1, elite: true }, 0, { respond: answers(PX, 'm' + q, { all: 75 }) }))); }
+  t.ok(w(mixed) > 0.38 && w(mixed) < 0.65, `with a figure kind switched off ${(100 * w(mixed)).toFixed(0)} % are still elite`);
   // Spin and Form too
   for (const id of ['spin', 'form']) {
     const r = settledRecord(PX, 42); rated(PX, r, id, 98); X.set(r, id, true, T0, 'page');
@@ -279,9 +315,9 @@ function now(t, PX) {
 
 function sims(t) {
   t.section('simulated players: the first 40 answers of an exercise');
-  const cell = (on, center, spread, N) => {
-    const PX = t.context().PX, E = PX.engine, M = E.model; E.configure({ start: { on } });
-    const defs = E.config.session.beginner.map((id) => PX.ex.get(id)).filter((d) => d && !d.pat), placed = [], lateLight = [], hardest = [];
+  const cell = (on, center, spread, N, bestSd) => {
+    const PX = t.context().PX, E = PX.engine, M = E.model; E.configure({ start: { on } }); if (bestSd) E.configure({ best: { sd: bestSd } });
+    const defs = E.config.session.beginner.map((id) => PX.ex.get(id)).filter((d) => d && !d.pat), placed = [], lateLight = [], hardest = [], over = [];
     for (let i = 0; i < N; i++) {
       const r = PX.rng(PX.rng.hash('hard-sim', center, i)), L = {}, rec = newRecord(PX, T0), respond = answers(PX, 's' + center + i, L);
       defs.forEach((d) => { L[d.id] = Math.max(2, Math.min(99, r.normal(center, spread))); });
@@ -297,15 +333,19 @@ function sims(t) {
         }
         placed.push(at === null ? 41 : at);
         E.modes.finish(plan, rec, now);
+        const b = rec.ex[def.id].best.block; if (b) over.push(b.level - L[def.id]);
       });
     }
     placed.sort((a, b) => a - b);
-    return { median: placed[placed.length >> 1], light: mean(lateLight), hard: mean(hardest) };
+    return { median: placed[placed.length >> 1], light: mean(lateLight), hard: mean(hardest), over: mean(over.map((x) => +(x > 20))), bests: over.length };
   };
   const s0 = cell(false, 80, 12, 8), s1 = cell(true, 80, 12, 8), w0 = cell(false, 12, 8, 8), w1 = cell(true, 12, 8, 8), pc = (x) => (100 * x).toFixed(0) + ' %';
   t.ok(s1.median <= 12 && s0.median > 2.5 * s1.median, `strong players (level about 80) come within ten levels of their own after ${s1.median} answers (median; ${s0.median > 40 ? 'over 40' : s0.median} before)`);
   t.ok(s1.light < 0.35 && s1.light < 0.5 * s0.light, `their answers 21 to 40: ${pc(s1.light)} light items, ${pc(s0.light)} before`);
   t.ok(w1.hard < 0.025 && w1.median <= w0.median + 1, `weak players (level about 12): ${(100 * w1.hard).toFixed(1)} % of answers 6 to 20 far too hard (${(100 * w0.hard).toFixed(1)} % before), placed after ${w1.median}`);
+  // a best never falls: the big steps must not set one far above the player (engine reviews of 1.4.2, A1 and B1)
+  const b0 = cell(false, 45, 12, 8), b1 = cell(true, 45, 12, 8), bx = cell(true, 45, 12, 8, 9);
+  t.ok(b1.bests > 80 && b1.over < 0.12 && bx.over > 1.6 * b1.over, `average players (level about 45), personal bests more than 20 levels too high after 40 answers: ${pc(b1.over)} of ${b1.bests} (${pc(b0.over)} in 1.4.1; ${pc(bx.over)} if a block counted with the level shown after it)`);
 }
 
 /* ---------- the record ---------- */

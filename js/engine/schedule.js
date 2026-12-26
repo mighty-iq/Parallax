@@ -396,9 +396,11 @@
     }
     // v1.4.2 (docs/dev/v1.4/HARD.md C): an exercise whose elite levels the player switched on and that the last Train
     // session did not hold takes a slot of this one, the longest rested first (E.elite.waiting): one such exercise
-    // comes in every second session at least. It never takes a pinned slot or the DAT-style format's, nor the only one.
+    // comes in every second session at least. It never takes a pinned slot or the DAT-style format's, nor the only one;
+    // and where pins and that format leave a single slot free, not in two sessions running, or nothing else would come.
     var elitePick = null, wait = E.elite && E.elite.waiting ? E.elite.waiting(rec) : [];
-    if (wait.length && exs.length > 1 && !wait.some(function (id) { return used[id]; })) {
+    var free = exs.filter(function (id) { return !pinned[id] && id !== patPick; }).length;
+    if (wait.length && exs.length > 1 && !(free < 2 && E.elite.held(rec)) && !wait.some(function (id) { return used[id]; })) {
       var ew = null;
       for (var w = 0; w < wait.length && !ew; w++) ew = rest().filter(function (x) { return x.def.id === wait[w]; })[0] || null;
       var q = exs.length - 1;

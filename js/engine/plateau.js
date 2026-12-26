@@ -121,7 +121,8 @@
       var s = ss[i];
       if (!isObj(s) || !isNum(s.start)) continue;
       var end = isNum(s.end) && s.end >= s.start ? s.end : s.start;
-      tab.push({ a: mfloor(s.start / 1000), b: mceil(end / 1000), start: s.start, mode: s.mode, ended: s.ended, exs: isArray(s.exs) ? s.exs : [] });
+      tab.push({ a: mfloor(s.start / 1000), b: mceil(end / 1000), start: s.start, mode: s.mode, ended: s.ended, exs: isArray(s.exs) ? s.exs : [],
+        style: typeof s.style === 'string' ? s.style : C.style }); // v1.4.2: sessions keep a style other than Normal
     }
     tab.sort(function (x, y) { return x.a - y.a || x.b - y.b; });
     return tab;
@@ -420,7 +421,10 @@
   // The rating predicts more than the target on the hardest settings of the pool (in its train variants). 1.4: with the
   // player's elite switch on, the hardest elite settings (the top of the ladder they train on); settings the exercise
   // never deals (def.excludes) are no top.
-  function atCeiling(rec, def, st) {
+  function atCeiling(rec, def, st) { return topGap(rec, def, st, M.styleK(styleOf(rec))) > 0; }
+  // By how much the hardest item the player can be dealt is predicted above the target k (above 0: the exercise cannot aim
+  // that high for them).
+  function topGap(rec, def, st, k) {
     var tv = playerVariants(rec, def), pool = M.pool(def), top = null;
     if (E.elite && E.elite.on(rec, def)) pool = pool.concat(E.elite.candidates(def));
     for (var i = 0; i < pool.length; i++) {
@@ -428,14 +432,14 @@
       if ((tv && tv.indexOf(c.params.variant) < 0) || PX.ex.excluded(def, c.params)) continue;
       if (!top || c.b > top.b) top = c;
     }
-    return !!top && M.pExp(st.mu, st.sd, top.b, top.g) > M.target(top.g, M.styleK(styleOf(rec)));
+    return top ? M.pExp(st.mu, st.sd, top.b, top.g) - M.target(top.g, k) : -1;
   }
   // 1.4 (ELITE.md; R-items §9.6): at the top of an exercise with elite levels that the player has not switched on, a
   // stall is a ceiling, not a plateau: the event offers the elite levels instead of a settings change.
   function eliteTop(rec, def, plan) {
     if (!E.elite || !E.elite.available(def) || E.elite.on(rec, def)) return false;
     var lv = E.est.shown(rec, def, { display: plan && plan.display });
-    return isNum(lv.level) && lv.level >= C.elite.offer.level;
+    return isNum(lv.level) && lv.level >= E.elite.offerAt(rec).level; // v1.4.2: earlier in Hard mode, as the offer
   }
 
   /* ---------- the detector ---------- */
@@ -733,6 +737,12 @@
     var prev = start / 1000, broke = false;
     for (var i = 0; i < firsts.length && !broke; i++) { if (firsts[i] - prev > CFG.verdict.maxGapDays * 86400) broke = true; prev = firsts[i]; }
     var at = mround(now);
+    // v1.4.2: with the difficulty style changed on the way (Hard mode), the period's items are other ones than the window's,
+    // and a level read from them moves by itself where the hand-set steps do not fit a player: nothing fair to compare
+    var styles = {}, was = sessionAt(cx.tab, ev.at / 1000 - 1);
+    if (was >= 0) styles[cx.tab[was].style] = true;
+    rows.forEach(function (r) { if (r.s >= 0) styles[cx.tab[r.s].style] = true; });
+    if (Object.keys(styles).length > 1) broke = true;
     if (broke) { tr.end = at; ev.verdict = { at: at, words: 'unclear', diff: null, se: null }; return true; }
     if (firsts.length < tr.sessions || rows.length < tr.answers) return false;
     var v = verdictOf(ev, rows);
@@ -1007,7 +1017,7 @@
   /* ---------- registration and exports ---------- */
 
   E.plateau = {
-    detect: detect, signals: signals, choose: choose, active: active, card: card, list: list, finish: finish, progress: progress,
+    detect: detect, signals: signals, choose: choose, active: active, card: card, list: list, finish: finish, progress: progress, topGap: topGap,
     SIGNALS: SIGNALS, CHANGES: CHANGES, KINDS: KINDS, WORDS: WORDS,
     _: {
       context: context, stream: stream, fitLogit: fitLogit, slopeFit: slopeFit, rtChannel: rtChannel, atCeiling: atCeiling, eliteTop: eliteTop,

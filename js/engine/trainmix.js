@@ -288,7 +288,10 @@
     var off = formsOff(rec, def);
     if (!off.length) return null;
     var f = o.filter, notOff = function (c) { return off.indexOf(c.params.variant) < 0; };
-    var both = f ? function (c) { return notOff(c) && f(c); } : notOff, list = poolOf(o, def);
+    // v1.4.2: the elite candidates too (a longer pool than the exercise's own): "Play elite now" filters for them alone, and
+    // looking only through the ordinary ones found nothing and dropped its filter
+    var both = f ? function (c) { return notOff(c) && f(c); } : notOff;
+    var list = o.pool && o.pool.elite === true && isArray(o.pool.list) ? o.pool.list : poolOf(o, def);
     for (var i = 0; i < list.length; i++) if (both(list[i])) { o.filter = both; return null; }
     var af = E.modes && E.modes._ && E.modes._.autoFilter ? E.modes._.autoFilter(def, null, rec) : null;
     o.filter = af || notOff;
@@ -323,7 +326,8 @@
     var on = ready ? def.kinds.filter(function (k) { return free || formOn(rec, def.id, k.id); }) : EMPTY;
     // at the top with elite levels on (js/engine/elite.js deals there from order 88), target and stretch items stay the
     // elite band's: a kind has no elite items yet, so only easier items may be kinds
-    var top = ready && E.elite && E.elite.on(rec, def) && E.elite.exactLevel(def, st) >= E.config.elite.gate;
+    // (v1.4.2: from the gate of the session's style, and through a whole "Play elite now" session)
+    var top = ready && E.elite && E.elite.on(rec, def) && (plan.eliteNow === def.id || E.elite.exactLevel(def, st) >= E.elite.gate(rec, plan.style));
     var deal = on.length > 0 && (top ? kind === 'easy' : K.kinds.indexOf(kind) >= 0) && E.select.rng(rec, 'kinds:' + plan.id + ':' + plan.pos).chance(K.share);
     var prev = o.filter || null;
     if (!deal) {

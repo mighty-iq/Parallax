@@ -93,7 +93,11 @@
     Object.keys(blocks).forEach(function (id) {
       var def = PX.ex.get(id), best = null;
       if (!def) return;
-      blocks[id].forEach(function (b) { if (b.reached && (!best || b.level > best.level)) best = { level: b.level, acc: b.right / 10 }; });
+      // b.best (v1.4.2): the level the block counts with, below the one shown while the level is still settling
+      blocks[id].forEach(function (b) {
+        var lv = isNum(b.best) ? b.best : b.level;
+        if (b.reached && (!best || lv > best.level)) best = { level: lv, acc: b.right / 10 };
+      });
       if (!best) return;
       var e = E.est.exEntry(rec, id), prev = isObj(e.best.block) ? e.best.block : null;
       if (!prev || best.level > prev.level) {

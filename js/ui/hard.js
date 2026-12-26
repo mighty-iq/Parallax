@@ -11,7 +11,8 @@
      settingsRow()             "How hard" for Settings, Training
      todaySwitch()             the Hard mode switch at the top of Today's session card (js/ui/home.js), once a first session
                                is finished; else null
-     sessionLine(plan)         what a session's first line adds in Hard mode, or ''
+     sessionLine(plan)         what a session's first line adds in Hard mode (its aim over this plan's exercises; where items come
+                               with a deadline near the top), or ''
      summaryLine(plan, mode)   one line for the results: in Hard what the aim was; after a Train session far above its aim,
                                where Hard mode is, with a button; else null */
 (function (PX) {
@@ -21,9 +22,9 @@
   var NAMES = { comfortable: 'Relaxed', balanced: 'Normal', stretch: 'Hard' };
   var ABOUT = { comfortable: 'about 9 in 10', balanced: 'about 4 in 5', stretch: 'about 2 in 3' };
   var HARD = 'stretch';
-  // The results name Hard mode once a session's items were answered right this far above chance, over this many answers
-  // (a session at the target reads 0.70 with a spread of about 0.08 over 40 answers).
-  var LIGHT = { k: 0.85, n: 40 };
+  // The results name Hard mode once a Normal session's items were answered right this far above its target (0.70 above
+  // chance), over this many answers (a session at the target has a spread of about 0.08 over 40 answers).
+  var LIGHT = { up: 0.15, n: 40 };
   var before = null; // the style the Hard mode switch replaced in this visit: switching it off brings it back
 
   function E() { return PX.engine; }
@@ -56,7 +57,7 @@
       key: 'style', legend: 'How hard', value: style(),
       options: ['comfortable', 'balanced', HARD].map(function (s) { return { value: s, label: NAMES[s], aria: NAMES[s] + ': ' + ABOUT[s] + ' right' }; }),
       hint: 'Normal aims for ' + ABOUT.balanced + ' right. Relaxed: ' + ABOUT.comfortable + '. Hard mode: ' + ABOUT.stretch +
-        ', with fewer easy questions. Your level counts the same in all three. The Daily, the Climb and the Spatial Check stay the same for everyone.',
+        ', with fewer easy questions. Your level is measured the same way in all three. The Daily, the Climb and the Spatial Check stay the same for everyone.',
       onChange: function (s) { before = null; set(s, 'settings'); },
     });
     var linked = false; // the Library's "New in 1.4" row opens Settings here (route settings?section=style)
@@ -99,7 +100,32 @@
   }
   /* ---------- a session ---------- */
 
-  function sessionLine(plan) { return plan && plan.style === HARD ? ' Hard mode: ' + ABOUT.stretch + ' right is on target.' : ''; }
+  // The share right this session aims for, over its exercises and their answer formats (yes/no items leave more to guessing
+  // than four options), as far as each one's hardest items go for this player: near the top they set it. Kept on the plan,
+  // so the results repeat it.
+  function aim(plan) {
+    if (typeof plan.hardAim === 'number') return plan.hardAim;
+    var M = E().model, P = E().plateau, xs = (plan.exs || []).map(function (id) {
+      var def = PX.ex.get(id);
+      if (!def) return NaN;
+      var gap = 0;
+      try { gap = Math.max(0, P.topGap(rec(), def, E().est.get(rec(), def, { display: plan.display }), plan.k)); } catch (e) { log('the aim', e); }
+      return M.target(M.refChance(def), plan.k) + gap;
+    }).filter(function (x) { return x === x; });
+    plan.hardAim = xs.length ? xs.reduce(function (s, x) { return s + x; }, 0) / xs.length : M.target(0.25, plan.k);
+    return plan.hardAim;
+  }
+  function aimWords(plan) { return 'about ' + 5 * Math.round(20 * aim(plan)) + ' % right'; }
+  // The exercises near whose top this session deals items with a deadline (js/engine/dims.js startHook)
+  function timedAt(plan) {
+    var sh = plan.share || {};
+    return (plan.exs || []).filter(function (id) { return sh[id] && sh[id].hardTimed === true; }).map(function (id) { var d = PX.ex.get(id); return d ? d.short || d.name : id; });
+  }
+  function sessionLine(plan) {
+    if (!plan || plan.style !== HARD || plan.mode === 'speed' || plan.mode === 'threshold') return '';
+    var t = timedAt(plan), names = t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0];
+    return ' Hard mode aims for ' + aimWords(plan) + '.' + (t.length ? ' Near the top of ' + names + ', some items come with a deadline.' : '');
+  }
 
   // The share right above chance over a plan's untimed, rated answers: { n, k }.
   function above(plan) {
@@ -114,11 +140,12 @@
   function summaryLine(plan, mode) {
     if (!plan) return null;
     if (plan.style === HARD) {
-      return mode === 'train' || mode === 'speed' ? h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + ABOUT.stretch + ' right, so misses are part of the plan.') : null;
+      return mode === 'train' ? h('p.px-meta.px-hard-line', { 'data-hard': 'on' }, 'Hard mode aims for ' + aimWords(plan) + ', so misses are part of the plan.') : null;
     }
-    if (mode !== 'train' || plan.eliteNow || style() === HARD) return null;
+    // Normal only: Relaxed aims this high on purpose, and Hard mode would be two steps away
+    if (mode !== 'train' || plan.eliteNow || style() !== E().config.style || plan.style !== E().config.style) return null;
     var a = above(plan);
-    if (!(a.n >= LIGHT.n && a.k >= LIGHT.k)) return null;
+    if (!(a.n >= LIGHT.n && a.k >= plan.k + LIGHT.up - 1e-9)) return null;
     var line = h('div.px-hard-line', { 'data-hard': 'offer' });
     line.appendChild(h('p.px-meta', 'You were right far more often than a session aims for (' + ABOUT[plan.style] + '). Hard mode aims for ' + ABOUT.stretch + '; its switch is on Today and in Settings.'));
     var status = h('span.px-meta', { role: 'status', 'aria-live': 'polite' });

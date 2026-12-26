@@ -134,12 +134,12 @@
     var E = EL(), N = E && typeof E.now === 'function' && on(def) ? E.now(rec(), def, {}) : null;
     if (!N) return null;
     if (!N.can) {
-      return h('p.px-meta.px-elite-now', { 'data-elite-now': 'below' }, 'You can play elite items on their own from about level ' + N.floor + (N.rated ? '; yours is ' + Math.max(1, N.level) + '.' : ', once ' + nameOf(def) + ' has a level.'));
+      return h('p.px-meta.px-elite-now', { 'data-elite-now': 'below' }, 'You can play elite items on their own from about level ' + N.floor + (N.rated ? '; yours is ' + Math.max(1, Math.min(N.level, N.floor - 1)) + '.' : ', once ' + nameOf(def) + ' has a level.'));
     }
     var b = ui.button('Play elite now', { kind: 'primary', small: true, onClick: function () { startNow(def); } });
     b.setAttribute('data-elite-go', 'now');
     return h('div.px-elite-now', { 'data-elite-now': N.at ? 'at' : 'try' }, b,
-      h('p.px-meta', nameOf(def) + ' alone for ' + N.minutes + ' minutes, elite items from the start.' +
+      h('p.px-meta', nameOf(def) + ' alone for ' + N.minutes + ' minutes, elite items right after the warm-up.' +
         (N.at ? '' : ' They lie above your level (' + num(N.level) + '), so expect many misses; every second item comes at your own level.')));
   }
   function pageSwitch(def) {
@@ -215,7 +215,7 @@
     p.el.setAttribute('data-elite-offer', def.id);
     var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite', tabindex: '-1' });
     var P0 = PX.ui.play, lk = P0 && P0.likelyText ? P0.likelyText(o.lv.lo, o.lv.hi) : 'likely ' + o.lv.lo + '–' + o.lv.hi;
-    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + ')' + (top ? ', at the top of ' + nameOf(def) + '’s levels 1–100.' : '. In Hard mode, ' + nameOf(def) + '’s levels 1–100 run out of hard enough items from here.')));
+    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + ')' + (top ? ', at the top of ' + nameOf(def) + '’s levels 1–100.' : '. In Hard mode, ' + nameOf(def) + '’s hardest items are about as hard as your sessions aim from here.')));
     if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
     p.body.appendChild(h('p', 'Elite levels go on past 100, one new setting at a time: ' + ladderWords(def) +
       '. Switched on, ' + (leftOut(def) ? 'they come when you practise ' + nameOf(def) + ' yourself (' + leftOut(def) + '), mixed with others' :
@@ -249,7 +249,8 @@
     }
     var yes = ui.button('Switch on elite levels', { kind: 'primary', small: true, onClick: function () {
       var res = E.set(rec(), def.id, true, Date.now(), 'offer');
-      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + ', which now comes up in about every second session. Your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
+      if (res.ok) { save(); done('Elite levels are on for ' + nameOf(def) + (leftOut(def) ? '. Its elite items come when you practise it yourself (' + leftOut(def) + ')' : ', which now comes up in about every second session') +
+        '. Your level shows past 100 after your first ' + minAnswers() + ' elite answers.'); }
     } });
     var later = ui.button('Not now', { kind: 'ghost', small: true, onClick: function () {
       E.offerAnswer(rec(), def.id, 'later', Date.now()); save(); done('Asked again in four weeks at the earliest. The switch is on ' + where(def) + '.');

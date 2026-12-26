@@ -629,7 +629,7 @@ function testTrain(t) {
       const x = Ex.modes.next(pl, rs, at);
       at += 7000;
       const o = Ex.modes.answer(pl, rs, x, { correct: answers[i], rt: 2500 }, at);
-      if (o.blockEnd) notes.push({ be: o.blockEnd, shownNow: Ex.est.shown(rs, P.ex.get(pin), { display: pl.display }), i });
+      if (o.blockEnd) notes.push({ be: o.blockEnd, shownNow: Ex.est.shown(rs, P.ex.get(pin), { display: pl.display }), i, sd: Ex.est.get(rs, P.ex.get(pin), { display: pl.display }).sd, bs: pl.log.slice(-10).map((q) => q.b) });
     }
     return { P, Ex, rs, pl, notes, res: Ex.modes.finish(pl, rs, at + 60000), level0: pl.level0[pin] };
   };
@@ -639,8 +639,11 @@ function testTrain(t) {
   t.eq([row.level.after, row.level.lo, row.level.hi], [last.after.level, last.after.lo, last.after.hi], 'no item after the last note: the summary’s level and range equal that note’s');
   t.ok(row.level.before === A1.level0.level && A1.notes[0].be.before.level === A1.level0.level, 'the summary’s “before” and the first note’s “before” are the level at the session start');
   t.ok(A1.notes.every((x, i) => i === 0 || x.be.before === A1.notes[i - 1].be.after), 'each note starts where the previous one ended');
-  const bestLv = Math.max(...A1.notes.filter((x) => x.be.block.reached).map((x) => x.be.after.level));
-  t.ok(A1.res.bests.length === 1 && A1.res.bests[0].level === bestLv && A1.notes.some((x) => x.be.after.level === A1.res.bests[0].level), 'the personal best is a level a note showed (the highest after a block that reached the reference)');
+  // v1.4.2: a block counts with the level its note showed or, while the rating is wider than config.best.sd, with the level of its own items if lower
+  const R1 = A1.Ex.model.range(A1.P.ex.get('fold')), lvB = (bs) => Math.max(1, Math.round(1 + 99 * (bs.reduce((s, b) => s + b, 0) / bs.length - R1.min) / (R1.max - R1.min)));
+  const blockLv = A1.notes.filter((x) => x.be.block.reached).map((x) => (x.sd > A1.Ex.config.best.sd ? Math.min(x.be.after.level, lvB(x.bs)) : x.be.after.level));
+  t.ok(A1.notes[0].sd > A1.Ex.config.best.sd && blockLv[0] < A1.notes[0].be.after.level, 'a first block leaves the level still settling, above the level of its own items');
+  t.ok(A1.res.bests.length === 1 && A1.res.bests[0].level === Math.max(...blockLv), 'the personal best is the highest level a block that reached the reference counts with');
   t.eq(A1.rs.ex.fold.best.block.level, A1.res.bests[0].level, '… and the stored best is the same number');
   const A2 = scripted(pattern.concat([true, true, true, true, true]), 'fold'), row2 = A2.res.summary.per[0];
   const now2 = A2.Ex.est.shown(A2.rs, A2.P.ex.get('fold'), { display: A2.pl.display });
@@ -846,7 +849,7 @@ function testSpeed(t) {
   t.ok(sp1.st.length >= 5 && sp1.st.every((x) => x.params.variant === 'pick' && x.g === rot.chance(x.params)), 'Speed keeps to the chosen variant, each item with its own guessing rate');
   t.near(sp1.pl.sc.p, E.model.target(1 / 6, sp1.pl.k), 1e-12, '… and the deadline staircase aims at that variant’s target');
   const comf = E.modes.start(rec, 'speed', { now: T0 + 3 * DAY, exId: 'rotate', minutes: 3, style: 'comfortable' });
-  t.ok(comf.k === 0.85 && Math.abs(comf.sc.p - E.model.target(rot.chance({ variant: rot.variants[0] }), 0.7)) < 1e-12, 'Comfortable (k 0.85) aims its deadline at most 0.70 above chance, below the fluency bar');
+  t.ok(comf.k === 0.7 && comf.style === 'balanced' && Math.abs(comf.sc.p - E.model.target(rot.chance({ variant: rot.variants[0] }), 0.7)) < 1e-12, 'v1.4.2: Speed keeps Normal’s target (0.70 above chance) in every style, below the fluency bar');
   t.ok(sp1.fin.speed.variant === 'pick' && rec.timed.rotate.variant === 'pick', 'the variant is reported and kept with the deadline');
   const sp2 = runSpeed({}, T0 + 2 * DAY);
   t.ok(sp2.st.every((x) => x.params.variant === rot.variants[0]) && Math.abs(sp2.st[0].deadlineMs - 1.5 * sp2.pl.refRt) <= 1, 'without a choice: the first variant, and another variant starts from 1.5 × the untimed time');
