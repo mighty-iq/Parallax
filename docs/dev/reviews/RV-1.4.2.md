@@ -1,8 +1,8 @@
 # RV-1.4.2: the reviews of Hard mode, the faster climb and elite that shows up (26 December 2026)
 
-Five reviewers, none of whom built the version; each proved findings by running the code or the app and kept its scripts and notes
+Five reviewers and a fresh player, none of whom built the version; each reviewer proved findings by running the code or the app and kept its scripts and notes
 outside the repository. What a reviewer calls serious reaches a player as a wrong key, a dead end, lost progress, or a level, best or
-result that is clearly wrong. DECISIONS.md, 26 December 00:40, 01:55 and 02:40 UTC, has the reasons; USAGE.md the tokens.
+result that is clearly wrong. DECISIONS.md, 26 December 00:40, 01:55, 02:40 and 03:14 UTC, has the reasons; USAGE.md the tokens.
 
 ## The engine, twice, on one frozen commit (7c3585a), apart: A on Opus, B on Fable
 | Finding | A | B | What was done |
@@ -37,3 +37,10 @@ a first touch (T2). The others were wording, numbers, pictures and lists. All fi
 Phones at 360 and 390 px, a landscape phone, a desktop, keyboard only, the screen reader's view, both themes, backups, and the
 update from 1.4.1 through the service worker (no level changed). Serious: "your level now goes past 100" at level 63 (P1), and Hard
 mode near the top (P2, as T3). The ten small ones are fixed (fix rounds 1 and 2).
+
+## Check of the fixes (2d869bb, Fable): 1 serious, 2 low
+K1, serious: "bests wait while the rating is wider than 0.5" also held for settled players, above all in Relaxed (82 % of the blocks
+that reached the mark counted low, by 20.6 levels on average). Fixed in fix round 3: the rule ends with an exercise's first 50
+answers; the fixture of 1.4.1's deals has four more cases, which fail without the limit. K2 and K3, low: in the backlog (item 20).
+Found right: settled players in Normal in 40 more cases and 60 sessions; the timed items near the top; Speed and Threshold; Play
+elite now; the elite slot in 11 settings.

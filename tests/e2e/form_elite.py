@@ -171,7 +171,7 @@ def run_page(b, C):
     page.wait_for_timeout(400)
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     words = page.locator('[data-elite="page"][data-elite-ex="form"]').inner_text()
-    C.ok('100 +' not in lvl and 'until your first 10 elite answers are in' in words, f'switched on with no elite answers yet: the level does not move, the line says when it will ({lvl!r})')
+    C.ok('100 +' not in lvl and 'Elite answers: 0 of the 10 that let your level go past 100' in words, f'switched on with no elite answers yet: the level does not move, the line says when it will ({lvl!r}; {words[-200:]!r})')
     # elite answers in (js/engine/elite.js counts rated elite answers in rec.elite.form.n): the level goes past 100
     page.evaluate('(() => { const r = PX.core.store.state; r.elite.form.n = PX.engine.config.elite.minAnswers; PX.core.store.save(); })()')
     to_route(page, 'exercise/form')

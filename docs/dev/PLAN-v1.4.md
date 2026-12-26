@@ -108,4 +108,7 @@ items 5 and 7 to 16 below. Items 1, 2, 3 and 6 shipped in 1.4.0 (6 opens in 1.4.
 20. **Smaller points of 1.4.2's reviews left as they are (26 Dec):** a player strong on the others and weak on a new exercise meets
     two or three items far too hard at its start; where a player's curve is flatter than the model's, a level reads some levels
     higher in Hard (refit the steps from pooled exports); with two elite switches a session that holds both by itself is
-    followed by one that holds neither.
+    followed by one that holds neither; with a pin and the DAT-style focus, three elite exercises come in about every sixth
+    session each, not every third; a style changed inside the window before a plateau change (not during its trial) can still
+    colour the verdict (a guess, not run). A fresh player: "It is measured once, before training changes it" on the baseline card
+    after a first session, and the question about the way of solving does not say why it asks.
