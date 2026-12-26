@@ -158,7 +158,8 @@ function testDisplayClass(t) {
   t.section('a phone-trained exercise (perDisplay)');
   const PX = mk(t), E = PX.engine, G = E.game, rec = newRecord(PX, T0), L = new Learner(PX, 23), def = PX.ex.get('track');
   t.ok(def.perDisplay, 'Track keeps a rating per screen class');
-  for (let d = 0; d < 3; d++) playSession(PX, rec, L, 'train', { now: T0 + d * DAY, pin: 'track', exId: 'track', count: 1, display: 'small', minutes: 10 }, d);
+  // (v1.4.2: the rating climbs faster, so Track's easy cells come later, as warm-ups and easier items: nine days fill all 12)
+  for (let d = -6; d < 3; d++) playSession(PX, rec, L, 'train', { now: T0 + d * DAY, pin: 'track', exId: 'track', count: 1, display: 'small', minutes: 10 }, d + 6);
   const e = rec.ex.track;
   t.ok(e && e.small && e.small.n > 0 && !(e.n > 0), 'the answers went to the small-screen rating (' + (e && e.small && e.small.n) + ')');
   t.eq([G.displayFor(rec, def), G.displayFor(rec, def, 'small'), G.displayFor(rec, def, 'large')], ['small', 'small', 'small'], 'the game layer reads the class the player trains on');

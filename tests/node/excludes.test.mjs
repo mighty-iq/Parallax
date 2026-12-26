@@ -161,7 +161,7 @@ function forms(t, PX) {
   }
   t.ok(n > 2000 && other.length === 0, `a simulated player's ${n} Spin answers are all same-or-mirror`);
   t.eq([badRuns, [...named]], [[], []], `none of its ${runs} runs opens on the pick form, and no plateau change names a version it would not get`);
-  t.eq((rec.plateau && rec.plateau.list ? rec.plateau.list : []).map((ev) => formOf(ev)).filter(Boolean), [], 'nor did a change the record holds');
+  t.eq((rec.plateau && rec.plateau.list ? rec.plateau.list : []).filter((ev) => (ev.ex || ev.exId) === 'spin').map((ev) => formOf(ev)).filter(Boolean), [], 'nor did a change of Spin\'s the record holds');
   // an elite player at a plateau: "a new version" may name the pick form, and then it deals five-option items at that level
   const th = muAt(gate + 9), rng = PX.rng(4242);
   const elite = player(gate + 9, true), sig = (x) => 1 / (1 + Math.exp(-x));

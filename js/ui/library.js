@@ -66,6 +66,7 @@
   // 1.4 adds no exercise: the "New in" row names what is new inside them (to: an exercise's card; go: a route), and the
   // Boards where Parallax Online can run
   var NEW_PARTS = { '1.4': [
+    { id: 'hard', label: 'Hard mode', say: 'open Settings at How hard', go: 'settings?section=style' }, // 1.4.2
     { id: 'figures', label: 'Rotate figures', say: 'new kinds; go to Rotate’s card', to: 'rotate' }, // short: the row keeps to one line at 384 px
     { id: 'elite', label: 'Elite levels', say: 'open Rotate’s page, where the switch is under Your level', go: 'exercise/rotate' },
     { id: 'boards', label: 'Boards', say: 'open the Boards', go: 'online', when: function () { return !!(PX.core.net && PX.core.net.where().on); } },
@@ -101,7 +102,7 @@
   };
   var PROTOCOL_NAMES = {
     'track-standard': 'Track Standard 3D-MOT protocol',
-    'track': 'Track speed at your target',
+    'track': 'Track speed at 70 % right',
     'span-length': 'Span length',
     'spin-deadline': 'Spin deadline',
   };

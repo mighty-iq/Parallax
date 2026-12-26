@@ -201,14 +201,15 @@
       try { E.offerSeen(rec(), def.id, Date.now(), o.lv); save(); } catch (e) { log('offer seen', e); }
       if (drawn && ctx.res && typeof ctx.res === 'object') drawn.set(ctx.res, o);
     }
-    var p = K.panel({ title: nameOf(def) + ': the top of the ladder', className: 'pl-panel px-elite-offer' });
+    var top = o.lv.level >= 95; // v1.4.2: in Hard mode the offer comes from level 80
+    var p = K.panel({ title: nameOf(def) + (top ? ': the top of the ladder' : ': ready for elite levels'), className: 'pl-panel px-elite-offer' });
     p.el.setAttribute('data-elite-offer', def.id);
     var status = h('p.px-meta.px-elite-status', { role: 'status', 'aria-live': 'polite', tabindex: '-1' });
     var P0 = PX.ui.play, lk = P0 && P0.likelyText ? P0.likelyText(o.lv.lo, o.lv.hi) : 'likely ' + o.lv.lo + '–' + o.lv.hi;
-    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + '), at the top of ' + nameOf(def) + '’s levels 1–100.'));
+    p.body.appendChild(h('p', 'Your level is ' + num(o.lv.level) + ' (' + lk + ')' + (top ? ', at the top of ' + nameOf(def) + '’s levels 1–100.' : '. In Hard mode, ' + nameOf(def) + '’s levels 1–100 run out of hard enough items from here.')));
     if (speedFirst(def)) p.body.appendChild(h('p', SPEED_WORDS.trim()));
     p.body.appendChild(h('p', 'Elite levels go on past 100, one new setting at a time: ' + ladderWords(def) +
-      '. They come only when your level reaches them, mixed with items from the top of 1–100. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
+      '. Switched on, ' + nameOf(def) + ' comes up in about every second session, its elite items mixed with others. The switch is on ' + where(def) + ': off there at any time, nothing lost.'));
     var row = h('div.px-data-row.px-elite-actions');
     var buttons = [];
     var page = ui.button('Open ' + nameOf(def) + '’s page', { kind: 'ghost', small: true, go: 'exercise/' + def.id });

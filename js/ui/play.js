@@ -3832,7 +3832,7 @@
     });
     // The card carries the Parallax name in its header, so its title does not repeat it; the
     // copied text names it once.
-    var title = MODE_NAMES[S.mode] + ' session', foot = U.fmtDate(now(), 'long');
+    var ss = res.session || {}, title = MODE_NAMES[S.mode] + ' session' + (ss.style === 'stretch' ? ' · Hard mode' : '') + (ss.elite ? ' · Elite' : ''), foot = U.fmtDate(now(), 'long'); // v1.4.2
     openShare({ kind: 'session', title: title, lines: lines.slice(0, 5), footer: foot,
       text: ['Parallax · ' + title].concat(lines.slice(0, 5), [foot, chimeraLine()]).join('\n') });
   }

@@ -143,7 +143,7 @@ def run_page(b, C, w, hgt, touch):
     C.ok(place['after'] and not place['inPractise'] and place['top'] is not None and place['top'] + 44 <= hgt and not blk.locator('input').is_checked() and 'Elite levels' in blk.inner_text(),
          f'{tag}: Rotate\'s page: "Elite levels" right under the level, on the first screen (top {place["top"]} of {hgt}), off')
     C.ok('turns about axes tilted two ways' in hint and 'five options with one to three turned copies' in hint and 'end arms of the same length' in hint
-         and 'equal end arms' not in hint and 'copies among five' not in hint and 'about 95' in hint and 'nothing changes' in hint, f'{tag}: its line names the ladder in plain words and the gate ({hint[:90]}…)')
+         and 'equal end arms' not in hint and 'copies among five' not in hint and 'about level 95' in hint and 'every second session' in hint, f'{tag}: its line names the ladder in plain words, the gate and how often it then comes ({hint[:90]}…)')
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
     C.ok('97' in lvl and '100 +' not in lvl, f'{tag}: level 97 reads as before ({lvl!r})')
     blk.screenshot(path=str(OUT / f'page_off_{w}.png'))
@@ -156,8 +156,8 @@ def run_page(b, C, w, hgt, touch):
     C.ok('on for Rotate' in page.locator('[data-elite="page"] .px-elite-status').inner_text(), f'{tag}: the status line says so after the redraw')
     hint = page.locator('[data-elite="page"] .px-field-hint').inner_text()
     lvl = page.locator('[data-section="level"] .px-lvl-num').inner_text()
-    C.ok('97' in lvl and '100 +' not in lvl and 'until your first 10 elite answers are in' in hint, f'{tag}: switched on with no elite answers, the level does not move and the line says when it will ({lvl!r})')
-    C.ok('Your level is there: practise Rotate in Train and they come now.' in hint, f'{tag}: at the gate the line says where the first elite items come from (fresh-player run f3)')
+    C.ok('97' in lvl and '100 +' not in lvl, f'{tag}: switched on with no elite answers, the level does not move ({lvl!r})')
+    C.ok('from about level 95: your level is there' in hint and page.locator('[data-elite="page"] [data-elite-go="now"]').count() == 1 and len(hint) < 180, f'{tag}: at the gate the line says so, and Play elite now is under it (fresh-player run f3; 1.4.2: {len(hint)} characters)')
     cnt = page.locator('[data-elite="page"] [data-elite-count]')
     C.ok(cnt.count() == 1 and cnt.inner_text() == 'Elite answers: 0 of the 10 that let your level go past 100.', f'{tag}: under the switch, the count of elite answers ({cnt.inner_text() if cnt.count() else None!r})')
     # a rating past the top, switched on, no elite answers yet: still 100, the settings of the top of 1–100

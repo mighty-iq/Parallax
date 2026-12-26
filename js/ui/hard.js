@@ -9,7 +9,8 @@
      planLabel(style)          Today's session line: '' for Normal, 'Relaxed', 'Hard mode'
      set(style, via)           writes, saves and tells the screens (the 'settings' event)
      settingsRow()             "How hard" for Settings, Training
-     todaySwitch()             the Hard mode switch under Today's plan (js/ui/home.js, the session card)
+     todaySwitch()             the Hard mode switch at the top of Today's session card (js/ui/home.js), once a first session
+                               is finished; else null
      sessionLine(plan)         what a session's first line adds in Hard mode, or ''
      summaryLine(plan, mode)   one line for the results: in Hard what the aim was; after a Train session far above its aim,
                                where Hard mode is, with a button; else null */
@@ -51,19 +52,34 @@
   /* ---------- Settings ---------- */
 
   function settingsRow() {
-    return PX.ui.kit.segmented({
+    var el = PX.ui.kit.segmented({
       key: 'style', legend: 'How hard', value: style(),
       options: ['comfortable', 'balanced', HARD].map(function (s) { return { value: s, label: NAMES[s], aria: NAMES[s] + ': ' + ABOUT[s] + ' right' }; }),
       hint: 'Normal aims for ' + ABOUT.balanced + ' right. Relaxed: ' + ABOUT.comfortable + '. Hard mode: ' + ABOUT.stretch +
         ', with fewer easy questions. Your level counts the same in all three. The Daily, the Climb and the Spatial Check stay the same for everyone.',
       onChange: function (s) { before = null; set(s, 'settings'); },
     });
+    var linked = false; // the Library's "New in 1.4" row opens Settings here (route settings?section=style)
+    try { linked = PX.core.router.current().params.section === 'style'; } catch (e) { linked = false; }
+    if (linked) {
+      window.setTimeout(function () {
+        var x = el.querySelector('input:checked');
+        try { if (x) x.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ }
+      }, 60);
+    }
+    return el;
   }
 
   /* ---------- Today ---------- */
 
+  // Not before a first session that counts (10 answers or 5 minutes): a newcomer meets the plan and Start alone.
+  function played() {
+    var st = E().streak;
+    try { return (rec().sessions || []).some(function (s) { return st.counts(s); }); } catch (e) { return false; }
+  }
   function todaySwitch() {
     var on = style() === HARD;
+    if (!on && !played()) return null;
     var el = PX.ui.kit.toggle({
       key: 'hardMode', label: 'Hard mode', checked: on,
       hint: 'About 2 in 3 right, fewer easy questions.',
@@ -104,7 +120,7 @@
     var a = above(plan);
     if (!(a.n >= LIGHT.n && a.k >= LIGHT.k)) return null;
     var line = h('div.px-hard-line', { 'data-hard': 'offer' });
-    line.appendChild(h('p.px-meta', 'That was well above the ' + ABOUT[plan.style] + ' a session aims for. Hard mode aims for ' + ABOUT.stretch + '; the switch is on Today and in Settings.'));
+    line.appendChild(h('p.px-meta', 'You were right far more often than a session aims for (' + ABOUT[plan.style] + '). Hard mode aims for ' + ABOUT.stretch + '; its switch is on Today and in Settings.'));
     var status = h('span.px-meta', { role: 'status', 'aria-live': 'polite' });
     var b = ui.button('Switch on Hard mode', { kind: 'secondary', small: true, onClick: function () {
       var r = set(HARD, 'summary');

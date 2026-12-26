@@ -514,7 +514,7 @@
         display: plan.display, ended: plan.ended,
       };
       if (plan.boxed) session.budgetMs = Math.round(plan.budgetMs);
-      if (STYLED[plan.mode] && plan.style !== C.style) session.style = plan.style; // v1.4.2: only when it is not Normal
+      if (STYLED[plan.mode] && !plan.fixed && plan.style !== C.style) session.style = plan.style; // v1.4.2: only when it is not Normal
       if (plan.eliteNow) session.elite = true; // v1.4.2: a "Play elite now" session
       var xs = t && isObj(t.session) ? t.session : null;
       if (xs && typeof xs.viewport === 'string') session.viewport = xs.viewport;
@@ -1140,9 +1140,9 @@
   // log10 steps, 20 trials, threshold = geometric mean of the last 4 reversals.
   var PROTOCOLS = {
     'track-standard': { ex: 'track', dim: ['speed'], rule: 'standard', preset: 'STANDARD', fixed: { targets: 4, spheres: 8, time: 8, duration: 8 }, trials: 20, cueMs: 2000, unit: 'speed', label: 'Track standard: the speed tracked fully right half the time' },
-    'track': { ex: 'track', dim: ['speed'], rule: 'weighted', preset: 'STANDARD', fixed: { targets: 4, spheres: 8, time: 8, duration: 8 }, trials: 20, cueMs: 2000, unit: 'speed', label: 'Track: the speed at your target success' },
+    'track': { ex: 'track', dim: ['speed'], rule: 'weighted', preset: 'STANDARD', fixed: { targets: 4, spheres: 8, time: 8, duration: 8 }, trials: 20, cueMs: 2000, unit: 'speed', label: 'Track: the speed tracked fully right 70 % of the time' },
     'span-length': { ex: 'span', dim: ['len', 'length'], rule: 'discrete', down: 2, trials: 20, unit: 'items', label: 'Span: the length recalled right 71 % of the time' },
-    'spin-deadline': { ex: 'spin', rule: 'deadline', trials: 30, unit: 'ms', label: 'Spin: the response deadline at your target success' },
+    'spin-deadline': { ex: 'spin', rule: 'deadline', trials: 30, unit: 'ms', label: 'Spin: the response deadline at 85 % right' },
   };
 
   function numLevels(dim) { return dim.levels.every(function (v) { return isNum(v) && v > 0; }); }
@@ -1254,6 +1254,9 @@
     start: function (plan, rec, opts) {
       var pr = protocol(opts.protocol || 'track-standard');
       if (pr.unavailable) { plan.unavailable = pr.unavailable; return; }
+      // v1.4.2: a threshold is one number to compare over months, so its success level is Normal's whatever the player's
+      // style (0.70 above chance): Hard mode would move it
+      plan.k = M.styleK(C.style);
       if (plan.can && !plan.can(pr.def)) { plan.unavailable = 'This exercise is not available on this device.'; return; }
       plan.exs = [pr.def.id];
       plan.protocol = pr;

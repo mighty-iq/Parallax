@@ -336,6 +336,7 @@
 .px-hard-today { gap: 0; margin-top: calc(-1 * var(--s1)); }
 .px-hard-today .px-field-hint { margin: calc(-1 * var(--s1)) 0 0 calc(2.75rem + var(--s3)); }
 .px-hard-today + .px-protocol { margin-top: var(--s3); }
+@media (max-width: 380px) { .px-hard-today .px-field-hint { margin-left: 0; } } /* one line on the narrowest phones too */
 .px-hard-line { margin-top: var(--s2); }
 .px-hard-line .px-data-row { margin-top: var(--s2); }
 .px-hard-line .px-btn { min-height: var(--tap); }

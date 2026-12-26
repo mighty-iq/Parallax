@@ -53,7 +53,7 @@
     var list = (Array.isArray(rec.sessions) ? rec.sessions : []).filter(function (s) { return s && isNum(s.start); })
       .map(function (s) {
         return { id: s.id, start: s.start, end: isNum(s.end) ? s.end : s.start, mode: s.mode, trials: s.trials, right: s.right, practiceMs: s.practiceMs,
-          exs: (s.exs || []).slice(), summary: s.summary, rows: [], done: true };
+          exs: (s.exs || []).slice(), summary: s.summary, rows: [], done: true, style: s.style, elite: s.elite === true };
       }).sort(function (a, b) { return a.start - b.start; });
     var j = 0, orphans = [];
     rs.forEach(function (r) {
@@ -224,7 +224,8 @@
     var d = h('details.px-sess', { 'data-session': s.id, 'data-mode': s.mode || '' },
       h('summary.px-sess-sum',
         h('span.px-sess-when.px-num', X().when(s.start)),
-        h('span.px-sess-mode', modeName(s.mode), s.done ? null : h('span.px-tag', 'not finished')),
+        h('span.px-sess-mode', modeName(s.mode), s.style && PX.ui.hard ? h('span.px-tag', PX.ui.hard.name(s.style)) : null, // v1.4.2
+          s.elite ? h('span.px-tag', 'Elite') : null, s.done ? null : h('span.px-tag', 'not finished')),
         h('span.px-sess-exs', s.exs.map(exName).join(', ') || '–'),
         h('span.px-sess-score.px-num', (s.right || 0) + ' of ' + (s.trials || 0) + ' right'),
         h('span.px-sess-len.px-num', mins || nRows + (nRows === 1 ? ' trial' : ' trials'))),

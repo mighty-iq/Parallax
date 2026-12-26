@@ -1,5 +1,5 @@
 /* PX.ui.screens.lab: the Lab (PHASE-3 "Builder B" 4; PLAN §5, §6; ENGINE.md §7, §11, §16).
-   Threshold protocols (Track Standard 3D-MOT, Track at your target, Span length, Spin deadline)
+   Threshold protocols (Track Standard 3D-MOT, Track at 70 % right, Span length, Spin deadline)
    with their rules and history (rec.mot); the self-experiment crossover (PX.engine.lab: random
    order, check schedule, per-phase probe changes); the research export (trials with predicted
    P, stage and item-model version, plus each item's difficulty b and guessing rate g); and
@@ -27,7 +27,7 @@
     ],
     'track': [
       'The same display as Track Standard, with a weighted up-down staircase (Kaernbach 1991): 20 trials.',
-      'It settles at the speed where you track fully right at your own target success rate.',
+      'It settles at the speed where you track fully right about 70 % of the time, whether Hard mode is on or off.',
       'A first run starts where your Track level predicts that success; later runs start a little easier than your last threshold.',
     ],
     'span-length': [
@@ -36,7 +36,7 @@
     ],
     'spin-deadline': [
       'Spin items you already answer well untimed, with a response deadline on a weighted staircase. 30 trials, all same or mirror.',
-      'It settles at the deadline where you are right at your target success; a late answer counts as a miss.',
+      'It settles at the deadline where you are right about 85 % of the time, whether Hard mode is on or off; a late answer counts as a miss.',
     ],
   };
   var UNIT = { speed: 'cw/s', items: 'blocks', ms: 'ms' };

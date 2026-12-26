@@ -154,7 +154,8 @@
     // the DAT-style focus first, so the first screen shows it (on phones Start sticks above the tab bar)
     var focus = patFocusLine(plan);
     if (focus) p.body.appendChild(focus);
-    if (PX.ui.hard) p.body.appendChild(PX.ui.hard.todaySwitch()); // v1.4.2: Hard mode, for the same reason up here
+    var hard = PX.ui.hard ? PX.ui.hard.todaySwitch() : null; // v1.4.2: Hard mode, for the same reason up here
+    if (hard) p.body.appendChild(hard);
     // Today's mix: the exercises take turns in runs, so the list has no order (I1 B5); a key mark
     // (data-seg) ties each one to its segment of the ruler.
     var list = h('ul.px-protocol', { 'aria-label': 'Exercises in today’s session (they take turns)' });

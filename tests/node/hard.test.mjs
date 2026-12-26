@@ -182,6 +182,9 @@ function fixed(t, PX) {
     t.ok(Array.isArray(a) && a.length >= 8, `${mode}: ${Array.isArray(a) ? a.length + ' items' : a}`);
     t.eq(b, a, `${mode}: the same items in Hard`);
   }
+  // a threshold is compared over months: its success level never follows the style
+  const p = (style, id) => { const plan = E.modes.start(settledRecord(PX, 22, style), 'threshold', { now: T0, protocol: id, display: 'large' }); return plan.unavailable || +plan.sc.p.toFixed(4); };
+  for (const [id, at] of [['track', 0.7], ['spin-deadline', 0.85]]) t.ok(p('balanced', id) === p('stretch', id) && Math.abs(p('stretch', id) - at) < 0.01, `Threshold ${id}: settles at ${p('balanced', id)} right in Normal and in Hard`);
 }
 
 /* ---------- elite that shows up ---------- */
